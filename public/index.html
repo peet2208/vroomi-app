@@ -550,6 +550,20 @@
           ยังไม่มีรายการบันทึก ลองกรอกยอดหน้า “จดวันนี้” แล้วกดบันทึกดูนะ
         </div>
       </div>
+      <!-- Cozy Support / Buy Me a Coffee Card -->
+      <div class="cozy-card p-4 bg-[#fdfaf4] border-[#ece4d8] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="donate-mini-mascot" class="w-10 h-10 rounded-xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-[#2e261f]">ชอบ Vroomi ไหมครับ?</div>
+            <div class="text-[11px] text-[#75685c] truncate">แอปฟรีไม่มีโฆษณา เลี้ยงกาแฟคนทำได้นะ</div>
+          </div>
+        </div>
+        <button id="btn-open-donate" type="button"
+          class="px-3.5 py-2 rounded-xl bg-[#f2b44d] hover:brightness-105 text-[#2e261f] text-xs font-bold shrink-0 cursor-pointer transition shadow-xs">
+          ☕ เลี้ยงกาแฟ
+        </button>
+      </div>
     </section>
 
     <!-- ==================== VIEW 3: DRIVER TOOLS ==================== -->
@@ -767,6 +781,38 @@
     </div>
   </div>
 
+  <!-- ==================== BUY ME A COFFEE / DONATE MODAL ==================== -->
+  <div id="modal-donate" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
+    <div class="w-full max-w-sm bg-[#faf7f2] rounded-t-[30px] sm:rounded-[30px] border border-[#e7ded0] p-5 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl text-center">
+      <div class="flex items-center justify-between mb-2">
+        <span class="px-2.5 py-1 rounded-full bg-[#fdf4e3] text-[#9a6714] text-[10px] font-bold">☕ BUY ME A COFFEE</span>
+        <button id="btn-close-donate" type="button" aria-label="ปิดหน้าต่าง"
+          class="w-8 h-8 rounded-full bg-white border border-[#e7ded0] flex items-center justify-center text-[#75685c] hover:text-[#2e261f] cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <h3 class="text-base font-bold text-[#2e261f]">เลี้ยงกาแฟเป็นกำลังใจให้คนทำแอป</h3>
+      <p class="text-[11px] text-[#75685c] mt-1 leading-relaxed">
+        Vroomi ทำแจกฟรีสำหรับเพื่อนคนขับทุกคนครับ ไม่บังคับเลย แต่ถ้าใช้แล้วชอบสามารถสแกน QR ด้านล่างเลี้ยงกาแฟได้นะครับ
+      </p>
+
+      <!-- Pixel-Intact Scannable TrueMoney QR Frame -->
+      <div class="mt-3.5 mx-auto max-w-[260px] rounded-2xl overflow-hidden bg-white border-2 border-[#ece4d8] shadow-md">
+        <img id="donate-qr-img" src="/donate-qr.png" alt="TrueMoney QR เลี้ยงกาแฟผู้พัฒนา Vroomi" class="w-full h-auto block" />
+      </div>
+
+      <div class="mt-3.5 space-y-2">
+        <a id="btn-dl-donate-qr" href="/donate-qr.png" download="vroomi-donate-qr.png"
+          class="btn-sage w-full py-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>บันทึกรูป QR ไว้สแกนในแอปธนาคาร / TrueMoney</span>
+        </a>
+        <div class="text-[10px] text-[#a6998c]">
+          กดบันทึกรูปแล้วเปิดแอป TrueMoney หรือแอปธนาคารเพื่อสแกนจากอัลบั้มได้เลยครับ
+        </div>
+      </div>
+    </div>
+  </div>
   <script>
     (() => {
       // ==========================================
@@ -2452,6 +2498,21 @@
         renderCarCare();
       });
 
+
+
+      // Donate / Buy Me a Coffee Modal
+      const modalDonate = document.getElementById('modal-donate');
+      const donateMini = document.getElementById('donate-mini-mascot');
+      if (donateMini) donateMini.innerHTML = getMascotSVG('idle');
+      const btnOpenDonate = document.getElementById('btn-open-donate');
+      const btnCloseDonate = document.getElementById('btn-close-donate');
+      if (btnOpenDonate) btnOpenDonate.addEventListener('click', () => modalDonate.classList.remove('hidden'));
+      if (btnCloseDonate) btnCloseDonate.addEventListener('click', () => modalDonate.classList.add('hidden'));
+      if (modalDonate) {
+        modalDonate.addEventListener('click', (e) => {
+          if (e.target === modalDonate) modalDonate.classList.add('hidden');
+        });
+      }
 
       // Init
       el.inpDate.value = todayISO();
