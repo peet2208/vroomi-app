@@ -171,6 +171,14 @@
 
   <div class="w-full max-w-md min-h-[100dvh] flex flex-col px-4 pt-4 pb-8">
 
+    <!-- In-App Browser Warning (LINE / Facebook / IG) -->
+    <div id="inapp-warning" class="hidden mb-3 px-3.5 py-2.5 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] flex items-start justify-between gap-2 text-[11px] text-[#8a5a10] leading-snug">
+      <div>
+        <strong class="font-bold">แนะนำเปิดใน Chrome หรือ Safari:</strong> ตอนนี้เปิดผ่านเบราว์เซอร์ในแอปโซเชียล กดจุด 3 จุดมุมบนแล้วเลือก “เปิดในเบราว์เซอร์” เพื่อกันข้อมูลที่จดไว้หายนะครับ
+      </div>
+      <button id="btn-close-inapp" type="button" aria-label="ปิดคำเตือน" class="text-[#8a5a10] font-bold px-1 shrink-0 cursor-pointer">✕</button>
+    </div>
+
     <!-- ==================== HEADER ==================== -->
     <header class="flex items-center justify-between mb-3.5">
       <div class="flex items-center gap-2.5">
@@ -2088,34 +2096,60 @@
         );
       });
 
+      const OIL_CACHE_KEY = 'vroomi_oil_cache_v1';
+
+      function applyOilPriceData(data) {
+        if (!data || !data.prices) return;
+        FUEL_OPTIONS.forEach((f) => {
+          if (typeof data.prices[f.id] === 'number' && data.prices[f.id] > 0) {
+            f.price = data.prices[f.id];
+            if (data.source) f.source = data.source;
+          }
+        });
+        const badge = document.getElementById('fuel-source-badge');
+        if (badge && data.source) badge.textContent = data.source;
+
+        const activeMeta = getFuelMeta(config.fuelId);
+        if (!config.manualPrice && typeof data.prices[config.fuelId] === 'number') {
+          config.price = activeMeta.price;
+          writeJSON(CFG_KEY, config);
+        }
+        renderVehiclePill();
+        updateTodayCalc();
+      }
+
       async function fetchLiveOilPrices() {
+        const today = todayISO();
+        const cached = readJSON(OIL_CACHE_KEY, null);
+        // Fetch at most once per day per device to keep Cloudflare Worker quota ultra-low
+        if (cached && cached.date === today && cached.data && cached.data.prices) {
+          applyOilPriceData(cached.data);
+          return;
+        }
         try {
-          const res = await fetch('/api/oil-prices', { cache: 'no-store' });
+          const res = await fetch('/api/oil-prices');
           if (!res.ok) return;
           const data = await res.json();
           if (!data || !data.prices) return;
-
-          FUEL_OPTIONS.forEach((f) => {
-            if (typeof data.prices[f.id] === 'number' && data.prices[f.id] > 0) {
-              f.price = data.prices[f.id];
-              if (data.source) f.source = data.source;
-            }
-          });
-
-          const badge = document.getElementById('fuel-source-badge');
-          if (badge && data.source) badge.textContent = data.source;
-
-          // Auto-update active fuel price if user hasn't manually customized it
-          const activeMeta = getFuelMeta(config.fuelId);
-          if (!config.manualPrice && typeof data.prices[config.fuelId] === 'number') {
-            config.price = activeMeta.price;
-            writeJSON(CFG_KEY, config);
+          if (data.live) {
+            writeJSON(OIL_CACHE_KEY, { date: today, data });
           }
-
-          renderVehiclePill();
-          updateTodayCalc();
+          applyOilPriceData(data);
         } catch {
           // Offline or local preview: silently keep built-in verified prices
+        }
+      }
+
+      function checkInAppBrowser() {
+        const ua = navigator.userAgent || '';
+        const isInApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua);
+        const banner = document.getElementById('inapp-warning');
+        const closeBtn = document.getElementById('btn-close-inapp');
+        if (isInApp && banner) {
+          banner.classList.remove('hidden');
+        }
+        if (closeBtn && banner) {
+          closeBtn.addEventListener('click', () => banner.classList.add('hidden'));
         }
       }
 
@@ -2125,6 +2159,7 @@
       renderVehiclePill();
       updateTodayCalc();
       renderHistory();
+      checkInAppBrowser();
       fetchLiveOilPrices();
     })();
   </script>
