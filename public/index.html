@@ -198,13 +198,16 @@
         </div>
       </div>
 
-      <!-- Segmented Switcher -->
-      <nav class="bg-[#efe9df] p-1 rounded-2xl flex items-center gap-1" aria-label="สลับหน้า">
-        <button id="tab-btn-today" type="button" class="pill-tab active px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+      <!-- Segmented Switcher (3 Tabs) -->
+      <nav class="bg-[#efe9df] p-1 rounded-2xl flex items-center gap-0.5" aria-label="สลับหน้า">
+        <button id="tab-btn-today" type="button" class="pill-tab active px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
           จดวันนี้
         </button>
-        <button id="tab-btn-history" type="button" class="pill-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+        <button id="tab-btn-history" type="button" class="pill-tab px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
           สรุปยอด
+        </button>
+        <button id="tab-btn-tools" type="button" class="pill-tab px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
+          เครื่องมือ
         </button>
       </nav>
     </header>
@@ -241,7 +244,7 @@
 
       <!-- Cozy Mascot + Live Net Profit + Cash-in-Hand Split + Toggleable Daily Goal -->
       <div class="cozy-card p-5 text-center relative overflow-hidden">
-        <div id="mascot-wrap" class="mx-auto w-20 h-16 flex items-center justify-center bounce-gentle mb-1"></div>
+        <div id="mascot-wrap" class="mx-auto w-20 h-20 rounded-[22px] overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] flex items-center justify-center bounce-gentle mb-2 shadow-xs"></div>
 
         <div id="hero-mood-msg" class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2">
           กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย
@@ -548,6 +551,81 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== VIEW 3: DRIVER TOOLS ==================== -->
+    <section id="view-tools" class="hidden flex-1 flex flex-col gap-3.5">
+      <!-- Sub-tool Segmented Bar (2 Clean Tools) -->
+      <div class="bg-[#efe9df] p-1 rounded-2xl grid grid-cols-2 gap-1 text-xs font-semibold">
+        <button id="sub-btn-oil" type="button" class="filter-pill active py-2 rounded-xl cursor-pointer">ราคาน้ำมันวันนี้</button>
+        <button id="sub-btn-care" type="button" class="filter-pill py-2 rounded-xl cursor-pointer">ดูแลรถ &amp; เช็กระยะ</button>
+      </div>
+
+      <!-- SUB-TOOL A: DAILY OIL PRICE GRAPHIC CARD -->
+      <div id="sub-panel-oil" class="space-y-3.5">
+        <div class="cozy-card p-5">
+          <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-[#f0e9de]">
+            <div class="flex items-center gap-2.5">
+              <div id="oil-mascot-mini" class="w-12 h-12 rounded-2xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
+              <div>
+                <div class="text-sm font-bold text-[#2e261f]">ราคาน้ำมันวันนี้</div>
+                <div id="oil-card-source" class="text-[11px] text-[#489b75] font-semibold">ปตท./บางจาก 5 ธ.ค. 69</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-bold text-[#75685c]">กทม. (บาท/ลิตร)</span>
+          </div>
+
+          <div id="oil-price-board" class="mt-3.5 space-y-2"></div>
+
+          <div class="mt-4 pt-3.5 border-t border-[#f0e9de] flex items-center gap-2">
+            <button id="btn-download-oil-card" type="button" class="btn-sage flex-1 py-3 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer">
+              <span id="dl-oil-lbl">เซฟรูปการ์ดราคาน้ำมันแชร์ลงกลุ่ม</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-TOOL B: CAR CARE & MAINTENANCE TRACKER -->
+      <div id="sub-panel-care" class="hidden space-y-3.5">
+        <div class="cozy-card p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-[#2e261f]">เตือนเช็กระยะ &amp; ดูแลรถ</div>
+              <div class="text-[11px] text-[#75685c]">นับระยะทางอัตโนมัติจากยอด กม. ที่จดใน Vroomi</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-[#75685c]">วิ่งสะสมในแอป</div>
+              <div id="care-total-km" class="text-sm font-bold text-[#489b75] tabular">0 กม.</div>
+            </div>
+          </div>
+
+          <!-- Mileage-based trackers -->
+          <div id="care-km-list" class="space-y-3"></div>
+
+          <!-- Date-based trackers (PRB / Tax / Insurance) -->
+          <div class="pt-3 border-t border-[#f0e9de] space-y-3">
+            <div class="text-xs font-bold text-[#5a4e43]">วันหมดอายุเอกสารรถ</div>
+            <div class="grid grid-cols-1 gap-2.5">
+              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-[#2e261f]">พ.ร.บ. / ภาษีรถยนต์</div>
+                  <div id="care-prb-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                </div>
+                <input id="care-prb-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
+              </div>
+
+              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-[#2e261f]">ประกันภัยรถยนต์</div>
+                  <div id="care-ins-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                </div>
+                <input id="care-ins-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
   </div>
 
   <!-- ==================== VEHICLE & SETTINGS MODAL ==================== -->
@@ -809,42 +887,16 @@
       // ==========================================
       // 3. Cute Mascot SVG Expressions
       // ==========================================
+      const MASCOT_SRCS = {
+        idle: "/mascot-idle.jpg",
+        good: "/mascot-idle.jpg",
+        goal: "/mascot-goal.jpg",
+        tough: "/mascot-tough.jpg"
+      };
+
       function getMascotSVG(mood) {
-        const bodyColor = mood === 'goal' ? '#eaf5ef' : (mood === 'tough' ? '#fdf0ee' : '#fdf4e3');
-        const strokeColor = mood === 'goal' ? '#489b75' : (mood === 'tough' ? '#d96b5c' : '#d99a2b');
-        const cheekColor = '#f7b2a6';
-
-        let eyes = `<circle cx="31" cy="34" r="2.3" fill="#2e261f"/><circle cx="49" cy="34" r="2.3" fill="#2e261f"/>`;
-        let mouth = `<path d="M36 39 Q40 43 44 39" fill="none" stroke="#2e261f" stroke-width="2" stroke-linecap="round"/>`;
-        let extra = '';
-
-        if (mood === 'goal') {
-          eyes = `<path d="M28 34 Q31 30 34 34" fill="none" stroke="#2e261f" stroke-width="2.2" stroke-linecap="round"/>
-                  <path d="M46 34 Q49 30 52 34" fill="none" stroke="#2e261f" stroke-width="2.2" stroke-linecap="round"/>`;
-          mouth = `<path d="M35 38 Q40 44 45 38" fill="none" stroke="#2e261f" stroke-width="2.2" stroke-linecap="round"/>`;
-          extra = `<path d="M68 12 L70 8 L72 12 L76 14 L72 16 L70 20 L68 16 L64 14 Z" fill="#f2b44d"/>
-                   <circle cx="14" cy="18" r="2.5" fill="#489b75"/>`;
-        } else if (mood === 'tough') {
-          mouth = `<path d="M37 40 Q40 38 43 40" fill="none" stroke="#2e261f" stroke-width="2" stroke-linecap="round"/>`;
-        }
-
-        return `
-          <svg viewBox="0 0 80 60" class="w-20 h-16">
-            ${extra}
-            <ellipse cx="40" cy="54" rx="26" ry="3.5" fill="#e8dfd2"/>
-            <path d="M16 34 C16 25 22 16 32 16 L48 16 C58 16 64 25 64 34 L66 42 C66 46 63 48 59 48 L21 48 C17 48 14 46 14 42 Z"
-                  fill="${bodyColor}" stroke="${strokeColor}" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M25 26 C26 21 30 19 35 19 L45 19 C50 19 54 21 55 26 Z" fill="#ffffff" opacity="0.85"/>
-            <circle cx="24" cy="38" r="3" fill="${cheekColor}" opacity="0.65"/>
-            <circle cx="56" cy="38" r="3" fill="${cheekColor}" opacity="0.65"/>
-            ${eyes}
-            ${mouth}
-            <circle cx="24" cy="49" r="5" fill="#2e261f"/>
-            <circle cx="24" cy="49" r="2" fill="#faf7f2"/>
-            <circle cx="56" cy="49" r="5" fill="#2e261f"/>
-            <circle cx="56" cy="49" r="2" fill="#faf7f2"/>
-          </svg>
-        `;
+        const src = MASCOT_SRCS[mood] || MASCOT_SRCS.idle;
+        return `<img src="${src}" alt="Vroomi mascot" class="w-full h-full object-cover" />`;
       }
 
       // ==========================================
@@ -2155,6 +2207,251 @@
           closeBtn.addEventListener('click', () => banner.classList.add('hidden'));
         }
       }
+
+      // ==========================================
+      // 14. Tab 3: Driver Tools (Oil Card, Car Care, A5 Sign)
+      // ==========================================
+      const CARE_KEY = 'vroomi_carcare_v1';
+      let carCare = readJSON(CARE_KEY, {
+        oilInterval: 10000,
+        oilBaseKm: 0,
+        tireInterval: 15000,
+        tireBaseKm: 0,
+        prbDate: '',
+        insDate: ''
+      });
+
+      const tabBtnTools = document.getElementById('tab-btn-tools');
+      const viewTools = document.getElementById('view-tools');
+      const subBtnOil = document.getElementById('sub-btn-oil');
+      const subBtnCare = document.getElementById('sub-btn-care');
+      const subPanelOil = document.getElementById('sub-panel-oil');
+      const subPanelCare = document.getElementById('sub-panel-care');
+
+      // Override 3-tab switching cleanly
+      function switchMainTab(name) {
+        el.tabBtnToday.classList.toggle('active', name === 'today');
+        el.tabBtnHistory.classList.toggle('active', name === 'history');
+        tabBtnTools.classList.toggle('active', name === 'tools');
+        el.viewToday.classList.toggle('hidden', name !== 'today');
+        el.viewHistory.classList.toggle('hidden', name !== 'history');
+        viewTools.classList.toggle('hidden', name !== 'tools');
+        if (name === 'history') renderHistory();
+        if (name === 'tools') {
+          renderOilBoard();
+          renderCarCare();
+        }
+      }
+
+      el.tabBtnToday.onclick = () => switchMainTab('today');
+      el.tabBtnHistory.onclick = () => switchMainTab('history');
+      tabBtnTools.addEventListener('click', () => switchMainTab('tools'));
+
+      function switchSubTool(sub) {
+        subBtnOil.classList.toggle('active', sub === 'oil');
+        subBtnCare.classList.toggle('active', sub === 'care');
+        subPanelOil.classList.toggle('hidden', sub !== 'oil');
+        subPanelCare.classList.toggle('hidden', sub !== 'care');
+      }
+
+      subBtnOil.addEventListener('click', () => switchSubTool('oil'));
+      subBtnCare.addEventListener('click', () => switchSubTool('care'));
+
+      // --- A. Daily Oil Price Graphic Board ---
+      const OIL_DISPLAY_IDS = [
+        { id: 'g95', color: '#f97316' },
+        { id: 'g91', color: '#16a34a' },
+        { id: 'e20', color: '#84cc16' },
+        { id: 'diesel', color: '#2563eb' },
+        { id: 'ngv', color: '#0d9488' }
+      ];
+
+      function renderOilBoard() {
+        const mini = document.getElementById('oil-mascot-mini');
+        if (mini) mini.innerHTML = getMascotSVG('idle');
+        const g95 = getFuelMeta('g95');
+        const srcEl = document.getElementById('oil-card-source');
+        if (srcEl) srcEl.textContent = g95.source || 'ปตท./บางจาก ล่าสุด';
+
+        const board = document.getElementById('oil-price-board');
+        if (!board) return;
+        board.innerHTML = OIL_DISPLAY_IDS.map((item) => {
+          const meta = getFuelMeta(item.id);
+          return `
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc]">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
+                <span class="text-xs sm:text-sm font-bold text-[#2e261f]">${meta.name}</span>
+              </div>
+              <div class="text-base font-extrabold text-[#2e261f] tabular">
+                ${Number(meta.price).toFixed(2)} <span class="text-[10px] font-medium text-[#75685c]">บ./${meta.unit}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('btn-download-oil-card').addEventListener('click', () => {
+        const c = document.createElement('canvas');
+        c.width = 720;
+        c.height = 820;
+        const g = c.getContext('2d');
+
+        g.fillStyle = '#faf7f2';
+        g.fillRect(0, 0, 720, 820);
+
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#ece4d8';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.roundRect(44, 44, 632, 732, 40);
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = '#489b75';
+        g.font = '700 30px "Quicksand", "IBM Plex Sans Thai", sans-serif';
+        g.textAlign = 'left';
+        g.fillText('Vroomi', 92, 114);
+
+        g.fillStyle = '#2e261f';
+        g.font = '700 40px "IBM Plex Sans Thai", sans-serif';
+        g.fillText('ราคาน้ำมันวันนี้ (กทม.)', 92, 174);
+
+        const g95 = getFuelMeta('g95');
+        g.fillStyle = '#489b75';
+        g.font = '600 22px "IBM Plex Sans Thai", sans-serif';
+        g.fillText(g95.source || 'อัปเดตล่าสุด ปตท./บางจาก', 92, 214);
+
+        let y = 270;
+        for (const item of OIL_DISPLAY_IDS) {
+          const meta = getFuelMeta(item.id);
+          g.fillStyle = '#faf7f2';
+          g.beginPath();
+          g.roundRect(84, y, 552, 74, 22);
+          g.fill();
+
+          g.fillStyle = item.color;
+          g.beginPath();
+          g.arc(118, y + 37, 10, 0, Math.PI * 2);
+          g.fill();
+
+          g.textAlign = 'left';
+          g.fillStyle = '#2e261f';
+          g.font = '700 26px "IBM Plex Sans Thai", sans-serif';
+          g.fillText(meta.name, 144, y + 46);
+
+          g.textAlign = 'right';
+          g.fillStyle = '#2e261f';
+          g.font = '800 32px "IBM Plex Sans Thai", sans-serif';
+          g.fillText(Number(meta.price).toFixed(2) + ' บ.', 612, y + 48);
+          y += 90;
+        }
+
+        g.textAlign = 'center';
+        g.fillStyle = '#a6998c';
+        g.font = '500 18px "IBM Plex Sans Thai", sans-serif';
+        g.fillText('Vroomi — สมุดจดยอดคนขับ • เช็กราคาน้ำมันและคำนวณกำไรฟรี', 360, 748);
+
+        const lbl = document.getElementById('dl-oil-lbl');
+        try {
+          const a = document.createElement('a');
+          a.download = 'vroomi-oil-price-today.png';
+          a.href = c.toDataURL('image/png');
+          a.click();
+          lbl.textContent = 'เซฟรูปการ์ดราคาน้ำมันแล้ว!';
+          setTimeout(() => { lbl.textContent = 'เซฟรูปการ์ดราคาน้ำมันแชร์ลงกลุ่ม'; }, 2200);
+        } catch { /* ignore */ }
+      });
+
+      // --- B. Car Care & Auto Mileage Maintenance ---
+      function getTotalLoggedKm() {
+        return logs.reduce((s, r) => s + (Number(r.km) || 0), 0);
+      }
+
+      function formatDaysLeft(isoStr) {
+        if (!isoStr) return { text: 'ยังไม่ได้ตั้งวันหมดอายุ', color: '#75685c' };
+        const parts = isoStr.split('-').map(Number);
+        if (parts.length !== 3) return { text: '—', color: '#75685c' };
+        const target = new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const diff = Math.round((target - todayStart) / (1000 * 60 * 60 * 24));
+        if (diff < 0) return { text: `เลยกำหนดมาแล้ว ${Math.abs(diff)} วัน!`, color: '#eb7a6b' };
+        if (diff <= 30) return { text: `เหลืออีก ${diff} วัน (ใกล้ครบกำหนด)`, color: '#d97706' };
+        return { text: `เหลืออีก ${diff} วัน`, color: '#489b75' };
+      }
+
+      function renderCarCare() {
+        const totalKm = Math.round(getTotalLoggedKm());
+        document.getElementById('care-total-km').textContent = totalKm.toLocaleString() + ' กม.';
+
+        const items = [
+          { key: 'oil', title: 'เปลี่ยนถ่ายน้ำมันเครื่อง', interval: carCare.oilInterval || 10000, baseKm: carCare.oilBaseKm || 0 },
+          { key: 'tire', title: 'สลับยาง / เช็กผ้าเบรก', interval: carCare.tireInterval || 15000, baseKm: carCare.tireBaseKm || 0 }
+        ];
+
+        const listEl = document.getElementById('care-km-list');
+        listEl.innerHTML = items.map((it) => {
+          const used = Math.max(0, totalKm - it.baseKm);
+          const remain = it.interval - used;
+          const pct = Math.min(100, Math.round((used / it.interval) * 100));
+          const barColor = remain <= 0 ? '#eb7a6b' : (remain <= 1000 ? '#f2b44d' : '#489b75');
+          const statusTxt = remain <= 0
+            ? `ถึงรอบเช็กแล้ว! (เกิน ${Math.abs(remain).toLocaleString()} กม.)`
+            : `เหลืออีก ${remain.toLocaleString()} กม. (รอบละ ${it.interval.toLocaleString()} กม.)`;
+
+          return `
+            <div class="p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-[#2e261f]">${it.title}</span>
+                <button type="button" data-care-reset="${it.key}" class="px-2.5 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-bold text-[#489b75] hover:border-[#489b75] cursor-pointer">
+                  ทำแล้ว (รีเซ็ต)
+                </button>
+              </div>
+              <div class="h-2 w-full rounded-full bg-[#e8dfd2] overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${barColor}"></div>
+              </div>
+              <div class="text-[11px] font-semibold tabular" style="color:${barColor}">${statusTxt}</div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-care-reset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const k = btn.getAttribute('data-care-reset');
+            if (k === 'oil') carCare.oilBaseKm = totalKm;
+            if (k === 'tire') carCare.tireBaseKm = totalKm;
+            writeJSON(CARE_KEY, carCare);
+            renderCarCare();
+          });
+        });
+
+        const prbInp = document.getElementById('care-prb-date');
+        const insInp = document.getElementById('care-ins-date');
+        prbInp.value = carCare.prbDate || '';
+        insInp.value = carCare.insDate || '';
+
+        const prbInfo = formatDaysLeft(carCare.prbDate);
+        const insInfo = formatDaysLeft(carCare.insDate);
+        const prbSt = document.getElementById('care-prb-status');
+        const insSt = document.getElementById('care-ins-status');
+        prbSt.textContent = prbInfo.text;
+        prbSt.style.color = prbInfo.color;
+        insSt.textContent = insInfo.text;
+        insSt.style.color = insInfo.color;
+      }
+
+      document.getElementById('care-prb-date').addEventListener('change', (e) => {
+        carCare.prbDate = e.target.value;
+        writeJSON(CARE_KEY, carCare);
+        renderCarCare();
+      });
+      document.getElementById('care-ins-date').addEventListener('change', (e) => {
+        carCare.insDate = e.target.value;
+        writeJSON(CARE_KEY, carCare);
+        renderCarCare();
+      });
+
 
       // Init
       el.inpDate.value = todayISO();
