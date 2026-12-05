@@ -168,6 +168,89 @@
       from { opacity: 0; transform: translateY(8px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+
+    /* Warm Night-Driver Dark Mode (Thonomsaita at 2 AM) */
+    body.dark-mode {
+      --bg-cream: #141210;
+      --card-bg: #1e1b18;
+      --ink-main: #f3ede3;
+      --ink-soft: #a89e92;
+      --ink-muted: #786f65;
+      --border-warm: #2f2a25;
+      --sage: #52ad82;
+      --sage-soft: #1a2e25;
+      --honey-soft: #2e2618;
+      --peach-soft: #2f1d1b;
+    }
+    body.dark-mode .cozy-card,
+    body.dark-mode .bg-white {
+      background-color: #1e1b18 !important;
+      border-color: #2f2a25 !important;
+    }
+    body.dark-mode .soft-input,
+    body.dark-mode .bg-\[\#faf7f2\],
+    body.dark-mode .bg-\[\#f8f4ee\],
+    body.dark-mode .bg-\[\#fdfaf4\],
+    body.dark-mode .bg-\[\#f7f3ec\] {
+      background-color: #27231f !important;
+      border-color: #38322c !important;
+      color: #f3ede3 !important;
+    }
+    body.dark-mode .bg-\[\#efe9df\],
+    body.dark-mode .bg-\[\#f3ede3\],
+    body.dark-mode .bg-\[\#f0e9de\],
+    body.dark-mode .bg-\[\#e8dfd2\] {
+      background-color: #2a2520 !important;
+    }
+    body.dark-mode .pill-tab.active,
+    body.dark-mode .mode-pill.active,
+    body.dark-mode .filter-pill.active {
+      background-color: #36302a !important;
+      color: #f3ede3 !important;
+    }
+    body.dark-mode .text-\[\#2e261f\],
+    body.dark-mode .text-\[\#5a4e43\] {
+      color: #f3ede3 !important;
+    }
+    body.dark-mode .text-\[\#75685c\] {
+      color: #a89e92 !important;
+    }
+    body.dark-mode .border-\[\#f0e9de\],
+    body.dark-mode .border-\[\#efe8dc\],
+    body.dark-mode .border-\[\#ece4d8\],
+    body.dark-mode .border-\[\#e7ded0\],
+    body.dark-mode .border-\[\#f3ede3\] {
+      border-color: #322d27 !important;
+    }
+    body.dark-mode .fuel-chip,
+    body.dark-mode .plat-chip,
+    body.dark-mode .quick-cat {
+      background-color: #27231f !important;
+      border-color: #38322c !important;
+      color: #d6cdc2 !important;
+    }
+    body.dark-mode .fuel-chip.active,
+    body.dark-mode .plat-chip.active {
+      background-color: #1c3328 !important;
+      border-color: #52ad82 !important;
+      color: #8ce0b7 !important;
+    }
+    body.dark-mode .bg-\[\#eaf5ef\] {
+      background-color: #1a2e25 !important;
+      border-color: #294a3b !important;
+      color: #8ce0b7 !important;
+    }
+    body.dark-mode .bg-\[\#fdf4e3\] {
+      background-color: #2e2517 !important;
+      border-color: #4a3b22 !important;
+      color: #f4c872 !important;
+    }
+    body.dark-mode .bg-\[\#fdf0ee\] {
+      background-color: #311d1a !important;
+      border-color: #522e29 !important;
+      color: #f59c90 !important;
+    }
+
   </style>
 </head>
 <body class="flex flex-col items-center">
@@ -213,8 +296,9 @@
     </header>
 
     <!-- ==================== VEHICLE & PRICE PILL ==================== -->
+    <div class="w-full mb-3.5 flex items-center gap-2">
     <button id="btn-open-vehicle" type="button"
-      class="w-full mb-3.5 px-4 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-2 transition cursor-pointer text-left">
+      class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-2 transition cursor-pointer text-left">
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="w-2.5 h-2.5 rounded-full bg-[#489b75] shrink-0"></span>
         <div class="min-w-0">
@@ -230,6 +314,11 @@
         ตั้งค่ารถ
       </span>
     </button>
+    <button id="btn-dark-toggle" type="button" aria-label="สลับโหมดกลางคืน" title="สลับโหมดกลางคืน"
+      class="w-11 h-11 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-center text-base shrink-0 cursor-pointer transition">
+      🌙
+    </button>
+    </div>
 
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
     <main id="view-today" class="flex-1 flex flex-col gap-3.5">
@@ -568,10 +657,11 @@
 
     <!-- ==================== VIEW 3: DRIVER TOOLS ==================== -->
     <section id="view-tools" class="hidden flex-1 flex flex-col gap-3.5">
-      <!-- Sub-tool Segmented Bar (2 Clean Tools) -->
-      <div class="bg-[#efe9df] p-1 rounded-2xl grid grid-cols-2 gap-1 text-xs font-semibold">
-        <button id="sub-btn-oil" type="button" class="filter-pill active py-2 rounded-xl cursor-pointer">ราคาน้ำมันวันนี้</button>
-        <button id="sub-btn-care" type="button" class="filter-pill py-2 rounded-xl cursor-pointer">ดูแลรถ &amp; เช็กระยะ</button>
+      <!-- Sub-tool Segmented Bar (3 Essential Tools) -->
+      <div class="bg-[#efe9df] p-1 rounded-2xl grid grid-cols-3 gap-1 text-[11px] font-semibold">
+        <button id="sub-btn-oil" type="button" class="filter-pill active py-2 rounded-xl cursor-pointer">ราคาน้ำมัน</button>
+        <button id="sub-btn-care" type="button" class="filter-pill py-2 rounded-xl cursor-pointer">ดูแลรถ</button>
+        <button id="sub-btn-sos" type="button" class="filter-pill py-2 rounded-xl cursor-pointer">ฉุกเฉิน SOS</button>
       </div>
 
       <!-- SUB-TOOL A: DAILY OIL PRICE GRAPHIC CARD -->
@@ -639,6 +729,83 @@
         </div>
       </div>
 
+
+      <!-- SUB-TOOL C: EMERGENCY & ROADSIDE SOS (100% OFFLINE-READY) -->
+      <div id="sub-panel-sos" class="hidden space-y-3.5">
+        <div class="cozy-card p-5 space-y-4">
+          <div>
+            <div class="text-sm font-bold text-[#2e261f]">เบอร์ฉุกเฉิน &amp; ช่วยเหลือบนถนน</div>
+            <div class="text-[11px] text-[#75685c]">ฝังในเครื่องใช้งานได้แม้ไม่มีเน็ต แตะเพื่อโทรออกได้ทันที</div>
+          </div>
+
+          <!-- Personal Insurance & Roadside Saved Numbers -->
+          <div class="p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5">
+            <div class="text-xs font-bold text-[#2e261f]">เบอร์ประกันรถ / คนสนิทของคุณ</div>
+            <div class="grid grid-cols-1 gap-2">
+              <div class="flex items-center gap-2">
+                <input id="sos-ins-name" type="text" placeholder="ชื่อประกัน เช่น วิริยะ / รู้ใจ"
+                  class="soft-input flex-1 min-w-0 rounded-xl px-2.5 py-2 text-xs font-semibold" />
+                <input id="sos-ins-tel" type="tel" placeholder="เบอร์โทร"
+                  class="soft-input w-28 rounded-xl px-2.5 py-2 text-xs font-bold tabular" />
+                <a id="sos-ins-call" href="tel:" class="hidden px-3 py-2 rounded-xl bg-[#489b75] text-white text-xs font-bold shrink-0">โทร</a>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="sos-fam-name" type="text" placeholder="คนสนิท / อู่ประจำ"
+                  class="soft-input flex-1 min-w-0 rounded-xl px-2.5 py-2 text-xs font-semibold" />
+                <input id="sos-fam-tel" type="tel" placeholder="เบอร์โทร"
+                  class="soft-input w-28 rounded-xl px-2.5 py-2 text-xs font-bold tabular" />
+                <a id="sos-fam-call" href="tel:" class="hidden px-3 py-2 rounded-xl bg-[#489b75] text-white text-xs font-bold shrink-0">โทร</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Official Thailand Emergency Hotlines -->
+          <div class="grid grid-cols-2 gap-2">
+            <a href="tel:191" class="p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] flex items-center justify-between gap-2 hover:opacity-90 transition">
+              <div>
+                <div class="text-xs font-bold text-[#b8493b]">เหตุด่วนเหตุร้าย</div>
+                <div class="text-base font-extrabold text-[#2e261f] tabular">191</div>
+              </div>
+              <span class="text-xs font-bold text-[#b8493b]">โทร</span>
+            </a>
+            <a href="tel:1669" class="p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] flex items-center justify-between gap-2 hover:opacity-90 transition">
+              <div>
+                <div class="text-xs font-bold text-[#b8493b]">เจ็บป่วยฉุกเฉิน</div>
+                <div class="text-base font-extrabold text-[#2e261f] tabular">1669</div>
+              </div>
+              <span class="text-xs font-bold text-[#b8493b]">โทร</span>
+            </a>
+            <a href="tel:1193" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2 hover:opacity-90 transition">
+              <div>
+                <div class="text-xs font-bold text-[#5a4e43]">ตำรวจทางหลวง</div>
+                <div class="text-base font-extrabold text-[#2e261f] tabular">1193</div>
+              </div>
+              <span class="text-xs font-bold text-[#489b75]">โทร</span>
+            </a>
+            <a href="tel:1644" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2 hover:opacity-90 transition">
+              <div>
+                <div class="text-xs font-bold text-[#5a4e43]">สวพ.91 ช่วยเหลือ</div>
+                <div class="text-base font-extrabold text-[#2e261f] tabular">1644</div>
+              </div>
+              <span class="text-xs font-bold text-[#489b75]">โทร</span>
+            </a>
+            <a href="tel:1543" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2 hover:opacity-90 transition">
+              <div>
+                <div class="text-xs font-bold text-[#5a4e43]">กทพ. ทางด่วน</div>
+                <div class="text-base font-extrabold text-[#2e261f] tabular">1543</div>
+              </div>
+              <span class="text-xs font-bold text-[#489b75]">โทร</span>
+            </a>
+            <a href="tel:1155" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2 hover:opacity-90 transition">
+              <div>
+                <div class="text-xs font-bold text-[#5a4e43]">ตำรวจท่องเที่ยว</div>
+                <div class="text-base font-extrabold text-[#2e261f] tabular">1155</div>
+              </div>
+              <span class="text-xs font-bold text-[#489b75]">โทร</span>
+            </a>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -760,7 +927,7 @@
     </div>
   </div>
 
-  <!-- ==================== GOOGLE SYNC INFO MODAL ==================== -->
+  <!-- ==================== GOOGLE CLOUD SYNC MODAL (CLOUDFLARE D1) ==================== -->
   <div id="modal-sync" class="fixed inset-0 z-40 bg-[#2e261f]/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
     <div class="w-full max-w-sm bg-white rounded-[28px] border border-[#e7ded0] p-6 shadow-2xl text-center">
       <div class="w-12 h-12 rounded-2xl bg-[#eaf5ef] text-[#489b75] mx-auto flex items-center justify-center mb-3">
@@ -768,16 +935,44 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
         </svg>
       </div>
-      <h3 class="text-base font-bold text-[#2e261f]">พร้อมเชื่อมต่อ Google Cloud Sync</h3>
-      <p class="text-xs text-[#75685c] mt-2 leading-relaxed">
-        เมื่ออัปขึ้นออนไลน์บน Cloudflare Workers + Supabase ปุ่มนี้จะให้ผู้ใช้ผูกบัญชี Google เพื่อดูดข้อมูลที่จดไว้ในเครื่องขึ้นคลาวด์อัตโนมัติ (กันข้อมูลหายตอนเปลี่ยนเครื่องหรือล้างแคช)
+      <h3 id="sync-modal-title" class="text-base font-bold text-[#2e261f]">สำรองข้อมูลบนคลาวด์ด้วย Google</h3>
+      <p id="sync-modal-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed">
+        ผูกบัญชี Google เพื่อซิงก์ยอดที่จดไว้ทั้งหมดขึ้น Cloudflare Cloud อัตโนมัติ เปลี่ยนมือถือหรือล้างเครื่องข้อมูลก็ไม่หาย
       </p>
-      <p class="text-[11px] text-[#489b75] font-semibold mt-2">
-        ระหว่างนี้สามารถใช้ปุ่ม “สำรองไฟล์ / กู้คืนไฟล์” ได้เลยทันทีครับ
-      </p>
-      <button id="btn-close-sync" type="button" class="btn-sage w-full mt-4 py-3 rounded-2xl font-bold text-xs cursor-pointer">
-        รับทราบครับ
-      </button>
+
+      <div id="sync-inapp-note" class="hidden mt-3 p-2.5 rounded-xl bg-[#fdf4e3] border border-[#f2d69b] text-[11px] text-[#8a5a10]">
+        กรุณากดเปิดเว็บนี้ใน Chrome หรือ Safari ก่อนกดล็อกอิน Google (เบราว์เซอร์ใน LINE/FB บล็อกการล็อกอิน Google)
+      </div>
+
+      <!-- Logged-out actions -->
+      <div id="sync-guest-actions" class="mt-4 space-y-2">
+        <a id="btn-google-login-go" href="/auth/google"
+          class="btn-sage w-full py-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+          <span>เข้าสู่ระบบด้วย Google เพื่อเริ่มซิงก์</span>
+        </a>
+        <button id="btn-close-sync" type="button"
+          class="w-full py-2.5 rounded-2xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] cursor-pointer">
+          ไว้ทีหลัง
+        </button>
+      </div>
+
+      <!-- Logged-in actions -->
+      <div id="sync-user-actions" class="hidden mt-4 space-y-2">
+        <div id="sync-user-email" class="text-xs font-bold text-[#489b75] bg-[#eaf5ef] py-2 px-3 rounded-xl truncate"></div>
+        <button id="btn-sync-now" type="button" class="btn-sage w-full py-3 rounded-2xl font-bold text-xs cursor-pointer">
+          ซิงก์ข้อมูลตอนนี้เลย
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-google-logout" type="button"
+            class="py-2.5 rounded-2xl bg-[#fdf0ee] text-[#b8493b] text-xs font-bold cursor-pointer">
+            ออกจากระบบ
+          </button>
+          <button id="btn-close-sync-2" type="button"
+            class="py-2.5 rounded-2xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] cursor-pointer">
+            ปิดหน้าต่าง
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2514,6 +2709,264 @@
         });
       }
 
+
+      // ==========================================
+      // 15. Warm Dark Mode + Offline SOS Contacts
+      // ==========================================
+      const DARK_KEY = 'vroomi_dark_mode_v1';
+      const SOS_KEY = 'vroomi_sos_v1';
+
+      const btnDarkToggle = document.getElementById('btn-dark-toggle');
+      function applyDarkMode(isDark) {
+        document.body.classList.toggle('dark-mode', isDark);
+        if (btnDarkToggle) btnDarkToggle.textContent = isDark ? '☀️' : '🌙';
+      }
+      let isDarkMode = readJSON(DARK_KEY, false);
+      applyDarkMode(isDarkMode);
+      if (btnDarkToggle) {
+        btnDarkToggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          isDarkMode = !isDarkMode;
+          writeJSON(DARK_KEY, isDarkMode);
+          applyDarkMode(isDarkMode);
+        });
+      }
+
+      const subBtnSos = document.getElementById('sub-btn-sos');
+      const subPanelSos = document.getElementById('sub-panel-sos');
+      function switchSubToolV13(sub) {
+        subBtnOil.classList.toggle('active', sub === 'oil');
+        subBtnCare.classList.toggle('active', sub === 'care');
+        subBtnSos.classList.toggle('active', sub === 'sos');
+        subPanelOil.classList.toggle('hidden', sub !== 'oil');
+        subPanelCare.classList.toggle('hidden', sub !== 'care');
+        subPanelSos.classList.toggle('hidden', sub !== 'sos');
+      }
+      subBtnOil.onclick = () => switchSubToolV13('oil');
+      subBtnCare.onclick = () => switchSubToolV13('care');
+      subBtnSos.addEventListener('click', () => switchSubToolV13('sos'));
+
+      let sosData = readJSON(SOS_KEY, { insName: '', insTel: '', famName: '', famTel: '' });
+      const sosInsName = document.getElementById('sos-ins-name');
+      const sosInsTel = document.getElementById('sos-ins-tel');
+      const sosInsCall = document.getElementById('sos-ins-call');
+      const sosFamName = document.getElementById('sos-fam-name');
+      const sosFamTel = document.getElementById('sos-fam-tel');
+      const sosFamCall = document.getElementById('sos-fam-call');
+
+      function renderSosInputs() {
+        sosInsName.value = sosData.insName || '';
+        sosInsTel.value = sosData.insTel || '';
+        sosFamName.value = sosData.famName || '';
+        sosFamTel.value = sosData.famTel || '';
+        updateSosLinks();
+      }
+      function updateSosLinks() {
+        const t1 = (sosInsTel.value || '').replace(/[^0-9+*#]/g, '');
+        sosInsCall.href = 'tel:' + t1;
+        sosInsCall.classList.toggle('hidden', t1.length < 3);
+        const t2 = (sosFamTel.value || '').replace(/[^0-9+*#]/g, '');
+        sosFamCall.href = 'tel:' + t2;
+        sosFamCall.classList.toggle('hidden', t2.length < 3);
+      }
+      function saveSos() {
+        sosData = {
+          insName: sosInsName.value.trim(),
+          insTel: sosInsTel.value.trim(),
+          famName: sosFamName.value.trim(),
+          famTel: sosFamTel.value.trim()
+        };
+        writeJSON(SOS_KEY, sosData);
+        updateSosLinks();
+      }
+      [sosInsName, sosInsTel, sosFamName, sosFamTel].forEach((inp) => inp.addEventListener('input', saveSos));
+      renderSosInputs();
+
+
+      // ==========================================
+      // 16. Cloudflare D1 + Google OAuth Cloud Sync
+      // ==========================================
+      let cloudUser = null;
+      let cloudConfigured = false;
+      let syncTimer = null;
+
+      function getFullSyncPayload() {
+        return {
+          schemaVersion: 2,
+          config,
+          dailyFixed,
+          logs,
+          carCare,
+          sosData,
+          darkMode: isDarkMode
+        };
+      }
+
+      function mergeCloudPayload(remote) {
+        if (!remote || typeof remote !== 'object') return;
+        // Merge logs by id (preserve both local and cloud records without loss)
+        const remoteLogs = Array.isArray(remote.logs) ? remote.logs : [];
+        const byId = new Map();
+        for (const r of remoteLogs) byId.set(String(r.id), r);
+        for (const r of logs) {
+          if (!byId.has(String(r.id))) byId.set(String(r.id), r);
+        }
+        logs = Array.from(byId.values())
+          .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id)
+          .slice(0, 180);
+
+        if (remote.dailyFixed && typeof remote.dailyFixed === 'object') {
+          dailyFixed = { ...remote.dailyFixed, ...dailyFixed };
+        }
+        if (remote.config && typeof remote.config === 'object') {
+          config = { ...config, ...remote.config };
+        }
+        if (remote.carCare && typeof remote.carCare === 'object') {
+          carCare = { ...carCare, ...remote.carCare };
+        }
+        if (remote.sosData && typeof remote.sosData === 'object') {
+          sosData = { ...sosData, ...remote.sosData };
+        }
+
+        migrateExistingData();
+        writeJSON(CFG_KEY, config);
+        writeJSON(LOG_KEY, logs);
+        writeJSON(DAILY_FIXED_KEY, dailyFixed);
+        writeJSON(CARE_KEY, carCare);
+        writeJSON(SOS_KEY, sosData);
+      }
+
+      async function pushCloudSync(silent = true) {
+        if (!cloudUser) return;
+        try {
+          const res = await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(getFullSyncPayload())
+          });
+          if (res.ok) {
+            appMeta.lastBackupAt = Date.now();
+            writeJSON(META_KEY, appMeta);
+            renderCloudSyncUI();
+            if (!silent) showToast('ซิงก์ข้อมูลขึ้นคลาวด์เรียบร้อยแล้ว!');
+          }
+        } catch {
+          if (!silent) showToast('ไม่สามารถซิงก์ได้ในขณะนี้', true);
+        }
+      }
+
+      function scheduleCloudSync() {
+        if (!cloudUser) return;
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => pushCloudSync(true), 800);
+      }
+
+      function renderCloudSyncUI() {
+        const btn = document.getElementById('btn-google-sync');
+        const guestBox = document.getElementById('sync-guest-actions');
+        const userBox = document.getElementById('sync-user-actions');
+        const emailEl = document.getElementById('sync-user-email');
+        const loginLink = document.getElementById('btn-google-login-go');
+        const descEl = document.getElementById('sync-modal-desc');
+        const inAppNote = document.getElementById('sync-inapp-note');
+
+        const isInApp = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent || '');
+        if (inAppNote) inAppNote.classList.toggle('hidden', !isInApp || Boolean(cloudUser));
+
+        if (cloudUser) {
+          if (btn) {
+            btn.textContent = '☁️ ซิงก์แล้ว';
+            btn.className = 'px-3 py-1.5 rounded-xl bg-[#eaf5ef] border border-[#bde3ce] text-[11px] font-bold text-[#276348] shrink-0 cursor-pointer transition';
+          }
+          if (guestBox) guestBox.classList.add('hidden');
+          if (userBox) userBox.classList.remove('hidden');
+          if (emailEl) emailEl.textContent = cloudUser.email || cloudUser.name || 'เชื่อมต่อ Google แล้ว';
+          el.backupStatusLine.textContent = `ซิงก์คลาวด์อัตโนมัติ (${cloudUser.email || 'Google'})`;
+          el.backupStatusLine.className = 'text-[11px] text-[#489b75] font-semibold mt-0.5';
+        } else {
+          if (btn) {
+            btn.textContent = 'Google Sync';
+            btn.className = 'px-3 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-bold text-[#2e261f] shrink-0 cursor-pointer transition';
+          }
+          if (guestBox) guestBox.classList.remove('hidden');
+          if (userBox) userBox.classList.add('hidden');
+          if (loginLink && !cloudConfigured) {
+            loginLink.classList.add('opacity-60', 'pointer-events-none');
+            loginLink.querySelector('span').textContent = 'ยังไม่ได้ตั้งค่า D1 / Google OAuth บน Cloudflare';
+            if (descEl) descEl.textContent = 'เจ้าของเว็บยังไม่ได้ผูกฐานข้อมูล D1 และ Google Secret บน Cloudflare (สามารถใช้ปุ่มสำรองไฟล์แทนได้ทันที)';
+          }
+        }
+      }
+
+      async function initCloudSync() {
+        try {
+          const res = await fetch('/api/me', { cache: 'no-store' });
+          if (!res.ok) return;
+          const info = await res.json();
+          cloudConfigured = Boolean(info.configured);
+          cloudUser = info.loggedIn ? info.user : null;
+          renderCloudSyncUI();
+
+          if (cloudUser) {
+            const syncRes = await fetch('/api/sync', { cache: 'no-store' });
+            if (syncRes.ok) {
+              const syncData = await syncRes.json();
+              if (syncData && syncData.payload && Object.keys(syncData.payload).length > 0) {
+                mergeCloudPayload(syncData.payload);
+                renderVehiclePill();
+                renderPlatformChips();
+                updateTodayCalc();
+                renderHistory();
+                renderCarCare();
+                renderSosInputs();
+              }
+              // Push merged state back up to keep cloud fresh
+              await pushCloudSync(true);
+            }
+            if (window.location.search.includes('synced=1')) {
+              showToast('เชื่อมต่อ Google Cloud Sync สำเร็จแล้ว!');
+              window.history.replaceState({}, '', '/');
+            }
+          }
+        } catch {
+          // Offline or local preview
+        }
+      }
+
+      const btnCloseSync2 = document.getElementById('btn-close-sync-2');
+      if (btnCloseSync2) btnCloseSync2.addEventListener('click', () => el.modalSync.classList.add('hidden'));
+
+      const btnSyncNow = document.getElementById('btn-sync-now');
+      if (btnSyncNow) {
+        btnSyncNow.addEventListener('click', async () => {
+          btnSyncNow.textContent = 'กำลังซิงก์...';
+          await pushCloudSync(false);
+          btnSyncNow.textContent = 'ซิงก์ข้อมูลตอนนี้เลย';
+          el.modalSync.classList.add('hidden');
+        });
+      }
+
+      const btnGoogleLogout = document.getElementById('btn-google-logout');
+      if (btnGoogleLogout) {
+        btnGoogleLogout.addEventListener('click', async () => {
+          try { await fetch('/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+          cloudUser = null;
+          renderCloudSyncUI();
+          renderBackupStatus();
+          el.modalSync.classList.add('hidden');
+          showToast('ออกจากระบบคลาวด์แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)');
+        });
+      }
+
+      // Hook auto-sync into writeJSON whenever user mutates saved data
+      const _origWriteJSON = writeJSON;
+      writeJSON = function(key, val) {
+        _origWriteJSON(key, val);
+        if (key === LOG_KEY || key === CFG_KEY || key === DAILY_FIXED_KEY || key === CARE_KEY || key === SOS_KEY) {
+          scheduleCloudSync();
+        }
+      };
+
       // Init
       el.inpDate.value = todayISO();
       renderPlatformChips();
@@ -2522,6 +2975,7 @@
       renderHistory();
       checkInAppBrowser();
       fetchLiveOilPrices();
+      initCloudSync();
     })();
   </script>
 </body>

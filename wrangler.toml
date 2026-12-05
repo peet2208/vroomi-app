@@ -5,3 +5,9 @@ compatibility_date = "2026-12-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+# After running `npx wrangler d1 create vroomi-db`, uncomment below and paste your database_id:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "vroomi-db"
+# database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"

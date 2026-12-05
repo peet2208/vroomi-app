@@ -1,18 +1,22 @@
 /**
- * Vroomi — Cloudflare Worker Backend (Hardened for High Scale)
- * 1. Serves static PWA assets from ./public
- * 2. Provides GET /api/oil-prices with:
- *    - 6-hour Cloudflare Edge Cache
- *    - 4.5s timeout protection (never hangs)
- *    - Primary source: PTT OR SOAP Web Service
- *    - Secondary fallback: Bangchak JSON API
- *    - Final fallback: verified retail prices
+ * Vroomi V2 — 100% Cloudflare Workers + Cloudflare D1 + Google OAuth Cloud Sync
+ * Zero external npm dependencies (uses native fetch & Web Crypto API).
+ *
+ * Required Secrets (set via `wrangler secret put` or Cloudflare Dashboard):
+ *   - GOOGLE_CLIENT_ID
+ *   - GOOGLE_CLIENT_SECRET
+ *   - SESSION_SECRET (any random 32+ char string)
+ * Required D1 Binding:
+ *   - DB (bound to `vroomi-db` with `schema.sql` applied)
  */
 
 const PTT_SOAP_URL = 'https://orapiweb.pttor.com/oilservice/OilPrice.asmx';
 const BANGCHAK_API_URL = 'https://oil-price.bangchak.co.th/ApiOilPrice2/th';
-const CACHE_TTL_SECONDS = 60 * 60 * 6; // 6 hours at Cloudflare Edge
+const CACHE_TTL_SECONDS = 60 * 60 * 6;
 const FETCH_TIMEOUT_MS = 4500;
+const SESSION_COOKIE = 'vroomi_session';
+const STATE_COOKIE = 'vroomi_oauth_state';
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const FALLBACK_PRICES = {
   g95: 38.19,
@@ -33,6 +37,9 @@ const SOAP_BODY = `<?xml version="1.0" encoding="utf-8"?>
   </soap:Body>
 </soap:Envelope>`;
 
+// ==========================================
+// 1. Oil Price API (PTT OR + Bangchak Fallback)
+// ==========================================
 async function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -63,14 +70,12 @@ function mapProductToKey(product) {
 function parsePttOilXml(rawSoapXml) {
   const resultMatch = rawSoapXml.match(/<CurrentOilPriceResult>([\s\S]*?)<\/CurrentOilPriceResult>/i);
   if (!resultMatch) return null;
-
   const innerXml = decodeXmlEntities(resultMatch[1]);
   const fuelBlocks = innerXml.match(/<FUEL>[\s\S]*?<\/FUEL>/gi);
   if (!fuelBlocks || fuelBlocks.length === 0) return null;
 
   const prices = { ...FALLBACK_PRICES };
   let matched = 0;
-
   for (const block of fuelBlocks) {
     const prodMatch = block.match(/<PRODUCT>([\s\S]*?)<\/PRODUCT>/i);
     const priceMatch = block.match(/<PRICE>([\s\S]*?)<\/PRICE>/i);
@@ -82,7 +87,6 @@ function parsePttOilXml(rawSoapXml) {
       matched++;
     }
   }
-
   return matched >= 2 ? prices : null;
 }
 
@@ -96,8 +100,7 @@ async function fetchFromPTT() {
     body: SOAP_BODY
   });
   if (!res.ok) return null;
-  const xmlText = await res.text();
-  return parsePttOilXml(xmlText);
+  return parsePttOilXml(await res.text());
 }
 
 async function fetchFromBangchak() {
@@ -114,9 +117,8 @@ async function fetchFromBangchak() {
   const prices = { ...FALLBACK_PRICES };
   let matched = 0;
   for (const item of items) {
-    const name = String(item.OilName || '');
+    const key = mapProductToKey(String(item.OilName || ''));
     const price = parseFloat(item.PriceToday);
-    const key = mapProductToKey(name);
     if (key && Number.isFinite(price) && price > 0) {
       prices[key] = price;
       matched++;
@@ -128,7 +130,6 @@ async function fetchFromBangchak() {
 async function handleOilPrices(request, ctx) {
   const cache = caches.default;
   const cacheKey = new Request(new URL('/api/oil-prices', request.url).toString(), { method: 'GET' });
-
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
@@ -151,31 +152,17 @@ async function handleOilPrices(request, ctx) {
   try {
     const pttPrices = await fetchFromPTT();
     if (pttPrices) {
-      payload = {
-        ok: true,
-        live: true,
-        provider: 'PTT',
-        source: `ปตท. อัปเดต ${thaiDate}`,
-        updatedAt: new Date().toISOString(),
-        prices: pttPrices
-      };
+      payload = { ok: true, live: true, provider: 'PTT', source: `ปตท. อัปเดต ${thaiDate}`, updatedAt: new Date().toISOString(), prices: pttPrices };
     }
-  } catch { /* fall through to Bangchak */ }
+  } catch { /* fallback */ }
 
   if (!payload.live) {
     try {
       const bcpPrices = await fetchFromBangchak();
       if (bcpPrices) {
-        payload = {
-          ok: true,
-          live: true,
-          provider: 'Bangchak',
-          source: `บางจาก อัปเดต ${thaiDate}`,
-          updatedAt: new Date().toISOString(),
-          prices: bcpPrices
-        };
+        payload = { ok: true, live: true, provider: 'Bangchak', source: `บางจาก อัปเดต ${thaiDate}`, updatedAt: new Date().toISOString(), prices: bcpPrices };
       }
-    } catch { /* keep verified fallback */ }
+    } catch { /* fallback */ }
   }
 
   const response = new Response(JSON.stringify(payload), {
@@ -190,16 +177,257 @@ async function handleOilPrices(request, ctx) {
   if (payload.live && ctx && typeof ctx.waitUntil === 'function') {
     ctx.waitUntil(cache.put(cacheKey, response.clone()));
   }
-
   return response;
 }
 
+// ==========================================
+// 2. Web Crypto Signed Session Cookies + Google OAuth
+// ==========================================
+function isCloudConfigured(env) {
+  return Boolean(env && env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
+
+function getSigningSecret(env) {
+  return (env && (env.SESSION_SECRET || env.GOOGLE_CLIENT_SECRET)) || '';
+}
+
+function parseCookies(request) {
+  const header = request.headers.get('Cookie') || '';
+  const map = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) map[k] = decodeURIComponent(v);
+  }
+  return map;
+}
+
+function toBase64Url(bytes) {
+  let str = '';
+  for (const b of bytes) str += String.fromCharCode(b);
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(b64) {
+  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function hmacSign(message, secret) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return toBase64Url(new Uint8Array(sig));
+}
+
+async function createSessionToken(userObj, env) {
+  const data = { ...userObj, exp: Date.now() + SESSION_MAX_AGE * 1000 };
+  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(data)));
+  const sig = await hmacSign(payloadB64, getSigningSecret(env));
+  return `${payloadB64}.${sig}`;
+}
+
+async function verifySession(request, env) {
+  const secret = getSigningSecret(env);
+  if (!secret) return null;
+  const cookies = parseCookies(request);
+  const token = cookies[SESSION_COOKIE];
+  if (!token || !token.includes('.')) return null;
+
+  const [payloadB64, sig] = token.split('.');
+  const expectedSig = await hmacSign(payloadB64, secret);
+  if (sig !== expectedSig) return null;
+
+  try {
+    const decoded = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
+    if (!decoded || !decoded.sub || Date.now() > decoded.exp) return null;
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function jsonRes(obj, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders }
+  });
+}
+
+function cookieFlags(request) {
+  const isHttps = new URL(request.url).protocol === 'https:';
+  return `HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+}
+
+async function handleAuthGoogle(request, env) {
+  if (!isCloudConfigured(env)) {
+    return new Response('Google Cloud Sync is not configured yet. Please bind D1 (DB) and set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.', { status: 503 });
+  }
+  const url = new URL(request.url);
+  const redirectUri = `${url.origin}/auth/callback`;
+  const stateBytes = new Uint8Array(16);
+  crypto.getRandomValues(stateBytes);
+  const state = toBase64Url(stateBytes);
+
+  const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
+  authUrl.searchParams.set('redirect_uri', redirectUri);
+  authUrl.searchParams.set('response_type', 'code');
+  authUrl.searchParams.set('scope', 'openid email profile');
+  authUrl.searchParams.set('state', state);
+  authUrl.searchParams.set('prompt', 'select_account');
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      'Location': authUrl.toString(),
+      'Set-Cookie': `${STATE_COOKIE}=${state}; Max-Age=600; ${cookieFlags(request)}`
+    }
+  });
+}
+
+async function handleAuthCallback(request, env) {
+  if (!isCloudConfigured(env)) {
+    return Response.redirect(new URL('/?sync_error=not_configured', request.url).toString(), 302);
+  }
+  const url = new URL(request.url);
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const cookies = parseCookies(request);
+
+  if (!code || !state || state !== cookies[STATE_COOKIE]) {
+    return Response.redirect(new URL('/?sync_error=invalid_state', request.url).toString(), 302);
+  }
+
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: `${url.origin}/auth/callback`,
+        grant_type: 'authorization_code'
+      })
+    });
+    if (!tokenRes.ok) throw new Error('token_exchange_failed');
+    const tokenData = await tokenRes.json();
+
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+    });
+    if (!userRes.ok) throw new Error('userinfo_failed');
+    const profile = await userRes.json();
+
+    // Ensure user record exists in D1
+    await env.DB.prepare(
+      `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
+       VALUES (?, ?, ?, ?, '{}', ?)
+       ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture`
+    ).bind(profile.sub, profile.email || '', profile.name || '', profile.picture || '', Date.now()).run();
+
+    const sessionToken = await createSessionToken({
+      sub: profile.sub,
+      email: profile.email || '',
+      name: profile.name || '',
+      picture: profile.picture || ''
+    }, env);
+
+    const headers = new Headers();
+    headers.set('Location', `${url.origin}/?synced=1`);
+    headers.append('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; Max-Age=${SESSION_MAX_AGE}; ${cookieFlags(request)}`);
+    headers.append('Set-Cookie', `${STATE_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`);
+    return new Response(null, { status: 302, headers });
+  } catch {
+    return Response.redirect(new URL('/?sync_error=oauth_failed', request.url).toString(), 302);
+  }
+}
+
+async function handleSyncGet(request, env) {
+  if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
+  const session = await verifySession(request, env);
+  if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
+
+  const row = await env.DB.prepare(
+    'SELECT payload, updated_at FROM user_sync WHERE google_sub = ?'
+  ).bind(session.sub).first();
+
+  let parsed = {};
+  if (row && row.payload) {
+    try { parsed = JSON.parse(row.payload); } catch { parsed = {}; }
+  }
+  return jsonRes({ ok: true, payload: parsed, updatedAt: row ? row.updated_at : 0 });
+}
+
+async function handleSyncPost(request, env) {
+  if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
+  const session = await verifySession(request, env);
+  if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
+
+  const rawText = await request.text();
+  if (rawText.length > 1000000) return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
+
+  let body;
+  try { body = JSON.parse(rawText); } catch { return jsonRes({ ok: false, error: 'invalid_json' }, 400); }
+  if (!body || typeof body !== 'object') return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
+
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(google_sub) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
+  ).bind(session.sub, session.email, session.name, session.picture, JSON.stringify(body), now).run();
+
+  return jsonRes({ ok: true, updatedAt: now });
+}
+
+// ==========================================
+// 3. Main Worker Router
+// ==========================================
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
     if (url.pathname === '/api/oil-prices') {
       return handleOilPrices(request, ctx);
     }
+
+    if (url.pathname === '/auth/google') {
+      return handleAuthGoogle(request, env);
+    }
+
+    if (url.pathname === '/auth/callback') {
+      return handleAuthCallback(request, env);
+    }
+
+    if (url.pathname === '/auth/logout' && request.method === 'POST') {
+      return jsonRes({ ok: true }, 200, {
+        'Set-Cookie': `${SESSION_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`
+      });
+    }
+
+    if (url.pathname === '/api/me') {
+      const configured = isCloudConfigured(env);
+      const session = configured ? await verifySession(request, env) : null;
+      return jsonRes({
+        configured,
+        loggedIn: Boolean(session),
+        user: session ? { name: session.name, email: session.email, picture: session.picture } : null
+      });
+    }
+
+    if (url.pathname === '/api/sync') {
+      if (request.method === 'GET') return handleSyncGet(request, env);
+      if (request.method === 'POST') return handleSyncPost(request, env);
+      return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+    }
+
     return env.ASSETS.fetch(request);
   }
 };

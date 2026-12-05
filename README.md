@@ -1,25 +1,41 @@
-# Vroomi — สมุดจดยอดคนขับ (Cloudflare Workers Edition)
+# Vroomi V2 — สมุดจดยอดคนขับ (100% Cloudflare Workers + D1 + Google Sync)
 
-ชุดไฟล์พร้อม Deploy ขึ้น Cloudflare Workers แบบฟรี 0 บาท พร้อมระบบดึงราคาน้ำมัน ปตท. อัตโนมัติทุกวันผ่าน Edge Cache (รองรับผู้ใช้งานพร้อมกันหลักพันถึงหลักหมื่นคนโดยไม่ยิงถล่มเว็บต้นทาง)
+รันทั้งหมดบน **Cloudflare อย่างเดียว 100%** (ไม่ต้องใช้ Supabase หรือฐานข้อมูลภายนอก ไม่หลับ 24 ชม. ฟรีตลอดไป)
 
-## โครงสร้างไฟล์
-- `wrangler.toml` — ตั้งค่า Cloudflare Workers + Static Assets
-- `src/worker.js` — API `/api/oil-prices` ดึงราคาน้ำมันจาก PTT OR และ Cache ไว้ 6 ชั่วโมง
-- `public/index.html` — หน้าแอป Vroomi V1.1 ที่เชื่อมดึง `/api/oil-prices` อัตโนมัติตอนเปิดแอป
-- `public/manifest.json` — รองรับการกด Add to Home Screen บนมือถือ
+## ฟีเจอร์หลัก
+- จดยอดคนขับใน 10 วินาที (โหมดตามระยะทาง & โหมดกรอกบิลเติมจริง, หลายกะต่อวัน, ค่าเช่าระดับวันไม่หักซ้ำ, แยกเงินสดกับค่าเสื่อม)
+- โหมดกลางคืนถนอมสายตา (Warm Dark Mode)
+- การ์ดราคาน้ำมันวันนี้ (ดึงสดจาก ปตท. + สำรองบางจาก + Edge Cache 6 ชม. + Cache บนมือถือวันละครั้ง)
+- ระบบดูแลรถ & เตือนเช็กระยะ (น้ำมันเครื่อง / ยาง / พ.ร.บ. / ประกัน) + ศูนย์เบอร์ฉุกเฉิน SOS แบบ Offline 100%
+- ปุ่มเลี้ยงกาแฟผู้พัฒนา (TrueMoney QR)
+- **Google Cloud Sync ผ่าน Cloudflare D1** (Guest-First ใช้ได้เลยไม่ต้องล็อกอิน และกดผูก Google ทีหลังเพื่อซิงก์ข้ามเครื่องได้)
 
-## วิธี Deploy ขึ้น Cloudflare Workers (เลือกได้ 2 วิธี)
+## วิธีเปิดใช้งาน Google Cloud Sync บน Cloudflare D1 (ทำครั้งเดียว)
 
-### วิธีที่ 1: ผ่าน GitHub (ง่ายสุด อัปเดตอัตโนมัติ)
-1. แตกไฟล์ ZIP นี้แล้วอัปขึ้น GitHub Repository ใหม่ (เช่น `vroomi-app`)
-2. เข้า [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Import a repository**
-3. เลือก Repo `vroomi-app` แล้วกด **Deploy** ได้เลย (Cloudflare จะอ่าน `wrangler.toml` ให้อัตโนมัติ)
-
-### วิธีที่ 2: ผ่านคำสั่ง Wrangler CLI
+### 1. สร้างฐานข้อมูล Cloudflare D1 และรันตาราง
 ```bash
-npx wrangler login
-npx wrangler deploy
+npx wrangler d1 create vroomi-db
+```
+นำ `database_id` ที่ได้มาเปิดคอมเมนต์และวางใน `wrangler.toml` จากนั้นสร้างตาราง:
+```bash
+npx wrangler d1 execute vroomi-db --remote --file=./schema.sql
 ```
 
-## การทดสอบ API ราคาน้ำมันหลัง Deploy
-เปิดลิงก์ `https://<your-worker>.workers.dev/api/oil-prices` บนเบราว์เซอร์ จะเห็น JSON ราคาน้ำมันล่าสุดของวันนั้นทันที
+### 2. สร้าง Google OAuth Client ID (ใน Google Cloud Console)
+1. เข้า https://console.cloud.google.com/ → **APIs & Services → Credentials → Create Credentials → OAuth client ID** (เลือก **Web application**)
+2. ใส่ **Authorized redirect URIs** เป็น:
+   `https://<your-worker-domain>/auth/callback`
+   (เช่น `https://vroomi-app.peet2208.workers.dev/auth/callback`)
+
+### 3. ตั้งค่า Secrets บน Cloudflare Workers (Dashboard หรือ CLI)
+```bash
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx wrangler secret put SESSION_SECRET
+```
+*(สำหรับ `SESSION_SECRET` ใส่ข้อความสุ่มยาวๆ 32+ ตัวอักษรอะไรก็ได้)*
+
+### 4. Deploy
+```bash
+npx wrangler deploy
+```
