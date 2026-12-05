@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vroomi — สมุดจดยอดคนขับ</title>
+  <meta name="theme-color" content="#489b75" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta name="description" content="สมุดจดยอดคนขับรถรับผู้โดยสาร คำนวณค่าน้ำมัน ค่าไฟ ค่าเสื่อม และกำไรสุทธิจริงได้ใน 10 วินาที" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Vroomi — สมุดจดยอดคนขับ" />
+  <meta property="og:description" content="รู้ทันทีว่าวันนี้หักค่าน้ำมัน ค่าไฟ และต้นทุนจริงแล้วเหลือเข้ากระเป๋ากี่บาท ใช้งานฟรี ไม่ต้องสมัครสมาชิก" />
+  <meta property="og:image" content="/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="/og-image.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap');
+
+    :root {
+      --bg-cream: #faf7f2;
+      --card-bg: #ffffff;
+      --ink-main: #2e261f;
+      --ink-soft: #75685c;
+      --ink-muted: #a6998c;
+      --border-warm: #ece4d8;
+      --sage: #489b75;
+      --sage-soft: #eaf5ef;
+      --honey: #f2b44d;
+      --honey-soft: #fdf4e3;
+      --peach: #eb7a6b;
+      --peach-soft: #fdf0ee;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg-cream);
+      color: var(--ink-main);
+      font-family: 'IBM Plex Sans Thai', 'Quicksand', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .brand-font {
+      font-family: 'Quicksand', 'IBM Plex Sans Thai', sans-serif;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cozy-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--border-warm);
+      border-radius: 26px;
+      box-shadow: 0 8px 24px rgba(82, 63, 45, 0.05);
+    }
+
+    .soft-input {
+      background: #f8f4ee;
+      border: 1.5px solid #e7ded0;
+      color: var(--ink-main);
+      transition: all 0.16s ease;
+    }
+
+    .soft-input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--sage);
+      box-shadow: 0 0 0 4px rgba(72, 155, 117, 0.12);
+    }
+
+    .pill-tab, .mode-pill, .filter-pill {
+      color: var(--ink-soft);
+      transition: all 0.15s ease;
+    }
+
+    .pill-tab.active, .mode-pill.active, .filter-pill.active {
+      background: #ffffff;
+      color: var(--ink-main);
+      box-shadow: 0 1px 6px rgba(82, 63, 45, 0.08);
+    }
+
+    .btn-sage {
+      background: var(--sage);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(72, 155, 117, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-sage:hover {
+      filter: brightness(1.04);
+    }
+
+    .btn-sage:active {
+      transform: scale(0.98);
+    }
+
+    .fuel-chip, .plat-chip {
+      border: 1.5px solid #e7ded0;
+      background: #faf7f2;
+      color: var(--ink-soft);
+      transition: all 0.14s ease;
+    }
+
+    .fuel-chip.active, .plat-chip.active {
+      border-color: var(--sage);
+      background: var(--sage-soft);
+      color: #276348;
+      font-weight: 700;
+    }
+
+    .quick-cat {
+      border: 1px solid #e7ded0;
+      background: #faf7f2;
+      color: #5a4e43;
+      transition: all 0.12s ease;
+    }
+
+    .quick-cat:hover {
+      background: #f1ebe0;
+      border-color: #d6c9b6;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      transition: transform 0.1s ease, border-color 0.12s ease;
+    }
+
+    .cal-cell.has-data {
+      cursor: pointer;
+    }
+
+    .cal-cell.has-data:active {
+      transform: scale(0.94);
+    }
+
+    .bounce-gentle {
+      animation: floatY 3.2s ease-in-out infinite;
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .toast-pop {
+      animation: popUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center">
+
+  <div class="w-full max-w-md min-h-[100dvh] flex flex-col px-4 pt-4 pb-8">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="flex items-center justify-between mb-3.5">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-[#eaf5ef] border border-[#cde6d7] flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-[#489b75]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l1.5-4.5A2 2 0 018.4 7h7.2a2 2 0 011.9 1.5L19 13m-14 0h14m-14 0v4a1 1 0 001 1h1.5a1 1 0 001-1v-1h7v1a1 1 0 001 1H18a1 1 0 001-1v-4"/>
+            <circle cx="8" cy="13.5" r="0.9" fill="currentColor"/>
+            <circle cx="16" cy="13.5" r="0.9" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-font text-lg font-bold tracking-tight text-[#2e261f] leading-none">Vroomi</div>
+          <div class="text-[11px] text-[#75685c] mt-0.5 leading-none">สมุดจดยอดคนขับ</div>
+        </div>
+      </div>
+
+      <!-- Segmented Switcher -->
+      <nav class="bg-[#efe9df] p-1 rounded-2xl flex items-center gap-1" aria-label="สลับหน้า">
+        <button id="tab-btn-today" type="button" class="pill-tab active px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+          จดวันนี้
+        </button>
+        <button id="tab-btn-history" type="button" class="pill-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+          สรุปยอด
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== VEHICLE & PRICE PILL ==================== -->
+    <button id="btn-open-vehicle" type="button"
+      class="w-full mb-3.5 px-4 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-2 transition cursor-pointer text-left">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#489b75] shrink-0"></span>
+        <div class="min-w-0">
+          <div id="pill-fuel-line" class="text-xs font-bold text-[#2e261f] truncate">
+            แก๊สโซฮอล์ 95 • ฿38.19/ลิตร
+          </div>
+          <div id="pill-eff-line" class="text-[11px] text-[#75685c] truncate">
+            เฉลี่ย 14 กม./ลิตร • ปตท./บางจาก 5 ธ.ค. 69
+          </div>
+        </div>
+      </div>
+      <span class="px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] shrink-0">
+        ตั้งค่ารถ
+      </span>
+    </button>
+
+    <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
+    <main id="view-today" class="flex-1 flex flex-col gap-3.5">
+
+      <!-- Edit Mode Banner -->
+      <div id="edit-banner" class="hidden px-4 py-2.5 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] flex items-center justify-between gap-2 text-xs">
+        <span id="edit-banner-text" class="font-semibold text-[#9a6714] truncate">กำลังแก้ไขรายการเดิม</span>
+        <button id="btn-cancel-edit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-[#ebd29d] text-[11px] font-bold text-[#755315] shrink-0 cursor-pointer">
+          ยกเลิก
+        </button>
+      </div>
+
+      <!-- Cozy Mascot + Live Net Profit + Cash-in-Hand Split + Toggleable Daily Goal -->
+      <div class="cozy-card p-5 text-center relative overflow-hidden">
+        <div id="mascot-wrap" class="mx-auto w-20 h-16 flex items-center justify-center bounce-gentle mb-1"></div>
+
+        <div id="hero-mood-msg" class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2">
+          กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย
+        </div>
+
+        <div id="hero-net-title" class="text-xs text-[#75685c]">กำไรสุทธิรอบนี้</div>
+        <div id="hero-net" class="text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5">฿0</div>
+
+        <!-- Explicit Cash vs Depreciation Line (shown when wear is ON or rental already applied) -->
+        <div id="hero-cash-line" class="hidden mt-1 text-[11px] text-[#75685c] tabular"></div>
+
+        <!-- Daily Goal Bar (Toggleable, aggregates full day!) -->
+        <div id="goal-section" class="mt-3.5 px-1">
+          <div class="flex items-center justify-between text-[11px] mb-1">
+            <span class="text-[#75685c]">เป้ากำไรวันนี้ <strong id="goal-target-lbl" class="text-[#2e261f] tabular">฿1,000</strong></span>
+            <span id="goal-pct-lbl" class="font-bold text-[#489b75] tabular">0%</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-[#f0e9de] overflow-hidden">
+            <div id="goal-bar" class="h-full rounded-full bg-[#489b75] transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 3 Soft Mini Pills -->
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-[#f0e9de]">
+          <div class="rounded-2xl bg-[#faf7f2] py-2 px-2">
+            <div id="lbl-energy-cost" class="text-[10px] text-[#75685c]">ค่าน้ำมันรอบนี้</div>
+            <div id="val-energy-cost" class="text-sm font-bold text-[#d97706] tabular mt-0.5">฿0</div>
+          </div>
+          <div class="rounded-2xl bg-[#faf7f2] py-2 px-2">
+            <div id="lbl-kpi-mid" class="text-[10px] text-[#75685c]">เหลือ / กม.</div>
+            <div id="val-per-km" class="text-sm font-bold text-[#489b75] tabular mt-0.5">—</div>
+          </div>
+          <div class="rounded-2xl bg-[#faf7f2] py-2 px-2">
+            <div id="lbl-fixed-cost" class="text-[10px] text-[#75685c]">ต้นทุน / กม.</div>
+            <div id="val-cost-km" class="text-sm font-bold text-[#75685c] tabular mt-0.5">฿2.73</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Input Card (10-Second Fast Entry) -->
+      <div class="cozy-card p-5 space-y-3.5">
+        <!-- Mode Switcher (Clear Labels) -->
+        <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-semibold">
+          <button id="mode-btn-auto" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
+            ตามระยะทาง (ใช้จริง)
+          </button>
+          <button id="mode-btn-bill" type="button" class="mode-pill py-1.5 rounded-lg cursor-pointer">
+            กรอกบิลเติม (เงินสด)
+          </button>
+        </div>
+
+        <!-- Date Row + Optional Platform Chips -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <label for="inp-date" class="text-[#75685c] font-medium">วันที่ของรอบวิ่ง</label>
+            <input id="inp-date" type="date"
+              class="soft-input rounded-xl px-2.5 py-1 text-xs font-semibold tabular cursor-pointer" />
+          </div>
+
+          <!-- Optional Platform Quick Chips (Remembers last used, tap again to clear) -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button type="button" data-plat="Grab" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">Grab</button>
+            <button type="button" data-plat="Bolt" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">Bolt</button>
+            <button type="button" data-plat="LINE MAN" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">LINE MAN</button>
+            <button type="button" data-plat="Taxi" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">Taxi</button>
+            <button type="button" data-plat="อื่นๆ" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">อื่นๆ</button>
+          </div>
+        </div>
+
+        <!-- Main 2 Fields -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inp-payout" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
+              ยอดเงินสุทธิที่ได้ (บาท)
+            </label>
+            <input id="inp-payout" type="number" inputmode="decimal" min="0" placeholder="เช่น 1450"
+              class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
+          </div>
+
+          <div id="field-km-wrap">
+            <label for="inp-km" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
+              ระยะทางที่วิ่ง (กม.)
+            </label>
+            <input id="inp-km" type="number" inputmode="decimal" min="0" placeholder="เช่น 140"
+              class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
+          </div>
+
+          <div id="field-bill-wrap" class="hidden">
+            <label for="inp-bill" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
+              บิลเติมน้ำมัน/ไฟ (บาท)
+            </label>
+            <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="เช่น 350"
+              class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
+          </div>
+        </div>
+
+        <!-- Auto Mode: Optional Per-Shift Efficiency Override -->
+        <div id="field-eff-override-wrap" class="flex items-center justify-between gap-3 pt-0.5">
+          <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
+            อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
+          </label>
+          <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
+            class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
+        </div>
+
+        <!-- Bill Mode: Optional Distance + Auto-Calculated Real Efficiency -->
+        <div id="field-bill-km-wrap" class="hidden space-y-1.5 pt-0.5">
+          <div class="flex items-center justify-between gap-3">
+            <label for="inp-bill-km" class="text-xs font-medium text-[#75685c] leading-snug">
+              ระยะทางรอบนี้ (กม. — ไม่บังคับ)
+            </label>
+            <input id="inp-bill-km" type="number" inputmode="decimal" step="1" min="0" placeholder="เช่น 140"
+              class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
+          </div>
+          <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
+        </div>
+
+        <!-- Optional Work Hours (for Profit/Hour KPI) -->
+        <div class="flex items-center justify-between gap-3">
+          <label for="inp-hours" class="text-xs font-medium text-[#75685c] leading-snug">
+            ชั่วโมงที่วิ่งรอบนี้ (ไม่บังคับ)
+          </label>
+          <input id="inp-hours" type="number" inputmode="decimal" step="0.5" min="0" placeholder="เช่น 6 ชม."
+            class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
+        </div>
+
+        <!-- Multi-Item Extra Expenses Section -->
+        <div class="pt-1 border-t border-[#f3ede3]">
+          <button id="btn-toggle-extra" type="button" class="w-full flex items-center justify-between text-xs font-semibold text-[#75685c] hover:text-[#2e261f] py-1 cursor-pointer">
+            <span class="flex items-center gap-1.5">
+              <span id="extra-arrow" class="inline-block font-bold">+</span>
+              <span>เพิ่มค่าใช้จ่ายอื่น (หลายรายการได้) / โน้ต</span>
+            </span>
+            <span id="extra-sum-badge" class="hidden px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold tabular text-[11px]">-฿0</span>
+          </button>
+
+          <div id="extra-wrap" class="hidden mt-2.5 space-y-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-cat="กาแฟ/น้ำ" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ กาแฟ/น้ำ</button>
+              <button type="button" data-cat="อาหาร" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ อาหาร</button>
+              <button type="button" data-cat="ทางด่วน" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ทางด่วน</button>
+              <button type="button" data-cat="ค่าจอด" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ค่าจอด</button>
+              <button type="button" data-cat="ล้างรถ" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ล้างรถ</button>
+            </div>
+
+            <div id="expense-rows" class="space-y-2"></div>
+
+            <button id="btn-add-expense-row" type="button"
+              class="w-full py-1.5 rounded-xl border border-dashed border-[#d9cebe] text-[11px] font-semibold text-[#75685c] hover:bg-[#faf7f2] cursor-pointer">
+              + เพิ่มบรรทัดค่าใช้จ่าย
+            </button>
+
+            <input id="inp-note" type="text" placeholder="โน้ตสั้นๆ ของกะนี้ เช่น กะดึกวันศุกร์"
+              class="soft-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm" />
+          </div>
+        </div>
+
+        <!-- Primary Actions -->
+        <div class="flex items-center gap-2 pt-1">
+          <button id="btn-save-today" type="button"
+            class="btn-sage flex-1 py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
+            บันทึกกะวันนี้
+          </button>
+          <button id="btn-share-card" type="button" title="เซฟการ์ดสรุปยอดสวยๆ"
+            class="px-3.5 py-3.5 rounded-2xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] transition cursor-pointer shrink-0">
+            <span id="share-card-lbl">เซฟการ์ด</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Feedback Toast -->
+      <div id="save-toast" class="hidden toast-pop px-4 py-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] text-xs font-semibold text-[#276348] text-center"></div>
+    </main>
+
+    <!-- ==================== VIEW 2: SUMMARY & HISTORY ==================== -->
+    <section id="view-history" class="hidden flex-1 flex flex-col gap-3.5">
+
+      <!-- Backup & Sync Status Card -->
+      <div class="cozy-card p-4 bg-white">
+        <div class="flex items-start justify-between gap-2.5">
+          <div>
+            <div class="text-xs font-bold text-[#2e261f]">สำรองข้อมูลกันหายตอนล้างเครื่อง</div>
+            <div id="backup-status-line" class="text-[11px] text-[#75685c] mt-0.5">เก็บในเครื่องนี้ • ยังไม่เคยสำรองไฟล์</div>
+          </div>
+          <button id="btn-google-sync" type="button"
+            class="px-3 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-bold text-[#2e261f] shrink-0 cursor-pointer transition">
+            Google Sync
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-3">
+          <button id="btn-export-csv" type="button"
+            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer transition">
+            Export CSV
+          </button>
+          <button id="btn-backup-json" type="button"
+            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer transition">
+            สำรองไฟล์
+          </button>
+          <label for="inp-restore-json"
+            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] text-center cursor-pointer transition">
+            กู้คืนไฟล์
+            <input id="inp-restore-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Period Filter + Cozy Summary Card (Cash Flow vs Net Profit) -->
+      <div class="cozy-card p-5">
+        <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-4">
+          <button type="button" data-filter="7d" class="filter-pill py-1.5 rounded-lg cursor-pointer">7 วันล่าสุด</button>
+          <button type="button" data-filter="month" class="filter-pill active py-1.5 rounded-lg cursor-pointer">เดือนนี้</button>
+          <button type="button" data-filter="all" class="filter-pill py-1.5 rounded-lg cursor-pointer">ทั้งหมด</button>
+        </div>
+
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div id="sum-period-lbl" class="text-xs text-[#75685c]">กำไรสุทธิจริง (เดือนนี้)</div>
+            <div id="sum-total-net" class="text-3xl font-bold text-[#489b75] tabular mt-0.5">฿0</div>
+            <div id="sum-cash-sub" class="text-[11px] text-[#75685c] tabular mt-0.5">เงินสดคงเหลือในมือ ฿0</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-[#75685c]">จำนวนรอบวิ่ง</div>
+            <div id="sum-count" class="text-lg font-bold text-[#2e261f] tabular">0 กะ</div>
+            <div id="sum-days-count" class="text-[11px] text-[#a6998c] tabular">0 วัน</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-[#f0e9de] text-center">
+          <div>
+            <div class="text-[10px] text-[#75685c]">เฉลี่ย / วัน</div>
+            <div id="sum-avg" class="text-sm font-bold text-[#2e261f] tabular mt-0.5">฿0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-[#75685c]">ระยะทางรวม</div>
+            <div id="sum-km" class="text-sm font-bold text-[#2e261f] tabular mt-0.5">0 กม.</div>
+          </div>
+          <div>
+            <div id="sum-kpi3-lbl" class="text-[10px] text-[#75685c]">กำไร / ชม.</div>
+            <div id="sum-kpi3-val" class="text-sm font-bold text-[#489b75] tabular mt-0.5">—</div>
+          </div>
+        </div>
+
+        <!-- Vroomi Smart Insight (Computed from Real Data Only) -->
+        <div id="insight-box" class="hidden mt-4 p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1">
+          <div class="text-[11px] font-bold text-[#489b75]">Vroomi Insight (จากข้อมูลจริงของคุณ)</div>
+          <ul id="insight-list" class="text-[11px] text-[#5a4e43] space-y-1 list-disc list-inside leading-relaxed"></ul>
+        </div>
+
+        <!-- Calendar / Chart Switcher -->
+        <div class="mt-4 pt-4 border-t border-[#f0e9de]">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div id="cal-month-title" class="text-xs font-bold text-[#5a4e43] truncate">ปฏิทินกำไรเดือนนี้</div>
+            <div class="bg-[#f3ede3] p-0.5 rounded-xl flex items-center gap-0.5 text-[11px] font-semibold shrink-0">
+              <button id="viz-btn-cal" type="button" class="filter-pill active px-2.5 py-1 rounded-lg cursor-pointer">ปฏิทิน</button>
+              <button id="viz-btn-chart" type="button" class="filter-pill px-2.5 py-1 rounded-lg cursor-pointer">กราฟ</button>
+            </div>
+          </div>
+
+          <!-- Panel A: 4-State Monthly Profit Calendar -->
+          <div id="viz-cal-panel">
+            <div class="flex items-center justify-end gap-2.5 text-[10px] text-[#75685c] mb-2">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#489b75]"></span>ดี</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#f2b44d]"></span>พอได้</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#eb7a6b]"></span>ขาดทุน</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#ede7dc]"></span>ยังไม่จด</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-[#a6998c] font-semibold mb-1">
+              <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+            <div id="cal-day-detail" class="hidden mt-2.5 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[11px] text-[#2e261f] flex items-center justify-between gap-2"></div>
+          </div>
+
+          <!-- Panel B: 7-Day Profit Bar Chart + Cost Breakdown -->
+          <div id="viz-chart-panel" class="hidden space-y-4">
+            <div>
+              <div class="text-[11px] font-semibold text-[#75685c] mb-2.5">แนวโน้มกำไรสุทธิรายวัน (7 วันล่าสุดที่จด)</div>
+              <div id="trend-chart" class="h-28 flex items-end justify-between gap-2 px-1"></div>
+            </div>
+
+            <div class="pt-3 border-t border-[#f0e9de]">
+              <div class="flex items-center justify-between text-[11px] mb-2">
+                <span class="font-semibold text-[#75685c]">สัดส่วนรายได้ vs ต้นทุนจริง</span>
+                <span id="cost-gross-lbl" class="font-bold text-[#2e261f] tabular">ยอดรวม ฿0</span>
+              </div>
+              <div id="cost-stacked-bar" class="h-3.5 w-full rounded-full bg-[#f0e9de] overflow-hidden flex"></div>
+              <div id="cost-legend" class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-[11px]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History List -->
+      <div class="cozy-card p-5 flex-1">
+        <div class="flex items-center justify-between mb-3">
+          <div class="text-xs font-bold text-[#5a4e43]">ประวัติที่บันทึกไว้ (กดแก้ไขได้)</div>
+          <button id="btn-clear-all" type="button" class="text-[11px] font-semibold text-[#a6998c] hover:text-[#eb7a6b] hidden cursor-pointer">
+            ล้างทั้งหมด
+          </button>
+        </div>
+        <div id="history-list" class="space-y-2.5 text-xs text-[#75685c]">
+          ยังไม่มีรายการบันทึก ลองกรอกยอดหน้า “จดวันนี้” แล้วกดบันทึกดูนะ
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== VEHICLE & SETTINGS MODAL ==================== -->
+  <div id="modal-vehicle" class="fixed inset-0 z-40 bg-[#2e261f]/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
+    <div class="w-full max-w-md bg-[#faf7f2] rounded-t-[30px] sm:rounded-[30px] border border-[#e7ded0] p-5 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-[#2e261f]">ตั้งค่ารถ &amp; เป้าหมาย</h2>
+          <p class="text-[11px] text-[#75685c]">ตั้งครั้งเดียว จำไว้ให้ตลอด • กดแก้ราคาเองได้ทุกเมื่อ</p>
+        </div>
+        <button id="btn-close-vehicle" type="button" aria-label="ปิดหน้าต่าง"
+          class="w-8 h-8 rounded-full bg-white border border-[#e7ded0] flex items-center justify-center text-[#75685c] hover:text-[#2e261f] cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Fuel / Energy Type Grid -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-[#5a4e43]">1. เลือกเชื้อเพลิง / พลังงาน</span>
+          <span id="fuel-source-badge" class="text-[10px] text-[#489b75] font-semibold">อ้างอิง ปตท./บางจาก 5 ธ.ค. 69</span>
+        </div>
+        <div id="fuel-grid" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <!-- Editable Price, Efficiency, Goal, Rental & Custom Depreciation Rate -->
+      <div class="bg-white rounded-2xl border border-[#ece4d8] p-4 space-y-3.5 mb-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label id="lbl-unit-price" for="cfg-price" class="block text-xs font-semibold text-[#5a4e43] mb-1">ราคาต่อลิตร (บาท)</label>
+            <input id="cfg-price" type="number" step="0.01" min="0"
+              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          </div>
+          <div>
+            <label id="lbl-eff-unit" for="cfg-eff" class="block text-xs font-semibold text-[#5a4e43] mb-1">อัตราสิ้นเปลือง (กม./ลิตร)</label>
+            <input id="cfg-eff" type="number" step="0.5" min="1"
+              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[11px] text-[#75685c] mb-1.5">ไม่ชัวร์อัตราสิ้นเปลือง? จิ้มค่าเฉลี่ยรุ่นรถได้เลย:</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-eff="12" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">เก๋งทั่วไป (12)</button>
+            <button type="button" data-eff="15" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">อีโคคาร์ (15)</button>
+            <button type="button" data-eff="22" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">ไฮบริด (22)</button>
+            <button type="button" data-eff="6.5" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">EV (6.5 กม./หน่วย)</button>
+          </div>
+        </div>
+
+        <!-- Daily Profit Goal (Toggleable) -->
+        <div class="pt-2 border-t border-[#f0e9de] space-y-2">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-[#2e261f]">แสดงเป้ากำไรสุทธิต่อวัน</div>
+              <div class="text-[11px] text-[#75685c]">ปิดได้ถ้าอยากวิ่งแบบชิลๆ ไม่กดดันเป้า</div>
+            </div>
+            <input id="cfg-goal-on" type="checkbox" class="w-5 h-5 accent-[#489b75] cursor-pointer" />
+          </label>
+          <div id="cfg-goal-wrap">
+            <input id="cfg-goal" type="number" step="50" min="100" placeholder="เช่น 1000 บาท/วัน"
+              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          </div>
+        </div>
+
+        <!-- Daily Rental / Installment (Deducted ONCE per Day!) -->
+        <div class="pt-2 border-t border-[#f0e9de] space-y-2">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-[#2e261f]">หักค่าเช่ารถ / ค่างวด (วันละ 1 ครั้ง)</div>
+              <div class="text-[11px] text-[#75685c]">จดหลายกะในวันเดียวกันจะไม่หักซ้ำ</div>
+            </div>
+            <input id="cfg-rental-on" type="checkbox" class="w-5 h-5 accent-[#489b75] cursor-pointer" />
+          </label>
+          <div id="cfg-rental-wrap" class="hidden">
+            <input id="cfg-rental-amt" type="number" step="50" min="0" placeholder="เช่น 500 บาท/วัน"
+              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          </div>
+        </div>
+
+        <!-- Custom Depreciation Rate -->
+        <div class="pt-2 border-t border-[#f0e9de] space-y-2">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-[#2e261f]">กันค่าเสื่อมรถ ยาง/น้ำมันเครื่อง</div>
+              <div class="text-[11px] text-[#75685c]">แยกแสดงให้เห็นทั้งเงินสดในมือและกำไรสุทธิ</div>
+            </div>
+            <input id="cfg-wear" type="checkbox" class="w-5 h-5 accent-[#489b75] cursor-pointer" />
+          </label>
+          <div id="cfg-wear-wrap" class="hidden">
+            <input id="cfg-wear-rate" type="number" step="0.1" min="0" placeholder="เช่น 1.0 บาท/กม."
+              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-save-vehicle" type="button" class="btn-sage w-full py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
+        บันทึกการตั้งค่า
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL (CLEAR / RESTORE) ==================== -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-sm bg-white rounded-[28px] border border-[#e7ded0] p-6 shadow-2xl text-center">
+      <h3 id="confirm-title" class="text-base font-bold text-[#2e261f]">ยืนยันการทำรายการ</h3>
+      <p id="confirm-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2.5 mt-5">
+        <button id="btn-confirm-cancel" type="button"
+          class="py-3 rounded-2xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] cursor-pointer">
+          ยกเลิก
+        </button>
+        <button id="btn-confirm-ok" type="button"
+          class="py-3 rounded-2xl bg-[#eb7a6b] hover:opacity-95 text-white text-xs font-bold cursor-pointer">
+          ยืนยัน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GOOGLE SYNC INFO MODAL ==================== -->
+  <div id="modal-sync" class="fixed inset-0 z-40 bg-[#2e261f]/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-sm bg-white rounded-[28px] border border-[#e7ded0] p-6 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-2xl bg-[#eaf5ef] text-[#489b75] mx-auto flex items-center justify-center mb-3">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
+        </svg>
+      </div>
+      <h3 class="text-base font-bold text-[#2e261f]">พร้อมเชื่อมต่อ Google Cloud Sync</h3>
+      <p class="text-xs text-[#75685c] mt-2 leading-relaxed">
+        เมื่ออัปขึ้นออนไลน์บน Cloudflare Workers + Supabase ปุ่มนี้จะให้ผู้ใช้ผูกบัญชี Google เพื่อดูดข้อมูลที่จดไว้ในเครื่องขึ้นคลาวด์อัตโนมัติ (กันข้อมูลหายตอนเปลี่ยนเครื่องหรือล้างแคช)
+      </p>
+      <p class="text-[11px] text-[#489b75] font-semibold mt-2">
+        ระหว่างนี้สามารถใช้ปุ่ม “สำรองไฟล์ / กู้คืนไฟล์” ได้เลยทันทีครับ
+      </p>
+      <button id="btn-close-sync" type="button" class="btn-sage w-full mt-4 py-3 rounded-2xl font-bold text-xs cursor-pointer">
+        รับทราบครับ
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // 1. Grounded Dec 5, 2026 Thailand Fuel Prices
+      // ==========================================
+      const FUEL_OPTIONS = [
+        { id: 'g95', name: 'แก๊สโซฮอล์ 95', price: 38.19, unit: 'ลิตร', defaultEff: 14, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
+        { id: 'e20', name: 'แก๊สโซฮอล์ E20', price: 29.60, unit: 'ลิตร', defaultEff: 13.5, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
+        { id: 'g91', name: 'แก๊สโซฮอล์ 91', price: 37.82, unit: 'ลิตร', defaultEff: 14, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
+        { id: 'diesel', name: 'ดีเซล B7', price: 39.34, unit: 'ลิตร', defaultEff: 13, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
+        { id: 'lpg', name: 'แก๊ส LPG', price: 14.50, unit: 'ลิตร', defaultEff: 10, source: 'ค่าเฉลี่ย (แก้ไขได้)' },
+        { id: 'ev_home', name: 'ไฟฟ้า EV (ชาร์จบ้าน)', price: 4.50, unit: 'หน่วย', defaultEff: 6.5, source: 'ค่าไฟบ้านเฉลี่ย (แก้ไขได้)' },
+        { id: 'ev_dc', name: 'ไฟฟ้า EV (ตู้ DC)', price: 7.50, unit: 'หน่วย', defaultEff: 6.5, source: 'เรตตู้ชาร์จเฉลี่ย (แก้ไขได้)' },
+        { id: 'ngv', name: 'แก๊ส NGV', price: 21.00, unit: 'กก.', defaultEff: 14, source: 'ปตท. 5 ธ.ค. 69' }
+      ];
+
+      const CFG_KEY = 'vroomi_cfg_v1';
+      const LOG_KEY = 'vroomi_logs_v1';
+      const DAILY_FIXED_KEY = 'vroomi_daily_fixed_v1';
+      const META_KEY = 'vroomi_meta_v1';
+
+      function readJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function writeJSON(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch { /* ignore */ }
+      }
+
+      function todayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatThaiDate(isoStr) {
+        if (!isoStr) return '';
+        const parts = isoStr.split('-').map(Number);
+        if (parts.length !== 3) return isoStr;
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+      }
+
+      // ==========================================
+      // 2. State + Safe V1 -> V1.1 Data Migration
+      // ==========================================
+      let config = {
+        fuelId: 'g95',
+        price: 38.19,
+        eff: 14,
+        goalOn: true,
+        dailyGoal: 1000,
+        rentalOn: false,
+        rentalAmt: 500,
+        includeWear: false,
+        wearRate: 1.0,
+        lastPlatform: '',
+        ...readJSON(CFG_KEY, {})
+      };
+
+      let logs = readJSON(LOG_KEY, []);
+      let dailyFixed = readJSON(DAILY_FIXED_KEY, {});
+      let appMeta = readJSON(META_KEY, { schemaVersion: 2, lastBackupAt: null });
+
+      function migrateExistingData() {
+        let changed = false;
+        logs = logs.map((r) => {
+          const iso = r.isoDate || todayISO();
+          // Migrate old per-shift rentalCost into day-level dailyFixed[iso] once
+          if (r.rentalCost > 0 && dailyFixed[iso] === undefined) {
+            dailyFixed[iso] = Number(r.rentalCost) || 0;
+            changed = true;
+          }
+          const energy = Number(r.energyCost) || 0;
+          const extra = Number(r.extra) || 0;
+          const wear = Number(r.wearCost) || 0;
+          const payout = Number(r.payout) || 0;
+          const cashFlow = r.cashFlow !== undefined ? Number(r.cashFlow) : (payout - energy - extra);
+          const netAfterWear = cashFlow - wear;
+          if (r.cashFlow === undefined || r.isoDate === undefined || r.platform === undefined) {
+            changed = true;
+          }
+          return {
+            ...r,
+            isoDate: iso,
+            shortDate: r.shortDate || formatThaiDate(iso),
+            platform: r.platform || '',
+            hours: r.hours !== undefined ? r.hours : null,
+            wearCost: wear,
+            cashFlow,
+            net: netAfterWear
+          };
+        });
+        if (changed) {
+          writeJSON(LOG_KEY, logs);
+          writeJSON(DAILY_FIXED_KEY, dailyFixed);
+        }
+      }
+
+      migrateExistingData();
+
+      let entryMode = 'auto'; // 'auto' | 'bill'
+      let historyFilter = 'month'; // '7d' | 'month' | 'all'
+      let editingId = null;
+      let selectedPlatform = config.lastPlatform || '';
+      let extraExpenses = [];
+      let pendingConfirmFn = null;
+
+      // ==========================================
+      // 3. Cute Mascot SVG Expressions
+      // ==========================================
+      function getMascotSVG(mood) {
+        const bodyColor = mood === 'goal' ? '#eaf5ef' : (mood === 'tough' ? '#fdf0ee' : '#fdf4e3');
+        const strokeColor = mood === 'goal' ? '#489b75' : (mood === 'tough' ? '#d96b5c' : '#d99a2b');
+        const cheekColor = '#f7b2a6';
+
+        let eyes = `<circle cx="31" cy="34" r="2.3" fill="#2e261f"/><circle cx="49" cy="34" r="2.3" fill="#2e261f"/>`;
+        let mouth = `<path d="M36 39 Q40 43 44 39" fill="none" stroke="#2e261f" stroke-width="2" stroke-linecap="round"/>`;
+        let extra = '';
+
+        if (mood === 'goal') {
+          eyes = `<path d="M28 34 Q31 30 34 34" fill="none" stroke="#2e261f" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M46 34 Q49 30 52 34" fill="none" stroke="#2e261f" stroke-width="2.2" stroke-linecap="round"/>`;
+          mouth = `<path d="M35 38 Q40 44 45 38" fill="none" stroke="#2e261f" stroke-width="2.2" stroke-linecap="round"/>`;
+          extra = `<path d="M68 12 L70 8 L72 12 L76 14 L72 16 L70 20 L68 16 L64 14 Z" fill="#f2b44d"/>
+                   <circle cx="14" cy="18" r="2.5" fill="#489b75"/>`;
+        } else if (mood === 'tough') {
+          mouth = `<path d="M37 40 Q40 38 43 40" fill="none" stroke="#2e261f" stroke-width="2" stroke-linecap="round"/>`;
+        }
+
+        return `
+          <svg viewBox="0 0 80 60" class="w-20 h-16">
+            ${extra}
+            <ellipse cx="40" cy="54" rx="26" ry="3.5" fill="#e8dfd2"/>
+            <path d="M16 34 C16 25 22 16 32 16 L48 16 C58 16 64 25 64 34 L66 42 C66 46 63 48 59 48 L21 48 C17 48 14 46 14 42 Z"
+                  fill="${bodyColor}" stroke="${strokeColor}" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M25 26 C26 21 30 19 35 19 L45 19 C50 19 54 21 55 26 Z" fill="#ffffff" opacity="0.85"/>
+            <circle cx="24" cy="38" r="3" fill="${cheekColor}" opacity="0.65"/>
+            <circle cx="56" cy="38" r="3" fill="${cheekColor}" opacity="0.65"/>
+            ${eyes}
+            ${mouth}
+            <circle cx="24" cy="49" r="5" fill="#2e261f"/>
+            <circle cx="24" cy="49" r="2" fill="#faf7f2"/>
+            <circle cx="56" cy="49" r="5" fill="#2e261f"/>
+            <circle cx="56" cy="49" r="2" fill="#faf7f2"/>
+          </svg>
+        `;
+      }
+
+      // ==========================================
+      // 4. DOM References
+      // ==========================================
+      const el = {
+        tabBtnToday: document.getElementById('tab-btn-today'),
+        tabBtnHistory: document.getElementById('tab-btn-history'),
+        viewToday: document.getElementById('view-today'),
+        viewHistory: document.getElementById('view-history'),
+
+        pillFuelLine: document.getElementById('pill-fuel-line'),
+        pillEffLine: document.getElementById('pill-eff-line'),
+
+        editBanner: document.getElementById('edit-banner'),
+        editBannerText: document.getElementById('edit-banner-text'),
+        btnCancelEdit: document.getElementById('btn-cancel-edit'),
+
+        mascotWrap: document.getElementById('mascot-wrap'),
+        heroMoodMsg: document.getElementById('hero-mood-msg'),
+        heroNetTitle: document.getElementById('hero-net-title'),
+        heroNet: document.getElementById('hero-net'),
+        heroCashLine: document.getElementById('hero-cash-line'),
+        goalSection: document.getElementById('goal-section'),
+        goalTargetLbl: document.getElementById('goal-target-lbl'),
+        goalPctLbl: document.getElementById('goal-pct-lbl'),
+        goalBar: document.getElementById('goal-bar'),
+        lblEnergyCost: document.getElementById('lbl-energy-cost'),
+        valEnergyCost: document.getElementById('val-energy-cost'),
+        lblKpiMid: document.getElementById('lbl-kpi-mid'),
+        valPerKm: document.getElementById('val-per-km'),
+        lblFixedCost: document.getElementById('lbl-fixed-cost'),
+        valCostKm: document.getElementById('val-cost-km'),
+
+        modeBtnAuto: document.getElementById('mode-btn-auto'),
+        modeBtnBill: document.getElementById('mode-btn-bill'),
+        inpDate: document.getElementById('inp-date'),
+        fieldKmWrap: document.getElementById('field-km-wrap'),
+        fieldBillWrap: document.getElementById('field-bill-wrap'),
+        fieldEffOverrideWrap: document.getElementById('field-eff-override-wrap'),
+        lblEffOverride: document.getElementById('lbl-eff-override'),
+        inpEffOverride: document.getElementById('inp-eff-override'),
+        fieldBillKmWrap: document.getElementById('field-bill-km-wrap'),
+        inpBillKm: document.getElementById('inp-bill-km'),
+        billRealEffBadge: document.getElementById('bill-real-eff-badge'),
+        inpHours: document.getElementById('inp-hours'),
+
+        inpPayout: document.getElementById('inp-payout'),
+        inpKm: document.getElementById('inp-km'),
+        inpBill: document.getElementById('inp-bill'),
+        inpNote: document.getElementById('inp-note'),
+        extraWrap: document.getElementById('extra-wrap'),
+        extraArrow: document.getElementById('extra-arrow'),
+        extraSumBadge: document.getElementById('extra-sum-badge'),
+        expenseRows: document.getElementById('expense-rows'),
+        btnSaveToday: document.getElementById('btn-save-today'),
+        saveToast: document.getElementById('save-toast'),
+        shareCardLbl: document.getElementById('share-card-lbl'),
+
+        backupStatusLine: document.getElementById('backup-status-line'),
+        sumPeriodLbl: document.getElementById('sum-period-lbl'),
+        sumTotalNet: document.getElementById('sum-total-net'),
+        sumCashSub: document.getElementById('sum-cash-sub'),
+        sumCount: document.getElementById('sum-count'),
+        sumDaysCount: document.getElementById('sum-days-count'),
+        sumAvg: document.getElementById('sum-avg'),
+        sumKm: document.getElementById('sum-km'),
+        sumKpi3Lbl: document.getElementById('sum-kpi3-lbl'),
+        sumKpi3Val: document.getElementById('sum-kpi3-val'),
+        insightBox: document.getElementById('insight-box'),
+        insightList: document.getElementById('insight-list'),
+        calMonthTitle: document.getElementById('cal-month-title'),
+        calGrid: document.getElementById('cal-grid'),
+        calDayDetail: document.getElementById('cal-day-detail'),
+        vizBtnCal: document.getElementById('viz-btn-cal'),
+        vizBtnChart: document.getElementById('viz-btn-chart'),
+        vizCalPanel: document.getElementById('viz-cal-panel'),
+        vizChartPanel: document.getElementById('viz-chart-panel'),
+        trendChart: document.getElementById('trend-chart'),
+        costGrossLbl: document.getElementById('cost-gross-lbl'),
+        costStackedBar: document.getElementById('cost-stacked-bar'),
+        costLegend: document.getElementById('cost-legend'),
+        historyList: document.getElementById('history-list'),
+        btnClearAll: document.getElementById('btn-clear-all'),
+
+        modalVehicle: document.getElementById('modal-vehicle'),
+        fuelGrid: document.getElementById('fuel-grid'),
+        lblUnitPrice: document.getElementById('lbl-unit-price'),
+        lblEffUnit: document.getElementById('lbl-eff-unit'),
+        cfgPrice: document.getElementById('cfg-price'),
+        cfgEff: document.getElementById('cfg-eff'),
+        cfgGoalOn: document.getElementById('cfg-goal-on'),
+        cfgGoalWrap: document.getElementById('cfg-goal-wrap'),
+        cfgGoal: document.getElementById('cfg-goal'),
+        cfgRentalOn: document.getElementById('cfg-rental-on'),
+        cfgRentalWrap: document.getElementById('cfg-rental-wrap'),
+        cfgRentalAmt: document.getElementById('cfg-rental-amt'),
+        cfgWear: document.getElementById('cfg-wear'),
+        cfgWearWrap: document.getElementById('cfg-wear-wrap'),
+        cfgWearRate: document.getElementById('cfg-wear-rate'),
+
+        modalConfirm: document.getElementById('modal-confirm'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmDesc: document.getElementById('confirm-desc'),
+        btnConfirmOk: document.getElementById('btn-confirm-ok'),
+        btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+
+        modalSync: document.getElementById('modal-sync')
+      };
+
+      let draftFuelId = config.fuelId;
+      let currentCalc = null;
+
+      function getFuelMeta(id) {
+        return FUEL_OPTIONS.find((f) => f.id === id) || FUEL_OPTIONS[0];
+      }
+
+      function showToast(msg, isWarn = false) {
+        el.saveToast.textContent = msg;
+        el.saveToast.className = isWarn
+          ? 'toast-pop px-4 py-3 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] text-xs font-semibold text-[#9a6714] text-center'
+          : 'toast-pop px-4 py-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] text-xs font-semibold text-[#276348] text-center';
+        el.saveToast.classList.remove('hidden');
+        setTimeout(() => el.saveToast.classList.add('hidden'), 2600);
+      }
+
+      function openConfirm(title, desc, okLabel, okColor, onOk) {
+        el.confirmTitle.textContent = title;
+        el.confirmDesc.textContent = desc;
+        el.btnConfirmOk.textContent = okLabel;
+        el.btnConfirmOk.style.backgroundColor = okColor || '#eb7a6b';
+        pendingConfirmFn = onOk;
+        el.modalConfirm.classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        el.modalConfirm.classList.add('hidden');
+        pendingConfirmFn = null;
+      }
+
+      // ==========================================
+      // 5. Daily-Level Aggregation Helpers
+      // ==========================================
+      function getDayRental(isoDate, includePreview) {
+        if (dailyFixed[isoDate] !== undefined) return Number(dailyFixed[isoDate]) || 0;
+        if (includePreview && config.rentalOn && config.rentalAmt > 0) return Number(config.rentalAmt) || 0;
+        return 0;
+      }
+
+      function getExistingDayTotals(isoDate, excludeId = null) {
+        const dayShifts = logs.filter((r) => r.isoDate === isoDate && r.id !== excludeId);
+        const shiftCash = dayShifts.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
+        const shiftWear = dayShifts.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
+        return { count: dayShifts.length, shiftCash, shiftWear };
+      }
+
+      function aggregateByDay(list) {
+        const map = {};
+        for (const r of list) {
+          const d = r.isoDate || todayISO();
+          if (!map[d]) {
+            map[d] = { isoDate: d, shifts: [], payout: 0, km: 0, hours: 0, energy: 0, extra: 0, wear: 0, shiftCash: 0, fixed: 0, cashFlow: 0, netProfit: 0 };
+          }
+          map[d].shifts.push(r);
+          map[d].payout += Number(r.payout) || 0;
+          map[d].km += Number(r.km) || 0;
+          map[d].hours += Number(r.hours) || 0;
+          map[d].energy += Number(r.energyCost) || 0;
+          map[d].extra += Number(r.extra) || 0;
+          map[d].wear += Number(r.wearCost) || 0;
+          map[d].shiftCash += Number(r.cashFlow) || 0;
+        }
+        for (const d of Object.keys(map)) {
+          map[d].fixed = Number(dailyFixed[d]) || 0;
+          map[d].cashFlow = map[d].shiftCash - map[d].fixed;
+          map[d].netProfit = map[d].cashFlow - map[d].wear;
+        }
+        return map;
+      }
+
+      // ==========================================
+      // 6. Platform Chips & Multi-Item Extra Expenses
+      // ==========================================
+      function renderPlatformChips() {
+        document.querySelectorAll('.plat-chip').forEach((btn) => {
+          const p = btn.getAttribute('data-plat');
+          btn.classList.toggle('active', p === selectedPlatform);
+        });
+      }
+
+      function getTotalExtra() {
+        return extraExpenses.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+      }
+
+      function addExpenseRow(label = '', amount = '') {
+        const id = 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        extraExpenses.push({ id, label, amount });
+        renderExpenseRows(id);
+        updateTodayCalc();
+      }
+
+      function renderExpenseRows(focusId = null) {
+        el.expenseRows.innerHTML = '';
+        extraExpenses.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2';
+          row.innerHTML = `
+            <input type="number" inputmode="decimal" min="0" placeholder="บาท" value="${item.amount}"
+              data-exp-amt="${item.id}" class="soft-input w-24 rounded-xl px-2.5 py-2 text-sm font-bold tabular" />
+            <input type="text" placeholder="รายการ เช่น กาแฟ" value="${item.label.replace(/"/g, '&quot;')}"
+              data-exp-lbl="${item.id}" class="soft-input flex-1 min-w-0 rounded-xl px-2.5 py-2 text-xs sm:text-sm" />
+            <button type="button" data-exp-del="${item.id}" aria-label="ลบรายการ"
+              class="w-7 h-7 rounded-xl bg-[#faf7f2] hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold shrink-0 cursor-pointer">✕</button>
+          `;
+          el.expenseRows.appendChild(row);
+        });
+
+        el.expenseRows.querySelectorAll('[data-exp-amt]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const id = e.target.getAttribute('data-exp-amt');
+            const found = extraExpenses.find((x) => x.id === id);
+            if (found) found.amount = e.target.value;
+            updateTodayCalc();
+          });
+        });
+
+        el.expenseRows.querySelectorAll('[data-exp-lbl]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const id = e.target.getAttribute('data-exp-lbl');
+            const found = extraExpenses.find((x) => x.id === id);
+            if (found) found.label = e.target.value;
+          });
+        });
+
+        el.expenseRows.querySelectorAll('[data-exp-del]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const id = e.target.getAttribute('data-exp-del');
+            extraExpenses = extraExpenses.filter((x) => x.id !== id);
+            renderExpenseRows();
+            updateTodayCalc();
+          });
+        });
+
+        if (focusId) {
+          const target = el.expenseRows.querySelector(`[data-exp-amt="${focusId}"]`);
+          if (target) target.focus();
+        }
+      }
+
+      // ==========================================
+      // 7. Vehicle & Settings UI
+      // ==========================================
+      function renderVehiclePill() {
+        const meta = getFuelMeta(config.fuelId);
+        const isEV = meta.id.startsWith('ev');
+        el.pillFuelLine.textContent = `${meta.name} • ฿${Number(config.price).toFixed(2)}/${meta.unit}`;
+        const extras = [`${config.eff} กม./${meta.unit}`];
+        if (config.rentalOn && config.rentalAmt > 0) extras.push(`ค่าเช่า/งวด ฿${config.rentalAmt}/วัน`);
+        if (config.includeWear) extras.push(`ค่าเสื่อม ${Number(config.wearRate || 1).toFixed(1)} บ./กม.`);
+        el.pillEffLine.textContent = extras.join(' • ');
+        el.lblEnergyCost.textContent = isEV ? 'ค่าไฟรอบนี้' : (meta.id === 'lpg' || meta.id === 'ngv' ? 'ค่าแก๊สรอบนี้' : 'ค่าน้ำมันรอบนี้');
+        el.lblEffOverride.textContent = `อัตราสิ้นเปลืองรอบนี้ (กม./${meta.unit})`;
+        el.inpEffOverride.placeholder = `เว้นว่าง = ${config.eff}`;
+      }
+
+      function renderFuelGrid() {
+        el.fuelGrid.innerHTML = '';
+        FUEL_OPTIONS.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `fuel-chip rounded-2xl p-2.5 text-left cursor-pointer ${f.id === draftFuelId ? 'active' : ''}`;
+          btn.innerHTML = `
+            <div class="text-xs leading-snug">${f.name}</div>
+            <div class="text-[11px] opacity-80 tabular mt-0.5">฿${f.price.toFixed(2)} / ${f.unit}</div>
+          `;
+          btn.addEventListener('click', () => {
+            draftFuelId = f.id;
+            el.cfgPrice.value = f.price;
+            el.cfgEff.value = f.defaultEff;
+            el.lblUnitPrice.textContent = `ราคาต่อ${f.unit} (บาท)`;
+            el.lblEffUnit.textContent = `อัตราสิ้นเปลือง (กม./${f.unit})`;
+            renderFuelGrid();
+          });
+          el.fuelGrid.appendChild(btn);
+        });
+      }
+
+      function openVehicleModal() {
+        draftFuelId = config.fuelId;
+        const meta = getFuelMeta(draftFuelId);
+        el.cfgPrice.value = config.price;
+        el.cfgEff.value = config.eff;
+        el.cfgGoalOn.checked = config.goalOn !== false;
+        el.cfgGoal.value = config.dailyGoal || 1000;
+        el.cfgGoalWrap.classList.toggle('hidden', !el.cfgGoalOn.checked);
+        el.cfgRentalOn.checked = Boolean(config.rentalOn);
+        el.cfgRentalAmt.value = config.rentalAmt || 500;
+        el.cfgRentalWrap.classList.toggle('hidden', !el.cfgRentalOn.checked);
+        el.cfgWear.checked = Boolean(config.includeWear);
+        el.cfgWearRate.value = config.wearRate !== undefined ? config.wearRate : 1.0;
+        el.cfgWearWrap.classList.toggle('hidden', !el.cfgWear.checked);
+        el.lblUnitPrice.textContent = `ราคาต่อ${meta.unit} (บาท)`;
+        el.lblEffUnit.textContent = `อัตราสิ้นเปลือง (กม./${meta.unit})`;
+        renderFuelGrid();
+        el.modalVehicle.classList.remove('hidden');
+      }
+
+      function closeVehicleModal() {
+        el.modalVehicle.classList.add('hidden');
+      }
+
+      // ==========================================
+      // 8. Live Calculation (Standardized Blueprint Formulas)
+      // ==========================================
+      function numVal(input) {
+        const v = parseFloat(input.value);
+        return Number.isFinite(v) && v >= 0 ? v : 0;
+      }
+
+      function setEntryMode(mode) {
+        entryMode = mode;
+        const isAuto = mode === 'auto';
+        el.modeBtnAuto.classList.toggle('active', isAuto);
+        el.modeBtnBill.classList.toggle('active', !isAuto);
+        el.fieldKmWrap.classList.toggle('hidden', !isAuto);
+        el.fieldBillWrap.classList.toggle('hidden', isAuto);
+        el.fieldEffOverrideWrap.classList.toggle('hidden', !isAuto);
+        el.fieldBillKmWrap.classList.toggle('hidden', isAuto);
+        updateTodayCalc();
+      }
+
+      function updateTodayCalc() {
+        const meta = getFuelMeta(config.fuelId);
+        const isoDate = el.inpDate.value || todayISO();
+        const payout = numVal(el.inpPayout);
+        const km = entryMode === 'auto' ? numVal(el.inpKm) : numVal(el.inpBillKm);
+        const bill = entryMode === 'bill' ? numVal(el.inpBill) : 0;
+        const hours = numVal(el.inpHours);
+        const extra = getTotalExtra();
+
+        const unitPrice = Math.max(0, Number(config.price) || 0);
+        const overrideEff = parseFloat(el.inpEffOverride.value);
+        const eff = (entryMode === 'auto' && Number.isFinite(overrideEff) && overrideEff >= 0.5)
+          ? overrideEff
+          : Math.max(0.5, Number(config.eff) || 14);
+
+        const wearRate = config.includeWear ? Math.max(0, Number(config.wearRate) || 0) : 0;
+        const wearCost = (wearRate > 0 && km > 0) ? km * wearRate : 0;
+        const energyCost = entryMode === 'auto' ? (km / eff) * unitPrice : bill;
+
+        // Real efficiency in Bill Mode
+        if (entryMode === 'bill' && bill > 0 && km > 0 && unitPrice > 0) {
+          const realEff = km / (bill / unitPrice);
+          el.billRealEffBadge.textContent = `อัตราสิ้นเปลืองจริงรอบนี้ ≈ ${realEff.toFixed(1)} กม./${meta.unit}`;
+          el.billRealEffBadge.classList.remove('hidden');
+        } else {
+          el.billRealEffBadge.classList.add('hidden');
+        }
+
+        if (extra > 0) {
+          el.extraSumBadge.textContent = '-฿' + Math.round(extra).toLocaleString();
+          el.extraSumBadge.classList.remove('hidden');
+        } else {
+          el.extraSumBadge.classList.add('hidden');
+        }
+
+        const hasInput = payout > 0 || km > 0 || bill > 0 || extra > 0;
+        // Session-level standardized formulas (NO double-counting rental)
+        const sessionCashFlow = payout - energyCost - extra;
+        const sessionNet = sessionCashFlow - wearCost;
+
+        // Day-level preview (deducts dailyFixed ONCE per day!)
+        const existingDay = getExistingDayTotals(isoDate, editingId);
+        const dayRental = hasInput || existingDay.count > 0 ? getDayRental(isoDate, true) : 0;
+        const rentalAppliesHere = (existingDay.count === 0 && dayRental > 0 && hasInput);
+        const displayCash = sessionCashFlow - (rentalAppliesHere ? dayRental : 0);
+        const displayNet = displayCash - wearCost;
+
+        // Full-day net for Daily Goal progress
+        const fullDayNet = (existingDay.shiftCash + (hasInput ? sessionCashFlow : 0)) - dayRental - (existingDay.shiftWear + (hasInput ? wearCost : 0));
+
+        const perKm = km > 0 ? displayNet / km : 0;
+        const perHour = hours > 0 ? displayNet / hours : 0;
+        let costPerKm = (unitPrice / eff) + wearRate;
+        if (entryMode === 'bill' && km > 0) costPerKm = (energyCost + wearCost) / km;
+
+        const goalOn = config.goalOn !== false;
+        const goal = Math.max(100, Number(config.dailyGoal) || 1000);
+        const goalBasis = (hasInput || existingDay.count > 0) ? fullDayNet : 0;
+        const pct = Math.max(0, Math.min(100, Math.round((goalBasis / goal) * 100)));
+
+        currentCalc = {
+          mode: entryMode,
+          isoDate,
+          payout,
+          km,
+          bill,
+          hours: hours > 0 ? hours : null,
+          effOverride: entryMode === 'auto' ? (el.inpEffOverride.value || '') : '',
+          extra,
+          energyCost,
+          wearCost,
+          dayRental: rentalAppliesHere ? dayRental : 0,
+          alreadyHasRental: existingDay.count > 0 && dayRental > 0,
+          sessionCashFlow,
+          sessionNet,
+          displayCash,
+          displayNet,
+          perKm,
+          perHour,
+          goal,
+          goalOn,
+          pct
+        };
+
+        const fmt = (n) => Math.round(n).toLocaleString();
+        el.goalSection.classList.toggle('hidden', !goalOn);
+        el.goalTargetLbl.textContent = '฿' + fmt(goal);
+        el.goalPctLbl.textContent = pct + '%';
+        el.goalBar.style.width = pct + '%';
+        el.goalBar.style.backgroundColor = goalBasis < 0 ? '#eb7a6b' : (pct >= 100 ? '#489b75' : '#f2b44d');
+
+        el.valEnergyCost.textContent = '฿' + fmt(energyCost);
+
+        // Middle KPI shows Profit/Hr if hours entered, otherwise Profit/Km
+        if (hours > 0) {
+          el.lblKpiMid.textContent = 'กำไร / ชม.';
+          el.valPerKm.textContent = (perHour < 0 ? '-฿' : '฿') + fmt(Math.abs(perHour));
+        } else {
+          el.lblKpiMid.textContent = 'เหลือ / กม.';
+          el.valPerKm.textContent = km > 0 ? ((perKm < 0 ? '-฿' : '฿') + Math.abs(perKm).toFixed(2)) : '—';
+        }
+
+        if (rentalAppliesHere) {
+          el.lblFixedCost.textContent = 'ค่าเช่า/งวดวันนี้';
+          el.valCostKm.textContent = '-฿' + fmt(dayRental);
+        } else {
+          el.lblFixedCost.textContent = 'ต้นทุน / กม.';
+          el.valCostKm.textContent = '฿' + costPerKm.toFixed(2);
+        }
+
+        el.heroNetTitle.textContent = wearCost > 0 ? 'กำไรสุทธิหลังหักค่าเสื่อม' : 'เงินเหลือเข้ากระเป๋าจริงรอบนี้';
+
+        // Cash vs Depreciation sub-line
+        if (hasInput && (wearCost > 0 || currentCalc.alreadyHasRental)) {
+          const parts = [];
+          if (wearCost > 0) parts.push(`เงินสดในมือ ${displayCash < 0 ? '-' : ''}฿${fmt(Math.abs(displayCash))} (กันค่าเสื่อม ฿${fmt(wearCost)})`);
+          if (currentCalc.alreadyHasRental) parts.push('หักค่าเช่า/งวดของวันนี้ไปแล้ว');
+          el.heroCashLine.textContent = parts.join(' • ');
+          el.heroCashLine.classList.remove('hidden');
+        } else {
+          el.heroCashLine.classList.add('hidden');
+        }
+
+        if (!hasInput) {
+          el.heroNet.textContent = '฿0';
+          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
+          el.mascotWrap.innerHTML = getMascotSVG('idle');
+          el.heroMoodMsg.textContent = entryMode === 'auto'
+            ? 'กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย'
+            : 'กรอกยอดที่ได้กับบิลค่าน้ำมัน/ไฟ เดี๋ยวช่วยคิดให้เลย';
+          el.heroMoodMsg.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2';
+          return;
+        }
+
+        el.heroNet.textContent = (displayNet < 0 ? '-฿' : '฿') + fmt(Math.abs(displayNet));
+
+        if ((goalOn && fullDayNet >= goal) || (!goalOn && displayNet >= 800)) {
+          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#489b75] tabular mt-0.5';
+          el.mascotWrap.innerHTML = getMascotSVG('goal');
+          el.heroMoodMsg.textContent = goalOn
+            ? 'ถึงเป้าวันนี้แล้ว! ปิดกะกลับบ้านพักผ่อนได้เลย'
+            : 'วันนี้เก่งมากเลย พอหายเหนื่อยแล้ว พักผ่อนนะ!';
+          el.heroMoodMsg.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf5ef] text-[#2e7353] mb-2';
+        } else if (displayNet > 0) {
+          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
+          el.mascotWrap.innerHTML = getMascotSVG('good');
+          el.heroMoodMsg.textContent = goalOn
+            ? `อีก ฿${fmt(Math.max(0, goal - fullDayNet))} จะครบเป้าแล้ว ค่อยๆ วิ่งปลอดภัยนะ`
+            : 'ค่อยๆ เก็บสะสมไป ปลอดภัยถึงบ้านก็ดีที่สุดแล้ว';
+          el.heroMoodMsg.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2';
+        } else {
+          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#eb7a6b] tabular mt-0.5';
+          el.mascotWrap.innerHTML = getMascotSVG('tough');
+          el.heroMoodMsg.textContent = 'รอบนี้ต้นทุนแอบสูง ไม่เป็นไรนะ พรุ่งนี้เอาใหม่';
+          el.heroMoodMsg.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf0ee] text-[#b8493b] mb-2';
+        }
+      }
+
+      // ==========================================
+      // 9. Reset / Edit Form
+      // ==========================================
+      function clearEntryForm() {
+        editingId = null;
+        el.editBanner.classList.add('hidden');
+        el.btnSaveToday.textContent = 'บันทึกกะวันนี้';
+        el.inpDate.value = todayISO();
+        el.inpPayout.value = '';
+        el.inpKm.value = '';
+        el.inpBill.value = '';
+        el.inpBillKm.value = '';
+        el.inpEffOverride.value = '';
+        el.inpHours.value = '';
+        el.inpNote.value = '';
+        extraExpenses = [];
+        renderExpenseRows();
+        updateTodayCalc();
+      }
+
+      function startEditRecord(rec) {
+        editingId = rec.id;
+        el.editBannerText.textContent = `กำลังแก้ไขรายการวันที่ ${rec.date}`;
+        el.editBanner.classList.remove('hidden');
+        el.btnSaveToday.textContent = 'บันทึกการแก้ไข';
+
+        el.inpDate.value = rec.isoDate || todayISO();
+        selectedPlatform = rec.platform || '';
+        renderPlatformChips();
+        setEntryMode(rec.mode === 'bill' ? 'bill' : 'auto');
+        el.inpPayout.value = rec.payout || '';
+        el.inpHours.value = rec.hours || '';
+        if (rec.mode === 'bill') {
+          el.inpBill.value = Math.round(rec.energyCost) || '';
+          el.inpBillKm.value = rec.km || '';
+        } else {
+          el.inpKm.value = rec.km || '';
+          el.inpEffOverride.value = rec.effOverride || '';
+        }
+        el.inpNote.value = rec.note || '';
+
+        if (Array.isArray(rec.extraItems) && rec.extraItems.length > 0) {
+          extraExpenses = rec.extraItems.map((x, idx) => ({
+            id: 'edit_' + idx + '_' + Date.now(),
+            label: x.label || '',
+            amount: x.amount || ''
+          }));
+          el.extraWrap.classList.remove('hidden');
+          el.extraArrow.textContent = '−';
+        } else if (rec.extra > 0) {
+          extraExpenses = [{ id: 'edit_0_' + Date.now(), label: 'ค่าใช้จ่ายอื่น', amount: rec.extra }];
+          el.extraWrap.classList.remove('hidden');
+          el.extraArrow.textContent = '−';
+        } else {
+          extraExpenses = [];
+        }
+
+        renderExpenseRows();
+        updateTodayCalc();
+        switchTab('today');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ==========================================
+      // 10. Export Shareable Cozy PNG Card (Clean Cash vs Depreciation Split)
+      // ==========================================
+      function exportShiftCardPNG() {
+        if (!currentCalc || (currentCalc.payout === 0 && currentCalc.km === 0 && currentCalc.energyCost === 0)) {
+          showToast('กรอกยอดก่อนเซฟการ์ดสรุปนะ', true);
+          return;
+        }
+        const c = document.createElement('canvas');
+        c.width = 720;
+        c.height = 820;
+        const g = c.getContext('2d');
+        const meta = getFuelMeta(config.fuelId);
+        const fmt = (n) => Math.round(n).toLocaleString();
+
+        g.fillStyle = '#faf7f2';
+        g.fillRect(0, 0, 720, 820);
+
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#ece4d8';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.roundRect(44, 44, 632, 732, 40);
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = '#489b75';
+        g.font = '700 28px "Quicksand", "IBM Plex Sans Thai", sans-serif';
+        g.textAlign = 'left';
+        g.fillText('Vroomi', 92, 112);
+
+        g.fillStyle = '#75685c';
+        g.font = '500 20px "IBM Plex Sans Thai", sans-serif';
+        g.textAlign = 'right';
+        const dStr = formatThaiDate(el.inpDate.value || todayISO());
+        const platStr = selectedPlatform ? ` • ${selectedPlatform}` : '';
+        g.fillText(`สรุปยอดปิดกะ • ${dStr}${platStr}`, 628, 110);
+
+        g.textAlign = 'center';
+        g.fillStyle = '#75685c';
+        g.font = '500 23px "IBM Plex Sans Thai", sans-serif';
+        g.fillText(currentCalc.wearCost > 0 ? 'กำไรสุทธิหลังหักค่าเสื่อม' : 'เงินเหลือเข้ากระเป๋าจริงรอบนี้', 360, 200);
+
+        g.fillStyle = currentCalc.displayNet >= 0 ? '#489b75' : '#eb7a6b';
+        g.font = '700 76px "IBM Plex Sans Thai", sans-serif';
+        g.fillText((currentCalc.displayNet < 0 ? '-฿' : '฿') + fmt(Math.abs(currentCalc.displayNet)), 360, 286);
+
+        if (currentCalc.wearCost > 0) {
+          g.fillStyle = '#75685c';
+          g.font = '500 20px "IBM Plex Sans Thai", sans-serif';
+          g.fillText(`เงินสดคงเหลือในมือ ฿${fmt(currentCalc.displayCash)}`, 360, 326);
+        }
+
+        const msg = (currentCalc.goalOn && currentCalc.displayNet >= currentCalc.goal)
+          ? 'ถึงเป้าวันนี้แล้ว! ปิดกะพักผ่อนได้เลย'
+          : (currentCalc.displayNet >= 800 ? 'วันนี้เก่งมาก พอหายเหนื่อยแล้ว พักผ่อนนะ!' : 'ค่อยๆ เก็บสะสม ปลอดภัยถึงบ้านดีที่สุด');
+
+        g.fillStyle = '#eaf5ef';
+        g.beginPath();
+        g.roundRect(130, 352, 460, 48, 24);
+        g.fill();
+        g.fillStyle = '#276348';
+        g.font = '600 21px "IBM Plex Sans Thai", sans-serif';
+        g.fillText(msg, 360, 383);
+
+        g.strokeStyle = '#f0e9de';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(92, 440);
+        g.lineTo(628, 440);
+        g.stroke();
+
+        const rows = [
+          ['รายได้สุทธิจากแพลตฟอร์ม', '฿' + fmt(currentCalc.payout)],
+          [`ค่า${meta.name}` + (currentCalc.km > 0 ? ` (${currentCalc.km} กม.)` : ''), '-฿' + fmt(currentCalc.energyCost)],
+          ['ค่าใช้จ่ายอื่น', '-฿' + fmt(currentCalc.extra)]
+        ];
+        if (currentCalc.dayRental > 0) rows.push(['ค่าเช่ารถ / ค่างวดวันนี้', '-฿' + fmt(currentCalc.dayRental)]);
+        if (currentCalc.wearCost > 0) rows.push(['กันค่าเสื่อมรถ', '-฿' + fmt(currentCalc.wearCost)]);
+
+        let ry = 492;
+        for (const [k, v] of rows) {
+          g.textAlign = 'left';
+          g.fillStyle = '#75685c';
+          g.font = '500 22px "IBM Plex Sans Thai", sans-serif';
+          g.fillText(k, 96, ry);
+          g.textAlign = 'right';
+          g.fillStyle = '#2e261f';
+          g.font = '700 22px "IBM Plex Sans Thai", sans-serif';
+          g.fillText(v, 624, ry);
+          ry += 48;
+        }
+
+        g.textAlign = 'center';
+        g.fillStyle = '#a6998c';
+        g.font = '500 18px "IBM Plex Sans Thai", sans-serif';
+        g.fillText('Vroomi — สมุดจดยอดคนขับ', 360, 742);
+
+        try {
+          const link = document.createElement('a');
+          link.download = 'vroomi-shift-summary.png';
+          link.href = c.toDataURL('image/png');
+          link.click();
+          el.shareCardLbl.textContent = 'เซฟแล้ว!';
+          setTimeout(() => { el.shareCardLbl.textContent = 'เซฟการ์ด'; }, 2000);
+        } catch {
+          showToast('แคปหน้าจอแชร์ลงกลุ่มได้เลยครับ');
+        }
+      }
+
+      // ==========================================
+      // 11. Summary, Calendar, Smart Insights & Backup Status
+      // ==========================================
+      function renderBackupStatus() {
+        if (!appMeta.lastBackupAt) {
+          el.backupStatusLine.textContent = logs.length >= 3
+            ? 'แนะนำให้กดสำรองไฟล์เก็บไว้กันข้อมูลหายนะครับ'
+            : 'เก็บในเครื่องนี้ • ยังไม่เคยสำรองไฟล์';
+          el.backupStatusLine.className = logs.length >= 3
+            ? 'text-[11px] text-[#b45309] font-semibold mt-0.5'
+            : 'text-[11px] text-[#75685c] mt-0.5';
+          return;
+        }
+        const daysAgo = Math.floor((Date.now() - appMeta.lastBackupAt) / (1000 * 60 * 60 * 24));
+        const dStr = new Date(appMeta.lastBackupAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+        if (daysAgo >= 7) {
+          el.backupStatusLine.textContent = `สำรองล่าสุด ${dStr} (${daysAgo} วันที่แล้ว) — แนะนำสำรองเพิ่ม`;
+          el.backupStatusLine.className = 'text-[11px] text-[#b45309] font-semibold mt-0.5';
+        } else {
+          el.backupStatusLine.textContent = `สำรองล่าสุดเมื่อ ${dStr} • ข้อมูลปลอดภัย`;
+          el.backupStatusLine.className = 'text-[11px] text-[#489b75] font-medium mt-0.5';
+        }
+      }
+
+      function getFilteredLogs() {
+        const now = new Date();
+        const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
+
+        return logs.filter((r) => {
+          if (historyFilter === 'all') return true;
+          const iso = r.isoDate || todayISO();
+          if (historyFilter === 'month') return iso.startsWith(curYM);
+          if (historyFilter === '7d') {
+            const parts = iso.split('-').map(Number);
+            if (parts.length !== 3) return true;
+            return new Date(parts[0], parts[1] - 1, parts[2]).getTime() >= sevenDaysAgo;
+          }
+          return true;
+        });
+      }
+
+      function renderCalendar() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const monthName = now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+        el.calMonthTitle.textContent = `ปฏิทินกำไร • ${monthName}`;
+
+        const firstDow = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
+        const dayMap = aggregateByDay(monthLogs);
+        const goodThreshold = config.goalOn !== false ? (Number(config.dailyGoal) || 1000) : 600;
+
+        el.calGrid.innerHTML = '';
+        el.calDayDetail.classList.add('hidden');
+
+        for (let b = 0; b < firstDow; b++) {
+          const empty = document.createElement('div');
+          el.calGrid.appendChild(empty);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = `${ymPrefix}-${String(day).padStart(2, '0')}`;
+          const info = dayMap[iso];
+          const cell = document.createElement('button');
+          cell.type = 'button';
+
+          if (!info) {
+            // Unlogged day: neutral soft background (NOT loss!)
+            cell.className = 'cal-cell bg-[#f7f3ec] text-[#a6998c]';
+            cell.innerHTML = `<span class="tabular">${day}</span>`;
+            cell.disabled = true;
+          } else {
+            let style = 'bg-[#fdf4e3] text-[#9a6714] border border-[#f3dfa9]';
+            if (info.netProfit >= goodThreshold) style = 'bg-[#eaf5ef] text-[#276348] border border-[#bde3ce] font-bold';
+            else if (info.netProfit < 0) style = 'bg-[#fdf0ee] text-[#b8493b] border border-[#f5c7c0] font-bold';
+
+            cell.className = `cal-cell has-data ${style}`;
+            cell.innerHTML = `<span class="tabular">${day}</span>`;
+            cell.addEventListener('click', () => {
+              const fmt = (n) => Math.round(n).toLocaleString();
+              el.calDayDetail.innerHTML = `
+                <span class="font-semibold">${formatThaiDate(iso)} (${info.shifts.length} กะ${info.km > 0 ? ' • ' + Math.round(info.km) + ' กม.' : ''})</span>
+                <span class="font-bold tabular ${info.netProfit >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                  ${info.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(info.netProfit))}
+                </span>
+              `;
+              el.calDayDetail.classList.remove('hidden');
+            });
+          }
+          el.calGrid.appendChild(cell);
+        }
+      }
+
+      function renderInsights(dayMap) {
+        const days = Object.values(dayMap);
+        if (days.length < 2) {
+          el.insightBox.classList.add('hidden');
+          return;
+        }
+        const bullets = [];
+        const fmt = (n) => Math.round(n).toLocaleString();
+
+        // 1. Best earning day
+        const bestDay = days.reduce((a, b) => (b.netProfit > a.netProfit ? b : a), days[0]);
+        if (bestDay.netProfit > 0) {
+          bullets.push(`วันที่ทำกำไรดีที่สุดคือ ${formatThaiDate(bestDay.isoDate)} (+฿${fmt(bestDay.netProfit)})`);
+        }
+
+        // 2. Average energy cost per km
+        const totKm = days.reduce((s, d) => s + d.km, 0);
+        const totEnergy = days.reduce((s, d) => s + d.energy, 0);
+        if (totKm > 0 && totEnergy > 0) {
+          bullets.push(`ต้นทุนพลังงานเฉลี่ยอยู่ที่ ฿${(totEnergy / totKm).toFixed(2)} ต่อ กม.`);
+        }
+
+        // 3. Total depreciation set aside
+        const totWear = days.reduce((s, d) => s + d.wear, 0);
+        if (totWear > 0) {
+          bullets.push(`กันเงินค่าเสื่อมรถไว้แล้วทั้งหมด ฿${fmt(totWear)}`);
+        }
+
+        if (bullets.length === 0) {
+          el.insightBox.classList.add('hidden');
+          return;
+        }
+
+        el.insightList.innerHTML = bullets.map((b) => `<li>${b}</li>`).join('');
+        el.insightBox.classList.remove('hidden');
+      }
+
+      function renderCharts(dayMap) {
+        const sortedDays = Object.values(dayMap).sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+        const recent = sortedDays.slice(-7);
+
+        if (recent.length === 0) {
+          el.trendChart.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-[#a6998c]">บันทึกอย่างน้อย 1 กะเพื่อดูกราฟแนวโน้ม</div>';
+          el.costGrossLbl.textContent = 'ยอดรวม ฿0';
+          el.costStackedBar.innerHTML = '';
+          el.costLegend.innerHTML = '<div class="col-span-2 text-center text-[#a6998c]">ยังไม่มีข้อมูลต้นทุนในช่วงเวลานี้</div>';
+          return;
+        }
+
+        const maxAbs = Math.max(100, ...recent.map((d) => Math.abs(d.netProfit)));
+        el.trendChart.innerHTML = recent.map((d) => {
+          const pct = Math.max(14, Math.round((Math.abs(d.netProfit) / maxAbs) * 100));
+          const color = d.netProfit >= 0 ? '#489b75' : '#eb7a6b';
+          return `
+            <div class="flex-1 flex flex-col items-center justify-end h-full gap-1 min-w-0">
+              <div class="text-[10px] font-bold text-[#75685c] tabular">${Math.round(d.netProfit)}</div>
+              <div class="w-full max-w-[30px] rounded-t-xl transition-all" style="height:${pct}%; background:${color}; opacity:0.9;"></div>
+              <div class="text-[9px] text-[#a6998c] truncate max-w-full">${formatThaiDate(d.isoDate)}</div>
+            </div>
+          `;
+        }).join('');
+
+        // Cost breakdown stacked bar
+        const totPayout = sortedDays.reduce((a, d) => a + d.payout, 0);
+        const totEnergy = sortedDays.reduce((a, d) => a + d.energy, 0);
+        const totExtra = sortedDays.reduce((a, d) => a + d.extra, 0);
+        const totFixed = sortedDays.reduce((a, d) => a + d.fixed, 0);
+        const totWear = sortedDays.reduce((a, d) => a + d.wear, 0);
+        const totNet = Math.max(0, sortedDays.reduce((a, d) => a + d.netProfit, 0));
+
+        const fmt = (n) => Math.round(n).toLocaleString();
+        el.costGrossLbl.textContent = 'ยอดรวม ฿' + fmt(totPayout);
+
+        const segs = [
+          { label: 'กำไรสุทธิ', val: totNet, color: '#489b75' },
+          { label: 'ค่าพลังงาน', val: totEnergy, color: '#f2b44d' },
+          { label: 'ค่าใช้จ่ายอื่น', val: totExtra, color: '#eb7a6b' },
+          { label: 'ค่าเช่า/ค่างวด', val: totFixed, color: '#8b7cf6' },
+          { label: 'ค่าเสื่อมรถ', val: totWear, color: '#a6998c' }
+        ].filter((x) => x.val > 0);
+
+        const totalParts = Math.max(1, segs.reduce((a, x) => a + x.val, 0));
+        el.costStackedBar.innerHTML = segs.map((x) => {
+          const w = ((x.val / totalParts) * 100).toFixed(1);
+          return `<div style="width:${w}%; background:${x.color}" class="h-full transition-all duration-300"></div>`;
+        }).join('');
+
+        el.costLegend.innerHTML = segs.map((x) => {
+          const pct = Math.round((x.val / totalParts) * 100);
+          return `
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="flex items-center gap-1.5 text-[#5a4e43] truncate">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${x.color}"></span>
+                <span class="truncate">${x.label}</span>
+              </span>
+              <span class="font-bold text-[#2e261f] tabular shrink-0">฿${fmt(x.val)} (${pct}%)</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHistory() {
+        renderBackupStatus();
+        const list = getFilteredLogs();
+        const dayMap = aggregateByDay(list);
+        const days = Object.values(dayMap);
+
+        const periodNames = { '7d': '7 วันล่าสุด', month: 'เดือนนี้', all: 'ทั้งหมด' };
+        el.sumPeriodLbl.textContent = `กำไรสุทธิจริง (${periodNames[historyFilter]})`;
+
+        const totalNet = days.reduce((s, d) => s + d.netProfit, 0);
+        const totalCash = days.reduce((s, d) => s + d.cashFlow, 0);
+        const totalKm = days.reduce((s, d) => s + d.km, 0);
+        const totalHours = days.reduce((s, d) => s + d.hours, 0);
+        const totalEnergy = days.reduce((s, d) => s + d.energy, 0);
+        const avgPerDay = days.length ? totalNet / days.length : 0;
+
+        const fmt = (n) => Math.round(n).toLocaleString();
+        el.sumTotalNet.textContent = (totalNet < 0 ? '-฿' : '฿') + fmt(Math.abs(totalNet));
+        el.sumTotalNet.className = totalNet >= 0 ? 'text-3xl font-bold text-[#489b75] tabular mt-0.5' : 'text-3xl font-bold text-[#eb7a6b] tabular mt-0.5';
+        el.sumCashSub.textContent = `เงินสดคงเหลือในมือ ${totalCash < 0 ? '-' : ''}฿${fmt(Math.abs(totalCash))}`;
+        el.sumCount.textContent = list.length + ' กะ';
+        el.sumDaysCount.textContent = days.length + ' วัน';
+        el.sumAvg.textContent = (avgPerDay < 0 ? '-฿' : '฿') + fmt(Math.abs(avgPerDay));
+        el.sumKm.textContent = Math.round(totalKm).toLocaleString() + ' กม.';
+
+        if (totalHours > 0) {
+          const perHr = totalNet / totalHours;
+          el.sumKpi3Lbl.textContent = 'กำไร / ชม.';
+          el.sumKpi3Val.textContent = (perHr < 0 ? '-฿' : '฿') + fmt(Math.abs(perHr));
+          el.sumKpi3Val.className = 'text-sm font-bold text-[#489b75] tabular mt-0.5';
+        } else {
+          el.sumKpi3Lbl.textContent = 'ค่าพลังงานรวม';
+          el.sumKpi3Val.textContent = '฿' + fmt(totalEnergy);
+          el.sumKpi3Val.className = 'text-sm font-bold text-[#d97706] tabular mt-0.5';
+        }
+
+        el.btnClearAll.classList.toggle('hidden', logs.length === 0);
+        renderInsights(dayMap);
+        renderCalendar();
+        renderCharts(dayMap);
+
+        if (list.length === 0) {
+          el.historyList.innerHTML = 'ยังไม่มีรายการบันทึกในช่วงเวลานี้ ลองกรอกยอดหน้า “จดวันนี้” แล้วกดบันทึกดูนะ';
+          return;
+        }
+
+        el.historyList.innerHTML = list.map((r) => {
+          const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43]">${r.platform}</span>` : '';
+          const hrsTag = r.hours ? ` • ${r.hours} ชม.` : '';
+          const extraDesc = (Array.isArray(r.extraItems) && r.extraItems.length > 0)
+            ? ' • อื่นๆ: ' + r.extraItems.map((x) => `${x.label || 'อื่นๆ'} ${x.amount}`).join(', ')
+            : (r.extra > 0 ? ` • อื่นๆ -฿${fmt(r.extra)}` : '');
+          return `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc]">
+              <div class="min-w-0">
+                <div class="font-bold text-[#2e261f] flex items-center gap-1.5 flex-wrap">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${r.net >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
+                  <span class="truncate">${r.date}</span>
+                  ${platTag}
+                  ${r.note ? `<span class="text-[#75685c] font-normal truncate">• ${r.note}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-[#75685c] tabular mt-0.5 truncate">
+                  รับ ฿${fmt(r.payout)}${r.km > 0 ? ' • ' + r.km + ' กม.' : ''}${hrsTag} • พลังงาน -฿${fmt(r.energyCost)}${extraDesc}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-sm font-bold tabular mr-1 ${r.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                  ${r.net < 0 ? '-' : '+'}฿${fmt(Math.abs(r.net))}
+                </span>
+                <button type="button" data-edit="${r.id}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
+                <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        el.historyList.querySelectorAll('[data-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-edit');
+            const found = logs.find((item) => String(item.id) === String(id));
+            if (found) startEditRecord(found);
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-del');
+            const target = logs.find((item) => String(item.id) === String(id));
+            const iso = target ? target.isoDate : null;
+            logs = logs.filter((item) => String(item.id) !== String(id));
+            // Clean up dailyFixed ONLY if zero shifts remain on that date
+            if (iso && !logs.some((r) => r.isoDate === iso)) {
+              delete dailyFixed[iso];
+              writeJSON(DAILY_FIXED_KEY, dailyFixed);
+            }
+            writeJSON(LOG_KEY, logs);
+            renderHistory();
+            updateTodayCalc();
+          });
+        });
+      }
+
+      // ==========================================
+      // 12. CSV Export + Validated JSON Backup/Restore
+      // ==========================================
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        if (logs.length === 0) {
+          showToast('ยังไม่มีข้อมูลให้ส่งออกครับ', true);
+          return;
+        }
+        const header = ['วันที่', 'แพลตฟอร์ม', 'ยอดสุทธิจากแอป', 'ระยะทาง(กม.)', 'ชั่วโมง', 'ค่าพลังงาน', 'ค่าใช้จ่ายอื่น', 'ค่าเสื่อมรถ', 'เงินสดคงเหลือ(กะ)', 'กำไรสุทธิ(กะ)', 'โน้ต'];
+        const rows = logs.map((r) => [
+          `"${r.date}"`,
+          `"${r.platform || ''}"`,
+          Math.round(r.payout),
+          r.km || 0,
+          r.hours || 0,
+          Math.round(r.energyCost),
+          Math.round(r.extra || 0),
+          Math.round(r.wearCost || 0),
+          Math.round(r.cashFlow !== undefined ? r.cashFlow : r.net),
+          Math.round(r.net),
+          `"${(r.note || '').replace(/"/g, '""')}"`
+        ].join(','));
+        const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+        downloadFile('vroomi-history.csv', csv, 'text/csv;charset=utf-8;');
+      });
+
+      document.getElementById('btn-backup-json').addEventListener('click', () => {
+        appMeta.lastBackupAt = Date.now();
+        writeJSON(META_KEY, appMeta);
+        const payload = JSON.stringify({
+          app: 'Vroomi',
+          schemaVersion: 2,
+          exportedAt: new Date().toISOString(),
+          config,
+          dailyFixed,
+          logs
+        }, null, 2);
+        downloadFile('vroomi-backup.json', payload, 'application/json');
+        renderBackupStatus();
+      });
+
+      document.getElementById('inp-restore-json').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || parsed.app !== 'Vroomi' || !Array.isArray(parsed.logs)) {
+              showToast('ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์สำรองของ Vroomi (.json)', true);
+              return;
+            }
+            openConfirm(
+              'ยืนยันการกู้คืนข้อมูล',
+              `พบประวัติทั้งหมด ${parsed.logs.length} กะในไฟล์สำรอง การกู้คืนจะเขียนทับข้อมูลปัจจุบันในเครื่องนี้ ต้องการดำเนินการต่อไหม?`,
+              'กู้คืนเลย',
+              '#489b75',
+              () => {
+                logs = parsed.logs;
+                if (parsed.config) config = { ...config, ...parsed.config };
+                if (parsed.dailyFixed && typeof parsed.dailyFixed === 'object') dailyFixed = parsed.dailyFixed;
+                migrateExistingData();
+                writeJSON(CFG_KEY, config);
+                writeJSON(LOG_KEY, logs);
+                writeJSON(DAILY_FIXED_KEY, dailyFixed);
+                renderVehiclePill();
+                updateTodayCalc();
+                renderHistory();
+                showToast(`กู้คืนข้อมูล ${logs.length} กะเรียบร้อยแล้ว!`);
+              }
+            );
+          } catch {
+            showToast('ไม่สามารถอ่านไฟล์ JSON นี้ได้', true);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // ==========================================
+      // 13. Event Wiring
+      // ==========================================
+      function switchTab(name) {
+        const isToday = name === 'today';
+        el.tabBtnToday.classList.toggle('active', isToday);
+        el.tabBtnHistory.classList.toggle('active', !isToday);
+        el.viewToday.classList.toggle('hidden', !isToday);
+        el.viewHistory.classList.toggle('hidden', isToday);
+        if (!isToday) renderHistory();
+      }
+
+      el.tabBtnToday.addEventListener('click', () => switchTab('today'));
+      el.tabBtnHistory.addEventListener('click', () => switchTab('history'));
+
+      function switchViz(mode) {
+        const isCal = mode === 'cal';
+        el.vizBtnCal.classList.toggle('active', isCal);
+        el.vizBtnChart.classList.toggle('active', !isCal);
+        el.vizCalPanel.classList.toggle('hidden', !isCal);
+        el.vizChartPanel.classList.toggle('hidden', isCal);
+        if (isCal) {
+          const now = new Date();
+          el.calMonthTitle.textContent = 'ปฏิทินกำไร • ' + now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+        } else {
+          el.calMonthTitle.textContent = 'กราฟแนวโน้มและสัดส่วนต้นทุน';
+        }
+      }
+
+      el.vizBtnCal.addEventListener('click', () => switchViz('cal'));
+      el.vizBtnChart.addEventListener('click', () => switchViz('chart'));
+      el.modeBtnAuto.addEventListener('click', () => setEntryMode('auto'));
+      el.modeBtnBill.addEventListener('click', () => setEntryMode('bill'));
+      el.btnCancelEdit.addEventListener('click', clearEntryForm);
+      el.inpDate.addEventListener('change', updateTodayCalc);
+
+      document.querySelectorAll('.plat-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.getAttribute('data-plat');
+          selectedPlatform = selectedPlatform === p ? '' : p;
+          config.lastPlatform = selectedPlatform;
+          writeJSON(CFG_KEY, config);
+          renderPlatformChips();
+        });
+      });
+
+      document.querySelectorAll('[data-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          historyFilter = btn.getAttribute('data-filter') || 'month';
+          document.querySelectorAll('[data-filter]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderHistory();
+        });
+      });
+
+      document.getElementById('btn-open-vehicle').addEventListener('click', openVehicleModal);
+      document.getElementById('btn-close-vehicle').addEventListener('click', closeVehicleModal);
+      el.modalVehicle.addEventListener('click', (e) => {
+        if (e.target === el.modalVehicle) closeVehicleModal();
+      });
+
+      el.cfgGoalOn.addEventListener('change', () => el.cfgGoalWrap.classList.toggle('hidden', !el.cfgGoalOn.checked));
+      el.cfgRentalOn.addEventListener('change', () => el.cfgRentalWrap.classList.toggle('hidden', !el.cfgRentalOn.checked));
+      el.cfgWear.addEventListener('change', () => el.cfgWearWrap.classList.toggle('hidden', !el.cfgWear.checked));
+
+      document.querySelectorAll('.eff-preset').forEach((btn) => {
+        btn.addEventListener('click', () => { el.cfgEff.value = btn.getAttribute('data-eff'); });
+      });
+
+      document.getElementById('btn-save-vehicle').addEventListener('click', () => {
+        config = {
+          ...config,
+          fuelId: draftFuelId,
+          price: Math.max(0, parseFloat(el.cfgPrice.value) || 0),
+          manualPrice: Math.abs((parseFloat(el.cfgPrice.value) || 0) - getFuelMeta(draftFuelId).price) > 0.01,
+          eff: Math.max(1, parseFloat(el.cfgEff.value) || 14),
+          goalOn: el.cfgGoalOn.checked,
+          dailyGoal: Math.max(100, parseFloat(el.cfgGoal.value) || 1000),
+          rentalOn: el.cfgRentalOn.checked,
+          rentalAmt: Math.max(0, parseFloat(el.cfgRentalAmt.value) || 0),
+          includeWear: el.cfgWear.checked,
+          wearRate: Math.max(0, parseFloat(el.cfgWearRate.value) || 0)
+        };
+        writeJSON(CFG_KEY, config);
+        renderVehiclePill();
+        updateTodayCalc();
+        closeVehicleModal();
+      });
+
+      el.btnConfirmCancel.addEventListener('click', closeConfirm);
+      el.modalConfirm.addEventListener('click', (e) => {
+        if (e.target === el.modalConfirm) closeConfirm();
+      });
+      el.btnConfirmOk.addEventListener('click', () => {
+        const fn = pendingConfirmFn;
+        closeConfirm();
+        if (fn) fn();
+      });
+
+      document.getElementById('btn-google-sync').addEventListener('click', () => el.modalSync.classList.remove('hidden'));
+      document.getElementById('btn-close-sync').addEventListener('click', () => el.modalSync.classList.add('hidden'));
+      el.modalSync.addEventListener('click', (e) => {
+        if (e.target === el.modalSync) el.modalSync.classList.add('hidden');
+      });
+
+      document.getElementById('btn-toggle-extra').addEventListener('click', () => {
+        const isHidden = el.extraWrap.classList.toggle('hidden');
+        el.extraArrow.textContent = isHidden ? '+' : '−';
+        if (!isHidden && extraExpenses.length === 0) addExpenseRow('', '');
+      });
+
+      document.querySelectorAll('.quick-cat').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = btn.getAttribute('data-cat') || '';
+          const emptyRow = extraExpenses.find((x) => !x.label && !x.amount);
+          if (emptyRow) {
+            emptyRow.label = cat;
+            renderExpenseRows(emptyRow.id);
+          } else {
+            addExpenseRow(cat, '');
+          }
+        });
+      });
+
+      document.getElementById('btn-add-expense-row').addEventListener('click', () => addExpenseRow('', ''));
+
+      [el.inpPayout, el.inpKm, el.inpBill, el.inpBillKm, el.inpEffOverride, el.inpHours].forEach((inp) => {
+        inp.addEventListener('input', updateTodayCalc);
+      });
+
+      el.btnSaveToday.addEventListener('click', () => {
+        if (!currentCalc || (currentCalc.payout === 0 && currentCalc.km === 0 && currentCalc.energyCost === 0)) {
+          showToast('กรอกยอดเงินหรือระยะทางก่อนกดบันทึกนะ', true);
+          return;
+        }
+
+        const isoDate = el.inpDate.value || todayISO();
+        const shortDate = formatThaiDate(isoDate);
+        const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        const cleanedExtras = extraExpenses
+          .filter((x) => (parseFloat(x.amount) || 0) > 0)
+          .map((x) => ({ label: (x.label || 'อื่นๆ').trim(), amount: parseFloat(x.amount) || 0 }));
+
+        // Snapshot day-level fixed rental ONCE per day
+        if (dailyFixed[isoDate] === undefined && config.rentalOn && config.rentalAmt > 0) {
+          dailyFixed[isoDate] = Number(config.rentalAmt) || 0;
+          writeJSON(DAILY_FIXED_KEY, dailyFixed);
+        }
+
+        const record = {
+          id: editingId || Date.now(),
+          isoDate,
+          shortDate,
+          date: isoDate === todayISO() ? `${shortDate} ${nowTime}` : shortDate,
+          platform: selectedPlatform,
+          mode: currentCalc.mode,
+          payout: currentCalc.payout,
+          km: currentCalc.km,
+          hours: currentCalc.hours,
+          effOverride: currentCalc.effOverride,
+          energyCost: currentCalc.energyCost,
+          extra: currentCalc.extra,
+          extraItems: cleanedExtras,
+          wearCost: currentCalc.wearCost,
+          cashFlow: currentCalc.sessionCashFlow,
+          net: currentCalc.sessionNet,
+          note: el.inpNote.value.trim()
+        };
+
+        if (editingId) {
+          logs = logs.map((r) => (r.id === editingId ? record : r));
+          showToast('อัปเดตรายการเรียบร้อยแล้ว!');
+        } else {
+          logs.unshift(record);
+          showToast('บันทึกกะวันนี้แล้ว! พักผ่อนให้หายเหนื่อยนะ');
+        }
+
+        logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
+        writeJSON(LOG_KEY, logs.slice(0, 180));
+
+        clearEntryForm();
+        renderHistory();
+      });
+
+      document.getElementById('btn-share-card').addEventListener('click', exportShiftCardPNG);
+
+      el.btnClearAll.addEventListener('click', () => {
+        openConfirm(
+          'ล้างประวัติทั้งหมด?',
+          `ข้อมูลที่บันทึกไว้ทั้ง ${logs.length} กะจะถูกลบออกจากเครื่องนี้ แนะนำให้กด “สำรองไฟล์” ก่อนหากต้องการเก็บไว้`,
+          'ลบทั้งหมด',
+          '#eb7a6b',
+          () => {
+            logs = [];
+            dailyFixed = {};
+            writeJSON(LOG_KEY, logs);
+            writeJSON(DAILY_FIXED_KEY, dailyFixed);
+            renderHistory();
+            updateTodayCalc();
+          }
+        );
+      });
+
+      async function fetchLiveOilPrices() {
+        try {
+          const res = await fetch('/api/oil-prices', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || !data.prices) return;
+
+          FUEL_OPTIONS.forEach((f) => {
+            if (typeof data.prices[f.id] === 'number' && data.prices[f.id] > 0) {
+              f.price = data.prices[f.id];
+              if (data.source) f.source = data.source;
+            }
+          });
+
+          const badge = document.getElementById('fuel-source-badge');
+          if (badge && data.source) badge.textContent = data.source;
+
+          // Auto-update active fuel price if user hasn't manually customized it
+          const activeMeta = getFuelMeta(config.fuelId);
+          if (!config.manualPrice && typeof data.prices[config.fuelId] === 'number') {
+            config.price = activeMeta.price;
+            writeJSON(CFG_KEY, config);
+          }
+
+          renderVehiclePill();
+          updateTodayCalc();
+        } catch {
+          // Offline or local preview: silently keep built-in verified prices
+        }
+      }
+
+      // Init
+      el.inpDate.value = todayISO();
+      renderPlatformChips();
+      renderVehiclePill();
+      updateTodayCalc();
+      renderHistory();
+      fetchLiveOilPrices();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "Vroomi — สมุดจดยอดคนขับ",
+  "short_name": "Vroomi",
+  "description": "สมุดจดยอดรายรับ-รายจ่ายและกำไรสุทธิสำหรับคนขับรถรับผู้โดยสาร",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#489b75",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
