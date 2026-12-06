@@ -6,7 +6,7 @@
  * - Never caches /api/me, /api/sync, or /auth/* (always live network)
  */
 
-const CACHE_NAME = 'vroomi-static-v2.2.6';
+const CACHE_NAME = 'vroomi-static-v2.3.0';
 const PRECACHE_URLS = [
   '/',
   '/styles.css',

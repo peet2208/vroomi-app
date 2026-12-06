@@ -286,6 +286,34 @@
       border-color: #522e29 !important;
       color: #f59c90 !important;
     }
+    body.dark-mode .bg-\[\#f1effe\] {
+      background-color: #242038 !important;
+      border-color: #3b345c !important;
+      color: #c5bcff !important;
+    }
+    body.dark-mode .text-\[\#6d5ce7\] {
+      color: #b4a9ff !important;
+    }
+    body.dark-mode .quick-cat.active {
+      background-color: #1c3328 !important;
+      border-color: #52ad82 !important;
+      color: #8ce0b7 !important;
+    }
+    .quick-cat.active {
+      border-color: var(--sage);
+      background: var(--sage-soft);
+      color: #276348;
+      font-weight: 700;
+    }
+    body.dark-mode .border-\[\#d9cebe\] {
+      border-color: #3f3831 !important;
+    }
+    body.dark-mode .inst-bar-track {
+      background-color: #161324 !important;
+    }
+    body.dark-mode .text-\[\#9a6714\] {
+      color: #f4c872 !important;
+    }
 
 
     .confetti-bit {
@@ -468,168 +496,237 @@
         </div>
       </div>
 
-      <!-- Daily Input Card (10-Second Fast Entry) -->
+      <!-- Daily Input Card (10-Second Fast Entry + 3-Second Quick Expense) -->
       <div class="cozy-card p-4 sm:p-5 space-y-3">
-        <!-- Mode Switcher (Clear Labels) -->
-        <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-semibold">
-          <button id="mode-btn-auto" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
-            ตามระยะทาง (ใช้จริง)
+        <!-- Entry Kind Switcher: Close Shift vs Quick Mid-Day Expense -->
+        <div id="entry-kind-bar" class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-xs font-bold">
+          <button id="entry-kind-shift" type="button" class="mode-pill active py-2 rounded-lg cursor-pointer">
+            🚗 ปิดกะวิ่ง
           </button>
-          <button id="mode-btn-bill" type="button" class="mode-pill py-1.5 rounded-lg cursor-pointer">
-            กรอกบิลเติม (เงินสด)
+          <button id="entry-kind-quick" type="button" class="mode-pill py-2 rounded-lg cursor-pointer flex items-center justify-center gap-1.5">
+            <span>⚡ รายจ่ายด่วน</span>
+            <span id="quick-tab-badge" class="hidden px-1.5 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] text-[10px] font-bold tabular leading-none">0</span>
           </button>
         </div>
 
-        <!-- Date Row + Dynamic Vehicle-Aware Platform Chips -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <label for="inp-date" class="text-[#75685c] font-medium">วันที่ของรอบวิ่ง</label>
-            <input id="inp-date" type="date"
-              class="soft-input rounded-xl px-2.5 py-1 text-xs font-semibold tabular cursor-pointer" />
+        <!-- Shared Date Row -->
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label for="inp-date" id="lbl-inp-date" class="text-[#75685c] font-medium">วันที่ของรอบวิ่ง</label>
+          <input id="inp-date" type="date"
+            class="soft-input rounded-xl px-2.5 py-1 text-xs font-semibold tabular cursor-pointer" />
+        </div>
+
+        <!-- PANEL A: CLOSE SHIFT (All-in-One) -->
+        <div id="shift-entry-panel" class="space-y-3">
+          <!-- Fuel Mode Switcher (Auto Distance vs Refuel Bill) -->
+          <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-semibold">
+            <button id="mode-btn-auto" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
+              ตามระยะทาง (ใช้จริง)
+            </button>
+            <button id="mode-btn-bill" type="button" class="mode-pill py-1.5 rounded-lg cursor-pointer">
+              กรอกบิลเติม (เงินสด)
+            </button>
           </div>
 
+          <!-- Dynamic Vehicle-Aware Platform Chips -->
           <div id="platform-chips-wrap" class="flex flex-wrap items-center gap-1.5"></div>
-        </div>
 
-        <!-- Main 2 Fields -->
-        <div class="grid grid-cols-2 gap-3">
+          <!-- Main 2 Fields -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="inp-payout" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
+                ยอดเงินสุทธิที่ได้ (บาท)
+              </label>
+              <input id="inp-payout" type="number" inputmode="decimal" min="0" placeholder="เช่น 1450"
+                class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+            </div>
+
+            <div id="field-km-wrap">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="inp-km" class="text-xs font-semibold text-[#5a4e43]">ระยะทาง (กม.)</label>
+                <button id="btn-toggle-odo" type="button" class="text-[10px] font-bold text-[#489b75] underline cursor-pointer">คิดจากเลขไมล์</button>
+              </div>
+              <input id="inp-km" type="number" inputmode="decimal" min="0" placeholder="เช่น 140"
+                class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+            </div>
+
+            <div id="field-bill-wrap" class="hidden">
+              <label for="inp-bill" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
+                บิลเติมวันนี้ (บาท)
+              </label>
+              <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="0 (วันไม่เติม)"
+                class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+            </div>
+          </div>
+
+          <!-- Collapsible Odometer (ODO) Helper -->
+          <div id="odo-drawer" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-[#276348]">คำนวณจากเลขไมล์รวม (จำค่าไว้ให้พรุ่งนี้)</span>
+              <span id="odo-diff-lbl" class="font-extrabold text-[#276348] tabular">= 0 กม.</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="inp-odo-start" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์ก่อนวิ่ง</label>
+                <input id="inp-odo-start" type="number" inputmode="decimal" min="0" placeholder="เช่น 24150"
+                  class="soft-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
+              </div>
+              <div>
+                <label for="inp-odo-end" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์ตอนเลิกวิ่ง</label>
+                <input id="inp-odo-end" type="number" inputmode="decimal" min="0" placeholder="เช่น 24290"
+                  class="soft-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Bill Mode: Quick "Not Refueled Today = 0" Pill -->
+          <div id="bill-zero-row" class="hidden flex items-center justify-between gap-2">
+            <button id="btn-bill-zero" type="button" class="px-3 py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer">
+              วันนี้ไม่ได้เติม (ใช้น้ำมันเดิม = ฿0)
+            </button>
+            <span class="text-[10px] text-[#75685c]">ยอดจริงดูรวมรายสัปดาห์</span>
+          </div>
+
+          <!-- Bill Mode: Optional Distance + Auto-Calculated Real Efficiency -->
+          <div id="field-bill-km-wrap" class="hidden space-y-1.5 pt-0.5">
+            <div class="flex items-center justify-between gap-3">
+              <label for="inp-bill-km" class="text-xs font-medium text-[#75685c] leading-snug">
+                ระยะทางรอบนี้ (กม. — ไม่บังคับ)
+              </label>
+              <input id="inp-bill-km" type="number" inputmode="decimal" step="1" min="0" placeholder="เช่น 140"
+                class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
+            </div>
+            <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
+          </div>
+
+          <!-- Optional Work Duration (Paired Hours + Minutes Numeric Inputs) -->
           <div>
-            <label for="inp-payout" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
-              ยอดเงินสุทธิที่ได้ (บาท)
-            </label>
-            <input id="inp-payout" type="number" inputmode="decimal" min="0" placeholder="เช่น 1450"
-              class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
-          </div>
-
-          <div id="field-km-wrap">
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="inp-km" class="text-xs font-semibold text-[#5a4e43]">ระยะทาง (กม.)</label>
-              <button id="btn-toggle-odo" type="button" class="text-[10px] font-bold text-[#489b75] underline cursor-pointer">คิดจากเลขไมล์</button>
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <label for="inp-hours" class="block text-xs font-medium text-[#75685c] leading-snug">
+                  เวลาที่วิ่งรอบนี้ (ไม่บังคับ)
+                </label>
+                <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
+                  ปรับ กม./ลิตร เฉพาะรอบนี้
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div class="relative flex items-center">
+                  <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
+                    class="soft-input no-spin w-[70px] rounded-xl pl-2 pr-7 py-1.5 text-sm font-bold tabular text-right" />
+                  <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
+                </div>
+                <div class="relative flex items-center">
+                  <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
+                    class="soft-input no-spin w-[66px] rounded-xl pl-2 pr-6 py-1.5 text-sm font-bold tabular text-right" />
+                  <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
+                </div>
+              </div>
             </div>
-            <input id="inp-km" type="number" inputmode="decimal" min="0" placeholder="เช่น 140"
-              class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+            <div id="hours-error-note" class="hidden text-[10.5px] font-semibold text-[#c95b4c] text-right mt-1"></div>
           </div>
 
-          <div id="field-bill-wrap" class="hidden">
-            <label for="inp-bill" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
-              บิลเติมวันนี้ (บาท)
+          <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
+          <div id="field-eff-override-wrap" class="hidden flex items-center justify-between gap-3 pt-0.5">
+            <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
+              อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
             </label>
-            <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="0 (วันไม่เติม)"
-              class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
-          </div>
-        </div>
-
-        <!-- Collapsible Odometer (ODO) Helper -->
-        <div id="odo-drawer" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] space-y-2">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-[#276348]">คำนวณจากเลขไมล์รวม (จำค่าไว้ให้พรุ่งนี้)</span>
-            <span id="odo-diff-lbl" class="font-extrabold text-[#276348] tabular">= 0 กม.</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label for="inp-odo-start" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์ก่อนวิ่ง</label>
-              <input id="inp-odo-start" type="number" inputmode="decimal" min="0" placeholder="เช่น 24150"
-                class="soft-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
-            </div>
-            <div>
-              <label for="inp-odo-end" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์ตอนเลิกวิ่ง</label>
-              <input id="inp-odo-end" type="number" inputmode="decimal" min="0" placeholder="เช่น 24290"
-                class="soft-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Bill Mode: Quick "Not Refueled Today = 0" Pill -->
-        <div id="bill-zero-row" class="hidden flex items-center justify-between gap-2">
-          <button id="btn-bill-zero" type="button" class="px-3 py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer">
-            วันนี้ไม่ได้เติม (ใช้น้ำมันเดิม = ฿0)
-          </button>
-          <span class="text-[10px] text-[#75685c]">ยอดจริงดูรวมรายสัปดาห์</span>
-        </div>
-
-        <!-- Bill Mode: Optional Distance + Auto-Calculated Real Efficiency -->
-        <div id="field-bill-km-wrap" class="hidden space-y-1.5 pt-0.5">
-          <div class="flex items-center justify-between gap-3">
-            <label for="inp-bill-km" class="text-xs font-medium text-[#75685c] leading-snug">
-              ระยะทางรอบนี้ (กม. — ไม่บังคับ)
-            </label>
-            <input id="inp-bill-km" type="number" inputmode="decimal" step="1" min="0" placeholder="เช่น 140"
+            <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
               class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
           </div>
-          <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
-        </div>
 
-        <!-- Optional Work Duration (Paired Hours + Minutes Numeric Inputs) -->
-        <div>
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <label for="inp-hours" class="block text-xs font-medium text-[#75685c] leading-snug">
-                เวลาที่วิ่งรอบนี้ (ไม่บังคับ)
-              </label>
-              <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
-                ปรับ กม./ลิตร เฉพาะรอบนี้
-              </button>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <div class="relative flex items-center">
-                <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
-                  class="soft-input no-spin w-[70px] rounded-xl pl-2 pr-7 py-1.5 text-sm font-bold tabular text-right" />
-                <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
-              </div>
-              <div class="relative flex items-center">
-                <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
-                  class="soft-input no-spin w-[66px] rounded-xl pl-2 pr-6 py-1.5 text-sm font-bold tabular text-right" />
-                <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
-              </div>
-            </div>
-          </div>
-          <div id="hours-error-note" class="hidden text-[10.5px] font-semibold text-[#c95b4c] text-right mt-1"></div>
-        </div>
-
-        <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
-        <div id="field-eff-override-wrap" class="hidden flex items-center justify-between gap-3 pt-0.5">
-          <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
-            อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
-          </label>
-          <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
-            class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
-        </div>
-
-        <!-- Multi-Item Extra Expenses Section -->
-        <div class="pt-1 border-t border-[#f3ede3]">
-          <button id="btn-toggle-extra" type="button" class="w-full flex items-center justify-between text-xs font-semibold text-[#75685c] hover:text-[#2e261f] py-1 cursor-pointer">
-            <span class="flex items-center gap-1.5">
-              <span id="extra-arrow" class="inline-block font-bold">+</span>
-              <span>เพิ่มค่าใช้จ่ายอื่น (หลายรายการได้) / โน้ต</span>
-            </span>
-            <span id="extra-sum-badge" class="hidden px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold tabular text-[11px]">-฿0</span>
-          </button>
-
-          <div id="extra-wrap" class="hidden mt-2.5 space-y-2.5">
-            <div id="quick-cat-wrap" class="flex flex-wrap gap-1.5"></div>
-
-            <div id="expense-rows" class="space-y-2"></div>
-
-            <button id="btn-add-expense-row" type="button"
-              class="w-full py-1.5 rounded-xl border border-dashed border-[#d9cebe] text-[11px] font-semibold text-[#75685c] hover:bg-[#faf7f2] cursor-pointer">
-              + เพิ่มบรรทัดค่าใช้จ่าย
+          <!-- Multi-Item Extra Expenses Section -->
+          <div class="pt-1 border-t border-[#f3ede3]">
+            <button id="btn-toggle-extra" type="button" class="w-full flex items-center justify-between text-xs font-semibold text-[#75685c] hover:text-[#2e261f] py-1 cursor-pointer">
+              <span class="flex items-center gap-1.5">
+                <span id="extra-arrow" class="inline-block font-bold">+</span>
+                <span>เพิ่มค่าใช้จ่ายอื่น (หลายรายการได้) / โน้ต</span>
+              </span>
+              <span id="extra-sum-badge" class="hidden px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold tabular text-[11px]">-฿0</span>
             </button>
 
-            <input id="inp-note" type="text" placeholder="โน้ตสั้นๆ ของกะนี้ เช่น กะดึกวันศุกร์"
-              class="soft-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            <div id="extra-wrap" class="hidden mt-2.5 space-y-2.5">
+              <div id="quick-cat-wrap" class="flex flex-wrap gap-1.5"></div>
+
+              <div id="expense-rows" class="space-y-2"></div>
+
+              <button id="btn-add-expense-row" type="button"
+                class="w-full py-1.5 rounded-xl border border-dashed border-[#d9cebe] text-[11px] font-semibold text-[#75685c] hover:bg-[#faf7f2] cursor-pointer">
+                + เพิ่มบรรทัดค่าใช้จ่าย
+              </button>
+
+              <input id="inp-note" type="text" placeholder="โน้ตสั้นๆ ของกะนี้ เช่น กะดึกวันศุกร์"
+                class="soft-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+          </div>
+
+          <!-- Auto-Linked Mid-Day Quick Expenses Banner -->
+          <div id="today-quick-link-banner" class="hidden p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span id="today-quick-link-title" class="font-bold text-[#c95b4c]">🧾 จดรายจ่ายระหว่างวันไว้แล้ว</span>
+              <span id="today-quick-link-sum" class="font-extrabold text-[#c95b4c] tabular">-฿0</span>
+            </div>
+            <div id="today-quick-link-pills" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+            <div class="flex items-center justify-between gap-2 text-[10.5px] text-[#75685c]">
+              <span>รวมหักในยอดวันนี้ให้อัตโนมัติ ไม่ต้องกรอกซ้ำ</span>
+              <button id="btn-jump-quick-exp" type="button" class="font-bold text-[#c95b4c] underline shrink-0 cursor-pointer">+ เพิ่มอีก</button>
+            </div>
+          </div>
+
+          <!-- Primary Actions -->
+          <div class="flex items-center gap-2 pt-1">
+            <button id="btn-save-today" type="button"
+              class="btn-sage flex-1 py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
+              บันทึกกะวันนี้
+            </button>
+            <button id="btn-share-card" type="button" title="เซฟการ์ดสรุปยอดสวยๆ"
+              class="px-3.5 py-3.5 rounded-2xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] transition cursor-pointer shrink-0">
+              <span id="share-card-lbl">เซฟการ์ด</span>
+            </button>
           </div>
         </div>
 
-        <!-- Primary Actions -->
-        <div class="flex items-center gap-2 pt-1">
-          <button id="btn-save-today" type="button"
-            class="btn-sage flex-1 py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
-            บันทึกกะวันนี้
+        <!-- PANEL B: 3-SECOND QUICK MID-DAY EXPENSE LOGGER -->
+        <div id="quick-expense-panel" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-[#2e261f]">แวะจ่ายอะไรระหว่างวัน?</div>
+            <span class="text-[11px] text-[#75685c]">ไม่ต้องกรอกยอดรับก่อน</span>
+          </div>
+
+          <div id="quick-exp-cats" class="grid grid-cols-3 gap-1.5"></div>
+
+          <div id="quick-custom-wrap" class="hidden">
+            <input id="inp-quick-custom-lbl" type="text" placeholder="ระบุรายการ เช่น ค่าปะยาง, น้ำแข็ง"
+              class="soft-input w-full rounded-xl px-3 py-2 text-xs font-medium" />
+          </div>
+
+          <div class="space-y-2">
+            <div class="relative flex items-center">
+              <input id="inp-quick-amt" type="number" inputmode="decimal" min="1" placeholder="ระบุจำนวนเงิน เช่น 53"
+                class="soft-input no-spin w-full rounded-2xl px-3.5 pr-12 py-2.5 text-lg font-bold tabular" />
+              <span class="pointer-events-none absolute right-3.5 text-xs font-semibold text-[#8c7e70]">บาท</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-qamt="40" class="quick-amt-chip py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer tabular">฿40</button>
+              <button type="button" data-qamt="50" class="quick-amt-chip py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer tabular">฿50</button>
+              <button type="button" data-qamt="80" class="quick-amt-chip py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer tabular">฿80</button>
+              <button type="button" data-qamt="150" class="quick-amt-chip py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer tabular">฿150</button>
+            </div>
+          </div>
+
+          <button id="btn-save-quick-exp" type="button"
+            class="btn-sage w-full py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
+            ⚡ บันทึกรายจ่ายด่วน
           </button>
-          <button id="btn-share-card" type="button" title="เซฟการ์ดสรุปยอดสวยๆ"
-            class="px-3.5 py-3.5 rounded-2xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] transition cursor-pointer shrink-0">
-            <span id="share-card-lbl">เซฟการ์ด</span>
-          </button>
+
+          <!-- Today's Logged Quick Expenses -->
+          <div id="quick-exp-today-wrap" class="pt-2.5 border-t border-[#f0e9de] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[#5a4e43]">จดไว้แล้ววันนี้ (<span id="quick-exp-today-count">0</span> รายการ)</span>
+              <span id="quick-exp-today-sum" class="font-bold text-[#c95b4c] tabular">-฿0</span>
+            </div>
+            <div id="quick-exp-today-list" class="space-y-1.5"></div>
+          </div>
         </div>
       </div>
 
@@ -673,6 +770,24 @@
           <div>
             <div id="sum-kpi3-lbl" class="text-[10px] text-[#75685c]">กำไร / ชม.</div>
             <div id="sum-kpi3-val" class="text-sm font-bold text-[#489b75] tabular mt-0.5">—</div>
+          </div>
+        </div>
+
+        <!-- Option B: Monthly Installment Progress Tracker (Shown in "เดือนนี้" when Monthly mode is ON) -->
+        <div id="monthly-installment-card" class="hidden mt-4 p-3.5 rounded-2xl bg-[#f1effe] border border-[#dcd7fb] space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs tabular">
+            <span class="font-bold text-[#2e261f] flex items-center gap-1.5">
+              <span>🏦</span>
+              <span id="inst-title-lbl">ค่างวดเดือนนี้ (0 วันวิ่ง)</span>
+            </span>
+            <span id="inst-ratio-lbl" class="font-extrabold text-[#6d5ce7]">฿0 / ฿12,000</span>
+          </div>
+          <div class="inst-bar-track w-full h-2.5 rounded-full bg-white/80 overflow-hidden">
+            <div id="inst-progress-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: #8b7cf6;"></div>
+          </div>
+          <div id="inst-status-row" class="flex items-center justify-between gap-2 text-[11px] tabular">
+            <span id="inst-status-left" class="font-semibold text-[#9a6714]"></span>
+            <span id="inst-status-right" class="text-[#75685c] shrink-0"></span>
           </div>
         </div>
 
@@ -732,6 +847,7 @@
               </div>
               <div id="cost-stacked-bar" class="h-3.5 w-full rounded-full bg-[#f0e9de] overflow-hidden flex"></div>
               <div id="cost-legend" class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-[11px]"></div>
+              <div id="cost-extra-sublist" class="hidden mt-2.5 pt-2.5 border-t border-dashed border-[#e7ded0] space-y-1 text-[11px]"></div>
             </div>
           </div>
           <!-- Panel C: Vroomi Time Insight (Burnout Care + Peak Day/App + Monthly Planner) -->
@@ -1028,7 +1144,7 @@
       <span aria-hidden="true">•</span>
       <a href="/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span class="tabular">V2.2.2</span>
+      <span class="tabular">V2.3</span>
     </footer>
   </div>
 
@@ -1104,8 +1220,8 @@
           </div>
         </div>
 
-        <!-- Daily Rental / Installment (Deducted ONCE per Day!) -->
-        <div class="pt-2 border-t border-[#f0e9de] space-y-2">
+        <!-- Option B: Daily Rental / Monthly Installment (Deducted ONCE per Driving Day!) -->
+        <div class="pt-2 border-t border-[#f0e9de] space-y-2.5">
           <label class="flex items-center justify-between cursor-pointer">
             <div>
               <div class="text-xs font-semibold text-[#2e261f]">หักค่าเช่ารถ / ค่างวด (วันละ 1 ครั้ง)</div>
@@ -1113,9 +1229,55 @@
             </div>
             <input id="cfg-rental-on" type="checkbox" class="w-5 h-5 accent-[#489b75] cursor-pointer" />
           </label>
-          <div id="cfg-rental-wrap" class="hidden">
-            <input id="cfg-rental-amt" type="number" step="50" min="0" placeholder="เช่น 500 บาท/วัน"
-              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          <div id="cfg-rental-wrap" class="hidden space-y-2.5">
+            <!-- Mode Switcher: Daily Rental vs Monthly Installment -->
+            <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-bold">
+              <button id="cfg-rental-mode-daily" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
+                🔑 เช่ารายวัน
+              </button>
+              <button id="cfg-rental-mode-monthly" type="button" class="mode-pill py-1.5 rounded-lg cursor-pointer">
+                🏦 ผ่อนรายเดือน
+              </button>
+            </div>
+
+            <!-- Daily Rental Input -->
+            <div id="cfg-rental-daily-box" class="space-y-1.5">
+              <div class="relative flex items-center">
+                <input id="cfg-rental-amt" type="number" inputmode="numeric" step="50" min="0" placeholder="เช่น 500"
+                  class="soft-input no-spin w-full rounded-xl px-3 pr-14 py-2 text-sm font-bold tabular" />
+                <span class="pointer-events-none absolute right-3 text-[11px] font-semibold text-[#8c7e70]">บ./วัน</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-daily-preset="400" class="cfg-daily-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿400</button>
+                <button type="button" data-daily-preset="500" class="cfg-daily-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿500</button>
+                <button type="button" data-daily-preset="700" class="cfg-daily-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿700</button>
+                <button type="button" data-daily-preset="900" class="cfg-daily-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿900</button>
+              </div>
+            </div>
+
+            <!-- Monthly Installment Input (Single Field — No Day Guessing!) -->
+            <div id="cfg-rental-monthly-box" class="hidden space-y-2">
+              <div class="relative flex items-center">
+                <input id="cfg-rental-monthly-amt" type="number" inputmode="numeric" step="500" min="0" placeholder="เช่น 12000"
+                  class="soft-input no-spin w-full rounded-xl px-3 pr-16 py-2 text-sm font-bold tabular" />
+                <span class="pointer-events-none absolute right-3 text-[11px] font-semibold text-[#8c7e70]">บ./เดือน</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-monthly-preset="8000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿8,000</button>
+                <button type="button" data-monthly-preset="10000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿10,000</button>
+                <button type="button" data-monthly-preset="12000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿12,000</button>
+                <button type="button" data-monthly-preset="15000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿15,000</button>
+              </div>
+              <div id="cfg-rental-preview-box" class="p-2.5 rounded-xl bg-[#f1effe] border border-[#dcd7fb] space-y-0.5">
+                <div class="flex items-center justify-between gap-2 text-xs tabular">
+                  <span class="font-semibold text-[#5a4e43]">หักรายวันคงที่ (÷ 30 วัน)</span>
+                  <span id="cfg-rental-preview-amt" class="font-extrabold text-[#6d5ce7]">฿400 / วันวิ่ง</span>
+                </div>
+                <div class="text-[10.5px] text-[#75685c] leading-snug">
+                  เลขรายวันนิ่ง ต้นเดือนไม่ช็อก + มีแถบติดตามยอดเก็บค่างวดครบเดือนในหน้าสรุปยอด
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1403,7 +1565,9 @@
         goalOn: true,
         dailyGoal: 1000,
         rentalOn: false,
+        rentalMode: 'daily', // 'daily' | 'monthly'
         rentalAmt: 500,
+        rentalMonthlyAmt: 12000,
         includeWear: false,
         wearRate: 1.0,
         lastPlatform: '',
@@ -1414,12 +1578,37 @@
       let dailyFixed = readJSON(DAILY_FIXED_KEY, {});
       let appMeta = readJSON(META_KEY, { schemaVersion: 2, lastBackupAt: null });
 
+      function isQuickExpenseRec(r) {
+        return Boolean(r && r.entryType === 'expense');
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getCategoryEmoji(label) {
+        const s = String(label || '');
+        if (/กาแฟ|น้ำ|ชา/.test(s)) return '☕';
+        if (/อาหาร|ข้าว|กิน/.test(s)) return '🍜';
+        if (/ทางด่วน|โทลล์/.test(s)) return '🛣️';
+        if (/จอด/.test(s)) return '🅿️';
+        if (/ล้าง|อัดฉีด/.test(s)) return '🧼';
+        if (/เน็ต|โทร/.test(s)) return '📱';
+        if (/น้ำมัน|ชาร์จ|แก๊ส/.test(s)) return '⛽';
+        return '📝';
+      }
+
       function migrateExistingData() {
         let changed = false;
         logs = logs.map((r) => {
           const iso = r.isoDate || todayISO();
           // Migrate old per-shift rentalCost into day-level dailyFixed[iso] once
-          if (r.rentalCost > 0 && dailyFixed[iso] === undefined) {
+          if (r.rentalCost > 0 && dailyFixed[iso] === undefined && !isQuickExpenseRec(r)) {
             dailyFixed[iso] = Number(r.rentalCost) || 0;
             changed = true;
           }
@@ -1452,6 +1641,9 @@
       migrateExistingData();
 
       let entryMode = 'auto'; // 'auto' | 'bill'
+      let entryKind = 'shift'; // 'shift' | 'quick'
+      let quickSelectedCat = 'กาแฟ/น้ำ';
+      let draftRentalMode = config.rentalMode === 'monthly' ? 'monthly' : 'daily';
       let historyFilter = 'month'; // '7d' | 'month' | 'all'
       let editingId = null;
       let editingShiftCtx = null;
@@ -1459,6 +1651,9 @@
       let calViewYear = new Date().getFullYear();
       let calViewMonth = new Date().getMonth();
       let historyPageLimit = 15;
+      let expandedHistoryDays = new Set();
+      let historyHasAutoExpanded = false;
+      let costExtraSublistOpen = false;
       let isMergingCloud = false;
       let selectedPlatform = config.lastPlatform || '';
       let extraExpenses = [];
@@ -1537,6 +1732,26 @@
         lblFixedCost: document.getElementById('lbl-fixed-cost'),
         valCostKm: document.getElementById('val-cost-km'),
 
+        entryKindBar: document.getElementById('entry-kind-bar'),
+        entryKindShift: document.getElementById('entry-kind-shift'),
+        entryKindQuick: document.getElementById('entry-kind-quick'),
+        quickTabBadge: document.getElementById('quick-tab-badge'),
+        lblInpDate: document.getElementById('lbl-inp-date'),
+        shiftEntryPanel: document.getElementById('shift-entry-panel'),
+        quickExpensePanel: document.getElementById('quick-expense-panel'),
+        quickExpCats: document.getElementById('quick-exp-cats'),
+        quickCustomWrap: document.getElementById('quick-custom-wrap'),
+        inpQuickCustomLbl: document.getElementById('inp-quick-custom-lbl'),
+        inpQuickAmt: document.getElementById('inp-quick-amt'),
+        btnSaveQuickExp: document.getElementById('btn-save-quick-exp'),
+        quickExpTodayCount: document.getElementById('quick-exp-today-count'),
+        quickExpTodaySum: document.getElementById('quick-exp-today-sum'),
+        quickExpTodayList: document.getElementById('quick-exp-today-list'),
+        todayQuickLinkBanner: document.getElementById('today-quick-link-banner'),
+        todayQuickLinkTitle: document.getElementById('today-quick-link-title'),
+        todayQuickLinkSum: document.getElementById('today-quick-link-sum'),
+        todayQuickLinkPills: document.getElementById('today-quick-link-pills'),
+
         modeBtnAuto: document.getElementById('mode-btn-auto'),
         modeBtnBill: document.getElementById('mode-btn-bill'),
         inpDate: document.getElementById('inp-date'),
@@ -1573,6 +1788,12 @@
         sumKm: document.getElementById('sum-km'),
         sumKpi3Lbl: document.getElementById('sum-kpi3-lbl'),
         sumKpi3Val: document.getElementById('sum-kpi3-val'),
+        monthlyInstallmentCard: document.getElementById('monthly-installment-card'),
+        instTitleLbl: document.getElementById('inst-title-lbl'),
+        instRatioLbl: document.getElementById('inst-ratio-lbl'),
+        instProgressBar: document.getElementById('inst-progress-bar'),
+        instStatusLeft: document.getElementById('inst-status-left'),
+        instStatusRight: document.getElementById('inst-status-right'),
         insightBox: document.getElementById('insight-box'),
         insightList: document.getElementById('insight-list'),
         calMonthTitle: document.getElementById('cal-month-title'),
@@ -1586,6 +1807,7 @@
         costGrossLbl: document.getElementById('cost-gross-lbl'),
         costStackedBar: document.getElementById('cost-stacked-bar'),
         costLegend: document.getElementById('cost-legend'),
+        costExtraSublist: document.getElementById('cost-extra-sublist'),
         historyList: document.getElementById('history-list'),
         btnClearAll: document.getElementById('btn-clear-all'),
 
@@ -1600,7 +1822,13 @@
         cfgGoal: document.getElementById('cfg-goal'),
         cfgRentalOn: document.getElementById('cfg-rental-on'),
         cfgRentalWrap: document.getElementById('cfg-rental-wrap'),
+        cfgRentalModeDaily: document.getElementById('cfg-rental-mode-daily'),
+        cfgRentalModeMonthly: document.getElementById('cfg-rental-mode-monthly'),
+        cfgRentalDailyBox: document.getElementById('cfg-rental-daily-box'),
+        cfgRentalMonthlyBox: document.getElementById('cfg-rental-monthly-box'),
         cfgRentalAmt: document.getElementById('cfg-rental-amt'),
+        cfgRentalMonthlyAmt: document.getElementById('cfg-rental-monthly-amt'),
+        cfgRentalPreviewAmt: document.getElementById('cfg-rental-preview-amt'),
         cfgWear: document.getElementById('cfg-wear'),
         cfgWearWrap: document.getElementById('cfg-wear-wrap'),
         cfgWearRate: document.getElementById('cfg-wear-rate'),
@@ -1654,12 +1882,25 @@
       }
 
       function getExistingDayTotals(isoDate, excludeId = null) {
-        const dayShifts = logs.filter((r) => r.isoDate === isoDate && r.id !== excludeId);
-        const shiftCash = dayShifts.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
-        const shiftWear = dayShifts.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
-        const shiftPayout = dayShifts.reduce((s, r) => s + (Number(r.payout) || 0), 0);
-        const shiftKm = dayShifts.reduce((s, r) => s + (Number(r.km) || 0), 0);
-        return { count: dayShifts.length, shiftCash, shiftWear, shiftPayout, shiftKm };
+        const dayRecords = logs.filter((r) => r.isoDate === isoDate && r.id !== excludeId);
+        const drivingShifts = dayRecords.filter((r) => !isQuickExpenseRec(r));
+        const quickExpRecords = dayRecords.filter((r) => isQuickExpenseRec(r));
+        const quickExpTotal = quickExpRecords.reduce((s, r) => s + (Number(r.extra) || 0), 0);
+        const shiftCash = dayRecords.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
+        const shiftWear = dayRecords.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
+        const shiftPayout = dayRecords.reduce((s, r) => s + (Number(r.payout) || 0), 0);
+        const shiftKm = dayRecords.reduce((s, r) => s + (Number(r.km) || 0), 0);
+        return {
+          count: dayRecords.length,
+          shiftCount: drivingShifts.length,
+          quickExpCount: quickExpRecords.length,
+          quickExpTotal,
+          quickExpRecords,
+          shiftCash,
+          shiftWear,
+          shiftPayout,
+          shiftKm
+        };
       }
 
       function aggregateByDay(list) {
@@ -1667,9 +1908,33 @@
         for (const r of list) {
           const d = r.isoDate || todayISO();
           if (!map[d]) {
-            map[d] = { isoDate: d, shifts: [], payout: 0, km: 0, hours: 0, energy: 0, extra: 0, wear: 0, shiftCash: 0, fixed: 0, cashFlow: 0, netProfit: 0 };
+            map[d] = {
+              isoDate: d,
+              shifts: [],
+              expenses: [],
+              allRecords: [],
+              shiftCount: 0,
+              expenseCount: 0,
+              payout: 0,
+              km: 0,
+              hours: 0,
+              energy: 0,
+              extra: 0,
+              wear: 0,
+              shiftCash: 0,
+              fixed: 0,
+              cashFlow: 0,
+              netProfit: 0
+            };
           }
-          map[d].shifts.push(r);
+          map[d].allRecords.push(r);
+          if (isQuickExpenseRec(r)) {
+            map[d].expenses.push(r);
+            map[d].expenseCount += 1;
+          } else {
+            map[d].shifts.push(r);
+            map[d].shiftCount += 1;
+          }
           map[d].payout += Number(r.payout) || 0;
           map[d].km += Number(r.km) || 0;
           map[d].hours += Number(r.hours) || 0;
@@ -1679,7 +1944,8 @@
           map[d].shiftCash += Number(r.cashFlow) || 0;
         }
         for (const d of Object.keys(map)) {
-          map[d].fixed = Number(dailyFixed[d]) || 0;
+          // Only apply day-level rental/installment on days that have at least 1 driving shift
+          map[d].fixed = map[d].shiftCount > 0 ? (Number(dailyFixed[d]) || 0) : 0;
           map[d].cashFlow = map[d].shiftCash - map[d].fixed;
           map[d].netProfit = map[d].cashFlow - map[d].wear;
         }
@@ -1797,17 +2063,215 @@
       }
 
       // ==========================================
+      // 6B. V2.3 Quick Mid-Day Expense Engine (3-Second Flow)
+      // ==========================================
+      function setEntryKind(kind) {
+        entryKind = kind === 'quick' ? 'quick' : 'shift';
+        const isQuick = entryKind === 'quick';
+        if (el.entryKindShift) el.entryKindShift.classList.toggle('active', !isQuick);
+        if (el.entryKindQuick) el.entryKindQuick.classList.toggle('active', isQuick);
+        if (el.shiftEntryPanel) el.shiftEntryPanel.classList.toggle('hidden', isQuick);
+        if (el.quickExpensePanel) el.quickExpensePanel.classList.toggle('hidden', !isQuick);
+        if (el.lblInpDate) el.lblInpDate.textContent = isQuick ? 'วันที่ของรายจ่าย' : 'วันที่ของรอบวิ่ง';
+        if (isQuick) {
+          renderQuickExpPanelCats();
+          renderQuickExpTodayList();
+        }
+      }
+
+      function renderQuickExpPanelCats() {
+        if (!el.quickExpCats) return;
+        const baseCats = config.vehicleType === 'moto'
+          ? ['กาแฟ/น้ำ', 'อาหาร', 'ค่าจอด', 'ล้าง/อัดฉีด', 'ค่าเน็ต', 'อื่นๆ']
+          : ['กาแฟ/น้ำ', 'อาหาร', 'ทางด่วน', 'ค่าจอด', 'ล้างรถ', 'อื่นๆ'];
+        if (!baseCats.includes(quickSelectedCat)) quickSelectedCat = baseCats[0];
+        el.quickExpCats.innerHTML = baseCats.map((cat) => {
+          const active = cat === quickSelectedCat ? 'active' : '';
+          return `<button type="button" data-qcat="${cat}" class="quick-cat ${active} py-2 px-1.5 rounded-xl text-[11px] font-semibold cursor-pointer truncate">${getCategoryEmoji(cat)} ${cat}</button>`;
+        }).join('');
+        if (el.quickCustomWrap) {
+          el.quickCustomWrap.classList.toggle('hidden', quickSelectedCat !== 'อื่นๆ');
+        }
+        el.quickExpCats.querySelectorAll('[data-qcat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            quickSelectedCat = btn.getAttribute('data-qcat') || 'กาแฟ/น้ำ';
+            renderQuickExpPanelCats();
+            if (quickSelectedCat === 'อื่นๆ' && el.inpQuickCustomLbl) {
+              el.inpQuickCustomLbl.focus();
+            } else if (el.inpQuickAmt) {
+              el.inpQuickAmt.focus();
+            }
+          });
+        });
+      }
+
+      function renderQuickExpTodayList() {
+        const isoDate = el.inpDate.value || todayISO();
+        const existingDay = getExistingDayTotals(isoDate, editingId);
+        const list = existingDay.quickExpRecords;
+        const sum = existingDay.quickExpTotal;
+        const fmt = (n) => Math.round(n).toLocaleString();
+
+        if (el.quickTabBadge) {
+          el.quickTabBadge.textContent = String(list.length);
+          el.quickTabBadge.classList.toggle('hidden', list.length === 0);
+        }
+        if (el.quickExpTodayCount) el.quickExpTodayCount.textContent = String(list.length);
+        if (el.quickExpTodaySum) el.quickExpTodaySum.textContent = `-฿${fmt(sum)}`;
+
+        if (el.quickExpTodayList) {
+          if (list.length === 0) {
+            el.quickExpTodayList.innerHTML = '<div class="text-[11px] text-center py-2.5 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[#a6998c]">ยังไม่ได้จดรายจ่ายด่วนของวันนี้</div>';
+          } else {
+            el.quickExpTodayList.innerHTML = list.map((rec) => {
+              const item = (Array.isArray(rec.extraItems) && rec.extraItems[0]) ? rec.extraItems[0] : { label: 'อื่นๆ', amount: rec.extra };
+              const timeMatch = (rec.date || '').match(/\d{1,2}:\d{2}/);
+              const tStr = timeMatch ? timeMatch[0] : '';
+              return `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc]">
+                  <div class="flex items-center gap-2 min-w-0">
+                    ${tStr ? `<span class="text-[10.5px] text-[#a6998c] tabular shrink-0">${tStr}</span>` : ''}
+                    <span class="text-xs font-semibold text-[#2e261f] truncate">${getCategoryEmoji(item.label)} ${escapeHtml(item.label)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-bold text-[#c95b4c] tabular">-฿${fmt(item.amount)}</span>
+                    <button type="button" data-del-quick="${rec.id}" aria-label="ลบรายจ่าย"
+                      class="w-6 h-6 rounded-lg bg-white border border-[#e7ded0] text-[#a6998c] hover:text-[#eb7a6b] text-[11px] font-bold cursor-pointer">✕</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+            el.quickExpTodayList.querySelectorAll('[data-del-quick]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-del-quick');
+                deleteLogRecordById(id);
+              });
+            });
+          }
+        }
+
+        // Update auto-linked banner inside Shift Entry panel
+        if (el.todayQuickLinkBanner) {
+          if (list.length > 0 && !editingId) {
+            if (el.todayQuickLinkTitle) {
+              el.todayQuickLinkTitle.textContent = `🧾 จดรายจ่ายระหว่างวันไว้แล้ว ${list.length} รายการ`;
+            }
+            if (el.todayQuickLinkSum) el.todayQuickLinkSum.textContent = `-฿${fmt(sum)}`;
+            if (el.todayQuickLinkPills) {
+              el.todayQuickLinkPills.innerHTML = list.map((rec) => {
+                const item = (Array.isArray(rec.extraItems) && rec.extraItems[0]) ? rec.extraItems[0] : { label: 'อื่นๆ', amount: rec.extra };
+                return `<span class="px-2 py-0.5 rounded-lg bg-white border border-[#f5c7c0] text-[#5a4e43] font-semibold tabular">${getCategoryEmoji(item.label)} ${escapeHtml(item.label)} -฿${fmt(item.amount)}</span>`;
+              }).join('');
+            }
+            el.todayQuickLinkBanner.classList.remove('hidden');
+          } else {
+            el.todayQuickLinkBanner.classList.add('hidden');
+          }
+        }
+      }
+
+      function deleteLogRecordById(id) {
+        const target = logs.find((item) => String(item.id) === String(id));
+        const iso = target ? target.isoDate : null;
+        logs = logs.filter((item) => String(item.id) !== String(id));
+        appMeta.deletedIds[String(id)] = Date.now();
+        writeJSON(META_KEY, appMeta);
+        // Clean up dailyFixed ONLY if zero DRIVING shifts remain on that date
+        if (iso && !logs.some((r) => r.isoDate === iso && !isQuickExpenseRec(r))) {
+          delete dailyFixed[iso];
+          writeJSON(DAILY_FIXED_KEY, dailyFixed);
+        }
+        writeJSON(LOG_KEY, logs);
+        renderHistory();
+        updateTodayCalc();
+      }
+
+      function saveQuickExpense() {
+        const amt = parseFloat(el.inpQuickAmt ? el.inpQuickAmt.value : '') || 0;
+        if (amt <= 0) {
+          showToast('กรอกจำนวนเงินก่อนกดบันทึกนะ', true);
+          if (el.inpQuickAmt) el.inpQuickAmt.focus();
+          return;
+        }
+        const customLbl = el.inpQuickCustomLbl ? el.inpQuickCustomLbl.value.trim() : '';
+        const label = (quickSelectedCat === 'อื่นๆ' && customLbl) ? customLbl : (quickSelectedCat || 'อื่นๆ');
+        const isoDate = el.inpDate.value || todayISO();
+        const shortDate = formatThaiDate(isoDate);
+        const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+        const record = {
+          id: Date.now(),
+          updatedAt: Date.now(),
+          entryType: 'expense',
+          isoDate,
+          shortDate,
+          date: isoDate === todayISO() ? `${shortDate} ${nowTime}` : shortDate,
+          platform: 'รายจ่าย',
+          vehicleType: config.vehicleType || 'car',
+          fuelId: config.fuelId,
+          unitPrice: 0,
+          effUsed: 0,
+          wearRate: 0,
+          mode: 'expense',
+          payout: 0,
+          km: 0,
+          hours: null,
+          effOverride: '',
+          energyCost: 0,
+          extra: amt,
+          extraItems: [{ label, amount: amt }],
+          wearCost: 0,
+          cashFlow: -amt,
+          net: -amt,
+          note: ''
+        };
+
+        delete appMeta.deletedIds[String(record.id)];
+        logs.unshift(record);
+        logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
+        if (logs.length > 2000) logs = logs.slice(0, 2000);
+        writeJSON(LOG_KEY, logs);
+
+        if (el.inpQuickAmt) el.inpQuickAmt.value = '';
+        if (el.inpQuickCustomLbl) el.inpQuickCustomLbl.value = '';
+        showToast(`⚡ บันทึก ${getCategoryEmoji(label)} ${label} -฿${Math.round(amt).toLocaleString()} แล้ว!`);
+        renderHistory();
+        updateTodayCalc();
+      }
+
+      // ==========================================
       // 7. Vehicle & Settings UI
       // ==========================================
+      function setDraftRentalMode(mode) {
+        draftRentalMode = mode === 'monthly' ? 'monthly' : 'daily';
+        const isMonthly = draftRentalMode === 'monthly';
+        if (el.cfgRentalModeDaily) el.cfgRentalModeDaily.classList.toggle('active', !isMonthly);
+        if (el.cfgRentalModeMonthly) el.cfgRentalModeMonthly.classList.toggle('active', isMonthly);
+        if (el.cfgRentalDailyBox) el.cfgRentalDailyBox.classList.toggle('hidden', isMonthly);
+        if (el.cfgRentalMonthlyBox) el.cfgRentalMonthlyBox.classList.toggle('hidden', !isMonthly);
+        updateCfgRentalPreview();
+      }
+
+      function updateCfgRentalPreview() {
+        if (!el.cfgRentalPreviewAmt) return;
+        const monthly = Math.max(0, parseFloat(el.cfgRentalMonthlyAmt ? el.cfgRentalMonthlyAmt.value : 0) || 0);
+        const daily = Math.round(monthly / 30);
+        el.cfgRentalPreviewAmt.textContent = `฿${daily.toLocaleString()} / วันวิ่ง`;
+      }
+
       function renderVehiclePill() {
         renderHeaderVehicleIcon();
         renderPlatformChips();
         renderQuickExpenseCats();
+        renderQuickExpPanelCats();
         const meta = getFuelMeta(config.fuelId);
         const isEV = meta.id.startsWith('ev');
         el.pillFuelLine.textContent = `${meta.name} • ฿${Number(config.price).toFixed(2)}/${meta.unit}`;
         const extras = [`${config.eff} กม./${meta.unit}`];
-        if (config.rentalOn && config.rentalAmt > 0) extras.push(`ค่าเช่า/งวด ฿${config.rentalAmt}/วัน`);
+        if (config.rentalOn && config.rentalAmt > 0) {
+          extras.push(config.rentalMode === 'monthly' ? `ค่างวด ฿${Math.round(config.rentalAmt).toLocaleString()}/วัน` : `ค่าเช่า/งวด ฿${Math.round(config.rentalAmt).toLocaleString()}/วัน`);
+        }
         if (config.includeWear) extras.push(`ค่าเสื่อม ${Number(config.wearRate || 1).toFixed(1)} บ./กม.`);
         el.pillEffLine.textContent = extras.join(' • ');
         el.lblEnergyCost.textContent = isEV ? 'ค่าไฟรอบนี้' : (meta.id === 'lpg' || meta.id === 'ngv' ? 'ค่าแก๊สรอบนี้' : 'ค่าน้ำมันรอบนี้');
@@ -1862,6 +2326,10 @@
         el.cfgGoalWrap.classList.toggle('hidden', !el.cfgGoalOn.checked);
         el.cfgRentalOn.checked = Boolean(config.rentalOn);
         el.cfgRentalAmt.value = config.rentalAmt || 500;
+        if (el.cfgRentalMonthlyAmt) {
+          el.cfgRentalMonthlyAmt.value = config.rentalMonthlyAmt || Math.round((config.rentalAmt || 400) * 30);
+        }
+        setDraftRentalMode(config.rentalMode === 'monthly' ? 'monthly' : 'daily');
         el.cfgRentalWrap.classList.toggle('hidden', !el.cfgRentalOn.checked);
         el.cfgWear.checked = Boolean(config.includeWear);
         el.cfgWearRate.value = config.wearRate !== undefined ? config.wearRate : 1.0;
@@ -2012,15 +2480,16 @@
         }
 
         const hasInput = payout > 0 || km > 0 || bill > 0 || extra > 0;
-        // Session-level standardized formulas (NO double-counting rental)
+        // Session-level standardized formulas (NO double-counting rental or quick expenses)
         const sessionCashFlow = payout - energyCost - extra;
         const sessionNet = sessionCashFlow - wearCost;
 
-        // Day-level preview (deducts dailyFixed ONCE per day!)
+        // Day-level preview (deducts dailyFixed ONCE per driving day!)
         const existingDay = getExistingDayTotals(isoDate, editingId);
-        const dayRental = hasInput || existingDay.count > 0 ? getDayRental(isoDate, true) : 0;
-        const rentalAppliesHere = (existingDay.count === 0 && dayRental > 0 && hasInput);
-        const displayCash = sessionCashFlow - (rentalAppliesHere ? dayRental : 0);
+        const dayRental = (hasInput || existingDay.shiftCount > 0) ? getDayRental(isoDate, true) : 0;
+        const rentalAppliesHere = (existingDay.shiftCount === 0 && dayRental > 0 && hasInput);
+        const quickExpAppliedHere = (!editingId && existingDay.shiftCount === 0 && hasInput) ? existingDay.quickExpTotal : 0;
+        const displayCash = sessionCashFlow - (rentalAppliesHere ? dayRental : 0) - quickExpAppliedHere;
         const displayNet = displayCash - wearCost;
 
         // Full-day net for Daily Goal progress
@@ -2033,7 +2502,7 @@
 
         const goalOn = config.goalOn !== false;
         const goal = Math.max(100, Number(config.dailyGoal) || 1000);
-        const goalBasis = (hasInput || existingDay.count > 0) ? fullDayNet : 0;
+        const goalBasis = (hasInput || existingDay.shiftCount > 0) ? fullDayNet : 0;
         const pct = Math.max(0, Math.min(100, Math.round((goalBasis / goal) * 100)));
 
         currentCalc = {
@@ -2050,10 +2519,12 @@
           vehicleType: (editingId && editingShiftCtx && editingShiftCtx.vehicleType) ? editingShiftCtx.vehicleType : (config.vehicleType || 'car'),
           wearRate,
           extra,
+          quickExpAppliedHere,
+          quickExpRecords: (!editingId && existingDay.shiftCount === 0) ? existingDay.quickExpRecords : [],
           energyCost,
           wearCost,
           dayRental: rentalAppliesHere ? dayRental : 0,
-          alreadyHasRental: existingDay.count > 0 && dayRental > 0,
+          alreadyHasRental: existingDay.shiftCount > 0 && dayRental > 0,
           sessionCashFlow,
           sessionNet,
           displayCash,
@@ -2065,18 +2536,22 @@
           pct
         };
 
+        // Sync Quick Expense badge, list, and Shift-panel banner
+        renderQuickExpTodayList();
+
         const fmt = (n) => Math.round(n).toLocaleString();
 
         // Today's Cumulative Summary Strip (eliminates multi-shift anxiety!)
         const strip = document.getElementById('today-summary-strip');
         if (strip) {
-          if (!editingId && existingDay.count > 0) {
+          if (!editingId && existingDay.shiftCount > 0) {
             const savedRental = Number(dailyFixed[isoDate]) || 0;
             const savedDayNet = existingDay.shiftCash - savedRental - existingDay.shiftWear;
             const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)}`;
             const sumText = document.getElementById('today-summary-text');
             const sumSub = document.getElementById('today-summary-sub');
-            if (sumText) sumText.textContent = `${dayLabel}จดแล้ว ${existingDay.count} กะ • สะสม ${savedDayNet < 0 ? '-' : '+'}฿${fmt(Math.abs(savedDayNet))}`;
+            const expPart = existingDay.quickExpCount > 0 ? ` • ${existingDay.quickExpCount} รายจ่าย` : '';
+            if (sumText) sumText.textContent = `${dayLabel}จดแล้ว ${existingDay.shiftCount} กะ${expPart} • สะสม ${savedDayNet < 0 ? '-' : '+'}฿${fmt(Math.abs(savedDayNet))}`;
             if (sumSub) sumSub.textContent = `รับรวม ฿${fmt(existingDay.shiftPayout)}${existingDay.shiftKm > 0 ? ' • ' + Math.round(existingDay.shiftKm) + ' กม.' : ''} • แชร์การ์ดได้`;
             strip.classList.remove('hidden');
           } else {
@@ -2111,10 +2586,11 @@
 
         el.heroNetTitle.textContent = wearCost > 0 ? 'กำไรสุทธิหลังหักค่าเสื่อม' : 'เงินเหลือเข้ากระเป๋าจริงรอบนี้';
 
-        // Cash vs Depreciation sub-line
-        if (hasInput && (wearCost > 0 || currentCalc.alreadyHasRental)) {
+        // Cash vs Depreciation & Quick Expenses sub-line
+        if (hasInput && (wearCost > 0 || currentCalc.alreadyHasRental || quickExpAppliedHere > 0)) {
           const parts = [];
           if (wearCost > 0) parts.push(`เงินสดในมือ ${displayCash < 0 ? '-' : ''}฿${fmt(Math.abs(displayCash))} (กันค่าเสื่อม ฿${fmt(wearCost)})`);
+          if (quickExpAppliedHere > 0) parts.push(`รวมรายจ่ายระหว่างวัน -฿${fmt(quickExpAppliedHere)}`);
           if (currentCalc.alreadyHasRental) parts.push('หักค่าเช่า/งวดของวันนี้ไปแล้ว');
           el.heroCashLine.textContent = parts.join(' • ');
           el.heroCashLine.classList.remove('hidden');
@@ -2126,11 +2602,15 @@
           el.heroNet.textContent = '฿0';
           el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
           el.mascotWrap.innerHTML = getMascotSVG('idle');
-          el.heroMoodMsg.textContent = existingDay.count > 0
-            ? `วันนี้จดไปแล้ว ${existingDay.count} กะ กรอกเพิ่มรอบถัดไปได้เลย`
-            : (entryMode === 'auto'
-                ? 'กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย'
-                : 'กรอกยอดที่ได้กับบิลค่าน้ำมัน/ไฟ เดี๋ยวช่วยคิดให้เลย');
+          if (existingDay.shiftCount > 0) {
+            el.heroMoodMsg.textContent = `วันนี้จดไปแล้ว ${existingDay.shiftCount} กะ กรอกเพิ่มรอบถัดไปได้เลย`;
+          } else if (existingDay.quickExpCount > 0) {
+            el.heroMoodMsg.textContent = `จดรายจ่ายระหว่างวันไว้แล้ว -฿${fmt(existingDay.quickExpTotal)} ปิดกะค่อยมากรอกยอดรับนะ`;
+          } else {
+            el.heroMoodMsg.textContent = entryMode === 'auto'
+              ? 'กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย'
+              : 'กรอกยอดที่ได้กับบิลค่าน้ำมัน/ไฟ เดี๋ยวช่วยคิดให้เลย';
+          }
           el.heroMoodMsg.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2';
           return;
         }
@@ -2166,6 +2646,7 @@
         editingId = null;
         editingShiftCtx = null;
         el.editBanner.classList.add('hidden');
+        if (el.entryKindBar) el.entryKindBar.classList.remove('hidden');
         const lockNote = document.getElementById('edit-fuel-lock-note');
         if (lockNote) lockNote.classList.add('hidden');
         el.btnSaveToday.textContent = 'บันทึกกะวันนี้';
@@ -2188,6 +2669,8 @@
 
       function startEditRecord(rec) {
         editingId = rec.id;
+        setEntryKind('shift');
+        if (el.entryKindBar) el.entryKindBar.classList.add('hidden');
 
         // Preserve original shift fuel price, efficiency, and wear rate so editing NEVER corrupts historical profit
         let histPrice = Number(rec.unitPrice) || 0;
@@ -2266,56 +2749,110 @@
       }
 
       // ==========================================
-      // 10. Export Shareable Cozy PNG Card (Supports Draft OR Today's Saved Shifts!)
+      // 10. Export Shareable Cozy PNG Card (Itemized Expenses + Dynamic Height!)
       // ==========================================
       function exportShiftCardPNG() {
         const isoDate = el.inpDate.value || todayISO();
         const hasDraft = currentCalc && (currentCalc.payout > 0 || currentCalc.km > 0 || currentCalc.energyCost > 0);
         let cardData = null;
         let headerRight = '';
+        let itemizedExtras = [];
 
         if (hasDraft) {
           cardData = currentCalc;
           const dStr = formatThaiDate(isoDate);
           const platStr = selectedPlatform ? ` • ${selectedPlatform}` : '';
           headerRight = `สรุปยอดปิดกะ • ${dStr}${platStr}`;
+          // Combine draft extra rows + today's linked quick expenses
+          extraExpenses.forEach((x) => {
+            const amt = parseFloat(x.amount) || 0;
+            if (amt > 0) itemizedExtras.push({ label: (x.label || 'อื่นๆ').trim(), amount: amt });
+          });
+          (currentCalc.quickExpRecords || []).forEach((r) => {
+            if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
+              r.extraItems.forEach((x) => {
+                if ((Number(x.amount) || 0) > 0) itemizedExtras.push({ label: x.label || 'อื่นๆ', amount: Number(x.amount) });
+              });
+            } else if ((Number(r.extra) || 0) > 0) {
+              itemizedExtras.push({ label: 'ค่าใช้จ่ายอื่น', amount: Number(r.extra) });
+            }
+          });
         } else {
-          const dayShifts = logs.filter((r) => r.isoDate === isoDate);
-          if (dayShifts.length === 0) {
+          const dayRecords = logs.filter((r) => r.isoDate === isoDate);
+          const drivingShifts = dayRecords.filter((r) => !isQuickExpenseRec(r));
+          if (dayRecords.length === 0) {
             showToast('กรอกยอดก่อนเซฟการ์ดสรุปนะ', true);
             return;
           }
-          const payout = dayShifts.reduce((s, r) => s + (Number(r.payout) || 0), 0);
-          const km = dayShifts.reduce((s, r) => s + (Number(r.km) || 0), 0);
-          const energyCost = dayShifts.reduce((s, r) => s + (Number(r.energyCost) || 0), 0);
-          const extra = dayShifts.reduce((s, r) => s + (Number(r.extra) || 0), 0);
-          const wearCost = dayShifts.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
-          const dayRental = Number(dailyFixed[isoDate]) || 0;
-          const shiftCash = dayShifts.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
+          const payout = dayRecords.reduce((s, r) => s + (Number(r.payout) || 0), 0);
+          const km = dayRecords.reduce((s, r) => s + (Number(r.km) || 0), 0);
+          const energyCost = dayRecords.reduce((s, r) => s + (Number(r.energyCost) || 0), 0);
+          const extra = dayRecords.reduce((s, r) => s + (Number(r.extra) || 0), 0);
+          const wearCost = dayRecords.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
+          const dayRental = drivingShifts.length > 0 ? (Number(dailyFixed[isoDate]) || 0) : 0;
+          const shiftCash = dayRecords.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
           const displayCash = shiftCash - dayRental;
           const displayNet = displayCash - wearCost;
           const goalOn = config.goalOn !== false;
           const goal = Math.max(100, Number(config.dailyGoal) || 1000);
           cardData = { payout, km, energyCost, extra, dayRental, wearCost, displayCash, displayNet, goalOn, goal };
           const dStr = formatThaiDate(isoDate);
-          headerRight = `สรุปยอดรวม (${dayShifts.length} กะ) • ${dStr}`;
+          headerRight = `สรุปยอดรวม (${drivingShifts.length || 1} กะ) • ${dStr}`;
+          dayRecords.forEach((r) => {
+            if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
+              r.extraItems.forEach((x) => {
+                if ((Number(x.amount) || 0) > 0) itemizedExtras.push({ label: x.label || 'อื่นๆ', amount: Number(x.amount) });
+              });
+            } else if ((Number(r.extra) || 0) > 0) {
+              itemizedExtras.push({ label: 'ค่าใช้จ่ายอื่น', amount: Number(r.extra) });
+            }
+          });
         }
 
-        const c = document.createElement('canvas');
-        c.width = 720;
-        c.height = 820;
-        const g = c.getContext('2d');
+        // Aggregate extra items by label for clean card presentation
+        const groupedExtras = [];
+        const extMap = new Map();
+        itemizedExtras.forEach((x) => {
+          const k = x.label || 'อื่นๆ';
+          extMap.set(k, (extMap.get(k) || 0) + x.amount);
+        });
+        extMap.forEach((amount, label) => groupedExtras.push({ label, amount }));
+        groupedExtras.sort((a, b) => b.amount - a.amount);
+
         const meta = getFuelMeta(config.fuelId);
         const fmt = (n) => Math.round(n).toLocaleString();
 
+        const rows = [
+          ['รายได้สุทธิจากแพลตฟอร์ม', '฿' + fmt(cardData.payout)],
+          [`ค่า${meta.name}` + (cardData.km > 0 ? ` (${Math.round(cardData.km)} กม.)` : ''), '-฿' + fmt(cardData.energyCost)]
+        ];
+        if (cardData.dayRental > 0) rows.push(['ค่าเช่ารถ / ค่างวดวันนี้', '-฿' + fmt(cardData.dayRental)]);
+        if (groupedExtras.length > 0 && groupedExtras.length <= 3) {
+          groupedExtras.forEach((x) => rows.push([x.label, '-฿' + fmt(x.amount)]));
+        } else if (groupedExtras.length > 3) {
+          rows.push([groupedExtras[0].label, '-฿' + fmt(groupedExtras[0].amount)]);
+          rows.push([groupedExtras[1].label, '-฿' + fmt(groupedExtras[1].amount)]);
+          const restSum = groupedExtras.slice(2).reduce((s, x) => s + x.amount, 0);
+          rows.push([`ค่าใช้จ่ายอื่นอีก ${groupedExtras.length - 2} รายการ`, '-฿' + fmt(restSum)]);
+        } else if ((cardData.extra || 0) > 0) {
+          rows.push(['ค่าใช้จ่ายอื่น', '-฿' + fmt(cardData.extra)]);
+        }
+        if (cardData.wearCost > 0) rows.push(['กันค่าเสื่อมรถ', '-฿' + fmt(cardData.wearCost)]);
+
+        const canvasH = Math.max(820, 492 + rows.length * 46 + 110);
+        const c = document.createElement('canvas');
+        c.width = 720;
+        c.height = canvasH;
+        const g = c.getContext('2d');
+
         g.fillStyle = '#faf7f2';
-        g.fillRect(0, 0, 720, 820);
+        g.fillRect(0, 0, 720, canvasH);
 
         g.fillStyle = '#ffffff';
         g.strokeStyle = '#ece4d8';
         g.lineWidth = 3;
         g.beginPath();
-        g.roundRect(44, 44, 632, 732, 40);
+        g.roundRect(44, 44, 632, canvasH - 88, 40);
         g.fill();
         g.stroke();
 
@@ -2363,14 +2900,6 @@
         g.lineTo(628, 440);
         g.stroke();
 
-        const rows = [
-          ['รายได้สุทธิจากแพลตฟอร์ม', '฿' + fmt(cardData.payout)],
-          [`ค่า${meta.name}` + (cardData.km > 0 ? ` (${Math.round(cardData.km)} กม.)` : ''), '-฿' + fmt(cardData.energyCost)],
-          ['ค่าใช้จ่ายอื่น', '-฿' + fmt(cardData.extra)]
-        ];
-        if (cardData.dayRental > 0) rows.push(['ค่าเช่ารถ / ค่างวดวันนี้', '-฿' + fmt(cardData.dayRental)]);
-        if (cardData.wearCost > 0) rows.push(['กันค่าเสื่อมรถ', '-฿' + fmt(cardData.wearCost)]);
-
         let ry = 492;
         for (const [k, v] of rows) {
           g.textAlign = 'left';
@@ -2381,13 +2910,13 @@
           g.fillStyle = '#2e261f';
           g.font = '700 22px "IBM Plex Sans Thai", sans-serif';
           g.fillText(v, 624, ry);
-          ry += 48;
+          ry += 46;
         }
 
         g.textAlign = 'center';
         g.fillStyle = '#a6998c';
         g.font = '500 18px "IBM Plex Sans Thai", sans-serif';
-        g.fillText('Vroomi — สมุดจดยอดคนขับ', 360, 742);
+        g.fillText('Vroomi — สมุดจดยอดคนขับ', 360, canvasH - 76);
 
         try {
           const link = document.createElement('a');
@@ -2504,8 +3033,11 @@
             cell.innerHTML = `<span class="tabular">${day}</span>`;
             cell.addEventListener('click', () => {
               const fmt = (n) => Math.round(n).toLocaleString();
+              const countLbl = info.shiftCount > 0
+                ? `${info.shiftCount} กะ${info.expenseCount > 0 ? ' • ' + info.expenseCount + ' รายจ่าย' : ''}`
+                : `${info.expenseCount} รายจ่าย`;
               el.calDayDetail.innerHTML = `
-                <span class="font-semibold">${formatThaiDate(iso)} (${info.shifts.length} กะ${info.km > 0 ? ' • ' + Math.round(info.km) + ' กม.' : ''})</span>
+                <span class="font-semibold">${formatThaiDate(iso)} (${countLbl}${info.km > 0 ? ' • ' + Math.round(info.km) + ' กม.' : ''})</span>
                 <span class="font-bold tabular ${info.netProfit >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
                   ${info.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(info.netProfit))}
                 </span>
@@ -2563,6 +3095,7 @@
           el.costGrossLbl.textContent = 'ยอดรวม ฿0';
           el.costStackedBar.innerHTML = '';
           el.costLegend.innerHTML = '<div class="col-span-2 text-center text-[#a6998c]">ยังไม่มีข้อมูลต้นทุนในช่วงเวลานี้</div>';
+          if (el.costExtraSublist) el.costExtraSublist.classList.add('hidden');
           return;
         }
 
@@ -2579,7 +3112,7 @@
           `;
         }).join('');
 
-        // Cost breakdown stacked bar
+        // Cost breakdown stacked bar + itemized extra-expense aggregation
         const totPayout = sortedDays.reduce((a, d) => a + d.payout, 0);
         const totEnergy = sortedDays.reduce((a, d) => a + d.energy, 0);
         const totExtra = sortedDays.reduce((a, d) => a + d.extra, 0);
@@ -2587,15 +3120,36 @@
         const totWear = sortedDays.reduce((a, d) => a + d.wear, 0);
         const totNet = Math.max(0, sortedDays.reduce((a, d) => a + d.netProfit, 0));
 
+        const extraCatMap = new Map();
+        sortedDays.forEach((d) => {
+          (d.allRecords || d.shifts || []).forEach((r) => {
+            if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
+              r.extraItems.forEach((x) => {
+                const amt = Number(x.amount) || 0;
+                if (amt <= 0) return;
+                const k = (x.label || 'อื่นๆ').trim();
+                const prev = extraCatMap.get(k) || { sum: 0, count: 0 };
+                extraCatMap.set(k, { sum: prev.sum + amt, count: prev.count + 1 });
+              });
+            } else if ((Number(r.extra) || 0) > 0) {
+              const prev = extraCatMap.get('อื่นๆ') || { sum: 0, count: 0 };
+              extraCatMap.set('อื่นๆ', { sum: prev.sum + Number(r.extra), count: prev.count + 1 });
+            }
+          });
+        });
+        const extraCats = Array.from(extraCatMap.entries())
+          .map(([label, v]) => ({ label, sum: v.sum, count: v.count }))
+          .sort((a, b) => b.sum - a.sum);
+
         const fmt = (n) => Math.round(n).toLocaleString();
         el.costGrossLbl.textContent = 'ยอดรวม ฿' + fmt(totPayout);
 
         const segs = [
-          { label: 'กำไรสุทธิ', val: totNet, color: '#489b75' },
-          { label: 'ค่าพลังงาน', val: totEnergy, color: '#f2b44d' },
-          { label: 'ค่าใช้จ่ายอื่น', val: totExtra, color: '#eb7a6b' },
-          { label: 'ค่าเช่า/ค่างวด', val: totFixed, color: '#8b7cf6' },
-          { label: 'ค่าเสื่อมรถ', val: totWear, color: '#a6998c' }
+          { key: 'net', label: 'กำไรสุทธิ', val: totNet, color: '#489b75' },
+          { key: 'energy', label: 'ค่าพลังงาน', val: totEnergy, color: '#f2b44d' },
+          { key: 'extra', label: 'ค่าใช้จ่ายอื่น', val: totExtra, color: '#eb7a6b' },
+          { key: 'fixed', label: 'ค่าเช่า/ค่างวด', val: totFixed, color: '#8b7cf6' },
+          { key: 'wear', label: 'ค่าเสื่อมรถ', val: totWear, color: '#a6998c' }
         ].filter((x) => x.val > 0);
 
         const totalParts = Math.max(1, segs.reduce((a, x) => a + x.val, 0));
@@ -2606,6 +3160,17 @@
 
         el.costLegend.innerHTML = segs.map((x) => {
           const pct = Math.round((x.val / totalParts) * 100);
+          if (x.key === 'extra' && extraCats.length > 0) {
+            return `
+              <button id="btn-cost-extra-toggle" type="button" class="col-span-2 flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 bg-[#fdf0ee] cursor-pointer">
+                <span class="flex items-center gap-1.5 text-[#c95b4c] font-semibold truncate">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${x.color}"></span>
+                  <span class="truncate">${x.label} (${extraCats.length} หมวด • แตะดูย่อย) ${costExtraSublistOpen ? '▾' : '▸'}</span>
+                </span>
+                <span class="font-bold text-[#c95b4c] tabular shrink-0">฿${fmt(x.val)} (${pct}%)</span>
+              </button>
+            `;
+          }
           return `
             <div class="flex items-center justify-between gap-1.5">
               <span class="flex items-center gap-1.5 text-[#5a4e43] truncate">
@@ -2616,6 +3181,75 @@
             </div>
           `;
         }).join('');
+
+        if (el.costExtraSublist) {
+          if (extraCats.length > 0) {
+            el.costExtraSublist.innerHTML = `
+              <div class="text-[10.5px] font-bold text-[#75685c] mb-1">รายละเอียดค่าใช้จ่ายอื่น (แยกหมวด)</div>
+              ${extraCats.map((c) => `
+                <div class="flex items-center justify-between gap-2 text-[#5a4e43] tabular">
+                  <span class="truncate">${getCategoryEmoji(c.label)} ${escapeHtml(c.label)} <span class="text-[#a6998c]">(${c.count} ครั้ง)</span></span>
+                  <span class="font-bold text-[#c95b4c] shrink-0">-฿${fmt(c.sum)}</span>
+                </div>
+              `).join('')}
+            `;
+            el.costExtraSublist.classList.toggle('hidden', !costExtraSublistOpen);
+            const toggleBtn = document.getElementById('btn-cost-extra-toggle');
+            if (toggleBtn) {
+              toggleBtn.addEventListener('click', () => {
+                costExtraSublistOpen = !costExtraSublistOpen;
+                renderCharts(dayMap);
+              });
+            }
+          } else {
+            el.costExtraSublist.classList.add('hidden');
+          }
+        }
+      }
+
+      function renderMonthlyInstallmentCard() {
+        if (!el.monthlyInstallmentCard) return;
+        const show = historyFilter === 'month' && config.rentalOn && config.rentalMode === 'monthly' && Number(config.rentalMonthlyAmt) > 0;
+        el.monthlyInstallmentCard.classList.toggle('hidden', !show);
+        if (!show) return;
+
+        const now = new Date();
+        const ymPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
+        const monthDayMap = aggregateByDay(monthLogs);
+        const monthDays = Object.values(monthDayMap);
+
+        const target = Math.max(1, Number(config.rentalMonthlyAmt) || 0);
+        const saved = monthDays.reduce((s, d) => s + d.fixed, 0);
+        const drivenDays = monthDays.filter((d) => d.shiftCount > 0 && d.fixed > 0).length;
+        const remaining = Math.max(0, target - saved);
+        const pct = Math.min(100, Math.round((saved / target) * 100));
+        const dailyRate = Math.max(1, Math.round(Number(config.rentalAmt) || (target / 30)));
+        const daysLeft = Math.ceil(remaining / dailyRate);
+        const isComplete = remaining === 0;
+        const fmt = (n) => Math.round(n).toLocaleString();
+
+        if (el.instTitleLbl) el.instTitleLbl.textContent = `ค่างวดเดือนนี้ (${drivenDays} วันวิ่ง)`;
+        if (el.instRatioLbl) {
+          el.instRatioLbl.textContent = `฿${fmt(saved)} / ฿${fmt(target)}`;
+          el.instRatioLbl.style.color = isComplete ? '#489b75' : '';
+        }
+        if (el.instProgressBar) {
+          el.instProgressBar.style.width = `${pct}%`;
+          el.instProgressBar.style.backgroundColor = isComplete ? '#489b75' : '#8b7cf6';
+        }
+        if (el.instStatusLeft) {
+          if (isComplete) {
+            el.instStatusLeft.textContent = `✓ เก็บค่างวดเดือนนี้ครบ ฿${fmt(target)} แล้ว!`;
+            el.instStatusLeft.className = 'font-bold text-[#489b75]';
+          } else {
+            el.instStatusLeft.textContent = `⚠️ ยังขาดอีก ฿${fmt(remaining)} (~${daysLeft} วันวิ่ง)`;
+            el.instStatusLeft.className = 'font-semibold text-[#9a6714]';
+          }
+        }
+        if (el.instStatusRight) {
+          el.instStatusRight.textContent = `หักวันละ ฿${fmt(dailyRate)}`;
+        }
       }
 
       function renderHistory() {
@@ -2627,19 +3261,24 @@
         const periodNames = { '7d': '7 วันล่าสุด', month: 'เดือนนี้', all: 'ทั้งหมด' };
         el.sumPeriodLbl.textContent = `กำไรสุทธิจริง (${periodNames[historyFilter]})`;
 
+        const shiftRecords = list.filter((r) => !isQuickExpenseRec(r));
+        const quickExpRecords = list.filter((r) => isQuickExpenseRec(r));
+        const drivingDayCount = days.filter((d) => d.shiftCount > 0).length;
+
         const totalNet = days.reduce((s, d) => s + d.netProfit, 0);
         const totalCash = days.reduce((s, d) => s + d.cashFlow, 0);
         const totalKm = days.reduce((s, d) => s + d.km, 0);
         const totalHours = days.reduce((s, d) => s + d.hours, 0);
         const totalEnergy = days.reduce((s, d) => s + d.energy, 0);
-        const avgPerDay = days.length ? totalNet / days.length : 0;
+        const avgDivisor = drivingDayCount > 0 ? drivingDayCount : days.length;
+        const avgPerDay = avgDivisor ? totalNet / avgDivisor : 0;
 
         const fmt = (n) => Math.round(n).toLocaleString();
         el.sumTotalNet.textContent = (totalNet < 0 ? '-฿' : '฿') + fmt(Math.abs(totalNet));
         el.sumTotalNet.className = totalNet >= 0 ? 'text-3xl font-bold text-[#489b75] tabular mt-0.5' : 'text-3xl font-bold text-[#eb7a6b] tabular mt-0.5';
         el.sumCashSub.textContent = `เงินสดคงเหลือในมือ ${totalCash < 0 ? '-' : ''}฿${fmt(Math.abs(totalCash))}`;
-        el.sumCount.textContent = list.length + ' กะ';
-        el.sumDaysCount.textContent = days.length + ' วัน';
+        el.sumCount.textContent = shiftRecords.length + ' กะ';
+        el.sumDaysCount.textContent = (drivingDayCount || days.length) + ' วัน' + (quickExpRecords.length > 0 ? ` • ${quickExpRecords.length} รายจ่าย` : '');
         el.sumAvg.textContent = (avgPerDay < 0 ? '-฿' : '฿') + fmt(Math.abs(avgPerDay));
         el.sumKm.textContent = Math.round(totalKm).toLocaleString() + ' กม.';
 
@@ -2655,6 +3294,7 @@
         }
 
         el.btnClearAll.classList.toggle('hidden', logs.length === 0);
+        renderMonthlyInstallmentCard();
         renderInsights(dayMap);
         renderCalendar();
         renderCharts(dayMap);
@@ -2670,112 +3310,201 @@
         const sortedDays = Object.values(dayMap).sort((a, b) => b.isoDate.localeCompare(a.isoDate));
         const visibleDays = sortedDays.slice(0, historyPageLimit);
 
-        const formatShiftDetails = (r, extraFixed = 0) => {
-          const nw = (s) => `<span class="whitespace-nowrap">${s}</span>`;
-          const parts = [nw(`รับ ฿${fmt(r.payout)}`)];
-          if (r.km > 0) parts.push(nw(`${r.km} กม.`));
-          if (r.hours > 0) parts.push(nw(formatHoursThai(r.hours)));
-          parts.push(nw(`พลังงาน -฿${fmt(r.energyCost)}`));
-          if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
-            r.extraItems.forEach((x) => parts.push(nw(`${x.label || 'อื่นๆ'} -฿${fmt(x.amount)}`)));
-          } else if (r.extra > 0) {
-            parts.push(nw(`อื่นๆ -฿${fmt(r.extra)}`));
-          }
-          if (r.wearCost > 0) parts.push(nw(`ค่าเสื่อม -฿${fmt(r.wearCost)}`));
-          if (extraFixed > 0) parts.push(nw(`ค่าเช่า/งวด -฿${fmt(extraFixed)}`));
-          return parts.join(' • ');
-        };
+        // Auto-expand the newest day on first render so users immediately see the clean receipt layout
+        if (!historyHasAutoExpanded && visibleDays.length > 0) {
+          expandedHistoryDays.add(visibleDays[0].isoDate);
+          historyHasAutoExpanded = true;
+        }
 
         el.historyList.innerHTML = visibleDays.map((d) => {
-          // Case 1: Single shift on this day -> 1 clean card showing true day net (matches top KPI 100%)
-          if (d.shifts.length === 1) {
-            const r = d.shifts[0];
-            const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${r.platform}</span>` : '';
-            const vehBadge = r.vehicleType === 'moto' ? '<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>' : '';
-            const netVal = d.netProfit;
-            return `
-              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1.5">
+          const isOpen = expandedHistoryDays.has(d.isoDate);
+          const netVal = d.netProfit;
+          const isSingleShift = d.shifts.length === 1;
+          const singleRec = isSingleShift ? d.shifts[0] : null;
+
+          // Build compact header badges
+          const badges = [];
+          if (isSingleShift) {
+            if (singleRec.vehicleType === 'moto') badges.push('<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>');
+            if (singleRec.platform) badges.push(`<span class="px-1.5 py-0.5 rounded-md bg-[#eaf5ef] text-[#276348] text-[10px] font-bold shrink-0">${escapeHtml(singleRec.platform)}</span>`);
+            if (d.expenseCount > 0) badges.push(`<span class="px-1.5 py-0.5 rounded-md bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#75685c] shrink-0">+${d.expenseCount} รายจ่าย</span>`);
+          } else if (d.shifts.length > 1) {
+            badges.push(`<span class="px-1.5 py-0.5 rounded-md bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${d.shifts.length} กะ${d.expenseCount > 0 ? ' • ' + d.expenseCount + ' รายจ่าย' : ''}</span>`);
+          } else {
+            badges.push(`<span class="px-1.5 py-0.5 rounded-md bg-[#fdf0ee] text-[#c95b4c] text-[10px] font-bold shrink-0">รายจ่ายด่วน (${d.expenseCount})</span>`);
+          }
+
+          // Compact metric pills strip
+          const pills = [];
+          if (d.payout > 0) pills.push(`<span class="px-2 py-0.5 rounded-lg bg-white border border-[#efe8dc] text-[#2e261f] font-semibold">รับ ฿${fmt(d.payout)}</span>`);
+          if (d.km > 0) pills.push(`<span class="px-2 py-0.5 rounded-lg bg-white border border-[#efe8dc] text-[#75685c]">${Number(d.km.toFixed(1))} กม.</span>`);
+          if (d.hours > 0) pills.push(`<span class="px-2 py-0.5 rounded-lg bg-white border border-[#efe8dc] text-[#75685c]">${formatHoursThai(d.hours)}</span>`);
+          if (d.hours > 0 && d.payout > 0) {
+            const hrRate = Math.round(netVal / d.hours);
+            pills.push(`<span class="px-2 py-0.5 rounded-lg bg-[#eaf5ef] text-[#276348] font-bold">${hrRate < 0 ? '-฿' : '฿'}${fmt(Math.abs(hrRate))}/ชม.</span>`);
+          }
+          if (!isOpen) {
+            pills.push('<span class="px-2 py-0.5 rounded-lg text-[#a6998c]">แตะกางบิล</span>');
+          }
+
+          // Build itemized receipt rows
+          let revenueHtml = '';
+          if (isSingleShift) {
+            const pLbl = singleRec.platform ? ` (${escapeHtml(singleRec.platform)})` : '';
+            revenueHtml = `
+              <div class="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                <span class="text-[#5a4e43]">ยอดสุทธิหน้าแอป${pLbl}</span>
+                <span class="font-bold text-[#2e261f] tabular">+฿${fmt(singleRec.payout)}</span>
+              </div>
+            `;
+          } else if (d.shifts.length > 1) {
+            revenueHtml = d.shifts.map((r, idx) => {
+              const shiftNum = d.shifts.length - idx;
+              const timeMatch = (r.date || '').match(/\d{1,2}:\d{2}/);
+              const tPart = timeMatch ? ` (${timeMatch[0]})` : '';
+              const plat = r.platform ? ` • ${escapeHtml(r.platform)}` : '';
+              const veh = r.vehicleType === 'moto' ? '🛵 ' : '';
+              return `
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="text-[#5a4e43] truncate">${veh}กะ ${shiftNum}${plat}${tPart}</span>
+                  <div class="flex items-center gap-1.5 shrink-0 tabular">
+                    <span class="font-bold text-[#2e261f]">+฿${fmt(r.payout)}</span>
+                    <button type="button" data-edit="${r.id}" class="px-1.5 py-0.5 rounded bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
+                    <button type="button" data-del="${r.id}" class="w-5 h-5 rounded hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-[10px] font-bold cursor-pointer" title="ลบกะ">✕</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          } else {
+            revenueHtml = '<div class="text-[11px] text-[#75685c]">รายการค่าใช้จ่ายระหว่างวัน (ยังไม่มีกะวิ่ง)</div>';
+          }
+
+          // Build itemized cost lines
+          const costLines = [];
+          if (d.energy > 0) {
+            const kmSub = d.km > 0 ? ` (${Number(d.km.toFixed(1))} กม.)` : '';
+            costLines.push(`
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[#5a4e43]">⛽ ค่าพลังงาน${kmSub}</span>
+                <span class="font-bold text-[#d97706] tabular">-฿${fmt(d.energy)}</span>
+              </div>
+            `);
+          }
+          if (d.fixed > 0) {
+            const fixedLbl = config.rentalMode === 'monthly' ? 'ค่างวดรถ (วันละ 1 ครั้ง)' : 'ค่าเช่า/งวด (วันละ 1 ครั้ง)';
+            costLines.push(`
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[#5a4e43]">🚗 ${fixedLbl}</span>
+                <span class="font-bold text-[#6d5ce7] tabular">-฿${fmt(d.fixed)}</span>
+              </div>
+            `);
+          }
+
+          // Extra expenses from driving shifts
+          d.shifts.forEach((r) => {
+            if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
+              r.extraItems.forEach((x) => {
+                if ((Number(x.amount) || 0) <= 0) return;
+                const lbl = x.label || 'อื่นๆ';
+                costLines.push(`
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[#5a4e43] truncate">${getCategoryEmoji(lbl)} ${escapeHtml(lbl)}</span>
+                    <span class="font-bold text-[#c95b4c] tabular shrink-0">-฿${fmt(x.amount)}</span>
+                  </div>
+                `);
+              });
+            } else if ((Number(r.extra) || 0) > 0) {
+              costLines.push(`
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[#5a4e43]">📝 ค่าใช้จ่ายอื่น</span>
+                  <span class="font-bold text-[#c95b4c] tabular shrink-0">-฿${fmt(r.extra)}</span>
+                </div>
+              `);
+            }
+          });
+
+          // Quick Expenses logged during the day (with timestamp + quick delete!)
+          d.expenses.forEach((r) => {
+            const item = (Array.isArray(r.extraItems) && r.extraItems[0]) ? r.extraItems[0] : { label: 'อื่นๆ', amount: r.extra };
+            const timeMatch = (r.date || '').match(/\d{1,2}:\d{2}/);
+            const tTag = timeMatch ? ` <span class="text-[10px] text-[#a6998c]">(จดด่วน ${timeMatch[0]})</span>` : ' <span class="text-[10px] text-[#a6998c]">(จดด่วน)</span>';
+            costLines.push(`
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[#5a4e43] truncate">${getCategoryEmoji(item.label)} ${escapeHtml(item.label)}${tTag}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="font-bold text-[#c95b4c] tabular">-฿${fmt(item.amount)}</span>
+                  <button type="button" data-del="${r.id}" class="w-5 h-5 rounded hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-[10px] font-bold cursor-pointer" title="ลบรายจ่าย">✕</button>
+                </div>
+              </div>
+            `);
+          });
+
+          if (d.wear > 0) {
+            costLines.push(`
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[#75685c]">🔧 กันค่าเสื่อมรถ</span>
+                <span class="font-semibold text-[#8c7e70] tabular">-฿${fmt(d.wear)}</span>
+              </div>
+            `);
+          }
+
+          // Collect notes across shifts on this day
+          const notesHtml = d.shifts
+            .filter((r) => r.note)
+            .map((r) => `<div class="text-[11px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2.5 py-1.5 border border-[#efe8dc] leading-snug">📝 ${escapeHtml(r.note)}</div>`)
+            .join('');
+
+          const singleActionsHtml = isSingleShift ? `
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" data-edit="${singleRec.id}" class="px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">✏️ แก้ไข</button>
+              <button type="button" data-del="${singleRec.id}" class="px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#a6998c] hover:text-[#eb7a6b] hover:border-[#eb7a6b] cursor-pointer">✕ ลบ</button>
+            </div>
+          ` : '';
+
+          const dateHeaderLabel = isSingleShift && singleRec.date ? singleRec.date : formatThaiDate(d.isoDate);
+
+          return `
+            <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5">
+              <button type="button" data-toggle-day="${d.isoDate}" class="w-full text-left space-y-2 cursor-pointer">
                 <div class="flex items-center justify-between gap-2">
                   <div class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
                     <span class="w-2 h-2 rounded-full shrink-0 ${netVal >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
-                    <span class="truncate">${r.date}</span>
-                    ${vehBadge}${platTag}
+                    <span class="truncate">${dateHeaderLabel}</span>
+                    ${badges.join('')}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-sm font-bold tabular ${netVal >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                    <span class="text-sm font-extrabold tabular ${netVal >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
                       ${netVal < 0 ? '-' : '+'}฿${fmt(Math.abs(netVal))}
                     </span>
-                    <button type="button" data-edit="${r.id}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
-                    <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+                    <span class="text-[11px] text-[#a6998c] transition-transform ${isOpen ? 'rotate-180' : ''}">▾</span>
                   </div>
                 </div>
-                <div class="text-[11px] text-[#75685c] tabular leading-relaxed">
-                  ${formatShiftDetails(r, d.fixed)}
+                <div class="flex flex-wrap items-center gap-1 text-[10.5px] tabular">
+                  ${pills.join('')}
                 </div>
-                ${r.note ? `<div class="text-[11px] text-[#5a4e43] bg-white rounded-lg px-2 py-1 border border-[#efe8dc] leading-snug">📝 ${r.note}</div>` : ''}
-              </div>
-            `;
-          }
+              </button>
 
-          // Case 2: Multiple shifts on this day -> Day Group Card with day-level net & once-per-day rental header
-          const dayMetaParts = [
-            `รับรวม ฿${fmt(d.payout)}`,
-            d.km > 0 ? `${Math.round(d.km)} กม.` : '',
-            d.hours > 0 ? formatHoursThai(d.hours) : '',
-            d.fixed > 0 ? `ค่าเช่า/งวด -฿${fmt(d.fixed)}` : ''
-          ].filter(Boolean).join(' • ');
-
-          const shiftRowsHtml = d.shifts.map((r, idx) => {
-            const shiftNum = d.shifts.length - idx;
-            const timeMatch = (r.date || '').match(/\d{1,2}:\d{2}/);
-            const shiftLabel = timeMatch ? `กะ ${shiftNum} (${timeMatch[0]})` : `กะที่ ${shiftNum}`;
-            const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${r.platform}</span>` : '';
-            const vehBadge = r.vehicleType === 'moto' ? '<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>' : '';
-            return `
-              <div class="p-2.5 rounded-xl bg-white border border-[#efe8dc] space-y-1">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="font-semibold text-[#5a4e43] text-[11px] flex items-center gap-1.5 min-w-0">
-                    <span class="truncate">${shiftLabel}</span>
-                    ${vehBadge}${platTag}
+              <div class="${isOpen ? '' : 'hidden'} p-3 rounded-xl bg-white border border-[#efe8dc] space-y-2 text-[11.5px]">
+                <div class="space-y-1.5">
+                  ${revenueHtml}
+                </div>
+                ${costLines.length > 0 ? `
+                  <div class="pt-2 border-t border-dashed border-[#e7ded0] space-y-1.5">
+                    ${costLines.join('')}
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-xs font-bold tabular ${r.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
-                      ${r.net < 0 ? '-' : '+'}฿${fmt(Math.abs(r.net))}
-                    </span>
-                    <button type="button" data-edit="${r.id}" class="px-2 py-0.5 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
-                    <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+                ` : ''}
+                <div class="pt-2 border-t border-dashed border-[#e7ded0] space-y-1 tabular">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-[#75685c]">💵 เงินสดคงเหลือในมือ</span>
+                    <span class="font-bold text-[#2e261f]">${d.cashFlow < 0 ? '-' : ''}฿${fmt(Math.abs(d.cashFlow))}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-[#2e261f]">✨ กำไรสุทธิจริง</span>
+                    <span class="font-extrabold ${netVal >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">${netVal < 0 ? '-' : ''}฿${fmt(Math.abs(netVal))}</span>
                   </div>
                 </div>
-                <div class="text-[10.5px] text-[#75685c] tabular leading-relaxed">
-                  ${formatShiftDetails(r, 0)}
-                </div>
-                ${r.note ? `<div class="text-[10.5px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2 py-1 leading-snug">📝 ${r.note}</div>` : ''}
-              </div>
-            `;
-          }).join('');
-
-          return `
-            <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
-              <div class="space-y-0.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
-                    <span class="w-2 h-2 rounded-full shrink-0 ${d.netProfit >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
-                    <span class="truncate">${formatThaiDate(d.isoDate)}</span>
-                    <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#75685c] shrink-0">${d.shifts.length} กะ</span>
-                  </div>
-                  <div class="flex items-baseline gap-1 shrink-0">
-                    <span class="text-[10px] text-[#75685c]">สุทธิวัน</span>
-                    <span class="text-sm font-bold tabular ${d.netProfit >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
-                      ${d.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(d.netProfit))}
-                    </span>
-                  </div>
-                </div>
-                <div class="text-[10.5px] text-[#75685c] tabular leading-snug pl-3.5">
-                  ${dayMetaParts}
-                </div>
-              </div>
-              <div class="space-y-1.5">
-                ${shiftRowsHtml}
+                ${notesHtml}
+                ${singleActionsHtml}
               </div>
             </div>
           `;
@@ -2793,8 +3522,21 @@
           }
         }
 
-        el.historyList.querySelectorAll('[data-edit]').forEach((btn) => {
+        el.historyList.querySelectorAll('[data-toggle-day]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            const iso = btn.getAttribute('data-toggle-day');
+            if (expandedHistoryDays.has(iso)) {
+              expandedHistoryDays.delete(iso);
+            } else {
+              expandedHistoryDays.add(iso);
+            }
+            renderHistory();
+          });
+        });
+
+        el.historyList.querySelectorAll('[data-edit]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
             const id = btn.getAttribute('data-edit');
             const found = logs.find((item) => String(item.id) === String(id));
             if (found) startEditRecord(found);
@@ -2802,21 +3544,10 @@
         });
 
         el.historyList.querySelectorAll('[data-del]').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
             const id = btn.getAttribute('data-del');
-            const target = logs.find((item) => String(item.id) === String(id));
-            const iso = target ? target.isoDate : null;
-            logs = logs.filter((item) => String(item.id) !== String(id));
-            appMeta.deletedIds[String(id)] = Date.now();
-            writeJSON(META_KEY, appMeta);
-            // Clean up dailyFixed ONLY if zero shifts remain on that date
-            if (iso && !logs.some((r) => r.isoDate === iso)) {
-              delete dailyFixed[iso];
-              writeJSON(DAILY_FIXED_KEY, dailyFixed);
-            }
-            writeJSON(LOG_KEY, logs);
-            renderHistory();
-            updateTodayCalc();
+            deleteLogRecordById(id);
           });
         });
       }
@@ -3008,6 +3739,45 @@
       el.cfgRentalOn.addEventListener('change', () => el.cfgRentalWrap.classList.toggle('hidden', !el.cfgRentalOn.checked));
       el.cfgWear.addEventListener('change', () => el.cfgWearWrap.classList.toggle('hidden', !el.cfgWear.checked));
 
+      if (el.cfgRentalModeDaily) el.cfgRentalModeDaily.addEventListener('click', () => setDraftRentalMode('daily'));
+      if (el.cfgRentalModeMonthly) el.cfgRentalModeMonthly.addEventListener('click', () => setDraftRentalMode('monthly'));
+      if (el.cfgRentalMonthlyAmt) el.cfgRentalMonthlyAmt.addEventListener('input', updateCfgRentalPreview);
+
+      document.querySelectorAll('.cfg-daily-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          el.cfgRentalAmt.value = btn.getAttribute('data-daily-preset') || '500';
+        });
+      });
+      document.querySelectorAll('.cfg-monthly-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (el.cfgRentalMonthlyAmt) el.cfgRentalMonthlyAmt.value = btn.getAttribute('data-monthly-preset') || '12000';
+          updateCfgRentalPreview();
+        });
+      });
+
+      if (el.entryKindShift) el.entryKindShift.addEventListener('click', () => setEntryKind('shift'));
+      if (el.entryKindQuick) el.entryKindQuick.addEventListener('click', () => setEntryKind('quick'));
+      const btnJumpQuickExp = document.getElementById('btn-jump-quick-exp');
+      if (btnJumpQuickExp) btnJumpQuickExp.addEventListener('click', () => setEntryKind('quick'));
+
+      document.querySelectorAll('.quick-amt-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (el.inpQuickAmt) {
+            el.inpQuickAmt.value = btn.getAttribute('data-qamt') || '';
+            el.inpQuickAmt.focus();
+          }
+        });
+      });
+      if (el.btnSaveQuickExp) el.btnSaveQuickExp.addEventListener('click', saveQuickExpense);
+      if (el.inpQuickAmt) {
+        el.inpQuickAmt.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            saveQuickExpense();
+          }
+        });
+      }
+
       document.querySelectorAll('.eff-preset').forEach((btn) => {
         btn.addEventListener('click', () => { el.cfgEff.value = btn.getAttribute('data-eff'); });
       });
@@ -3026,6 +3796,11 @@
             config.lastPlatform = '';
           }
         }
+        const nextRentalMode = draftRentalMode === 'monthly' ? 'monthly' : 'daily';
+        const nextMonthlyAmt = Math.max(0, parseFloat(el.cfgRentalMonthlyAmt ? el.cfgRentalMonthlyAmt.value : 0) || 0);
+        const nextDailyAmt = nextRentalMode === 'monthly'
+          ? Math.round(nextMonthlyAmt / 30)
+          : Math.max(0, parseFloat(el.cfgRentalAmt.value) || 0);
         config = {
           ...config,
           vehicleType: nextVehType,
@@ -3036,13 +3811,16 @@
           goalOn: el.cfgGoalOn.checked,
           dailyGoal: Math.max(100, parseFloat(el.cfgGoal.value) || 1000),
           rentalOn: el.cfgRentalOn.checked,
-          rentalAmt: Math.max(0, parseFloat(el.cfgRentalAmt.value) || 0),
+          rentalMode: nextRentalMode,
+          rentalMonthlyAmt: nextMonthlyAmt,
+          rentalAmt: nextDailyAmt,
           includeWear: el.cfgWear.checked,
           wearRate: Math.max(0, parseFloat(el.cfgWearRate.value) || 0)
         };
         writeJSON(CFG_KEY, config);
         renderVehiclePill();
         updateTodayCalc();
+        renderHistory();
         if (typeof renderOilTomorrowBanner === 'function') renderOilTomorrowBanner();
         if (typeof renderCarCare === 'function') renderCarCare();
         if (typeof renderTimeInsights === 'function') renderTimeInsights();
@@ -3148,6 +3926,7 @@
 
         logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
         if (logs.length > 2000) logs = logs.slice(0, 2000);
+        expandedHistoryDays.add(isoDate);
         writeJSON(LOG_KEY, logs);
 
         clearEntryForm();
@@ -4748,7 +5527,7 @@
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: 'V2.2.2',
+                  version: 'V2.3',
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,
