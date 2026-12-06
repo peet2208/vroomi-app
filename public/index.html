@@ -2427,43 +2427,126 @@
           return;
         }
 
-        const visibleList = list.slice(0, historyPageLimit);
-        el.historyList.innerHTML = visibleList.map((r) => {
-          const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${r.platform}</span>` : '';
-          const vehBadge = r.vehicleType === 'moto' ? '<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>' : '';
-          const hrsTag = r.hours ? ` • ${r.hours} ชม.` : '';
-          const extraDesc = (Array.isArray(r.extraItems) && r.extraItems.length > 0)
-            ? ' • ' + r.extraItems.map((x) => `${x.label || 'อื่นๆ'} -฿${fmt(x.amount)}`).join(' • ')
-            : (r.extra > 0 ? ` • อื่นๆ -฿${fmt(r.extra)}` : '');
+        const sortedDays = Object.values(dayMap).sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+        const visibleDays = sortedDays.slice(0, historyPageLimit);
+
+        const formatShiftDetails = (r, extraFixed = 0) => {
+          const nw = (s) => `<span class="whitespace-nowrap">${s}</span>`;
+          const parts = [nw(`รับ ฿${fmt(r.payout)}`)];
+          if (r.km > 0) parts.push(nw(`${r.km} กม.`));
+          if (r.hours) parts.push(nw(`${r.hours} ชม.`));
+          parts.push(nw(`พลังงาน -฿${fmt(r.energyCost)}`));
+          if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
+            r.extraItems.forEach((x) => parts.push(nw(`${x.label || 'อื่นๆ'} -฿${fmt(x.amount)}`)));
+          } else if (r.extra > 0) {
+            parts.push(nw(`อื่นๆ -฿${fmt(r.extra)}`));
+          }
+          if (r.wearCost > 0) parts.push(nw(`ค่าเสื่อม -฿${fmt(r.wearCost)}`));
+          if (extraFixed > 0) parts.push(nw(`ค่าเช่า/งวด -฿${fmt(extraFixed)}`));
+          return parts.join(' • ');
+        };
+
+        el.historyList.innerHTML = visibleDays.map((d) => {
+          // Case 1: Single shift on this day -> 1 clean card showing true day net (matches top KPI 100%)
+          if (d.shifts.length === 1) {
+            const r = d.shifts[0];
+            const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${r.platform}</span>` : '';
+            const vehBadge = r.vehicleType === 'moto' ? '<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>' : '';
+            const netVal = d.netProfit;
+            return `
+              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0 ${netVal >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
+                    <span class="truncate">${r.date}</span>
+                    ${vehBadge}${platTag}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-sm font-bold tabular ${netVal >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                      ${netVal < 0 ? '-' : '+'}฿${fmt(Math.abs(netVal))}
+                    </span>
+                    <button type="button" data-edit="${r.id}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
+                    <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+                  </div>
+                </div>
+                <div class="text-[11px] text-[#75685c] tabular leading-relaxed">
+                  ${formatShiftDetails(r, d.fixed)}
+                </div>
+                ${r.note ? `<div class="text-[11px] text-[#5a4e43] bg-white rounded-lg px-2 py-1 border border-[#efe8dc] leading-snug">📝 ${r.note}</div>` : ''}
+              </div>
+            `;
+          }
+
+          // Case 2: Multiple shifts on this day -> Day Group Card with day-level net & once-per-day rental header
+          const dayMetaParts = [
+            `รับรวม ฿${fmt(d.payout)}`,
+            d.km > 0 ? `${Math.round(d.km)} กม.` : '',
+            d.hours > 0 ? `${Number(d.hours.toFixed(1))} ชม.` : '',
+            d.fixed > 0 ? `ค่าเช่า/งวด -฿${fmt(d.fixed)}` : ''
+          ].filter(Boolean).join(' • ');
+
+          const shiftRowsHtml = d.shifts.map((r, idx) => {
+            const shiftNum = d.shifts.length - idx;
+            const timeMatch = (r.date || '').match(/\d{1,2}:\d{2}/);
+            const shiftLabel = timeMatch ? `กะ ${shiftNum} (${timeMatch[0]})` : `กะที่ ${shiftNum}`;
+            const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${r.platform}</span>` : '';
+            const vehBadge = r.vehicleType === 'moto' ? '<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>' : '';
+            return `
+              <div class="p-2.5 rounded-xl bg-white border border-[#efe8dc] space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-semibold text-[#5a4e43] text-[11px] flex items-center gap-1.5 min-w-0">
+                    <span class="truncate">${shiftLabel}</span>
+                    ${vehBadge}${platTag}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-xs font-bold tabular ${r.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                      ${r.net < 0 ? '-' : '+'}฿${fmt(Math.abs(r.net))}
+                    </span>
+                    <button type="button" data-edit="${r.id}" class="px-2 py-0.5 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
+                    <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+                  </div>
+                </div>
+                <div class="text-[10.5px] text-[#75685c] tabular leading-relaxed">
+                  ${formatShiftDetails(r, 0)}
+                </div>
+                ${r.note ? `<div class="text-[10.5px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2 py-1 leading-snug">📝 ${r.note}</div>` : ''}
+              </div>
+            `;
+          }).join('');
+
           return `
-            <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
-                  <span class="w-2 h-2 rounded-full shrink-0 ${r.net >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
-                  <span class="truncate">${r.date}</span>
-                  ${vehBadge}${platTag}
+            <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0 ${d.netProfit >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
+                    <span class="truncate">${formatThaiDate(d.isoDate)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#75685c] shrink-0">${d.shifts.length} กะ</span>
+                  </div>
+                  <div class="flex items-baseline gap-1 shrink-0">
+                    <span class="text-[10px] text-[#75685c]">สุทธิวัน</span>
+                    <span class="text-sm font-bold tabular ${d.netProfit >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                      ${d.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(d.netProfit))}
+                    </span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="text-sm font-bold tabular ${r.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
-                    ${r.net < 0 ? '-' : '+'}฿${fmt(Math.abs(r.net))}
-                  </span>
-                  <button type="button" data-edit="${r.id}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
-                  <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+                <div class="text-[10.5px] text-[#75685c] tabular leading-snug pl-3.5">
+                  ${dayMetaParts}
                 </div>
               </div>
-              <div class="text-[11px] text-[#75685c] tabular leading-relaxed">
-                รับ ฿${fmt(r.payout)}${r.km > 0 ? ' • ' + r.km + ' กม.' : ''}${hrsTag} • พลังงาน -฿${fmt(r.energyCost)}${extraDesc}
+              <div class="space-y-1.5">
+                ${shiftRowsHtml}
               </div>
-              ${r.note ? `<div class="text-[11px] text-[#5a4e43] bg-white/70 rounded-lg px-2 py-1 leading-snug">📝 ${r.note}</div>` : ''}
             </div>
           `;
         }).join('');
 
         const moreBtn = document.getElementById('btn-history-more');
         if (moreBtn) {
-          const remaining = list.length - visibleList.length;
-          if (remaining > 0) {
-            moreBtn.textContent = `ดูรายการเพิ่ม (เหลืออีก ${remaining} กะ)`;
+          const remainingDays = sortedDays.length - visibleDays.length;
+          if (remainingDays > 0) {
+            const remainingShifts = sortedDays.slice(historyPageLimit).reduce((s, d) => s + d.shifts.length, 0);
+            moreBtn.textContent = `ดูรายการเพิ่ม (เหลืออีก ${remainingDays} วัน • ${remainingShifts} กะ)`;
             moreBtn.classList.remove('hidden');
           } else {
             moreBtn.classList.add('hidden');
@@ -3591,6 +3674,7 @@
         }
 
         // Day-of-week & Platform hourly rates from real logged shifts with hours > 0
+        // Allocate day-level fixed rental (dailyFixed) proportionally by hours so rates match true net profit/hr
         const timed = logs.filter((r) => (Number(r.hours) || 0) > 0);
         const dayBarsEl = document.getElementById('time-day-bars');
         const platGridEl = document.getElementById('time-plat-grid');
@@ -3601,29 +3685,46 @@
           dayBarsEl.innerHTML = '<div class="text-[11px] text-[#a6998c] py-2 text-center">จดชั่วโมงขับอย่างน้อย 1 กะ เพื่อดูวันทองและแอปที่คุ้มที่สุดของคุณ</div>';
           platGridEl.innerHTML = '';
         } else {
-          const totNet = timed.reduce((s, r) => s + (Number(r.net) || 0), 0);
-          const totHrs = timed.reduce((s, r) => s + (Number(r.hours) || 0), 0);
-          hasRealHourlyRate = true;
-          avgHourlyRateForPlanner = Math.max(40, totNet / totHrs);
+          const dayTimedHrs = {};
+          for (const r of timed) {
+            const iso = r.isoDate || todayISO();
+            dayTimedHrs[iso] = (dayTimedHrs[iso] || 0) + (Number(r.hours) || 0);
+          }
 
+          let totNet = 0;
+          let totHrs = 0;
           const dowNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
           const dowStats = {};
           const platStats = {};
 
           for (const r of timed) {
-            const p = (r.isoDate || '').split('-').map(Number);
+            const iso = r.isoDate || todayISO();
+            const hrs = Number(r.hours) || 0;
+            const dayFixed = Number(dailyFixed[iso]) || 0;
+            const fixedShare = dayTimedHrs[iso] > 0 ? dayFixed * (hrs / dayTimedHrs[iso]) : 0;
+            const trueShiftNet = (Number(r.net) || 0) - fixedShare;
+
+            totNet += trueShiftNet;
+            totHrs += hrs;
+
+            const p = iso.split('-').map(Number);
             if (p.length === 3) {
               const dow = new Date(p[0], p[1] - 1, p[2]).getDay();
               if (!dowStats[dow]) dowStats[dow] = { name: dowNames[dow], net: 0, hrs: 0 };
-              dowStats[dow].net += Number(r.net) || 0;
-              dowStats[dow].hrs += Number(r.hours) || 0;
+              dowStats[dow].net += trueShiftNet;
+              dowStats[dow].hrs += hrs;
             }
             if (r.platform) {
               if (!platStats[r.platform]) platStats[r.platform] = { name: r.platform, net: 0, hrs: 0 };
-              platStats[r.platform].net += Number(r.net) || 0;
-              platStats[r.platform].hrs += Number(r.hours) || 0;
+              platStats[r.platform].net += trueShiftNet;
+              platStats[r.platform].hrs += hrs;
             }
           }
+
+          hasRealHourlyRate = true;
+          avgHourlyRateForPlanner = Math.max(40, totNet / Math.max(0.1, totHrs));
+
+          const fmtRate = (rate) => `${rate < 0 ? '-฿' : '฿'}${Math.round(Math.abs(rate))}/ชม.`;
 
           const dowList = Object.values(dowStats)
             .map((d) => ({ ...d, rate: d.net / d.hrs }))
@@ -3639,7 +3740,7 @@
                 <div class="flex-1 h-4 rounded-lg bg-[#f0e9de] overflow-hidden">
                   <div class="h-full rounded-lg" style="width:${w}%; background:${barCol}"></div>
                 </div>
-                <span class="w-16 text-right text-[11px] font-bold tabular text-[#2e261f]">฿${Math.round(d.rate)}/ชม.</span>
+                <span class="w-16 text-right text-[11px] font-bold tabular text-[#2e261f]">${fmtRate(d.rate)}</span>
               </div>
             `;
           }).join('');
@@ -3652,7 +3753,7 @@
           platGridEl.innerHTML = platList.map((p, idx) => `
             <div class="p-2.5 rounded-xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-1">
               <span class="text-[11px] font-bold text-[#2e261f] truncate">${p.name}</span>
-              <span class="text-[11px] font-extrabold tabular ${idx === 0 ? 'text-[#489b75]' : 'text-[#5a4e43]'}">฿${Math.round(p.rate)}/ชม.</span>
+              <span class="text-[11px] font-extrabold tabular ${p.rate < 0 ? 'text-[#eb7a6b]' : (idx === 0 ? 'text-[#489b75]' : 'text-[#5a4e43]')}">${fmtRate(p.rate)}</span>
             </div>
           `).join('');
         }
