@@ -92,6 +92,12 @@
       appearance: textfield;
     }
 
+    .input-invalid,
+    body.dark-mode .input-invalid {
+      border-color: #eb7a6b !important;
+      box-shadow: 0 0 0 3px rgba(235, 122, 107, 0.16) !important;
+    }
+
     .pill-tab, .mode-pill, .filter-pill {
       color: var(--ink-soft);
       transition: all 0.15s ease;
@@ -554,27 +560,30 @@
         </div>
 
         <!-- Optional Work Duration (Paired Hours + Minutes Numeric Inputs) -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <label for="inp-hours" class="block text-xs font-medium text-[#75685c] leading-snug">
-              เวลาที่วิ่งรอบนี้ (ไม่บังคับ)
-            </label>
-            <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
-              ปรับ กม./ลิตร เฉพาะรอบนี้
-            </button>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <div class="relative flex items-center">
-              <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
-                class="soft-input no-spin w-[70px] rounded-xl pl-2 pr-7 py-1.5 text-sm font-bold tabular text-right" />
-              <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <label for="inp-hours" class="block text-xs font-medium text-[#75685c] leading-snug">
+                เวลาที่วิ่งรอบนี้ (ไม่บังคับ)
+              </label>
+              <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
+                ปรับ กม./ลิตร เฉพาะรอบนี้
+              </button>
             </div>
-            <div class="relative flex items-center">
-              <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
-                class="soft-input no-spin w-[66px] rounded-xl pl-2 pr-6 py-1.5 text-sm font-bold tabular text-right" />
-              <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="relative flex items-center">
+                <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
+                  class="soft-input no-spin w-[70px] rounded-xl pl-2 pr-7 py-1.5 text-sm font-bold tabular text-right" />
+                <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
+              </div>
+              <div class="relative flex items-center">
+                <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
+                  class="soft-input no-spin w-[66px] rounded-xl pl-2 pr-6 py-1.5 text-sm font-bold tabular text-right" />
+                <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
+              </div>
             </div>
           </div>
+          <div id="hours-error-note" class="hidden text-[10.5px] font-semibold text-[#c95b4c] text-right mt-1"></div>
         </div>
 
         <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
@@ -1891,7 +1900,43 @@
         updateTodayCalc();
       }
 
+      function validateShiftDuration() {
+        const noteEl = document.getElementById('hours-error-note');
+        const rawHStr = (el.inpHours && el.inpHours.value !== undefined) ? String(el.inpHours.value).trim() : '';
+        const rawMStr = (el.inpMins && el.inpMins.value !== undefined) ? String(el.inpMins.value).trim() : '';
+        const rawH = rawHStr === '' ? 0 : parseFloat(rawHStr);
+        const rawM = rawMStr === '' ? 0 : parseFloat(rawMStr);
+
+        let errMsg = '';
+        let focusEl = null;
+
+        if (rawMStr !== '' && (!Number.isFinite(rawM) || rawM < 0 || rawM > 59 || !Number.isInteger(rawM))) {
+          errMsg = 'ช่องนาทีใส่ได้ 0–59 นาทีครับ';
+          focusEl = el.inpMins;
+        } else if (rawHStr !== '' && (!Number.isFinite(rawH) || rawH < 0 || rawH > 24)) {
+          errMsg = 'ช่องชั่วโมงใส่ได้ 0–24 ชม. ครับ';
+          focusEl = el.inpHours;
+        } else if (rawH + (rawM / 60) > 24) {
+          errMsg = 'เวลารวมต่อกะไม่เกิน 24 ชม. ครับ';
+          focusEl = el.inpMins || el.inpHours;
+        }
+
+        if (el.inpHours) el.inpHours.classList.toggle('input-invalid', focusEl === el.inpHours);
+        if (el.inpMins) el.inpMins.classList.toggle('input-invalid', focusEl === el.inpMins);
+        if (noteEl) {
+          if (errMsg) {
+            noteEl.textContent = errMsg;
+            noteEl.classList.remove('hidden');
+          } else {
+            noteEl.textContent = '';
+            noteEl.classList.add('hidden');
+          }
+        }
+        return { ok: !errMsg, msg: errMsg, focusEl };
+      }
+
       function readShiftHours() {
+        if (!validateShiftDuration().ok) return 0;
         const h = numVal(el.inpHours);
         const m = numVal(el.inpMins);
         const total = h + (m / 60);
@@ -3036,6 +3081,12 @@
       });
 
       el.btnSaveToday.addEventListener('click', () => {
+        const durCheck = validateShiftDuration();
+        if (!durCheck.ok) {
+          showToast(durCheck.msg, true);
+          if (durCheck.focusEl) durCheck.focusEl.focus();
+          return;
+        }
         if (!currentCalc || (currentCalc.payout === 0 && currentCalc.km === 0 && currentCalc.energyCost === 0)) {
           showToast('กรอกยอดเงินหรือระยะทางก่อนกดบันทึกนะ', true);
           return;
