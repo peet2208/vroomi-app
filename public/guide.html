@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คู่มือการใช้งาน Vroomi V2.2.1 — สมุดจดยอดคนขับ</title>
+  <meta name="theme-color" content="#489b75" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="canonical" href="https://vroomi-app.peet2208.workers.dev/guide" />
+  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V2.2.1 สมุดจดยอดคนขับรถยนต์และไรเดอร์มอเตอร์ไซค์ รู้กำไรสุทธิจริงใน 10 วิ ฟรี 100% ไม่มีโฆษณา" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://vroomi-app.peet2208.workers.dev/guide" />
+  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V2.2.1 — สมุดจดยอดคนขับ" />
+  <meta property="og:description" content="ดูคลิปแนะนำพร้อมวิธีใช้ครบทุกฟีเจอร์ จดยอด 10 วิ เลขไมล์ ODO สรุปกำไรรายวัน วิเคราะห์เวลา ราคาน้ำมันสด ดูแลรถ และซิงก์ Google ฟรี" />
+  <meta property="og:image" content="https://vroomi-app.peet2208.workers.dev/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://vroomi-app.peet2208.workers.dev/og-image.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Quicksand:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'IBM Plex Sans Thai', 'Quicksand', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .brand-font { font-family: 'Quicksand', 'IBM Plex Sans Thai', sans-serif; }
+    .mono-font { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Warm editorial dot-grid */
+    .dot-bg {
+      background-image: radial-gradient(rgba(90, 70, 45, 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .guide-dark .dot-bg {
+      background-image: radial-gradient(rgba(243, 237, 227, 0.08) 1px, transparent 1px);
+    }
+
+    /* Editorial translucent cards */
+    .editorial-card {
+      background: rgba(255, 253, 249, 0.94);
+      border: 1.5px solid #e8dfd2;
+      box-shadow: 0 10px 28px rgba(82, 63, 45, 0.06);
+      backdrop-filter: blur(8px);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.25s ease;
+    }
+    .editorial-card:hover {
+      border-color: #cde2d6;
+      box-shadow: 0 16px 36px rgba(72, 155, 117, 0.10);
+    }
+    .guide-dark .editorial-card {
+      background: rgba(30, 27, 24, 0.95);
+      border-color: #322c26;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+    }
+    .guide-dark .editorial-card:hover { border-color: #3e6b54; }
+
+    .soft-sub {
+      background: #faf6ef;
+      border: 1px solid #ece3d5;
+    }
+    .guide-dark .soft-sub {
+      background: #26221e;
+      border-color: #38322c;
+    }
+
+    .inner-box {
+      background: #ffffff;
+      border: 1px solid #e8dfd2;
+    }
+    .guide-dark .inner-box {
+      background: #1e1b18;
+      border-color: #3a342e;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(1.5deg); }
+    }
+    .float-mascot { animation: floatSlow 3.6s ease-in-out infinite; }
+
+    /* Bidirectional scroll-driven dynamics (down & up!) */
+    .dyn-card {
+      will-change: transform, opacity, filter;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.45s ease,
+                  filter 0.45s ease;
+    }
+    .dyn-card.out-below {
+      opacity: 0.24;
+      transform: translateY(32px) scale(0.965);
+      filter: blur(2px);
+    }
+    .dyn-card.out-above {
+      opacity: 0.34;
+      transform: translateY(-18px) scale(0.975);
+      filter: blur(1.5px);
+    }
+    .dyn-card.in-focus {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+
+    /* Scroll-driven gradient text fill on H2 headings */
+    .scroll-fill-title {
+      --fill: 100%;
+      background-image: linear-gradient(90deg, #2e261f 0%, #2e261f var(--fill), rgba(163, 151, 138, 0.42) var(--fill), rgba(163, 151, 138, 0.42) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .guide-dark .scroll-fill-title {
+      background-image: linear-gradient(90deg, #f3ede3 0%, #f3ede3 var(--fill), rgba(168, 158, 146, 0.28) var(--fill), rgba(168, 158, 146, 0.28) 100%);
+    }
+
+    .dyn-bar {
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .in-focus .dyn-bar { transform: scaleX(1); }
+
+    .floating-cta {
+      transform: translateY(120%);
+      opacity: 0;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .floating-cta.visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .section-pill { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+    .section-pill.bump { transform: scale(1.06); }
+
+    details summary::-webkit-details-marker { display: none; }
+    details[open] .faq-plus { transform: rotate(45deg); }
+    .faq-plus { transition: transform 0.18s ease; }
+
+    .tab-pill { transition: all 0.18s ease; }
+    .tab-pill.active {
+      background: #489b75;
+      color: #ffffff;
+      border-color: #489b75;
+      box-shadow: 0 4px 14px rgba(72, 155, 117, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .jump-pill { transition: all 0.2s ease; }
+    .jump-pill.active {
+      background: #2e261f;
+      color: #faf7f2;
+      border-color: #2e261f;
+      box-shadow: 0 3px 10px rgba(46, 38, 31, 0.18);
+    }
+    .guide-dark .jump-pill.active {
+      background: #52ad82;
+      color: #141210;
+      border-color: #52ad82;
+    }
+
+    /* Video card glow & aspect frame */
+    .video-frame {
+      box-shadow: 0 24px 54px rgba(56, 42, 28, 0.22), 0 0 0 3px rgba(255, 255, 255, 0.65);
+    }
+    .guide-dark .video-frame {
+      box-shadow: 0 24px 54px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.12);
+    }
+
+    /* Warm Night Mode (class-driven, synced with Vroomi main app) */
+    .guide-dark {
+      color-scheme: dark;
+      background-color: #141210;
+      color: #f3ede3;
+    }
+    .guide-dark .ink-main { color: #f3ede3; }
+    .guide-dark .ink-soft { color: #b0a699; }
+    .guide-dark .ink-muted { color: #7e7469; }
+    .guide-dark .pill-neutral {
+      background: #24201c;
+      border-color: #36302a;
+      color: #e5ddd2;
+    }
+    .guide-dark .sticky-bar {
+      background: rgba(20, 18, 16, 0.92);
+      border-color: #2d2823;
+    }
+    .guide-dark .window-bar {
+      background: #221e1a;
+      border-color: #322c26;
+    }
+    .guide-dark .sage-box {
+      background: #1a2e25;
+      border-color: #2c4e3e;
+    }
+    .guide-dark .sage-ink { color: #8ce0b7; }
+    .guide-dark .sage-ink-soft { color: #a7d9be; }
+    .guide-dark .mascot-tile {
+      border-color: #3c342b;
+      background: #29241e;
+    }
+    .guide-dark .mascot-tile img { filter: brightness(0.92); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dyn-card, .dyn-bar, .floating-cta { transition: none !important; filter: none !important; opacity: 1 !important; transform: none !important; }
+      .float-mascot, .live-dot { animation: none !important; }
+    }
+  </style>
+</head>
+<body class="m-0 p-0 bg-[#f5efe5] text-[#2e261f] overflow-x-hidden">
+  <div id="guide-root" class="relative min-h-[100dvh] bg-[#f5efe5] text-[#2e261f] transition-colors duration-200 pb-28 overflow-x-hidden">
+
+    <!-- Parallax Ambient Background -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+      <div id="orb-1" class="absolute -top-24 -right-20 w-80 h-80 rounded-full will-change-transform" style="background:radial-gradient(circle, rgba(72,155,117,0.18) 0%, rgba(72,155,117,0) 70%);"></div>
+      <div id="orb-2" class="absolute top-[42%] -left-24 w-72 h-72 rounded-full will-change-transform" style="background:radial-gradient(circle, rgba(242,180,77,0.18) 0%, rgba(242,180,77,0) 70%);"></div>
+      <svg id="orbital-ring-1" class="absolute top-20 -left-16 w-64 h-64 text-[#489b75]/15 will-change-transform" viewBox="0 0 200 200" fill="none">
+        <circle cx="100" cy="100" r="88" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 7"/>
+        <circle cx="100" cy="100" r="60" stroke="currentColor" stroke-width="1" stroke-dasharray="2 6"/>
+        <circle cx="188" cy="100" r="4" fill="#489b75" opacity="0.5"/>
+      </svg>
+      <svg id="orbital-ring-2" class="absolute bottom-24 -right-20 w-72 h-72 text-[#d98a1c]/15 will-change-transform" viewBox="0 0 200 200" fill="none">
+        <circle cx="100" cy="100" r="90" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 8"/>
+        <circle cx="100" cy="10" r="4" fill="#f2b44d" opacity="0.6"/>
+      </svg>
+    </div>
+
+    <!-- Top Scroll Progress Bar -->
+    <div class="fixed top-0 left-0 right-0 z-50 h-1 bg-transparent pointer-events-none">
+      <div id="scroll-progress" class="h-full w-0 bg-gradient-to-r from-[#489b75] via-[#67bc95] to-[#f2b44d]"></div>
+    </div>
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-40 sticky-bar bg-[#f5efe5]/92 backdrop-blur-md border-b border-[#e6dccd]">
+      <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+        <a href="/" class="flex items-center gap-2.5 min-w-0 no-underline">
+          <img src="/icon-192.png" alt="Vroomi" class="w-9 h-9 rounded-xl border border-[#e3d9ca] shrink-0 shadow-xs" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="brand-font font-bold text-base tracking-tight ink-main">Vroomi</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full sage-box bg-[#eaf5ef] text-[#276348] sage-ink text-[11px] mono-font font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V2.2.1
+              </span>
+            </div>
+            <div class="text-[11px] text-[#75685c] ink-soft truncate">คู่มือ &amp; วิดีโอแนะนำ</div>
+          </div>
+        </a>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="section-indicator" class="section-pill hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full pill-neutral bg-white border border-[#e3d9ca] text-[11px] mono-font text-[#5a4e43]">
+            <span class="text-[#489b75] font-bold" id="sec-num">01/08</span>
+            <span id="sec-name">วิดีโอแนะนำ</span>
+          </span>
+          <button id="btn-guide-theme" type="button" aria-label="สลับโหมดกลางคืน" class="pill-neutral w-9 h-9 rounded-full bg-white border border-[#e3d9ca] text-sm flex items-center justify-center cursor-pointer">
+            🌙
+          </button>
+          <a href="/" class="px-3.5 py-2 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-xs font-bold no-underline shadow-xs">
+            เปิดแอปฟรี →
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="relative z-10">
+
+      <!-- HERO SECTION WITH 9:16 VERTICAL TUTORIAL VIDEO -->
+      <section data-sec="01/08" data-sec-name="วิดีโอแนะนำ" class="relative dot-bg pt-7 pb-10 px-4">
+        <div class="max-w-3xl mx-auto">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
+
+            <!-- Vertical 9:16 Video Card (Signature Hero!) -->
+            <div class="md:col-span-5 flex justify-center">
+              <div class="relative w-full max-w-[296px]">
+                <div class="video-frame relative rounded-[32px] overflow-hidden bg-[#2b241d] border-[6px] border-[#2b241d]" style="aspect-ratio: 9 / 16;">
+                  <video
+                    id="guide-video"
+                    src="/vroomi-guide.mp4"
+                    poster="/guide-poster.jpg"
+                    playsinline
+                    muted
+                    loop
+                    preload="metadata"
+                    class="w-full h-full object-cover block bg-[#2b241d]"
+                  ></video>
+
+                  <!-- Top-left live badge on video -->
+                  <div id="video-top-badge" class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#2a2118]/80 backdrop-blur-xs text-[#faf7f2] text-[11px] font-bold flex items-center gap-1.5 pointer-events-none">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#52ad82] live-dot"></span>
+                    <span>คลิปแนะนำ • 1:20 นาที</span>
+                  </div>
+
+                  <!-- Floating Mute/Unmute + Play CTA Pill (like mandaacademyth.com/ai/) -->
+                  <button
+                    id="btn-video-sound"
+                    type="button"
+                    class="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#2a2118]/90 hover:bg-[#2a2118] text-[#faf7f2] border border-white/15 text-xs font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer backdrop-blur-xs transition"
+                  >
+                    <span id="btn-video-sound-ico">🔊</span>
+                    <span id="btn-video-sound-lbl">แตะเพื่อดูพร้อมเสียงพากย์</span>
+                  </button>
+                </div>
+
+                <!-- Cute floating real Vroomi mascot sticker peeking at corner -->
+                <div class="float-mascot mascot-tile absolute -bottom-3 -right-3 w-16 h-16 rounded-2xl overflow-hidden border-[3px] border-white bg-[#fdf6ea] shadow-lg pointer-events-none">
+                  <img src="/mascot-goal.jpg" alt="Vroomi Mascot" class="w-full h-full object-cover" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Hero Editorial Copy & Quick CTA -->
+            <div id="hero-parallax" class="md:col-span-7 text-center md:text-left space-y-4 will-change-transform">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill-neutral bg-white/95 border border-[#e5dbcc] text-[11px] mono-font text-[#6b5d4c] ink-soft shadow-xs">
+                <span>// DRIVER PROFIT LOGBOOK</span>
+                <span class="text-[#489b75] font-bold">· V2.2.1</span>
+              </div>
+
+              <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] ink-main">
+                รู้กำไรสุทธิจริงใน <span class="text-[#489b75]">10 วินาที</span><br />
+                <span class="text-xl sm:text-2xl font-bold text-[#6b5d4c] ink-soft">แค่กรอกยอดรับกับระยะทาง</span>
+              </h1>
+
+              <p class="text-sm text-[#6b5d4c] ink-soft leading-relaxed">
+                สมุดจดยอดสำหรับคนขับรถยนต์และไรเดอร์มอเตอร์ไซค์ หักค่าน้ำมัน ค่าไฟ ค่าเสื่อมรถ และค่าเช่า/ค่างวดให้อัตโนมัติ รู้ทันทีว่าวันนี้เหลือเข้ากระเป๋าจริงกี่บาท
+              </p>
+
+              <!-- Info Pills -->
+              <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">✓ ฟรี 100% ไม่มีโฆษณา</span>
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">🚗 รถยนต์ &amp; 🛵 ไรเดอร์</span>
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">📶 จดออฟไลน์ได้</span>
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">☁️ ซิงก์ Google ฟรี</span>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
+                <a href="/" class="px-5 py-3 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-sm font-bold no-underline shadow-md transition">
+                  เริ่มจดยอดฟรีเลย →
+                </a>
+                <a href="#demo" class="pill-neutral px-4 py-3 rounded-full bg-white border border-[#e3d9ca] hover:border-[#489b75] text-xs font-bold text-[#5a4e43] no-underline transition">
+                  ลองสลับโหมดรถ ↓
+                </a>
+              </div>
+
+              <!-- Quick Formula Preview -->
+              <div class="soft-sub rounded-2xl p-3 flex items-center justify-between gap-3 text-left">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold ink-main">ตัวอย่าง: รับ ฿1,800 • 160 กม. • 6 ชม.</div>
+                  <div class="text-[11px] ink-soft mt-0.5">หักน้ำมัน -฿474 • ค่างวด -฿400 • ค่าเสื่อม -฿160</div>
+                </div>
+                <div class="sage-box px-3 py-1.5 rounded-xl bg-[#eaf5ef] border border-[#c6e5d5] text-right shrink-0">
+                  <div class="text-[10px] font-bold text-[#276348] sage-ink">สุทธิจริง</div>
+                  <div class="text-base font-extrabold text-[#276348] sage-ink tabular">+฿766</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE LIVE MODE SWITCHER -->
+      <section id="demo" data-sec="02/08" data-sec-name="ลองสลับโหมด" class="max-w-3xl mx-auto px-4 pt-6 pb-8 space-y-4">
+        <div class="space-y-1">
+          <div class="mono-font text-xs font-bold text-[#489b75]">// LIVE PREVIEW · ลองกดสลับโหมดดู</div>
+          <h2 class="scroll-fill-title text-2xl sm:text-3xl font-extrabold">หน้าตาและการคำนวณ ปรับตามรถที่คุณขับ</h2>
+          <p class="text-xs text-[#75685c] ink-soft">จิ้มสลับด้านล่างดูว่า Vroomi แยกมาสคอต แพลตฟอร์ม ค่าพลังงาน และค่าใช้จ่ายด่วนให้อัตโนมัติยังไง</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-demo="car" class="tab-pill active px-3.5 py-2 rounded-full border border-[#e3d9ca] bg-white text-xs font-bold cursor-pointer">
+            🚗 รถยนต์น้ำมัน (E20)
+          </button>
+          <button type="button" data-demo="ev" class="tab-pill pill-neutral px-3.5 py-2 rounded-full border border-[#e3d9ca] bg-white text-xs font-bold text-[#5a4e43] cursor-pointer">
+            ⚡ รถยนต์ไฟฟ้า EV
+          </button>
+          <button type="button" data-demo="moto" class="tab-pill pill-neutral px-3.5 py-2 rounded-full border border-[#e3d9ca] bg-white text-xs font-bold text-[#5a4e43] cursor-pointer">
+            🛵 ไรเดอร์มอเตอร์ไซค์
+          </button>
+        </div>
+
+        <div class="dyn-card editorial-card rounded-3xl overflow-hidden">
+          <div class="window-bar px-4 py-2.5 bg-[#faf5ec] border-b border-[#ece3d5] flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 font-bold ink-main min-w-0">
+              <img id="demo-mascot" src="/mascot-goal.jpg" alt="Mascot" class="w-7 h-7 rounded-lg object-cover border border-[#e7ddd0] shrink-0" />
+              <span id="demo-title" class="truncate">โหมดรถยนต์ • แก๊สโซฮอล์ E20 (฿29.60/ลิตร)</span>
+            </div>
+            <span id="demo-eff" class="mono-font text-xs text-[#489b75] font-bold shrink-0">10 กม./ลิตร</span>
+          </div>
+
+          <div class="p-4 sm:p-5 space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="soft-sub rounded-2xl p-3">
+                <div class="text-xs text-[#75685c] ink-soft">กำไรสุทธิจริง</div>
+                <div id="demo-net" class="text-xl font-extrabold text-[#489b75] tabular mt-0.5">฿766</div>
+              </div>
+              <div class="soft-sub rounded-2xl p-3">
+                <div class="text-xs text-[#75685c] ink-soft">เงินสดในมือ</div>
+                <div id="demo-cash" class="text-xl font-extrabold ink-main tabular mt-0.5">฿926</div>
+              </div>
+              <div class="soft-sub rounded-2xl p-3">
+                <div class="text-xs text-[#75685c] ink-soft">กำไร / ชม.</div>
+                <div id="demo-hr" class="text-xl font-extrabold text-[#489b75] tabular mt-0.5">฿128</div>
+              </div>
+              <div class="soft-sub rounded-2xl p-3">
+                <div class="text-xs text-[#75685c] ink-soft">ต้นทุนพลังงาน</div>
+                <div id="demo-cpk" class="text-xl font-extrabold text-[#d98a1c] tabular mt-0.5">฿2.96/กม.</div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
+                <span class="font-semibold ink-main">สัดส่วนรายได้ vs ต้นทุนจริง</span>
+                <span id="demo-gross" class="font-bold tabular ink-soft">รับรวม ฿1,800 (160 กม. • 6 ชม.)</span>
+              </div>
+              <div class="h-3.5 rounded-full overflow-hidden flex bg-[#efe9df]">
+                <div id="bar-net" class="h-full bg-[#489b75] transition-all duration-500" style="width:43%"></div>
+                <div id="bar-energy" class="h-full bg-[#f2b44d] transition-all duration-500" style="width:26%"></div>
+                <div id="bar-fixed" class="h-full bg-[#8b7cf6] transition-all duration-500" style="width:22%"></div>
+                <div id="bar-wear" class="h-full bg-[#a6998c] transition-all duration-500" style="width:9%"></div>
+              </div>
+              <div id="demo-legend" class="flex flex-wrap gap-x-4 gap-y-1 text-xs ink-soft pt-0.5"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div class="soft-sub rounded-2xl p-3 space-y-1.5">
+                <div class="text-xs font-bold ink-soft">ปุ่มแพลตฟอร์มที่แสดง</div>
+                <div id="demo-plats" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="soft-sub rounded-2xl p-3 space-y-1.5">
+                <div class="text-xs font-bold ink-soft">ปุ่มค่าใช้จ่ายด่วน &amp; ดูแลรถ</div>
+                <div id="demo-cats" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STICKY FEATURE JUMP BAR -->
+      <div class="sticky top-[57px] z-30 sticky-bar bg-[#f5efe5]/95 backdrop-blur-md border-y border-[#e6dccd] py-2">
+        <div class="max-w-3xl mx-auto px-4 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <a href="#f01" class="jump-pill active pill-neutral shrink-0 px-3 py-1 rounded-full bg-white border border-[#e3d9ca] text-xs font-semibold no-underline text-[#5a4e43]">01 จดยอด</a>
+          <a href="#f02" class="jump-pill pill-neutral shrink-0 px-3 py-1 rounded-full bg-white border border-[#e3d9ca] text-xs font-semibold no-underline text-[#5a4e43]">02 สรุปยอด</a>
+          <a href="#f03" class="jump-pill pill-neutral shrink-0 px-3 py-1 rounded-full bg-white border border-[#e3d9ca] text-xs font-semibold no-underline text-[#5a4e43]">03 วิเคราะห์เวลา</a>
+          <a href="#f04" class="jump-pill pill-neutral shrink-0 px-3 py-1 rounded-full bg-white border border-[#e3d9ca] text-xs font-semibold no-underline text-[#5a4e43]">04 เครื่องมือ</a>
+          <a href="#f05" class="jump-pill pill-neutral shrink-0 px-3 py-1 rounded-full bg-white border border-[#e3d9ca] text-xs font-semibold no-underline text-[#5a4e43]">05 โหมดรถ/มืด</a>
+          <a href="#f06" class="jump-pill pill-neutral shrink-0 px-3 py-1 rounded-full bg-white border border-[#e3d9ca] text-xs font-semibold no-underline text-[#5a4e43]">06 ออฟไลน์/ซิงก์</a>
+        </div>
+      </div>
+
+      <!-- 6 FEATURE SHOWCASE CARDS + SCROLL-DRIVEN VERTICAL RAIL -->
+      <section data-sec="03/08" data-sec-name="ฟีเจอร์ทั้งหมด" class="max-w-3xl mx-auto px-4 pt-8 pb-6 space-y-5">
+        <div class="space-y-1">
+          <div class="mono-font text-xs font-bold text-[#489b75]">// ALL FEATURES · Vroomi ทำอะไรได้บ้าง</div>
+          <h2 class="scroll-fill-title text-2xl sm:text-3xl font-extrabold">ครบทุกอย่างที่คนขับต้องใช้ในหน้าเดียว</h2>
+        </div>
+
+        <div class="relative pl-5 sm:pl-7 space-y-5" id="features-track">
+          <div class="absolute left-1.5 sm:left-2.5 top-2 bottom-2 w-1 rounded-full bg-[#e3d9ca] overflow-hidden">
+            <div id="features-rail-fill" class="w-full h-0 bg-gradient-to-b from-[#489b75] via-[#67bc95] to-[#f2b44d] rounded-full"></div>
+          </div>
+
+          <!-- 01 -->
+          <article id="f01" data-sec="03/08" data-sec-name="01 จดยอด" class="dyn-card scroll-mt-28 editorial-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div class="sm:col-span-7 space-y-2">
+              <div class="inline-flex items-center gap-1.5 mono-font text-xs font-bold text-[#489b75]">
+                <span class="px-2 py-0.5 rounded-md sage-box bg-[#eaf5ef] text-[#276348] sage-ink">01</span> จดยอดเสร็จใน 10 วินาที
+              </div>
+              <h3 class="text-lg font-extrabold ink-main">เลือกได้ 2 โหมด + ตัวช่วยเลขไมล์ ODO</h3>
+              <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
+                <li><strong>คำนวณตาม กม.</strong> หรือกรอก <strong>บิลเติมจริง</strong> (มีปุ่ม “บิล 0 บาท” วันไม่ได้เติม)</li>
+                <li><strong>ตัวช่วยเลขไมล์ ODO</strong>: จำไมล์จบรอบล่าสุด ใส่แค่ไมล์ปัจจุบัน คำนวณระยะทางให้อัตโนมัติ</li>
+                <li>จดหลายกะต่อวันพร้อมแถบสรุปสะสม + กด <strong>เซฟการ์ด PNG</strong> แชร์ลงกลุ่มได้ทันที</li>
+              </ul>
+            </div>
+            <div class="sm:col-span-5 soft-sub rounded-2xl p-3.5 space-y-2 text-xs">
+              <div class="flex items-center justify-between font-bold ink-main">
+                <span>📏 ตัวช่วยเลขไมล์ ODO</span>
+                <span class="text-[#489b75]">= 160 กม.</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="inner-box rounded-xl px-2.5 py-1.5">
+                  <div class="text-[11px] ink-muted">ไมล์เริ่ม (จำไว้)</div>
+                  <div class="font-bold tabular ink-main">24,150</div>
+                </div>
+                <div class="inner-box rounded-xl border-[#489b75] px-2.5 py-1.5">
+                  <div class="text-[11px] text-[#489b75] font-semibold">ไมล์จบกะ</div>
+                  <div class="font-bold tabular ink-main">24,310</div>
+                </div>
+              </div>
+              <div class="sage-box rounded-xl bg-[#eaf5ef] text-[#276348] sage-ink px-2.5 py-1.5 font-semibold">
+                วันนี้จดแล้ว 1 กะ • สะสม +฿766
+              </div>
+            </div>
+          </article>
+
+          <!-- 02 -->
+          <article id="f02" data-sec="04/08" data-sec-name="02 สรุปยอด" class="dyn-card scroll-mt-28 editorial-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div class="sm:col-span-7 space-y-2">
+              <div class="inline-flex items-center gap-1.5 mono-font text-xs font-bold text-[#489b75]">
+                <span class="px-2 py-0.5 rounded-md sage-box bg-[#eaf5ef] text-[#276348] sage-ink">02</span> สรุปยอด &amp; จัดกลุ่มรายวัน
+              </div>
+              <h3 class="text-lg font-extrabold ink-main">บัญชีตรงเป๊ะ ไม่หักค่างวดซ้ำ ไม่เพี้ยนย้อนหลัง</h3>
+              <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
+                <li><strong>Smart Day Grouping</strong>: วันละ 1 กะโชว์ยอดสุทธิจริงทันที วันละหลายกะรวมหัววัน + หักค่าเช่า/งวดวันละ 1 ครั้ง</li>
+                <li><strong>ปฏิทินกำไรย้อนหลัง</strong>: กด <code>&lt;</code> <code>&gt;</code> ดูได้ทุกเดือน พร้อมกราฟ 7 วัน &amp; สัดส่วนต้นทุน</li>
+                <li><strong>ล็อกราคาน้ำมันเดิมตอนแก้กะเก่า</strong>: น้ำมันขึ้นลงหรือสลับรถ ยอดเก่าไม่เพี้ยน</li>
+              </ul>
+            </div>
+            <div class="sm:col-span-5 soft-sub rounded-2xl p-3 space-y-2 text-xs">
+              <div class="flex items-center justify-between font-bold">
+                <span class="ink-main">● 6 ธ.ค. <span class="px-1.5 py-0.5 rounded-full inner-box text-[11px] font-normal">2 กะ</span></span>
+                <span class="text-[#489b75] tabular">สุทธิวัน +฿1,258</span>
+              </div>
+              <div class="text-[11px] ink-soft">รับรวม ฿2,520 • 205 กม. • ค่าเช่า/งวด -฿400</div>
+              <div class="inner-box rounded-xl px-2.5 py-1.5 flex justify-between">
+                <span class="ink-main">กะ 2 · Bolt</span><span class="font-bold text-[#489b75]">+฿542</span>
+              </div>
+              <div class="inner-box rounded-xl px-2.5 py-1.5 flex justify-between">
+                <span class="ink-main">กะ 1 · Grab</span><span class="font-bold text-[#489b75]">+฿1,116</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 03 -->
+          <article id="f03" data-sec="04/08" data-sec-name="03 วิเคราะห์เวลา" class="dyn-card scroll-mt-28 editorial-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div class="sm:col-span-7 space-y-2">
+              <div class="inline-flex items-center gap-1.5 mono-font text-xs font-bold text-[#489b75]">
+                <span class="px-2 py-0.5 rounded-md sage-box bg-[#eaf5ef] text-[#276348] sage-ink">03</span> วิเคราะห์เวลาขับ &amp; แผนรายได้
+              </div>
+              <h3 class="text-lg font-extrabold ink-main">รู้ว่าวันไหน แอปไหนคุ้มเวลาสุด + วางแผนเป้าเดือน</h3>
+              <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
+                <li><strong>วันทอง &amp; แอปที่คุ้มสุด</strong>: จัดอันดับ <code>กำไร/ชม.</code> จริง (หักค่างวดและค่าเสื่อมแล้ว)</li>
+                <li><strong>วางแผนเป้าเงินเดือน</strong>: เลื่อนเป้ากำไร + วันหยุดที่อยากพัก คำนวณชั่วโมงวิ่งต่อวันทันที</li>
+                <li><strong>การ์ดดูแลสุขภาพ</strong>: เตือนพักผ่อนเมื่อชั่วโมงขับ 7 วันล่าสุดหนักเกินไป</li>
+              </ul>
+            </div>
+            <div class="sm:col-span-5 soft-sub rounded-2xl p-3.5 space-y-2 text-xs">
+              <div class="flex justify-between items-center">
+                <span class="font-bold ink-main">เป้า ฿25,000/เดือน</span>
+                <span class="text-[#489b75] font-bold">฿151/ชม.</span>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-10 ink-soft">เสาร์</span>
+                  <div class="flex-1 h-3 rounded-full bg-[#e8dfd2] overflow-hidden"><div class="dyn-bar h-full bg-[#489b75] w-11/12 rounded-full"></div></div>
+                  <span class="font-bold tabular ink-main">฿171</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-10 ink-soft">ศุกร์</span>
+                  <div class="flex-1 h-3 rounded-full bg-[#e8dfd2] overflow-hidden"><div class="dyn-bar h-full bg-[#f2b44d] w-3/4 rounded-full"></div></div>
+                  <span class="font-bold tabular ink-main">฿144</span>
+                </div>
+              </div>
+              <div class="inner-box rounded-xl p-2 text-center">
+                <div class="text-sm font-extrabold text-[#489b75]">วิ่งวันละ 9.2 ชม.</div>
+                <div class="text-[11px] ink-soft">หยุด 12 วัน • เป้าวันละ ฿1,389</div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 04 -->
+          <article id="f04" data-sec="05/08" data-sec-name="04 เครื่องมือ" class="dyn-card scroll-mt-28 editorial-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div class="sm:col-span-7 space-y-2">
+              <div class="inline-flex items-center gap-1.5 mono-font text-xs font-bold text-[#489b75]">
+                <span class="px-2 py-0.5 rounded-md sage-box bg-[#eaf5ef] text-[#276348] sage-ink">04</span> เครื่องมือคนขับ 3-in-1
+              </div>
+              <h3 class="text-lg font-extrabold ink-main">ราคาน้ำมันสด · เตือนดูแลรถ · ปุ่มฉุกเฉิน SOS</h3>
+              <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
+                <li><strong>ราคาน้ำมันสด ปตท./บางจาก</strong>: ดึงราคาจริงอัตโนมัติพร้อมป้ายบอกขึ้น/ลง</li>
+                <li><strong>สมุดดูแลรถ</strong>: นับ กม. อัตโนมัติ เตือนเปลี่ยนน้ำมันเครื่อง, ยาง/โซ่-สเตอร์ และ พ.ร.บ./ประกัน</li>
+                <li><strong>SOS ฉุกเฉิน</strong>: เก็บเบอร์ประกัน/อู่ประจำ + ปุ่มโทรด่วน 191, 1669, 1193 แตะโทรทันที</li>
+              </ul>
+            </div>
+            <div class="sm:col-span-5 soft-sub rounded-2xl p-3.5 space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold ink-main">⛽ แก๊สโซฮอล์ 95</span>
+                <span class="font-bold tabular text-[#489b75]">฿38.19/ลิตร</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-bold ink-main">🔧 น้ำมันเครื่อง</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#fdf4e3] text-[#9a6714] font-bold">เหลือ 1,240 กม.</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-bold ink-main">🚨 ฉุกเฉิน SOS</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold">โทร 191 / 1669</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 05 -->
+          <article id="f05" data-sec="05/08" data-sec-name="05 โหมดรถ &amp; มืด" class="dyn-card scroll-mt-28 editorial-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div class="sm:col-span-7 space-y-2">
+              <div class="inline-flex items-center gap-1.5 mono-font text-xs font-bold text-[#489b75]">
+                <span class="px-2 py-0.5 rounded-md sage-box bg-[#eaf5ef] text-[#276348] sage-ink">05</span> แยกโหมดรถ &amp; โหมดกลางคืน
+              </div>
+              <h3 class="text-lg font-extrabold ink-main">โหมดรถยนต์ / ไรเดอร์สมบูรณ์ + ถนอมสายตากะดึก</h3>
+              <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
+                <li>โหมดมอเตอร์ไซค์ซ่อน ดีเซล/LPG/NGV &amp; ทางด่วน และเพิ่ม ShopeeFood, Lalamove, ล้างอัดฉีด, ค่าเน็ต และโซ่-สเตอร์ให้ทันที</li>
+                <li><strong>โหมดกลางคืน 🌙</strong>: โทนดำอุ่นไม่แสบตาเวลาจดยอดในรถตอนตี 2</li>
+              </ul>
+            </div>
+            <div class="sm:col-span-5 rounded-2xl bg-[#1e1b18] text-[#f3ede3] border border-[#35302a] p-3.5 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold">🌙 Warm Night Mode</span>
+                <span class="text-[#52ad82] mono-font">2:00 AM</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <img src="/mascot-idle.jpg" alt="Car Mascot" class="w-10 h-10 rounded-xl object-cover border border-[#3c342b]" />
+                <img src="/mascot-moto-goal.jpg" alt="Moto Mascot" class="w-10 h-10 rounded-xl object-cover border border-[#52ad82]" />
+                <span class="text-[11px] text-[#b8aea2] leading-snug">สลับโหมดครั้งเดียว เปลี่ยนทั้งมาสคอต &amp; เครื่องมือ</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 06 -->
+          <article id="f06" data-sec="06/08" data-sec-name="06 ออฟไลน์ &amp; ซิงก์" class="dyn-card scroll-mt-28 editorial-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div class="sm:col-span-7 space-y-2">
+              <div class="inline-flex items-center gap-1.5 mono-font text-xs font-bold text-[#489b75]">
+                <span class="px-2 py-0.5 rounded-md sage-box bg-[#eaf5ef] text-[#276348] sage-ink">06</span> ออฟไลน์ PWA &amp; ซิงก์คลาวด์
+              </div>
+              <h3 class="text-lg font-extrabold ink-main">ใช้ได้แม้ไม่มีเน็ต + ซิงก์ข้ามเครื่องด้วย Google</h3>
+              <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
+                <li><strong>ติดตั้งลงหน้าจอโฮม (PWA)</strong>: เปิดเต็มจอเหมือนแอปปกติ จดได้แม้ในลานจอดรถใต้ดิน</li>
+                <li><strong>Google Cloud Sync (Cloudflare D1)</strong>: เก็บสูงสุด 2,000 กะ เปลี่ยนเครื่องไม่หาย + ส่งออก CSV/JSON ได้</li>
+              </ul>
+            </div>
+            <div class="sm:col-span-5 soft-sub rounded-2xl p-3.5 space-y-2 text-xs">
+              <div class="flex items-center gap-2 font-bold text-[#276348] sage-ink">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#489b75] live-dot"></span> ซิงก์คลาวด์อัตโนมัติ
+              </div>
+              <div class="text-[11px] ink-soft">ใช้เฉพาะอีเมล+ชื่อ Google เพื่อซิงก์สมุดจดยอดบน Cloudflare D1 เท่านั้น ไม่ขาย ไม่แชร์ข้อมูล</div>
+              <div class="flex gap-1.5">
+                <span class="px-2 py-1 rounded-lg inner-box font-semibold ink-main">📄 CSV</span>
+                <span class="px-2 py-1 rounded-lg inner-box font-semibold ink-main">💾 JSON</span>
+                <span class="px-2 py-1 rounded-lg sage-box bg-[#eaf5ef] text-[#276348] sage-ink font-bold">☁️ D1 Sync</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 3-STEP QUICK START (Swipeable on mobile) -->
+      <section data-sec="07/08" data-sec-name="เริ่มใช้ใน 1 นาที" class="max-w-3xl mx-auto px-4 pt-6 pb-8 space-y-3">
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <div class="mono-font text-xs font-bold text-[#489b75]">// QUICK START · เริ่มใช้ใน 1 นาที</div>
+            <h2 class="scroll-fill-title text-2xl sm:text-3xl font-extrabold">3 ขั้นตอนง่ายๆ สำหรับมือใหม่</h2>
+          </div>
+          <span class="sm:hidden text-xs mono-font text-[#75685c] ink-soft shrink-0">ปัดซ้าย →</span>
+        </div>
+
+        <div class="flex sm:grid sm:grid-cols-3 gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1">
+          <div class="dyn-card snap-start shrink-0 w-[82%] sm:w-auto editorial-card rounded-2xl p-4 space-y-2">
+            <div class="mono-font text-xs font-bold text-[#489b75]">STEP 01 · ครั้งแรก 30 วิ</div>
+            <div class="font-bold text-sm ink-main">กด “ตั้งค่ารถ” ด้านบน</div>
+            <p class="text-xs ink-soft leading-relaxed">
+              เลือกรถยนต์หรือมอเตอร์ไซค์, ชนิดน้ำมัน/EV, อัตราสิ้นเปลือง และเปิดหักค่างวด/ค่าเสื่อมตามจริง
+            </p>
+          </div>
+          <div class="dyn-card snap-start shrink-0 w-[82%] sm:w-auto editorial-card rounded-2xl p-4 space-y-2">
+            <div class="mono-font text-xs font-bold text-[#489b75]">STEP 02 · ทุกวัน 10 วิ</div>
+            <div class="font-bold text-sm ink-main">จบกะกรอก 2 ช่องแล้วบันทึก</div>
+            <p class="text-xs ink-soft leading-relaxed">
+              ใส่ยอดรับสุทธิ + ระยะทาง (หรือเลขไมล์ ODO) กับชั่วโมงวิ่ง กด <strong>บันทึกกะวันนี้</strong> — เสร็จทันที!
+            </p>
+          </div>
+          <div class="dyn-card snap-start shrink-0 w-[82%] sm:w-auto editorial-card rounded-2xl p-4 space-y-2">
+            <div class="mono-font text-xs font-bold text-[#489b75]">STEP 03 · ใช้ยาวๆ ไม่หาย</div>
+            <div class="font-bold text-sm ink-main">เพิ่มลงหน้าจอ &amp; ผูก Google</div>
+            <p class="text-xs ink-soft leading-relaxed">
+              iOS กดแชร์ → เพิ่มไปยังหน้าจอโฮม / Android กดติดตั้งแอป แล้วแตะ ☁️ ด้านบนเพื่อซิงก์คลาวด์ฟรี
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VERSION & CHANGELOG -->
+      <section id="changelog" data-sec="08/08" data-sec-name="เวอร์ชัน &amp; FAQ" class="max-w-3xl mx-auto px-4 pt-4 pb-8 space-y-4">
+        <div class="space-y-1">
+          <div class="mono-font text-xs font-bold text-[#489b75]">// VERSION · CHANGELOG</div>
+          <h2 class="scroll-fill-title text-2xl sm:text-3xl font-extrabold">เวอร์ชันปัจจุบัน &amp; ประวัติอัปเดต</h2>
+        </div>
+
+        <div class="dyn-card editorial-card rounded-3xl p-5 space-y-4">
+          <div class="border-l-2 border-[#489b75] pl-4 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V2.2.1</span>
+              <span class="text-xs font-bold text-[#489b75]">เวอร์ชันปัจจุบัน</span>
+            </div>
+            <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
+              <li>เพิ่มหน้าคู่มือ &amp; วิดีโอแนะนำ <code>/guide</code> และนโยบายความเป็นส่วนตัว <code>/privacy</code></li>
+              <li>เพิ่ม <strong>Smart Day Grouping</strong> ในประวัติ — วันละ 1 กะโชว์ยอดสุทธิจริงหลังหักค่างวด, วันละหลายกะรวมหัววันไม่หักซ้ำ</li>
+              <li>ปรับสูตร <strong>วิเคราะห์เวลาขับ</strong> ให้หักค่างวดรายวันตามสัดส่วนชั่วโมง ตรงกับกำไร/ชม. ด้านบน 100%</li>
+            </ul>
+          </div>
+
+          <div class="border-l-2 border-[#e0d6c7] pl-4 space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full soft-sub mono-font text-xs font-bold ink-main">V2.2</span>
+              <span class="text-xs ink-muted">Speed, Offline PWA &amp; UX Overhaul</span>
+            </div>
+            <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
+              <li>พรีบิลด์ CSS ขนาดเบา + Service Worker ใช้งานออฟไลน์เต็มรูปแบบ</li>
+              <li>ล็อกต้นทุนเชื้อเพลิงเดิมตอนแก้กะเก่า + แถบสรุปสะสมวันนี้ + แยกโหมดรถยนต์/ไรเดอร์ครบทุกจุด</li>
+              <li>ปฏิทินเลื่อนดูย้อนหลัง + ซิงก์คลาวด์สูงสุด 2,000 กะ + กันรายการลบเด้งกลับ</li>
+            </ul>
+          </div>
+
+          <div class="border-l-2 border-[#e0d6c7] pl-4 space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full soft-sub mono-font text-xs font-bold ink-main">V2.1 &amp; V2.0</span>
+              <span class="text-xs ink-muted">Cloud Sync, Moto Mode &amp; Tools</span>
+            </div>
+            <p class="text-xs ink-soft pt-0.5">
+              ซิงก์คลาวด์ Google + Cloudflare D1, โหมดมอเตอร์ไซค์, เลขไมล์ ODO, โหมดกลางคืน 🌙, ราคาน้ำมันสด ปตท./บางจาก, ดูแลรถ และ SOS
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="max-w-3xl mx-auto px-4 pt-2 pb-6 space-y-3">
+        <div class="space-y-1">
+          <div class="mono-font text-xs font-bold text-[#489b75]">// FAQ · คำถามที่พบบ่อย</div>
+          <h2 class="scroll-fill-title text-2xl sm:text-3xl font-extrabold">คำถามสั้นๆ ก่อนเริ่มใช้</h2>
+        </div>
+
+        <div class="space-y-2.5">
+          <details class="dyn-card editorial-card rounded-2xl p-4 cursor-pointer" open>
+            <summary class="flex items-center justify-between gap-3 font-bold text-sm ink-main list-none">
+              <span>ใช้งานฟรีจริงไหม มีโฆษณาหรือจำกัดจำนวนวันหรือเปล่า?</span>
+              <span class="faq-plus text-lg font-bold text-[#489b75] shrink-0">+</span>
+            </summary>
+            <p class="text-xs ink-soft mt-2.5 leading-relaxed">
+              ฟรี 100% ไม่มีโฆษณาคั่น ไม่มีรายเดือน ใช้ได้ครบทุกฟีเจอร์รวมถึงซิงก์คลาวด์ Google ฟรีครับ
+            </p>
+          </details>
+
+          <details class="dyn-card editorial-card rounded-2xl p-4 cursor-pointer">
+            <summary class="flex items-center justify-between gap-3 font-bold text-sm ink-main list-none">
+              <span>ไม่ล็อกอิน Google ใช้งานได้ไหม ข้อมูลเก็บไว้ที่ไหน?</span>
+              <span class="faq-plus text-lg font-bold text-[#489b75] shrink-0">+</span>
+            </summary>
+            <p class="text-xs ink-soft mt-2.5 leading-relaxed">
+              ใช้งานได้ทันทีโดยไม่ต้องสมัครสมาชิก ข้อมูลเก็บในเครื่องของคุณเอง ส่วนถ้าผูก Google จะซิงก์สำรองไว้บน Cloudflare D1 เพื่อใช้ข้ามเครื่องได้ ไม่ขายหรือแชร์ให้บุคคลที่สาม (<a href="/privacy" class="text-[#489b75] underline">อ่านนโยบายความเป็นส่วนตัว</a>)
+            </p>
+          </details>
+
+          <details class="dyn-card editorial-card rounded-2xl p-4 cursor-pointer">
+            <summary class="flex items-center justify-between gap-3 font-bold text-sm ink-main list-none">
+              <span>วันนึงวิ่งหลายกะ ค่าเช่ารถ/ค่างวดจะโดนหักซ้ำไหม?</span>
+              <span class="faq-plus text-lg font-bold text-[#489b75] shrink-0">+</span>
+            </summary>
+            <p class="text-xs ink-soft mt-2.5 leading-relaxed">
+              ไม่หักซ้ำครับ ระบบหักค่าเช่า/ค่างวดเพียงวันละ 1 ครั้งเท่านั้น ไม่ว่าจะจดกี่กะในวันเดียวกัน
+            </p>
+          </details>
+
+          <details class="dyn-card editorial-card rounded-2xl p-4 cursor-pointer">
+            <summary class="flex items-center justify-between gap-3 font-bold text-sm ink-main list-none">
+              <span>ลานจอดรถอับสัญญาณ ไม่มีเน็ต เปิดจดยอดได้ไหม?</span>
+              <span class="faq-plus text-lg font-bold text-[#489b75] shrink-0">+</span>
+            </summary>
+            <p class="text-xs ink-soft mt-2.5 leading-relaxed">
+              ได้ครับ Vroomi มีระบบ Offline PWA แคชหน้าแอปและราคาน้ำมันล่าสุดไว้ในเครื่อง จดยอดตอนไม่มีเน็ตได้ทันที พอเน็ตกลับมาค่อยซิงก์อัตโนมัติ
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <!-- Minimal Footer -->
+      <footer class="max-w-3xl mx-auto px-4 pt-4 pb-6 text-center text-xs ink-muted space-y-2">
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <a href="/" class="font-bold text-[#489b75] hover:underline no-underline">← กลับหน้าแอป Vroomi</a>
+          <span aria-hidden="true">•</span>
+          <a href="/privacy" class="ink-soft hover:underline no-underline">นโยบายความเป็นส่วนตัว</a>
+        </div>
+        <div class="mono-font text-[11px]">Vroomi V2.2.1 · สมุดจดยอดคนขับ</div>
+      </footer>
+    </div>
+
+    <!-- FLOATING DARK BOTTOM CTA BAR -->
+    <div id="floating-cta" class="floating-cta fixed bottom-3 left-0 right-0 z-40 px-4 pointer-events-none">
+      <div class="max-w-xl mx-auto pointer-events-auto rounded-full bg-[#2a2118]/95 backdrop-blur-md text-[#faf7f2] pl-4 pr-2 py-2 shadow-xl border border-white/10 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V2.2.1</span> · ฟรี 100%</div>
+          <div class="text-[11px] text-[#cfc5b9] truncate">ไม่ต้องสมัครสมาชิก • จดยอดได้ทันที</div>
+        </div>
+        <a href="/" class="shrink-0 px-4 py-2 rounded-full bg-[#489b75] hover:bg-[#3d8966] text-white text-xs font-bold no-underline shadow-sm">
+          เปิดแอปจดยอด →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ==========================================
+      // 1. Hero 9:16 Video Player Controls (Unmute & Play/Pause)
+      // ==========================================
+      const vid = document.getElementById('guide-video');
+      const soundBtn = document.getElementById('btn-video-sound');
+      const soundIco = document.getElementById('btn-video-sound-ico');
+      const soundLbl = document.getElementById('btn-video-sound-lbl');
+      const topBadge = document.getElementById('video-top-badge');
+
+      if (vid && soundBtn) {
+        // Gentle muted preview autoplay if browser allows
+        vid.play().catch(() => {});
+
+        soundBtn.addEventListener('click', () => {
+          if (vid.muted) {
+            vid.muted = false;
+            vid.controls = true;
+            if (vid.currentTime > 1.5 && vid.currentTime < 10) {
+              vid.currentTime = 0;
+            }
+            vid.play().catch(() => {});
+            soundBtn.classList.add('hidden');
+            if (topBadge) topBadge.classList.add('hidden');
+          } else {
+            vid.muted = true;
+            soundIco.textContent = '🔊';
+            soundLbl.textContent = 'แตะเพื่อดูพร้อมเสียงพากย์';
+          }
+        });
+      }
+
+      // ==========================================
+      // 2. Dark Mode (synced with Vroomi main app localStorage)
+      // ==========================================
+      const DARK_KEY = 'vroomi_dark_v1';
+      const root = document.getElementById('guide-root');
+      const themeBtn = document.getElementById('btn-guide-theme');
+      let isDark = false;
+      try { isDark = JSON.parse(localStorage.getItem(DARK_KEY) || 'false') === true; } catch {}
+
+      function applyGuideTheme(dark) {
+        isDark = Boolean(dark);
+        root.classList.toggle('guide-dark', isDark);
+        if (themeBtn) themeBtn.textContent = isDark ? '☀️' : '🌙';
+      }
+      applyGuideTheme(isDark);
+
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          applyGuideTheme(!isDark);
+          try { localStorage.setItem(DARK_KEY, JSON.stringify(isDark)); } catch {}
+        });
+      }
+
+      // ==========================================
+      // 3. Interactive Live Mode Switcher
+      // ==========================================
+      const DEMOS = {
+        car: {
+          mascot: '/mascot-goal.jpg',
+          title: 'โหมดรถยนต์ • แก๊สโซฮอล์ E20 (฿29.60/ลิตร)',
+          eff: '10 กม./ลิตร',
+          net: 766, cash: 926, hr: 128, cpk: '฿2.96/กม.',
+          gross: 'รับรวม ฿1,800 (160 กม. • 6 ชม.)',
+          bars: [43, 26, 22, 9],
+          legend: [
+            ['#489b75', 'กำไรสุทธิ ฿766 (43%)'],
+            ['#f2b44d', 'พลังงาน ฿474 (26%)'],
+            ['#8b7cf6', 'ค่างวด ฿400 (22%)'],
+            ['#a6998c', 'ค่าเสื่อม ฿160 (9%)']
+          ],
+          plats: ['Grab', 'Bolt', 'LINE MAN', 'Taxi', 'อื่นๆ'],
+          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ทางด่วน', '+ ค่าจอด', '🔧 น้ำมันเครื่อง 10,000 กม.']
+        },
+        ev: {
+          mascot: '/mascot-idle.jpg',
+          title: 'โหมดรถยนต์ EV • ชาร์จไฟบ้าน (฿4.50/หน่วย)',
+          eff: '6.5 กม./หน่วย',
+          net: 1129, cash: 1289, hr: 188, cpk: '฿0.69/กม.',
+          gross: 'รับรวม ฿1,800 (160 กม. • 6 ชม.)',
+          bars: [63, 6, 22, 9],
+          legend: [
+            ['#489b75', 'กำไรสุทธิ ฿1,129 (63%)'],
+            ['#f2b44d', 'ค่าไฟ ฿111 (6%)'],
+            ['#8b7cf6', 'ค่างวด ฿400 (22%)'],
+            ['#a6998c', 'ค่าเสื่อม ฿160 (9%)']
+          ],
+          plats: ['Grab', 'Bolt', 'LINE MAN', 'Taxi', 'อื่นๆ'],
+          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ทางด่วน', '+ ค่าจอด', '⚡ ไฟบ้าน / ตู้ DC']
+        },
+        moto: {
+          mascot: '/mascot-moto-goal.jpg',
+          title: 'โหมดไรเดอร์มอเตอร์ไซค์ • แก๊สโซฮอล์ 95 (฿38.19/ลิตร)',
+          eff: '40 กม./ลิตร',
+          net: 731, cash: 771, hr: 146, cpk: '฿0.95/กม.',
+          gross: 'รับรวม ฿950 (100 กม. • 5 ชม.)',
+          bars: [77, 10, 9, 4],
+          legend: [
+            ['#489b75', 'กำไรสุทธิ ฿731 (77%)'],
+            ['#f2b44d', 'น้ำมัน ฿95 (10%)'],
+            ['#8b7cf6', 'ค่างวด ฿84 (9%)'],
+            ['#a6998c', 'ค่าเสื่อม ฿40 (4%)']
+          ],
+          plats: ['Grab', 'LINE MAN', 'ShopeeFood', 'Bolt', 'Lalamove', 'อื่นๆ'],
+          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ล้าง/อัดฉีด', '+ ค่าเน็ต', '🔧 โซ่-สเตอร์ 2,500 กม.']
+        }
+      };
+
+      function animateValue(el, to) {
+        const from = parseInt((el.textContent || '').replace(/[^\d-]/g, ''), 10) || 0;
+        const start = performance.now();
+        const dur = 360;
+        function step(now) {
+          const p = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = '฿' + Math.round(from + (to - from) * eased).toLocaleString();
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      function renderDemo(key, animate) {
+        const d = DEMOS[key];
+        document.getElementById('demo-mascot').src = d.mascot;
+        document.getElementById('demo-title').textContent = d.title;
+        document.getElementById('demo-eff').textContent = d.eff;
+        if (animate) {
+          animateValue(document.getElementById('demo-net'), d.net);
+          animateValue(document.getElementById('demo-cash'), d.cash);
+          animateValue(document.getElementById('demo-hr'), d.hr);
+        } else {
+          document.getElementById('demo-net').textContent = '฿' + d.net.toLocaleString();
+          document.getElementById('demo-cash').textContent = '฿' + d.cash.toLocaleString();
+          document.getElementById('demo-hr').textContent = '฿' + d.hr.toLocaleString();
+        }
+        document.getElementById('demo-cpk').textContent = d.cpk;
+        document.getElementById('demo-gross').textContent = d.gross;
+        document.getElementById('bar-net').style.width = d.bars[0] + '%';
+        document.getElementById('bar-energy').style.width = d.bars[1] + '%';
+        document.getElementById('bar-fixed').style.width = d.bars[2] + '%';
+        document.getElementById('bar-wear').style.width = d.bars[3] + '%';
+        document.getElementById('demo-legend').innerHTML = d.legend.map(([c, t]) =>
+          `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${c}"></span>${t}</span>`
+        ).join('');
+        document.getElementById('demo-plats').innerHTML = d.plats.map((p, i) =>
+          `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${i === 0 ? 'sage-box bg-[#eaf5ef] border-[#489b75] text-[#276348] sage-ink' : 'pill-neutral bg-white border-[#e5dbcc] text-[#5a4e43]'}">${p}</span>`
+        ).join('');
+        document.getElementById('demo-cats').innerHTML = d.cats.map((c) =>
+          `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold pill-neutral bg-white border border-[#e5dbcc] text-[#5a4e43]">${c}</span>`
+        ).join('');
+      }
+
+      document.querySelectorAll('[data-demo]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-demo]').forEach((b) => {
+            b.classList.remove('active');
+            b.classList.add('pill-neutral', 'text-[#5a4e43]');
+          });
+          btn.classList.add('active');
+          btn.classList.remove('pill-neutral', 'text-[#5a4e43]');
+          renderDemo(btn.getAttribute('data-demo'), true);
+        });
+      });
+      renderDemo('car', false);
+
+      // ==========================================
+      // 4. Bidirectional 60fps Scroll-Driven Dynamics
+      // ==========================================
+      const progressEl = document.getElementById('scroll-progress');
+      const floatingCta = document.getElementById('floating-cta');
+      const orb1 = document.getElementById('orb-1');
+      const orb2 = document.getElementById('orb-2');
+      const ring1 = document.getElementById('orbital-ring-1');
+      const ring2 = document.getElementById('orbital-ring-2');
+      const heroParallax = document.getElementById('hero-parallax');
+      const featuresTrack = document.getElementById('features-track');
+      const featuresRailFill = document.getElementById('features-rail-fill');
+      const secPill = document.getElementById('section-indicator');
+      const secNumEl = document.getElementById('sec-num');
+      const secNameEl = document.getElementById('sec-name');
+
+      const dynCards = [...document.querySelectorAll('.dyn-card')];
+      const fillTitles = [...document.querySelectorAll('.scroll-fill-title')];
+      const jumpPills = [...document.querySelectorAll('.jump-pill')];
+      const featSections = ['f01', 'f02', 'f03', 'f04', 'f05', 'f06'].map((id) => document.getElementById(id));
+      const labeledSections = [...document.querySelectorAll('[data-sec]')];
+
+      let lastSecKey = '';
+      let rafPending = false;
+
+      function updateScrollDynamics() {
+        rafPending = false;
+        const sy = window.scrollY || 0;
+        const vh = window.innerHeight || 800;
+        const docMax = Math.max(1, document.documentElement.scrollHeight - vh);
+        const scrollRatio = Math.min(1, Math.max(0, sy / docMax));
+
+        progressEl.style.width = (scrollRatio * 100).toFixed(2) + '%';
+        floatingCta.classList.toggle('visible', sy > 260);
+
+        orb1.style.transform = `translate3d(${(sy * -0.04).toFixed(1)}px, ${(sy * 0.14).toFixed(1)}px, 0)`;
+        orb2.style.transform = `translate3d(${(sy * 0.05).toFixed(1)}px, ${(sy * -0.10).toFixed(1)}px, 0)`;
+        ring1.style.transform = `translate3d(0, ${(sy * 0.08).toFixed(1)}px, 0) rotate(${(sy * 0.06).toFixed(1)}deg)`;
+        ring2.style.transform = `translate3d(0, ${(sy * -0.07).toFixed(1)}px, 0) rotate(${(-sy * 0.05).toFixed(1)}deg)`;
+
+        if (heroParallax && sy < 520) {
+          const hp = Math.min(1, sy / 520);
+          heroParallax.style.transform = `translate3d(0, ${(sy * 0.06).toFixed(1)}px, 0)`;
+          heroParallax.style.opacity = (1 - hp * 0.18).toFixed(3);
+        }
+
+        for (const h of fillTitles) {
+          const rect = h.getBoundingClientRect();
+          const pct = Math.min(1, Math.max(0, (vh * 0.92 - rect.top) / (vh * 0.54)));
+          h.style.setProperty('--fill', (pct * 100).toFixed(1) + '%');
+        }
+
+        for (const card of dynCards) {
+          const rect = card.getBoundingClientRect();
+          const below = rect.top > vh * 0.90;
+          const above = rect.bottom < vh * 0.08;
+          card.classList.toggle('out-below', below);
+          card.classList.toggle('out-above', above);
+          card.classList.toggle('in-focus', !below && !above);
+        }
+
+        if (featuresTrack && featuresRailFill) {
+          const tr = featuresTrack.getBoundingClientRect();
+          const trackProg = Math.min(1, Math.max(0, (vh * 0.52 - tr.top) / Math.max(1, tr.height)));
+          featuresRailFill.style.height = (trackProg * 100).toFixed(1) + '%';
+        }
+
+        let activeFeat = 0;
+        featSections.forEach((sec, i) => {
+          if (sec && sec.getBoundingClientRect().top <= 170) activeFeat = i;
+        });
+        jumpPills.forEach((p, i) => p.classList.toggle('active', i === activeFeat));
+
+        let curSec = labeledSections[0];
+        for (const s of labeledSections) {
+          if (s.getBoundingClientRect().top <= vh * 0.35) curSec = s;
+        }
+        if (curSec) {
+          const num = curSec.getAttribute('data-sec');
+          const name = curSec.getAttribute('data-sec-name');
+          const key = num + '|' + name;
+          if (key !== lastSecKey) {
+            lastSecKey = key;
+            secNumEl.textContent = num;
+            secNameEl.textContent = name;
+            if (secPill) {
+              secPill.classList.add('bump');
+              setTimeout(() => secPill.classList.remove('bump'), 220);
+            }
+          }
+        }
+      }
+
+      function onScroll() {
+        if (!rafPending) {
+          rafPending = true;
+          requestAnimationFrame(updateScrollDynamics);
+        }
+      }
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      updateScrollDynamics();
+    })();
+  </script>
+</body>
+</html>
