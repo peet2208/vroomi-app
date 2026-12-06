@@ -12,7 +12,8 @@
 
 const PTT_SOAP_URL = 'https://orapiweb.pttor.com/oilservice/OilPrice.asmx';
 const BANGCHAK_API_URL = 'https://oil-price.bangchak.co.th/ApiOilPrice2/th';
-const CACHE_TTL_SECONDS = 60 * 60 * 6;
+const CACHE_TTL_PEAK_SECONDS = 60 * 15; // 15 min during 16:30-20:30 (announcement) & 04:55-06:15 (05:00 switch)
+const CACHE_TTL_NORMAL_SECONDS = 60 * 60; // 1 hour during off-peak hours
 const FETCH_TIMEOUT_MS = 4500;
 const SESSION_COOKIE = 'vroomi_session';
 const STATE_COOKIE = 'vroomi_oauth_state';
@@ -26,6 +27,29 @@ const FALLBACK_PRICES = {
   ngv: 21.00
 };
 
+const ZERO_DIFFS = { g95: 0, e20: 0, g91: 0, diesel: 0, ngv: 0 };
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function getSmartOilCacheTTL() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Bangkok',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(new Date()).split(':');
+    const mins = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+    // 16:30-20:30 (evening announcement) or 04:55-06:15 (05:00 AM effective time)
+    const isPeak = (mins >= 990 && mins <= 1230) || (mins >= 295 && mins <= 375);
+    return isPeak ? CACHE_TTL_PEAK_SECONDS : CACHE_TTL_NORMAL_SECONDS;
+  } catch {
+    return CACHE_TTL_NORMAL_SECONDS;
+  }
+}
+
 const SOAP_BODY = `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                xmlns:xsd="http://www.w3.org/2001/XMLSchema"
@@ -38,7 +62,7 @@ const SOAP_BODY = `<?xml version="1.0" encoding="utf-8"?>
 </soap:Envelope>`;
 
 // ==========================================
-// 1. Oil Price API (PTT OR + Bangchak Fallback)
+// 1. Oil Price API (PTT OR + Bangchak Tomorrow Price Alert)
 // ==========================================
 async function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
@@ -83,7 +107,7 @@ function parsePttOilXml(rawSoapXml) {
     const key = mapProductToKey(prodMatch[1].trim());
     const price = parseFloat(priceMatch[1].trim());
     if (key && Number.isFinite(price) && price > 0) {
-      prices[key] = price;
+      prices[key] = round2(price);
       matched++;
     }
   }
@@ -110,21 +134,53 @@ async function fetchFromBangchak() {
   });
   if (!res.ok) return null;
   const raw = await res.json();
-  const listStr = Array.isArray(raw) && raw[0] && raw[0].OilList ? raw[0].OilList : null;
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  const listStr = first && first.OilList ? first.OilList : null;
   const items = typeof listStr === 'string' ? JSON.parse(listStr) : (Array.isArray(listStr) ? listStr : null);
   if (!Array.isArray(items)) return null;
 
   const prices = { ...FALLBACK_PRICES };
+  const tomorrowPrices = { ...FALLBACK_PRICES };
+  const tomorrowDiff = { ...ZERO_DIFFS };
+  const yesterdayDiff = { ...ZERO_DIFFS };
   let matched = 0;
+
   for (const item of items) {
     const key = mapProductToKey(String(item.OilName || ''));
-    const price = parseFloat(item.PriceToday);
-    if (key && Number.isFinite(price) && price > 0) {
-      prices[key] = price;
-      matched++;
+    const todayP = parseFloat(item.PriceToday);
+    if (!key || !Number.isFinite(todayP) || todayP <= 0) continue;
+
+    prices[key] = round2(todayP);
+    const tmrP = parseFloat(item.PriceTomorrow);
+    const diffTmrRaw = parseFloat(item.PriceDifTomorrow);
+    const diffYstRaw = parseFloat(item.PriceDifYesterday);
+
+    if (Number.isFinite(tmrP) && tmrP > 0) {
+      tomorrowPrices[key] = round2(tmrP);
+      tomorrowDiff[key] = Number.isFinite(diffTmrRaw) ? round2(diffTmrRaw) : round2(tmrP - todayP);
+    } else {
+      tomorrowPrices[key] = round2(todayP);
+      tomorrowDiff[key] = Number.isFinite(diffTmrRaw) ? round2(diffTmrRaw) : 0;
     }
+
+    if (Number.isFinite(diffYstRaw)) {
+      yesterdayDiff[key] = round2(diffYstRaw);
+    } else {
+      const ystP = parseFloat(item.PriceYesterday);
+      yesterdayDiff[key] = (Number.isFinite(ystP) && ystP > 0) ? round2(todayP - ystP) : 0;
+    }
+    matched++;
   }
-  return matched >= 2 ? prices : null;
+
+  if (matched < 2) return null;
+  return {
+    prices,
+    tomorrowPrices,
+    tomorrowDiff,
+    yesterdayDiff,
+    announcedDate: first && first.OilPriceDate ? String(first.OilPriceDate) : '',
+    announcedTime: first && first.OilPriceTime ? String(first.OilPriceTime) : ''
+  };
 }
 
 async function handleOilPrices(request, ctx) {
@@ -133,43 +189,93 @@ async function handleOilPrices(request, ctx) {
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
-  const thaiDate = new Date().toLocaleDateString('th-TH', {
+  const ttl = getSmartOilCacheTTL();
+  const now = new Date();
+  const thaiDate = now.toLocaleDateString('th-TH', {
     timeZone: 'Asia/Bangkok',
     day: 'numeric',
     month: 'short',
     year: '2-digit'
   });
+  const thaiTime = now.toLocaleTimeString('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+
+  // Fetch Bangchak (includes tomorrow 05:00 prices) + PTT (includes NGV + redundancy) in parallel
+  const [bcpRes, pttRes] = await Promise.allSettled([fetchFromBangchak(), fetchFromPTT()]);
+  const bcp = bcpRes.status === 'fulfilled' ? bcpRes.value : null;
+  const ptt = pttRes.status === 'fulfilled' ? pttRes.value : null;
 
   let payload = {
     ok: true,
     live: false,
     provider: 'fallback',
     source: 'ราคาอ้างอิง ปตท. (Fallback)',
-    updatedAt: new Date().toISOString(),
-    prices: FALLBACK_PRICES
+    updatedAt: now.toISOString(),
+    cacheTtlSeconds: ttl,
+    prices: { ...FALLBACK_PRICES },
+    tomorrowPrices: { ...FALLBACK_PRICES },
+    tomorrowDiff: { ...ZERO_DIFFS },
+    yesterdayDiff: { ...ZERO_DIFFS },
+    hasTomorrowChange: false
   };
 
-  try {
-    const pttPrices = await fetchFromPTT();
-    if (pttPrices) {
-      payload = { ok: true, live: true, provider: 'PTT', source: `ปตท. อัปเดต ${thaiDate}`, updatedAt: new Date().toISOString(), prices: pttPrices };
-    }
-  } catch { /* fallback */ }
-
-  if (!payload.live) {
-    try {
-      const bcpPrices = await fetchFromBangchak();
-      if (bcpPrices) {
-        payload = { ok: true, live: true, provider: 'Bangchak', source: `บางจาก อัปเดต ${thaiDate}`, updatedAt: new Date().toISOString(), prices: bcpPrices };
-      }
-    } catch { /* fallback */ }
+  if (bcp && ptt) {
+    const mergedPrices = { ...bcp.prices, ngv: ptt.ngv };
+    const mergedTomorrow = { ...bcp.tomorrowPrices, ngv: ptt.ngv };
+    const hasTomorrowChange = Object.values(bcp.tomorrowDiff).some((d) => Math.abs(d) >= 0.01);
+    payload = {
+      ok: true,
+      live: true,
+      provider: 'PTT+Bangchak',
+      source: `ปตท./บางจาก อัปเดต ${thaiDate} ${thaiTime} น.`,
+      updatedAt: now.toISOString(),
+      cacheTtlSeconds: ttl,
+      prices: mergedPrices,
+      tomorrowPrices: mergedTomorrow,
+      tomorrowDiff: bcp.tomorrowDiff,
+      yesterdayDiff: bcp.yesterdayDiff,
+      hasTomorrowChange
+    };
+  } else if (bcp) {
+    const hasTomorrowChange = Object.values(bcp.tomorrowDiff).some((d) => Math.abs(d) >= 0.01);
+    payload = {
+      ok: true,
+      live: true,
+      provider: 'Bangchak',
+      source: `บางจาก อัปเดต ${thaiDate} ${thaiTime} น.`,
+      updatedAt: now.toISOString(),
+      cacheTtlSeconds: ttl,
+      prices: bcp.prices,
+      tomorrowPrices: bcp.tomorrowPrices,
+      tomorrowDiff: bcp.tomorrowDiff,
+      yesterdayDiff: bcp.yesterdayDiff,
+      hasTomorrowChange
+    };
+  } else if (ptt) {
+    payload = {
+      ok: true,
+      live: true,
+      provider: 'PTT',
+      source: `ปตท. อัปเดต ${thaiDate} ${thaiTime} น.`,
+      updatedAt: now.toISOString(),
+      cacheTtlSeconds: ttl,
+      prices: ptt,
+      tomorrowPrices: { ...ptt },
+      tomorrowDiff: { ...ZERO_DIFFS },
+      yesterdayDiff: { ...ZERO_DIFFS },
+      hasTomorrowChange: false
+    };
   }
 
   const response = new Response(JSON.stringify(payload), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=${CACHE_TTL_SECONDS}`,
+      'Cache-Control': `public, max-age=${ttl}`,
       'Access-Control-Allow-Origin': '*'
     }
   });

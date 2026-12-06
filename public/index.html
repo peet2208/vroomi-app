@@ -376,6 +376,18 @@
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
     <main id="view-today" class="flex-1 flex flex-col gap-3.5">
 
+      <!-- Tomorrow 05:00 AM Oil Price Alert Banner (Auto-shown when PTT/Bangchak announces price change) -->
+      <div id="oil-tomorrow-banner" class="hidden px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div id="oil-tmr-title" class="font-bold leading-snug">⛽ พรุ่งนี้ตี 5 น้ำมันปรับราคา</div>
+          <div id="oil-tmr-sub" class="text-[11px] leading-snug mt-0.5 opacity-90"></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-oil-tmr-view" type="button" class="px-2.5 py-1 rounded-xl bg-white border border-black/10 text-[10.5px] font-bold text-[#2e261f] cursor-pointer">ดูราคา</button>
+          <button id="btn-oil-tmr-dismiss" type="button" aria-label="ปิดการแจ้งเตือน" class="w-6 h-6 rounded-lg hover:bg-black/5 text-xs font-bold opacity-70 cursor-pointer">✕</button>
+        </div>
+      </div>
+
       <!-- Edit Mode Banner -->
       <div id="edit-banner" class="hidden px-4 py-2.5 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] flex items-center justify-between gap-2 text-xs">
         <div class="min-w-0">
@@ -830,17 +842,23 @@
       <div id="sub-panel-oil" class="space-y-3.5">
         <div class="cozy-card p-5">
           <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-[#f0e9de]">
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
               <div id="oil-mascot-mini" class="w-12 h-12 rounded-2xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
-              <div>
-                <div class="text-sm font-bold text-[#2e261f]">ราคาน้ำมันวันนี้</div>
-                <div id="oil-card-source" class="text-[11px] text-[#489b75] font-semibold">ปตท./บางจาก 5 ธ.ค. 69</div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[#2e261f]">ราคาน้ำมันวันนี้ (กทม.)</div>
+                <div id="oil-card-source" class="text-[11px] text-[#489b75] font-semibold truncate">ปตท./บางจาก ล่าสุด</div>
               </div>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-[#faf7f2] border border-[#e7ded0] text-[10px] font-bold text-[#75685c]">กทม. (บาท/ลิตร)</span>
+            <button id="btn-refresh-oil" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#efe9df] border border-[#e7ded0] text-[10.5px] font-bold text-[#5a4e43] shrink-0 cursor-pointer transition">
+              ↻ เช็กล่าสุด
+            </button>
           </div>
 
-          <div id="oil-price-board" class="mt-3.5 space-y-2"></div>
+          <div id="oil-tomorrow-status" class="mt-3 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[11px] text-[#5a4e43] leading-snug">
+            ✓ พรุ่งนี้ตี 5 ยังไม่มีประกาศปรับราคา • เช็กอัตโนมัติทุก 15 นาทีช่วงเย็น
+          </div>
+
+          <div id="oil-price-board" class="mt-3 space-y-2"></div>
 
           <div class="mt-4 pt-3.5 border-t border-[#f0e9de] flex items-center gap-2">
             <button id="btn-download-oil-card" type="button" class="btn-sage flex-1 py-3 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer">
@@ -2927,6 +2945,7 @@
         writeJSON(CFG_KEY, config);
         renderVehiclePill();
         updateTodayCalc();
+        if (typeof renderOilTomorrowBanner === 'function') renderOilTomorrowBanner();
         if (typeof renderCarCare === 'function') renderCarCare();
         if (typeof renderTimeInsights === 'function') renderTimeInsights();
         if (typeof updateNotificationDots === 'function') updateNotificationDots();
@@ -3053,7 +3072,33 @@
         );
       });
 
-      const OIL_CACHE_KEY = 'vroomi_oil_cache_v1';
+      const OIL_CACHE_KEY = 'vroomi_oil_cache_v2';
+      const OIL_TMR_DISMISS_KEY = 'vroomi_oil_tmr_dismiss_v1';
+      let oilForecast = {
+        tomorrowPrices: {},
+        tomorrowDiff: {},
+        yesterdayDiff: {},
+        hasTomorrowChange: false,
+        cacheTtlSeconds: 3600,
+        updatedAt: ''
+      };
+
+      function getClientOilTtlMs(serverTtlSec) {
+        if (Number(serverTtlSec) >= 300) return Number(serverTtlSec) * 1000;
+        try {
+          const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Bangkok',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).format(new Date()).split(':');
+          const mins = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+          const isPeak = (mins >= 990 && mins <= 1230) || (mins >= 295 && mins <= 375);
+          return (isPeak ? 15 : 60) * 60 * 1000;
+        } catch {
+          return 60 * 60 * 1000;
+        }
+      }
 
       function applyOilPriceData(data) {
         if (!data || !data.prices) return;
@@ -3063,6 +3108,15 @@
             if (data.source) f.source = data.source;
           }
         });
+        oilForecast = {
+          tomorrowPrices: data.tomorrowPrices || {},
+          tomorrowDiff: data.tomorrowDiff || {},
+          yesterdayDiff: data.yesterdayDiff || {},
+          hasTomorrowChange: Boolean(data.hasTomorrowChange) || Object.values(data.tomorrowDiff || {}).some((d) => Math.abs(Number(d) || 0) >= 0.01),
+          cacheTtlSeconds: Number(data.cacheTtlSeconds) || 3600,
+          updatedAt: data.updatedAt || ''
+        };
+
         const badge = document.getElementById('fuel-source-badge');
         if (badge && data.source) badge.textContent = data.source;
 
@@ -3073,29 +3127,48 @@
         }
         renderVehiclePill();
         updateTodayCalc();
+        if (typeof renderOilTomorrowBanner === 'function') renderOilTomorrowBanner();
       }
 
-      async function fetchLiveOilPrices() {
-        const today = todayISO();
+      let isFetchingOil = false;
+      async function fetchLiveOilPrices(force = false) {
+        if (isFetchingOil) return;
         const cached = readJSON(OIL_CACHE_KEY, null);
-        // Fetch at most once per day per device to keep Cloudflare Worker quota ultra-low
-        if (cached && cached.date === today && cached.data && cached.data.prices) {
+        const nowMs = Date.now();
+        if (cached && cached.data && cached.data.prices) {
           applyOilPriceData(cached.data);
-          return;
+          const ttlMs = getClientOilTtlMs(cached.data.cacheTtlSeconds);
+          if (!force && (nowMs - (Number(cached.fetchedAt) || 0)) < ttlMs) {
+            if (typeof computeOilDiffs === 'function') { computeOilDiffs(); renderOilBoard(); updateNotificationDots(); }
+            return;
+          }
         }
+        isFetchingOil = true;
         try {
           const res = await fetch('/api/oil-prices');
           if (!res.ok) return;
           const data = await res.json();
           if (!data || !data.prices) return;
           if (data.live) {
-            writeJSON(OIL_CACHE_KEY, { date: today, data });
+            writeJSON(OIL_CACHE_KEY, { fetchedAt: Date.now(), data });
           }
-          applyOilPriceData(data); if (typeof computeOilDiffs === "function") { computeOilDiffs(); renderOilBoard(); updateNotificationDots(); }
+          applyOilPriceData(data);
+          if (typeof computeOilDiffs === 'function') {
+            computeOilDiffs();
+            renderOilBoard();
+            updateNotificationDots();
+          }
+          if (force) showToast('อัปเดตราคาน้ำมันล่าสุดแล้วครับ');
         } catch {
-          // Offline or local preview: silently keep built-in verified prices
+          if (force) showToast('ไม่สามารถเชื่อมต่อได้ ใช้ราคาที่บันทึกไว้ล่าสุด', true);
+        } finally {
+          isFetchingOil = false;
         }
       }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') fetchLiveOilPrices(false);
+      });
 
       function checkInAppBrowser() {
         const ua = navigator.userAgent || '';
@@ -3220,9 +3293,16 @@
         g.font = '600 22px "IBM Plex Sans Thai", sans-serif';
         g.fillText(g95.source || 'อัปเดตล่าสุด ปตท./บางจาก', 92, 214);
 
-        let y = 270;
+        if (oilForecast.hasTomorrowChange) {
+          g.fillStyle = '#b8493b';
+          g.font = '700 20px "IBM Plex Sans Thai", sans-serif';
+          g.fillText('📢 มีประกาศปรับราคาน้ำมัน พรุ่งนี้ตี 5 (05:00 น.)', 92, 248);
+        }
+
+        let y = oilForecast.hasTomorrowChange ? 274 : 270;
         for (const item of OIL_DISPLAY_IDS) {
           const meta = getFuelMeta(item.id);
+          const tmrDiff = Number(oilForecast.tomorrowDiff && oilForecast.tomorrowDiff[item.id]) || 0;
           g.fillStyle = '#faf7f2';
           g.beginPath();
           g.roundRect(84, y, 552, 74, 22);
@@ -3235,8 +3315,15 @@
 
           g.textAlign = 'left';
           g.fillStyle = '#2e261f';
-          g.font = '700 26px "IBM Plex Sans Thai", sans-serif';
-          g.fillText(meta.name, 144, y + 46);
+          g.font = '700 25px "IBM Plex Sans Thai", sans-serif';
+          g.fillText(meta.name, 144, tmrDiff !== 0 ? y + 36 : y + 46);
+
+          if (Math.abs(tmrDiff) >= 0.01) {
+            const tmrPrice = Number(oilForecast.tomorrowPrices && oilForecast.tomorrowPrices[item.id]) || (Number(meta.price) + tmrDiff);
+            g.fillStyle = tmrDiff > 0 ? '#b8493b' : '#276348';
+            g.font = '700 18px "IBM Plex Sans Thai", sans-serif';
+            g.fillText(`พรุ่งนี้ตี 5: ${tmrPrice.toFixed(2)} (${tmrDiff > 0 ? '▲ +' : '▼ '}${tmrDiff.toFixed(2)})`, 144, y + 61);
+          }
 
           g.textAlign = 'right';
           g.fillStyle = '#2e261f';
@@ -4089,15 +4176,96 @@
         });
       }
 
+      function getTomorrowSig() {
+        if (!oilForecast || !oilForecast.hasTomorrowChange) return '';
+        return todayISO() + ':' + OIL_DISPLAY_IDS.map((it) => `${it.id}=${Number((oilForecast.tomorrowDiff || {})[it.id]) || 0}`).join(',');
+      }
+
+      function renderOilTomorrowBanner() {
+        const banner = document.getElementById('oil-tomorrow-banner');
+        const titleEl = document.getElementById('oil-tmr-title');
+        const subEl = document.getElementById('oil-tmr-sub');
+        if (!banner || !titleEl || !subEl) return;
+
+        // Don't bother EV drivers with gasoline alerts on Today view (still visible inside Tools -> Oil Board)
+        if (!oilForecast || !oilForecast.hasTomorrowChange || String(config.fuelId || '').startsWith('ev')) {
+          banner.classList.add('hidden');
+          return;
+        }
+        const sig = getTomorrowSig();
+        const dismissedSig = readJSON(OIL_TMR_DISMISS_KEY, '');
+        if (sig && dismissedSig === sig) {
+          banner.classList.add('hidden');
+          return;
+        }
+
+        const myFuelId = config.fuelId;
+        const myMeta = getFuelMeta(myFuelId);
+        const myDiff = Number((oilForecast.tomorrowDiff || {})[myFuelId]) || 0;
+        const myTmrPrice = Number((oilForecast.tomorrowPrices || {})[myFuelId]) || (Number(myMeta.price) + myDiff);
+
+        if (myDiff > 0) {
+          banner.className = 'px-3.5 py-2.5 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-[#9e3629] flex items-center justify-between gap-2 text-xs';
+          titleEl.textContent = `⛽ พรุ่งนี้ตี 5 ${myMeta.name} ขึ้น +฿${myDiff.toFixed(2)}/ลิตร`;
+          subEl.textContent = `ปรับเป็น ฿${myTmrPrice.toFixed(2)} — แนะนำรีบเติมคืนนี้ก่อนปรับราคา!`;
+        } else if (myDiff < 0) {
+          banner.className = 'px-3.5 py-2.5 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] text-[#276348] flex items-center justify-between gap-2 text-xs';
+          titleEl.textContent = `⛽ พรุ่งนี้ตี 5 ${myMeta.name} ลง ${myDiff.toFixed(2)} บ./ลิตร`;
+          subEl.textContent = `ปรับเป็น ฿${myTmrPrice.toFixed(2)} — รอเติมพรุ่งนี้เช้าประหยัดกว่า!`;
+        } else {
+          const changed = OIL_DISPLAY_IDS
+            .map((it) => ({ id: it.id, diff: Number((oilForecast.tomorrowDiff || {})[it.id]) || 0 }))
+            .filter((x) => Math.abs(x.diff) >= 0.01);
+          const upCnt = changed.filter((x) => x.diff > 0).length;
+          const downCnt = changed.filter((x) => x.diff < 0).length;
+          const dirTxt = upCnt > 0 && downCnt === 0 ? 'ปรับขึ้นราคา' : (downCnt > 0 && upCnt === 0 ? 'ปรับลดราคา' : 'ปรับราคา');
+          banner.className = 'px-3.5 py-2.5 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] text-[#8a5a10] flex items-center justify-between gap-2 text-xs';
+          titleEl.textContent = `📢 พรุ่งนี้ตี 5 น้ำมัน${dirTxt}`;
+          subEl.textContent = `${myMeta.name} ของคุณไม่เปลี่ยน • แตะดูรายการที่ปรับราคา`;
+        }
+        banner.classList.remove('hidden');
+      }
+
+      const btnOilTmrView = document.getElementById('btn-oil-tmr-view');
+      if (btnOilTmrView) {
+        btnOilTmrView.addEventListener('click', () => {
+          switchTab('tools');
+          switchSubTool('oil');
+        });
+      }
+      const btnOilTmrDismiss = document.getElementById('btn-oil-tmr-dismiss');
+      if (btnOilTmrDismiss) {
+        btnOilTmrDismiss.addEventListener('click', () => {
+          const sig = getTomorrowSig();
+          if (sig) writeJSON(OIL_TMR_DISMISS_KEY, sig);
+          const banner = document.getElementById('oil-tomorrow-banner');
+          if (banner) banner.classList.add('hidden');
+        });
+      }
+      const btnRefreshOil = document.getElementById('btn-refresh-oil');
+      if (btnRefreshOil) {
+        btnRefreshOil.addEventListener('click', async () => {
+          btnRefreshOil.disabled = true;
+          btnRefreshOil.textContent = 'กำลังเช็ก...';
+          try { await fetchLiveOilPrices(true); } finally {
+            btnRefreshOil.disabled = false;
+            btnRefreshOil.textContent = '↻ เช็กล่าสุด';
+          }
+        });
+      }
+
       // --- Notification Dots + Oil Price Diffs + Editable Care Intervals ---
       function computeOilDiffs() {
         const seen = readJSON(OIL_SEEN_KEY, null);
         oilDiffs = {};
         hasUnseenOilChange = false;
+        const tmrSig = getTomorrowSig();
+
         if (!seen) {
-          const snap = {};
+          const snap = { _tmrSig: '' };
           OIL_DISPLAY_IDS.forEach((it) => { snap[it.id] = getFuelMeta(it.id).price; });
           writeJSON(OIL_SEEN_KEY, snap);
+          if (tmrSig) hasUnseenOilChange = true;
           return;
         }
         for (const it of OIL_DISPLAY_IDS) {
@@ -4107,12 +4275,18 @@
           if (prev > 0 && Math.abs(diff) >= 0.01) {
             oilDiffs[it.id] = diff;
             hasUnseenOilChange = true;
+          } else {
+            const yDiff = Number((oilForecast.yesterdayDiff || {})[it.id]) || 0;
+            if (Math.abs(yDiff) >= 0.01) oilDiffs[it.id] = yDiff;
           }
+        }
+        if (tmrSig && seen._tmrSig !== tmrSig) {
+          hasUnseenOilChange = true;
         }
       }
 
       function markOilSeen() {
-        const snap = {};
+        const snap = { _tmrSig: getTomorrowSig() };
         OIL_DISPLAY_IDS.forEach((it) => { snap[it.id] = Number(getFuelMeta(it.id).price) || 0; });
         writeJSON(OIL_SEEN_KEY, snap);
         hasUnseenOilChange = false;
@@ -4161,24 +4335,64 @@
         if (dTools) dTools.classList.toggle('hidden', !(hasUnseenOilChange || hasCareAlert));
       }
 
-      // Enhance renderOilBoard to show ▲/▼ price change badges
+      // Enhance renderOilBoard to show today ▲/▼ diffs AND tomorrow 05:00 AM price alerts!
       const _origRenderOilBoard = renderOilBoard;
       renderOilBoard = function() {
         _origRenderOilBoard();
+        const statusBox = document.getElementById('oil-tomorrow-status');
+        if (statusBox) {
+          if (oilForecast && oilForecast.hasTomorrowChange) {
+            const changed = OIL_DISPLAY_IDS
+              .map((it) => ({
+                id: it.id,
+                diff: Number((oilForecast.tomorrowDiff || {})[it.id]) || 0
+              }))
+              .filter((x) => Math.abs(x.diff) >= 0.01);
+            const hasUp = changed.some((x) => x.diff > 0);
+            const hasDown = changed.some((x) => x.diff < 0);
+            statusBox.className = hasUp
+              ? 'mt-3 px-3 py-2.5 rounded-xl bg-[#fdf0ee] border border-[#f5c7c0] text-[11px] text-[#9e3629] leading-snug font-semibold'
+              : 'mt-3 px-3 py-2.5 rounded-xl bg-[#eaf5ef] border border-[#c6e5d5] text-[11px] text-[#276348] leading-snug font-semibold';
+            const tip = hasUp && !hasDown
+              ? 'แนะนำรีบเติมคืนนี้ก่อนปรับราคา!'
+              : (hasDown && !hasUp ? 'รอเติมพรุ่งนี้เช้าประหยัดกว่า!' : 'เช็กราคาแต่ละชนิดด้านล่างก่อนเติม');
+            statusBox.textContent = `📢 มีประกาศปรับราคาน้ำมัน พรุ่งนี้ตี 5 (05:00 น.) — ${tip}`;
+          } else {
+            statusBox.className = 'mt-3 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[11px] text-[#5a4e43] leading-snug';
+            statusBox.textContent = '✓ พรุ่งนี้ตี 5 ยังไม่มีประกาศปรับราคา • เช็กอัตโนมัติทุก 15 นาทีช่วงเย็น (16:30–20:30 น.)';
+          }
+        }
+
         const board = document.getElementById('oil-price-board');
         if (!board) return;
         board.innerHTML = OIL_DISPLAY_IDS.map((item) => {
           const meta = getFuelMeta(item.id);
           const diff = oilDiffs[item.id];
+          const tmrDiff = Number((oilForecast.tomorrowDiff || {})[item.id]) || 0;
+          const tmrPrice = Number((oilForecast.tomorrowPrices || {})[item.id]) || (Number(meta.price) + tmrDiff);
+          const isMyFuel = item.id === config.fuelId;
+
           let diffBadge = '';
-          if (diff > 0) diffBadge = `<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-[#fdf0ee] text-[#b8493b] text-[10px] font-bold tabular">▲ +${diff.toFixed(2)}</span>`;
-          else if (diff < 0) diffBadge = `<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-[#eaf5ef] text-[#276348] text-[10px] font-bold tabular">▼ ${diff.toFixed(2)}</span>`;
+          if (diff > 0) diffBadge = `<span class="ml-1 px-1.5 py-0.5 rounded-md bg-[#fdf0ee] text-[#b8493b] text-[10px] font-bold tabular">▲ +${diff.toFixed(2)}</span>`;
+          else if (diff < 0) diffBadge = `<span class="ml-1 px-1.5 py-0.5 rounded-md bg-[#eaf5ef] text-[#276348] text-[10px] font-bold tabular">▼ ${diff.toFixed(2)}</span>`;
+
+          let tmrLine = '';
+          if (Math.abs(tmrDiff) >= 0.01) {
+            const cls = tmrDiff > 0 ? 'text-[#b8493b]' : 'text-[#276348]';
+            const arrow = tmrDiff > 0 ? `▲ +${tmrDiff.toFixed(2)}` : `▼ ${tmrDiff.toFixed(2)}`;
+            tmrLine = `<div class="text-[10.5px] font-bold ${cls} tabular mt-0.5">พรุ่งนี้ตี 5: ฿${tmrPrice.toFixed(2)} (${arrow})</div>`;
+          }
+
           return `
-            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc]">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
-                <span class="text-xs sm:text-sm font-bold text-[#2e261f] truncate">${meta.name}</span>
-                ${diffBadge}
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border ${isMyFuel ? 'border-[#489b75]' : 'border-[#efe8dc]'}">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
+                  <span class="text-xs sm:text-sm font-bold text-[#2e261f] truncate">${meta.name}</span>
+                  ${isMyFuel ? '<span class="px-1.5 py-0.5 rounded bg-[#eaf5ef] text-[#276348] text-[9.5px] font-bold shrink-0">รถคุณ</span>' : ''}
+                  ${diffBadge}
+                </div>
+                ${tmrLine}
               </div>
               <div class="text-base font-extrabold text-[#2e261f] tabular shrink-0">
                 ${Number(meta.price).toFixed(2)} <span class="text-[10px] font-medium text-[#75685c]">บ./${meta.unit}</span>
