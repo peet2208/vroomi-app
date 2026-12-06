@@ -82,6 +82,16 @@
       box-shadow: 0 0 0 4px rgba(72, 155, 117, 0.12);
     }
 
+    .no-spin::-webkit-outer-spin-button,
+    .no-spin::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .no-spin {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
     .pill-tab, .mode-pill, .filter-pill {
       color: var(--ink-soft);
       transition: all 0.15s ease;
@@ -543,18 +553,28 @@
           <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
         </div>
 
-        <!-- Optional Work Hours + Subtle Toggle for Per-Shift Efficiency Override -->
+        <!-- Optional Work Duration (Paired Hours + Minutes Numeric Inputs) -->
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <label for="inp-hours" class="block text-xs font-medium text-[#75685c] leading-snug">
-              ชั่วโมงที่วิ่งรอบนี้ (ไม่บังคับ)
+              เวลาที่วิ่งรอบนี้ (ไม่บังคับ)
             </label>
             <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
               ปรับ กม./ลิตร เฉพาะรอบนี้
             </button>
           </div>
-          <input id="inp-hours" type="number" inputmode="decimal" step="0.5" min="0" placeholder="เช่น 6 ชม."
-            class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right shrink-0" />
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div class="relative flex items-center">
+              <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
+                class="soft-input no-spin w-[70px] rounded-xl pl-2 pr-7 py-1.5 text-sm font-bold tabular text-right" />
+              <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
+            </div>
+            <div class="relative flex items-center">
+              <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
+                class="soft-input no-spin w-[66px] rounded-xl pl-2 pr-6 py-1.5 text-sm font-bold tabular text-right" />
+              <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
+            </div>
+          </div>
         </div>
 
         <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
@@ -1520,6 +1540,7 @@
         inpBillKm: document.getElementById('inp-bill-km'),
         billRealEffBadge: document.getElementById('bill-real-eff-badge'),
         inpHours: document.getElementById('inp-hours'),
+        inpMins: document.getElementById('inp-mins'),
 
         inpPayout: document.getElementById('inp-payout'),
         inpKm: document.getElementById('inp-km'),
@@ -1870,6 +1891,37 @@
         updateTodayCalc();
       }
 
+      function readShiftHours() {
+        const h = numVal(el.inpHours);
+        const m = numVal(el.inpMins);
+        const total = h + (m / 60);
+        return total > 0 ? Math.round(total * 10000) / 10000 : 0;
+      }
+
+      function setShiftHoursInputs(decHours) {
+        const val = Number(decHours) || 0;
+        if (val <= 0) {
+          el.inpHours.value = '';
+          if (el.inpMins) el.inpMins.value = '';
+          return;
+        }
+        const totalMins = Math.round(val * 60);
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        el.inpHours.value = h > 0 ? String(h) : '';
+        if (el.inpMins) el.inpMins.value = m > 0 ? String(m) : '';
+      }
+
+      function formatHoursThai(decHours) {
+        const totalMins = Math.round((Number(decHours) || 0) * 60);
+        if (totalMins <= 0) return '0 ชม.';
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        if (h > 0 && m > 0) return `${h} ชม. ${m} น.`;
+        if (h > 0) return `${h} ชม.`;
+        return `${m} น.`;
+      }
+
       function updateTodayCalc() {
         const activeFuelId = (editingId && editingShiftCtx && editingShiftCtx.fuelId) ? editingShiftCtx.fuelId : config.fuelId;
         const meta = getFuelMeta(activeFuelId);
@@ -1877,7 +1929,7 @@
         const payout = numVal(el.inpPayout);
         const km = entryMode === 'auto' ? numVal(el.inpKm) : numVal(el.inpBillKm);
         const bill = entryMode === 'bill' ? numVal(el.inpBill) : 0;
-        const hours = numVal(el.inpHours);
+        const hours = readShiftHours();
         const extra = getTotalExtra();
 
         const useHistoricalFuel = Boolean(editingId && editingShiftCtx && entryMode === 'auto');
@@ -2080,6 +2132,7 @@
         el.inpEffOverride.value = '';
         el.fieldEffOverrideWrap.classList.add('hidden');
         el.inpHours.value = '';
+        if (el.inpMins) el.inpMins.value = '';
         el.inpNote.value = '';
         extraExpenses = [];
         renderExpenseRows();
@@ -2134,7 +2187,7 @@
         renderPlatformChips();
         setEntryMode(rec.mode === 'bill' ? 'bill' : 'auto');
         el.inpPayout.value = rec.payout || '';
-        el.inpHours.value = rec.hours || '';
+        setShiftHoursInputs(rec.hours);
         if (rec.mode === 'bill') {
           el.inpBill.value = Math.round(rec.energyCost) || '';
           el.inpBillKm.value = rec.km || '';
@@ -2576,7 +2629,7 @@
           const nw = (s) => `<span class="whitespace-nowrap">${s}</span>`;
           const parts = [nw(`รับ ฿${fmt(r.payout)}`)];
           if (r.km > 0) parts.push(nw(`${r.km} กม.`));
-          if (r.hours) parts.push(nw(`${r.hours} ชม.`));
+          if (r.hours > 0) parts.push(nw(formatHoursThai(r.hours)));
           parts.push(nw(`พลังงาน -฿${fmt(r.energyCost)}`));
           if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
             r.extraItems.forEach((x) => parts.push(nw(`${x.label || 'อื่นๆ'} -฿${fmt(x.amount)}`)));
@@ -2623,7 +2676,7 @@
           const dayMetaParts = [
             `รับรวม ฿${fmt(d.payout)}`,
             d.km > 0 ? `${Math.round(d.km)} กม.` : '',
-            d.hours > 0 ? `${Number(d.hours.toFixed(1))} ชม.` : '',
+            d.hours > 0 ? formatHoursThai(d.hours) : '',
             d.fixed > 0 ? `ค่าเช่า/งวด -฿${fmt(d.fixed)}` : ''
           ].filter(Boolean).join(' • ');
 
@@ -2978,8 +3031,8 @@
 
       document.getElementById('btn-add-expense-row').addEventListener('click', () => addExpenseRow('', ''));
 
-      [el.inpPayout, el.inpKm, el.inpBill, el.inpBillKm, el.inpEffOverride, el.inpHours].forEach((inp) => {
-        inp.addEventListener('input', updateTodayCalc);
+      [el.inpPayout, el.inpKm, el.inpBill, el.inpBillKm, el.inpEffOverride, el.inpHours, el.inpMins].forEach((inp) => {
+        if (inp) inp.addEventListener('input', updateTodayCalc);
       });
 
       el.btnSaveToday.addEventListener('click', () => {
@@ -3865,14 +3918,14 @@
           careCard.className = 'p-3.5 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] flex items-center gap-3';
           careMascot.innerHTML = getMascotSVG('tough');
           careTitle.className = 'text-xs font-bold text-[#b8493b]';
-          careTitle.textContent = `สัปดาห์นี้ลุยหนักแล้ว (${weekHours.toFixed(1)} ชม.)`;
+          careTitle.textContent = `สัปดาห์นี้ลุยหนักแล้ว (${formatHoursThai(weekHours)})`;
           careDesc.className = 'text-[11px] text-[#9e4236] mt-0.5 leading-snug';
           careDesc.textContent = 'พักร่างกายนอนเต็มอิ่มสักวันนะครับ ความปลอดภัยสำคัญที่สุด!';
         } else if (weekHours > 0) {
           careCard.className = 'p-3.5 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] flex items-center gap-3';
           careMascot.innerHTML = getMascotSVG('goal');
           careTitle.className = 'text-xs font-bold text-[#276348]';
-          careTitle.textContent = `จังหวะการขับกำลังดี (${weekHours.toFixed(1)} ชม. ใน 7 วัน)`;
+          careTitle.textContent = `จังหวะการขับกำลังดี (${formatHoursThai(weekHours)} ใน 7 วัน)`;
           careDesc.className = 'text-[11px] text-[#3a6b54] mt-0.5 leading-snug';
           careDesc.textContent = 'บาลานซ์เวลาขับและเวลาพักได้ดีมาก รักษาจังหวะนี้ไว้นะครับ';
         } else {
