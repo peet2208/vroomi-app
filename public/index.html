@@ -18,9 +18,11 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://vroomi-app.peet2208.workers.dev/og-image.png" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap');
 
     :root {
       --bg-cream: #faf7f2;
@@ -171,6 +173,7 @@
 
     /* Warm Night-Driver Dark Mode (Thonomsaita at 2 AM) */
     body.dark-mode {
+      color-scheme: dark;
       --bg-cream: #141210;
       --card-bg: #1e1b18;
       --ink-main: #f3ede3;
@@ -181,6 +184,23 @@
       --sage-soft: #1a2e25;
       --honey-soft: #2e2618;
       --peach-soft: #2f1d1b;
+    }
+    body.dark-mode #mascot-wrap,
+    body.dark-mode #oil-mascot-mini,
+    body.dark-mode #donate-mini-mascot,
+    body.dark-mode #time-care-mascot {
+      border-color: #3c342b !important;
+      background-color: #29241e !important;
+    }
+    body.dark-mode #mascot-wrap img,
+    body.dark-mode #oil-mascot-mini img,
+    body.dark-mode #donate-mini-mascot img,
+    body.dark-mode #time-care-mascot img {
+      filter: brightness(0.9) contrast(1.03);
+    }
+    body.dark-mode .sticky-modal-footer {
+      background-color: #1e1b18 !important;
+      border-color: #2f2a25 !important;
     }
     body.dark-mode .cozy-card,
     body.dark-mode .bg-white {
@@ -324,10 +344,10 @@
     </header>
 
     <!-- ==================== VEHICLE & PRICE PILL ==================== -->
-    <div class="w-full mb-3.5 flex items-center gap-2">
+    <div class="w-full mb-3.5 flex items-center gap-1.5">
     <button id="btn-open-vehicle" type="button"
-      class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-2 transition cursor-pointer text-left">
-      <div class="flex items-center gap-2.5 min-w-0">
+      class="flex-1 min-w-0 px-3 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-2 transition cursor-pointer text-left">
+      <div class="flex items-center gap-2 min-w-0">
         <span class="w-2.5 h-2.5 rounded-full bg-[#489b75] shrink-0"></span>
         <div class="min-w-0">
           <div id="pill-fuel-line" class="text-xs font-bold text-[#2e261f] truncate">
@@ -338,12 +358,17 @@
           </div>
         </div>
       </div>
-      <span class="px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] shrink-0">
+      <span class="px-2 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] shrink-0">
         ตั้งค่ารถ
       </span>
     </button>
+    <button id="btn-header-sync" type="button" aria-label="Google Cloud Sync" title="สำรองข้อมูลคลาวด์ (Google Sync)"
+      class="relative w-10 h-11 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-center text-sm shrink-0 cursor-pointer transition">
+      <span id="header-sync-icon">☁️</span>
+      <span id="header-sync-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#489b75]"></span>
+    </button>
     <button id="btn-dark-toggle" type="button" aria-label="สลับโหมดกลางคืน" title="สลับโหมดกลางคืน"
-      class="w-11 h-11 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-center text-base shrink-0 cursor-pointer transition">
+      class="w-10 h-11 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-center text-base shrink-0 cursor-pointer transition">
       🌙
     </button>
     </div>
@@ -353,14 +378,28 @@
 
       <!-- Edit Mode Banner -->
       <div id="edit-banner" class="hidden px-4 py-2.5 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] flex items-center justify-between gap-2 text-xs">
-        <span id="edit-banner-text" class="font-semibold text-[#9a6714] truncate">กำลังแก้ไขรายการเดิม</span>
+        <div class="min-w-0">
+          <div id="edit-banner-text" class="font-semibold text-[#9a6714] truncate">กำลังแก้ไขรายการเดิม</div>
+          <div id="edit-fuel-lock-note" class="hidden text-[10px] text-[#8a5a10] mt-0.5"></div>
+        </div>
         <button id="btn-cancel-edit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-[#ebd29d] text-[11px] font-bold text-[#755315] shrink-0 cursor-pointer">
           ยกเลิก
         </button>
       </div>
 
+      <!-- Today's Cumulative Summary Strip (Shown when >=1 shift saved on selected date) -->
+      <div id="today-summary-strip" class="hidden px-3.5 py-2.5 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div id="today-summary-text" class="font-bold text-[#276348] tabular leading-snug">วันนี้จดแล้ว 0 กะ • สะสม ฿0</div>
+          <div id="today-summary-sub" class="text-[10.5px] text-[#3a6b54] tabular leading-snug mt-0.5"></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-today-view-logs" type="button" class="px-2.5 py-1 rounded-xl bg-white border border-[#bde3ce] text-[10.5px] font-bold text-[#276348] cursor-pointer">ดูรายการ</button>
+        </div>
+      </div>
+
       <!-- Cozy Mascot + Live Net Profit + Cash-in-Hand Split + Toggleable Daily Goal -->
-      <div class="cozy-card p-5 text-center relative overflow-hidden">
+      <div class="cozy-card p-4 sm:p-5 text-center relative overflow-hidden">
         <div id="mascot-wrap" class="mx-auto w-20 h-20 rounded-[22px] overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] flex items-center justify-center bounce-gentle mb-2 shadow-xs"></div>
 
         <div id="hero-mood-msg" class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2">
@@ -374,7 +413,7 @@
         <div id="hero-cash-line" class="hidden mt-1 text-[11px] text-[#75685c] tabular"></div>
 
         <!-- Daily Goal Bar (Toggleable, aggregates full day!) -->
-        <div id="goal-section" class="mt-3.5 px-1">
+        <div id="goal-section" class="mt-3 px-1">
           <div class="flex items-center justify-between text-[11px] mb-1">
             <span class="text-[#75685c]">เป้ากำไรวันนี้ <strong id="goal-target-lbl" class="text-[#2e261f] tabular">฿1,000</strong></span>
             <span id="goal-pct-lbl" class="font-bold text-[#489b75] tabular">0%</span>
@@ -385,7 +424,7 @@
         </div>
 
         <!-- 3 Soft Mini Pills -->
-        <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-[#f0e9de]">
+        <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-[#f0e9de]">
           <div class="rounded-2xl bg-[#faf7f2] py-2 px-2">
             <div id="lbl-energy-cost" class="text-[10px] text-[#75685c]">ค่าน้ำมันรอบนี้</div>
             <div id="val-energy-cost" class="text-sm font-bold text-[#d97706] tabular mt-0.5">฿0</div>
@@ -402,7 +441,7 @@
       </div>
 
       <!-- Daily Input Card (10-Second Fast Entry) -->
-      <div class="cozy-card p-5 space-y-3.5">
+      <div class="cozy-card p-4 sm:p-5 space-y-3">
         <!-- Mode Switcher (Clear Labels) -->
         <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-semibold">
           <button id="mode-btn-auto" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
@@ -413,7 +452,7 @@
           </button>
         </div>
 
-        <!-- Date Row + Optional Platform Chips -->
+        <!-- Date Row + Dynamic Vehicle-Aware Platform Chips -->
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2 text-xs">
             <label for="inp-date" class="text-[#75685c] font-medium">วันที่ของรอบวิ่ง</label>
@@ -421,14 +460,7 @@
               class="soft-input rounded-xl px-2.5 py-1 text-xs font-semibold tabular cursor-pointer" />
           </div>
 
-          <!-- Optional Platform Quick Chips (Remembers last used, tap again to clear) -->
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <button type="button" data-plat="Grab" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">Grab</button>
-            <button type="button" data-plat="Bolt" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">Bolt</button>
-            <button type="button" data-plat="LINE MAN" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">LINE MAN</button>
-            <button type="button" data-plat="Taxi" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">Taxi</button>
-            <button type="button" data-plat="อื่นๆ" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer">อื่นๆ</button>
-          </div>
+          <div id="platform-chips-wrap" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
 
         <!-- Main 2 Fields -->
@@ -438,7 +470,7 @@
               ยอดเงินสุทธิที่ได้ (บาท)
             </label>
             <input id="inp-payout" type="number" inputmode="decimal" min="0" placeholder="เช่น 1450"
-              class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
+              class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
           </div>
 
           <div id="field-km-wrap">
@@ -447,7 +479,7 @@
               <button id="btn-toggle-odo" type="button" class="text-[10px] font-bold text-[#489b75] underline cursor-pointer">คิดจากเลขไมล์</button>
             </div>
             <input id="inp-km" type="number" inputmode="decimal" min="0" placeholder="เช่น 140"
-              class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
+              class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
           </div>
 
           <div id="field-bill-wrap" class="hidden">
@@ -455,7 +487,7 @@
               บิลเติมวันนี้ (บาท)
             </label>
             <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="0 (วันไม่เติม)"
-              class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
+              class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
           </div>
         </div>
 
@@ -487,15 +519,6 @@
           <span class="text-[10px] text-[#75685c]">ยอดจริงดูรวมรายสัปดาห์</span>
         </div>
 
-        <!-- Auto Mode: Optional Per-Shift Efficiency Override -->
-        <div id="field-eff-override-wrap" class="flex items-center justify-between gap-3 pt-0.5">
-          <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
-            อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
-          </label>
-          <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
-            class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
-        </div>
-
         <!-- Bill Mode: Optional Distance + Auto-Calculated Real Efficiency -->
         <div id="field-bill-km-wrap" class="hidden space-y-1.5 pt-0.5">
           <div class="flex items-center justify-between gap-3">
@@ -508,12 +531,26 @@
           <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
         </div>
 
-        <!-- Optional Work Hours (for Profit/Hour KPI) -->
-        <div class="flex items-center justify-between gap-3">
-          <label for="inp-hours" class="text-xs font-medium text-[#75685c] leading-snug">
-            ชั่วโมงที่วิ่งรอบนี้ (ไม่บังคับ)
-          </label>
+        <!-- Optional Work Hours + Subtle Toggle for Per-Shift Efficiency Override -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <label for="inp-hours" class="block text-xs font-medium text-[#75685c] leading-snug">
+              ชั่วโมงที่วิ่งรอบนี้ (ไม่บังคับ)
+            </label>
+            <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
+              ปรับ กม./ลิตร เฉพาะรอบนี้
+            </button>
+          </div>
           <input id="inp-hours" type="number" inputmode="decimal" step="0.5" min="0" placeholder="เช่น 6 ชม."
+            class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right shrink-0" />
+        </div>
+
+        <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
+        <div id="field-eff-override-wrap" class="hidden flex items-center justify-between gap-3 pt-0.5">
+          <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
+            อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
+          </label>
+          <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
             class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
         </div>
 
@@ -528,13 +565,7 @@
           </button>
 
           <div id="extra-wrap" class="hidden mt-2.5 space-y-2.5">
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" data-cat="กาแฟ/น้ำ" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ กาแฟ/น้ำ</button>
-              <button type="button" data-cat="อาหาร" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ อาหาร</button>
-              <button type="button" data-cat="ทางด่วน" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ทางด่วน</button>
-              <button type="button" data-cat="ค่าจอด" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ค่าจอด</button>
-              <button type="button" data-cat="ล้างรถ" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ล้างรถ</button>
-            </div>
+            <div id="quick-cat-wrap" class="flex flex-wrap gap-1.5"></div>
 
             <div id="expense-rows" class="space-y-2"></div>
 
@@ -568,37 +599,7 @@
     <!-- ==================== VIEW 2: SUMMARY & HISTORY ==================== -->
     <section id="view-history" class="hidden flex-1 flex flex-col gap-3.5">
 
-      <!-- Backup & Sync Status Card -->
-      <div class="cozy-card p-4 bg-white">
-        <div class="flex items-start justify-between gap-2.5">
-          <div>
-            <div class="text-xs font-bold text-[#2e261f]">สำรองข้อมูลกันหายตอนล้างเครื่อง</div>
-            <div id="backup-status-line" class="text-[11px] text-[#75685c] mt-0.5">เก็บในเครื่องนี้ • ยังไม่เคยสำรองไฟล์</div>
-          </div>
-          <button id="btn-google-sync" type="button"
-            class="px-3 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-bold text-[#2e261f] shrink-0 cursor-pointer transition">
-            Google Sync
-          </button>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 mt-3">
-          <button id="btn-export-csv" type="button"
-            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer transition">
-            Export CSV
-          </button>
-          <button id="btn-backup-json" type="button"
-            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer transition">
-            สำรองไฟล์
-          </button>
-          <label for="inp-restore-json"
-            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] text-center cursor-pointer transition">
-            กู้คืนไฟล์
-            <input id="inp-restore-json" type="file" accept=".json,application/json" class="hidden" />
-          </label>
-        </div>
-      </div>
-
-      <!-- Period Filter + Cozy Summary Card (Cash Flow vs Net Profit) -->
+      <!-- Period Filter + Cozy Summary Card (Cash Flow vs Net Profit) — TOP PRIORITY -->
       <div class="cozy-card p-5">
         <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-4">
           <button type="button" data-filter="7d" class="filter-pill py-1.5 rounded-lg cursor-pointer">7 วันล่าสุด</button>
@@ -640,24 +641,34 @@
           <ul id="insight-list" class="text-[11px] text-[#5a4e43] space-y-1 list-disc list-inside leading-relaxed"></ul>
         </div>
 
-        <!-- Calendar / Chart Switcher -->
+        <!-- Calendar / Chart / Time Switcher (Dedicated Full-Width Row -> Zero Truncation!) -->
         <div class="mt-4 pt-4 border-t border-[#f0e9de]">
+          <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-3">
+            <button id="viz-btn-cal" type="button" class="filter-pill active py-1.5 rounded-lg cursor-pointer">ปฏิทิน</button>
+            <button id="viz-btn-chart" type="button" class="filter-pill py-1.5 rounded-lg cursor-pointer">กราฟ</button>
+            <button id="viz-btn-time" type="button" class="filter-pill py-1.5 rounded-lg cursor-pointer">วิเคราะห์เวลา</button>
+          </div>
+
           <div class="flex items-center justify-between gap-2 mb-3">
-            <div id="cal-month-title" class="text-xs font-bold text-[#5a4e43] truncate">ปฏิทินกำไรเดือนนี้</div>
-            <div class="bg-[#f3ede3] p-0.5 rounded-xl flex items-center gap-0.5 text-[11px] font-semibold shrink-0">
-              <button id="viz-btn-cal" type="button" class="filter-pill active px-2 py-1 rounded-lg cursor-pointer">ปฏิทิน</button>
-              <button id="viz-btn-chart" type="button" class="filter-pill px-2 py-1 rounded-lg cursor-pointer">กราฟ</button>
-              <button id="viz-btn-time" type="button" class="filter-pill px-2 py-1 rounded-lg cursor-pointer">วิเคราะห์เวลา</button>
+            <div id="cal-month-title" class="text-xs font-bold text-[#5a4e43]">ปฏิทินกำไรเดือนนี้</div>
+            <div id="cal-nav-wrap" class="flex items-center gap-1 shrink-0">
+              <button id="btn-cal-prev" type="button" aria-label="เดือนก่อนหน้า"
+                class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] hover:border-[#489b75] flex items-center justify-center cursor-pointer">‹</button>
+              <button id="btn-cal-next" type="button" aria-label="เดือนถัดไป"
+                class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] hover:border-[#489b75] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer">›</button>
             </div>
           </div>
 
           <!-- Panel A: 4-State Monthly Profit Calendar -->
           <div id="viz-cal-panel">
-            <div class="flex items-center justify-end gap-2.5 text-[10px] text-[#75685c] mb-2">
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#489b75]"></span>ดี</span>
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#f2b44d]"></span>พอได้</span>
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#eb7a6b]"></span>ขาดทุน</span>
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#ede7dc]"></span>ยังไม่จด</span>
+            <div class="flex items-center justify-between gap-2 text-[10px] text-[#75685c] mb-2">
+              <span id="cal-month-sum" class="font-semibold text-[#489b75] tabular"></span>
+              <div class="flex items-center gap-2">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#489b75]"></span>ดี</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#f2b44d]"></span>พอได้</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#eb7a6b]"></span>ขาดทุน</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#ede7dc]"></span>ยังไม่จด</span>
+              </div>
             </div>
             <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-[#a6998c] font-semibold mb-1">
               <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
@@ -740,20 +751,54 @@
         <div id="history-list" class="space-y-2.5 text-xs text-[#75685c]">
           ยังไม่มีรายการบันทึก ลองกรอกยอดหน้า “จดวันนี้” แล้วกดบันทึกดูนะ
         </div>
+        <button id="btn-history-more" type="button" class="hidden mt-3 w-full py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-bold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">
+          ดูรายการเพิ่ม
+        </button>
       </div>
+
       <!-- Cozy Support / Buy Me a Coffee Card -->
       <div class="cozy-card p-4 bg-[#fdfaf4] border-[#ece4d8] flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div id="donate-mini-mascot" class="w-10 h-10 rounded-xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
           <div class="min-w-0">
             <div class="text-xs font-bold text-[#2e261f]">ชอบ Vroomi ไหมครับ?</div>
-            <div class="text-[11px] text-[#75685c] truncate">แอปฟรีไม่มีโฆษณา เลี้ยงกาแฟคนทำได้นะ</div>
+            <div class="text-[11px] text-[#75685c] leading-snug">แอปฟรีไม่มีโฆษณา เลี้ยงกาแฟคนทำได้นะ</div>
           </div>
         </div>
         <button id="btn-open-donate" type="button"
           class="px-3.5 py-2 rounded-xl bg-[#f2b44d] hover:brightness-105 text-[#2e261f] text-xs font-bold shrink-0 cursor-pointer transition shadow-xs">
           ☕ เลี้ยงกาแฟ
         </button>
+      </div>
+
+      <!-- Backup & Sync Status Card (Bottom — Tidy & Non-Intrusive) -->
+      <div class="cozy-card p-4 bg-white">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-[#2e261f]">สำรองข้อมูล &amp; ซิงก์คลาวด์</div>
+            <div id="backup-status-line" class="text-[11px] text-[#75685c] mt-0.5">เก็บในเครื่องนี้ • ยังไม่เคยสำรองไฟล์</div>
+          </div>
+          <button id="btn-google-sync" type="button"
+            class="px-3 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-bold text-[#2e261f] shrink-0 cursor-pointer transition">
+            Google Sync
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-3">
+          <button id="btn-export-csv" type="button"
+            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer transition">
+            Export CSV
+          </button>
+          <button id="btn-backup-json" type="button"
+            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer transition">
+            สำรองไฟล์
+          </button>
+          <label for="inp-restore-json"
+            class="py-2 px-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] text-center cursor-pointer transition">
+            กู้คืนไฟล์
+            <input id="inp-restore-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
       </div>
     </section>
 
@@ -816,7 +861,7 @@
             <div class="grid grid-cols-1 gap-2.5">
               <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
                 <div>
-                  <div class="text-xs font-bold text-[#2e261f]">พ.ร.บ. / ภาษีรถยนต์</div>
+                  <div id="care-prb-title" class="text-xs font-bold text-[#2e261f]">พ.ร.บ. / ภาษีรถยนต์</div>
                   <div id="care-prb-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
                 </div>
                 <input id="care-prb-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
@@ -824,7 +869,7 @@
 
               <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
                 <div>
-                  <div class="text-xs font-bold text-[#2e261f]">ประกันภัยรถยนต์</div>
+                  <div id="care-ins-title" class="text-xs font-bold text-[#2e261f]">ประกันภัยรถยนต์</div>
                   <div id="care-ins-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
                 </div>
                 <input id="care-ins-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
@@ -916,7 +961,8 @@
 
   <!-- ==================== VEHICLE & SETTINGS MODAL ==================== -->
   <div id="modal-vehicle" class="fixed inset-0 z-40 bg-[#2e261f]/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
-    <div class="w-full max-w-md bg-[#faf7f2] rounded-t-[30px] sm:rounded-[30px] border border-[#e7ded0] p-5 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl">
+    <div class="w-full max-w-md bg-[#faf7f2] rounded-t-[30px] sm:rounded-[30px] border border-[#e7ded0] max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div id="modal-vehicle-scroll" class="flex-1 overflow-y-auto p-5 sm:p-6 pb-4">
       <div class="flex items-center justify-between mb-4">
         <div>
           <h2 class="text-lg font-bold text-[#2e261f]">ตั้งค่ารถ &amp; เป้าหมาย</h2>
@@ -951,7 +997,7 @@
       </div>
 
       <!-- Editable Price, Efficiency, Goal, Rental & Custom Depreciation Rate -->
-      <div class="bg-white rounded-2xl border border-[#ece4d8] p-4 space-y-3.5 mb-4">
+      <div class="bg-white rounded-2xl border border-[#ece4d8] p-4 space-y-3.5">
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label id="lbl-unit-price" for="cfg-price" class="block text-xs font-semibold text-[#5a4e43] mb-1">ราคาต่อลิตร (บาท)</label>
@@ -1015,10 +1061,13 @@
           </div>
         </div>
       </div>
+      </div>
 
-      <button id="btn-save-vehicle" type="button" class="btn-sage w-full py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
-        บันทึกการตั้งค่า
-      </button>
+      <div class="sticky-modal-footer px-5 py-3.5 bg-[#faf7f2] border-t border-[#e7ded0] shrink-0">
+        <button id="btn-save-vehicle" type="button" class="btn-sage w-full py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
+          บันทึกการตั้งค่า
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1234,9 +1283,18 @@
       let entryMode = 'auto'; // 'auto' | 'bill'
       let historyFilter = 'month'; // '7d' | 'month' | 'all'
       let editingId = null;
+      let editingShiftCtx = null;
+      let currentVizMode = 'cal';
+      let calViewYear = new Date().getFullYear();
+      let calViewMonth = new Date().getMonth();
+      let historyPageLimit = 15;
+      let isMergingCloud = false;
       let selectedPlatform = config.lastPlatform || '';
       let extraExpenses = [];
       let pendingConfirmFn = null;
+      if (!appMeta.deletedIds || typeof appMeta.deletedIds !== 'object') {
+        appMeta.deletedIds = {};
+      }
 
       // ==========================================
       // 3. Cute Mascot SVG Expressions
@@ -1427,7 +1485,9 @@
         const dayShifts = logs.filter((r) => r.isoDate === isoDate && r.id !== excludeId);
         const shiftCash = dayShifts.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
         const shiftWear = dayShifts.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
-        return { count: dayShifts.length, shiftCash, shiftWear };
+        const shiftPayout = dayShifts.reduce((s, r) => s + (Number(r.payout) || 0), 0);
+        const shiftKm = dayShifts.reduce((s, r) => s + (Number(r.km) || 0), 0);
+        return { count: dayShifts.length, shiftCash, shiftWear, shiftPayout, shiftKm };
       }
 
       function aggregateByDay(list) {
@@ -1455,12 +1515,53 @@
       }
 
       // ==========================================
-      // 6. Platform Chips & Multi-Item Extra Expenses
+      // 6. Platform Chips & Multi-Item Extra Expenses (Vehicle-Aware)
       // ==========================================
+      const CAR_PLATFORMS = ['Grab', 'Bolt', 'LINE MAN', 'Taxi', 'อื่นๆ'];
+      const MOTO_PLATFORMS = ['Grab', 'LINE MAN', 'ShopeeFood', 'Bolt', 'Lalamove', 'อื่นๆ'];
+      const CAR_QUICK_CATS = ['กาแฟ/น้ำ', 'อาหาร', 'ทางด่วน', 'ค่าจอด', 'ล้างรถ'];
+      const MOTO_QUICK_CATS = ['กาแฟ/น้ำ', 'อาหาร', 'ค่าจอด', 'ล้าง/อัดฉีด', 'ค่าเน็ต'];
+      const MOTO_EXCLUDED_FUELS = new Set(['diesel', 'lpg', 'ngv']);
+
       function renderPlatformChips() {
-        document.querySelectorAll('.plat-chip').forEach((btn) => {
-          const p = btn.getAttribute('data-plat');
-          btn.classList.toggle('active', p === selectedPlatform);
+        const wrap = document.getElementById('platform-chips-wrap');
+        if (!wrap) return;
+        const base = config.vehicleType === 'moto' ? [...MOTO_PLATFORMS] : [...CAR_PLATFORMS];
+        if (selectedPlatform && !base.includes(selectedPlatform)) {
+          base.splice(base.length - 1, 0, selectedPlatform);
+        }
+        wrap.innerHTML = base.map((p) =>
+          `<button type="button" data-plat="${p}" class="plat-chip px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer ${p === selectedPlatform ? 'active' : ''}">${p}</button>`
+        ).join('');
+        wrap.querySelectorAll('.plat-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.getAttribute('data-plat');
+            selectedPlatform = selectedPlatform === p ? '' : p;
+            config.lastPlatform = selectedPlatform;
+            writeJSON(CFG_KEY, config);
+            renderPlatformChips();
+          });
+        });
+      }
+
+      function renderQuickExpenseCats() {
+        const wrap = document.getElementById('quick-cat-wrap');
+        if (!wrap) return;
+        const cats = config.vehicleType === 'moto' ? MOTO_QUICK_CATS : CAR_QUICK_CATS;
+        wrap.innerHTML = cats.map((c) =>
+          `<button type="button" data-cat="${c}" class="quick-cat px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer">+ ${c}</button>`
+        ).join('');
+        wrap.querySelectorAll('.quick-cat').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cat = btn.getAttribute('data-cat') || '';
+            const emptyRow = extraExpenses.find((x) => !x.label && !x.amount);
+            if (emptyRow) {
+              emptyRow.label = cat;
+              renderExpenseRows(emptyRow.id);
+            } else {
+              addExpenseRow(cat, '');
+            }
+          });
         });
       }
 
@@ -1528,6 +1629,8 @@
       // ==========================================
       function renderVehiclePill() {
         renderHeaderVehicleIcon();
+        renderPlatformChips();
+        renderQuickExpenseCats();
         const meta = getFuelMeta(config.fuelId);
         const isEV = meta.id.startsWith('ev');
         el.pillFuelLine.textContent = `${meta.name} • ฿${Number(config.price).toFixed(2)}/${meta.unit}`;
@@ -1538,11 +1641,26 @@
         el.lblEnergyCost.textContent = isEV ? 'ค่าไฟรอบนี้' : (meta.id === 'lpg' || meta.id === 'ngv' ? 'ค่าแก๊สรอบนี้' : 'ค่าน้ำมันรอบนี้');
         el.lblEffOverride.textContent = `อัตราสิ้นเปลืองรอบนี้ (กม./${meta.unit})`;
         el.inpEffOverride.placeholder = `เว้นว่าง = ${config.eff}`;
+        const effToggleBtn = document.getElementById('btn-toggle-eff-override');
+        if (effToggleBtn) effToggleBtn.textContent = `ปรับ กม./${meta.unit} เฉพาะรอบนี้`;
       }
 
       function renderFuelGrid() {
+        const isMoto = typeof draftVehType !== 'undefined' ? (draftVehType === 'moto') : (config.vehicleType === 'moto');
+        const visibleFuels = isMoto
+          ? FUEL_OPTIONS.filter((f) => !MOTO_EXCLUDED_FUELS.has(f.id))
+          : FUEL_OPTIONS;
+
+        if (isMoto && MOTO_EXCLUDED_FUELS.has(draftFuelId)) {
+          draftFuelId = 'g95';
+          const g95 = getFuelMeta('g95');
+          el.cfgPrice.value = g95.price;
+          el.lblUnitPrice.textContent = `ราคาต่อ${g95.unit} (บาท)`;
+          el.lblEffUnit.textContent = `อัตราสิ้นเปลือง (กม./${g95.unit})`;
+        }
+
         el.fuelGrid.innerHTML = '';
-        FUEL_OPTIONS.forEach((f) => {
+        visibleFuels.forEach((f) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `fuel-chip rounded-2xl p-2.5 text-left cursor-pointer ${f.id === draftFuelId ? 'active' : ''}`;
@@ -1553,7 +1671,7 @@
           btn.addEventListener('click', () => {
             draftFuelId = f.id;
             el.cfgPrice.value = f.price;
-            el.cfgEff.value = f.defaultEff;
+            el.cfgEff.value = isMoto ? (f.id.startsWith('ev') ? 25 : 40) : f.defaultEff;
             el.lblUnitPrice.textContent = `ราคาต่อ${f.unit} (บาท)`;
             el.lblEffUnit.textContent = `อัตราสิ้นเปลือง (กม./${f.unit})`;
             renderFuelGrid();
@@ -1580,6 +1698,8 @@
         el.lblEffUnit.textContent = `อัตราสิ้นเปลือง (กม./${meta.unit})`;
         renderFuelGrid();
         el.modalVehicle.classList.remove('hidden');
+        const scrollBox = document.getElementById('modal-vehicle-scroll');
+        if (scrollBox) scrollBox.scrollTop = 0;
       }
 
       function closeVehicleModal() {
@@ -1601,13 +1721,16 @@
         el.modeBtnBill.classList.toggle('active', !isAuto);
         el.fieldKmWrap.classList.toggle('hidden', !isAuto);
         el.fieldBillWrap.classList.toggle('hidden', isAuto);
-        el.fieldEffOverrideWrap.classList.toggle('hidden', !isAuto);
+        if (!isAuto) el.fieldEffOverrideWrap.classList.add('hidden');
+        const effToggleBtn = document.getElementById('btn-toggle-eff-override');
+        if (effToggleBtn) effToggleBtn.classList.toggle('hidden', !isAuto);
         el.fieldBillKmWrap.classList.toggle('hidden', isAuto);
         updateTodayCalc();
       }
 
       function updateTodayCalc() {
-        const meta = getFuelMeta(config.fuelId);
+        const activeFuelId = (editingId && editingShiftCtx && editingShiftCtx.fuelId) ? editingShiftCtx.fuelId : config.fuelId;
+        const meta = getFuelMeta(activeFuelId);
         const isoDate = el.inpDate.value || todayISO();
         const payout = numVal(el.inpPayout);
         const km = entryMode === 'auto' ? numVal(el.inpKm) : numVal(el.inpBillKm);
@@ -1615,13 +1738,21 @@
         const hours = numVal(el.inpHours);
         const extra = getTotalExtra();
 
-        const unitPrice = Math.max(0, Number(config.price) || 0);
+        const useHistoricalFuel = Boolean(editingId && editingShiftCtx && entryMode === 'auto');
+        const unitPrice = useHistoricalFuel
+          ? Math.max(0, Number(editingShiftCtx.unitPrice) || 0)
+          : Math.max(0, Number(config.price) || 0);
         const overrideEff = parseFloat(el.inpEffOverride.value);
+        const baseEff = useHistoricalFuel
+          ? Math.max(0.5, Number(editingShiftCtx.effUsed) || 14)
+          : Math.max(0.5, Number(config.eff) || 14);
         const eff = (entryMode === 'auto' && Number.isFinite(overrideEff) && overrideEff >= 0.5)
           ? overrideEff
-          : Math.max(0.5, Number(config.eff) || 14);
+          : baseEff;
 
-        const wearRate = config.includeWear ? Math.max(0, Number(config.wearRate) || 0) : 0;
+        const wearRate = (editingId && editingShiftCtx && editingShiftCtx.wearRate !== undefined)
+          ? Math.max(0, Number(editingShiftCtx.wearRate) || 0)
+          : (config.includeWear ? Math.max(0, Number(config.wearRate) || 0) : 0);
         const wearCost = (wearRate > 0 && km > 0) ? km * wearRate : 0;
         const energyCost = entryMode === 'auto' ? (km / eff) * unitPrice : bill;
 
@@ -1674,6 +1805,11 @@
           bill,
           hours: hours > 0 ? hours : null,
           effOverride: entryMode === 'auto' ? (el.inpEffOverride.value || '') : '',
+          unitPrice,
+          effUsed: eff,
+          fuelId: activeFuelId,
+          vehicleType: (editingId && editingShiftCtx && editingShiftCtx.vehicleType) ? editingShiftCtx.vehicleType : (config.vehicleType || 'car'),
+          wearRate,
           extra,
           energyCost,
           wearCost,
@@ -1691,6 +1827,24 @@
         };
 
         const fmt = (n) => Math.round(n).toLocaleString();
+
+        // Today's Cumulative Summary Strip (eliminates multi-shift anxiety!)
+        const strip = document.getElementById('today-summary-strip');
+        if (strip) {
+          if (!editingId && existingDay.count > 0) {
+            const savedRental = Number(dailyFixed[isoDate]) || 0;
+            const savedDayNet = existingDay.shiftCash - savedRental - existingDay.shiftWear;
+            const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)}`;
+            const sumText = document.getElementById('today-summary-text');
+            const sumSub = document.getElementById('today-summary-sub');
+            if (sumText) sumText.textContent = `${dayLabel}จดแล้ว ${existingDay.count} กะ • สะสม ${savedDayNet < 0 ? '-' : '+'}฿${fmt(Math.abs(savedDayNet))}`;
+            if (sumSub) sumSub.textContent = `รับรวม ฿${fmt(existingDay.shiftPayout)}${existingDay.shiftKm > 0 ? ' • ' + Math.round(existingDay.shiftKm) + ' กม.' : ''} • แชร์การ์ดได้`;
+            strip.classList.remove('hidden');
+          } else {
+            strip.classList.add('hidden');
+          }
+        }
+
         el.goalSection.classList.toggle('hidden', !goalOn);
         el.goalTargetLbl.textContent = '฿' + fmt(goal);
         el.goalPctLbl.textContent = pct + '%';
@@ -1733,9 +1887,11 @@
           el.heroNet.textContent = '฿0';
           el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
           el.mascotWrap.innerHTML = getMascotSVG('idle');
-          el.heroMoodMsg.textContent = entryMode === 'auto'
-            ? 'กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย'
-            : 'กรอกยอดที่ได้กับบิลค่าน้ำมัน/ไฟ เดี๋ยวช่วยคิดให้เลย';
+          el.heroMoodMsg.textContent = existingDay.count > 0
+            ? `วันนี้จดไปแล้ว ${existingDay.count} กะ กรอกเพิ่มรอบถัดไปได้เลย`
+            : (entryMode === 'auto'
+                ? 'กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย'
+                : 'กรอกยอดที่ได้กับบิลค่าน้ำมัน/ไฟ เดี๋ยวช่วยคิดให้เลย');
           el.heroMoodMsg.className = 'inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#fdf4e3] text-[#9a6714] mb-2';
           return;
         }
@@ -1769,7 +1925,10 @@
       // ==========================================
       function clearEntryForm() {
         editingId = null;
+        editingShiftCtx = null;
         el.editBanner.classList.add('hidden');
+        const lockNote = document.getElementById('edit-fuel-lock-note');
+        if (lockNote) lockNote.classList.add('hidden');
         el.btnSaveToday.textContent = 'บันทึกกะวันนี้';
         el.inpDate.value = todayISO();
         el.inpPayout.value = '';
@@ -1777,16 +1936,54 @@
         el.inpBill.value = '';
         el.inpBillKm.value = '';
         el.inpEffOverride.value = '';
+        el.fieldEffOverrideWrap.classList.add('hidden');
         el.inpHours.value = '';
         el.inpNote.value = '';
         extraExpenses = [];
         renderExpenseRows();
+        const odoBox = document.getElementById('odo-drawer');
+        if (odoBox) odoBox.classList.add('hidden');
         updateTodayCalc();
       }
 
       function startEditRecord(rec) {
         editingId = rec.id;
+
+        // Preserve original shift fuel price, efficiency, and wear rate so editing NEVER corrupts historical profit
+        let histPrice = Number(rec.unitPrice) || 0;
+        let histEff = Number(rec.effUsed) || 0;
+        if (rec.mode !== 'bill' && (!histPrice || !histEff)) {
+          if (rec.km > 0 && rec.energyCost > 0) {
+            histEff = parseFloat(rec.effOverride) || (Number(config.eff) || 14);
+            histPrice = (Number(rec.energyCost) * histEff) / Number(rec.km);
+          } else {
+            histPrice = Number(config.price) || 38.19;
+            histEff = parseFloat(rec.effOverride) || (Number(config.eff) || 14);
+          }
+        }
+        const histWearRate = rec.wearRate !== undefined
+          ? Number(rec.wearRate)
+          : (rec.km > 0 && rec.wearCost > 0 ? Number(rec.wearCost) / Number(rec.km) : 0);
+
+        editingShiftCtx = {
+          unitPrice: histPrice,
+          effUsed: histEff,
+          fuelId: rec.fuelId || config.fuelId,
+          vehicleType: rec.vehicleType || config.vehicleType || 'car',
+          wearRate: histWearRate
+        };
+
         el.editBannerText.textContent = `กำลังแก้ไขรายการวันที่ ${rec.date}`;
+        const lockNote = document.getElementById('edit-fuel-lock-note');
+        if (lockNote) {
+          if (rec.mode !== 'bill' && histPrice > 0 && histEff > 0) {
+            const fMeta = getFuelMeta(editingShiftCtx.fuelId);
+            lockNote.textContent = `ล็อกต้นทุนเดิมของกะนี้ (฿${histPrice.toFixed(2)}/${fMeta.unit} • ${Number(histEff).toFixed(1)} กม./${fMeta.unit})`;
+            lockNote.classList.remove('hidden');
+          } else {
+            lockNote.classList.add('hidden');
+          }
+        }
         el.editBanner.classList.remove('hidden');
         el.btnSaveToday.textContent = 'บันทึกการแก้ไข';
 
@@ -1802,6 +1999,7 @@
         } else {
           el.inpKm.value = rec.km || '';
           el.inpEffOverride.value = rec.effOverride || '';
+          el.fieldEffOverrideWrap.classList.toggle('hidden', !rec.effOverride);
         }
         el.inpNote.value = rec.note || '';
 
@@ -1828,13 +2026,41 @@
       }
 
       // ==========================================
-      // 10. Export Shareable Cozy PNG Card (Clean Cash vs Depreciation Split)
+      // 10. Export Shareable Cozy PNG Card (Supports Draft OR Today's Saved Shifts!)
       // ==========================================
       function exportShiftCardPNG() {
-        if (!currentCalc || (currentCalc.payout === 0 && currentCalc.km === 0 && currentCalc.energyCost === 0)) {
-          showToast('กรอกยอดก่อนเซฟการ์ดสรุปนะ', true);
-          return;
+        const isoDate = el.inpDate.value || todayISO();
+        const hasDraft = currentCalc && (currentCalc.payout > 0 || currentCalc.km > 0 || currentCalc.energyCost > 0);
+        let cardData = null;
+        let headerRight = '';
+
+        if (hasDraft) {
+          cardData = currentCalc;
+          const dStr = formatThaiDate(isoDate);
+          const platStr = selectedPlatform ? ` • ${selectedPlatform}` : '';
+          headerRight = `สรุปยอดปิดกะ • ${dStr}${platStr}`;
+        } else {
+          const dayShifts = logs.filter((r) => r.isoDate === isoDate);
+          if (dayShifts.length === 0) {
+            showToast('กรอกยอดก่อนเซฟการ์ดสรุปนะ', true);
+            return;
+          }
+          const payout = dayShifts.reduce((s, r) => s + (Number(r.payout) || 0), 0);
+          const km = dayShifts.reduce((s, r) => s + (Number(r.km) || 0), 0);
+          const energyCost = dayShifts.reduce((s, r) => s + (Number(r.energyCost) || 0), 0);
+          const extra = dayShifts.reduce((s, r) => s + (Number(r.extra) || 0), 0);
+          const wearCost = dayShifts.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
+          const dayRental = Number(dailyFixed[isoDate]) || 0;
+          const shiftCash = dayShifts.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
+          const displayCash = shiftCash - dayRental;
+          const displayNet = displayCash - wearCost;
+          const goalOn = config.goalOn !== false;
+          const goal = Math.max(100, Number(config.dailyGoal) || 1000);
+          cardData = { payout, km, energyCost, extra, dayRental, wearCost, displayCash, displayNet, goalOn, goal };
+          const dStr = formatThaiDate(isoDate);
+          headerRight = `สรุปยอดรวม (${dayShifts.length} กะ) • ${dStr}`;
         }
+
         const c = document.createElement('canvas');
         c.width = 720;
         c.height = 820;
@@ -1861,28 +2087,26 @@
         g.fillStyle = '#75685c';
         g.font = '500 20px "IBM Plex Sans Thai", sans-serif';
         g.textAlign = 'right';
-        const dStr = formatThaiDate(el.inpDate.value || todayISO());
-        const platStr = selectedPlatform ? ` • ${selectedPlatform}` : '';
-        g.fillText(`สรุปยอดปิดกะ • ${dStr}${platStr}`, 628, 110);
+        g.fillText(headerRight, 628, 110);
 
         g.textAlign = 'center';
         g.fillStyle = '#75685c';
         g.font = '500 23px "IBM Plex Sans Thai", sans-serif';
-        g.fillText(currentCalc.wearCost > 0 ? 'กำไรสุทธิหลังหักค่าเสื่อม' : 'เงินเหลือเข้ากระเป๋าจริงรอบนี้', 360, 200);
+        g.fillText(cardData.wearCost > 0 ? 'กำไรสุทธิหลังหักค่าเสื่อม' : (hasDraft ? 'เงินเหลือเข้ากระเป๋าจริงรอบนี้' : 'เงินเหลือเข้ากระเป๋าจริงวันนี้'), 360, 200);
 
-        g.fillStyle = currentCalc.displayNet >= 0 ? '#489b75' : '#eb7a6b';
+        g.fillStyle = cardData.displayNet >= 0 ? '#489b75' : '#eb7a6b';
         g.font = '700 76px "IBM Plex Sans Thai", sans-serif';
-        g.fillText((currentCalc.displayNet < 0 ? '-฿' : '฿') + fmt(Math.abs(currentCalc.displayNet)), 360, 286);
+        g.fillText((cardData.displayNet < 0 ? '-฿' : '฿') + fmt(Math.abs(cardData.displayNet)), 360, 286);
 
-        if (currentCalc.wearCost > 0) {
+        if (cardData.wearCost > 0) {
           g.fillStyle = '#75685c';
           g.font = '500 20px "IBM Plex Sans Thai", sans-serif';
-          g.fillText(`เงินสดคงเหลือในมือ ฿${fmt(currentCalc.displayCash)}`, 360, 326);
+          g.fillText(`เงินสดคงเหลือในมือ ฿${fmt(cardData.displayCash)}`, 360, 326);
         }
 
-        const msg = (currentCalc.goalOn && currentCalc.displayNet >= currentCalc.goal)
+        const msg = (cardData.goalOn && cardData.displayNet >= cardData.goal)
           ? 'ถึงเป้าวันนี้แล้ว! ปิดกะพักผ่อนได้เลย'
-          : (currentCalc.displayNet >= 800 ? 'วันนี้เก่งมาก พอหายเหนื่อยแล้ว พักผ่อนนะ!' : 'ค่อยๆ เก็บสะสม ปลอดภัยถึงบ้านดีที่สุด');
+          : (cardData.displayNet >= 800 ? 'วันนี้เก่งมาก พอหายเหนื่อยแล้ว พักผ่อนนะ!' : 'ค่อยๆ เก็บสะสม ปลอดภัยถึงบ้านดีที่สุด');
 
         g.fillStyle = '#eaf5ef';
         g.beginPath();
@@ -1900,12 +2124,12 @@
         g.stroke();
 
         const rows = [
-          ['รายได้สุทธิจากแพลตฟอร์ม', '฿' + fmt(currentCalc.payout)],
-          [`ค่า${meta.name}` + (currentCalc.km > 0 ? ` (${currentCalc.km} กม.)` : ''), '-฿' + fmt(currentCalc.energyCost)],
-          ['ค่าใช้จ่ายอื่น', '-฿' + fmt(currentCalc.extra)]
+          ['รายได้สุทธิจากแพลตฟอร์ม', '฿' + fmt(cardData.payout)],
+          [`ค่า${meta.name}` + (cardData.km > 0 ? ` (${Math.round(cardData.km)} กม.)` : ''), '-฿' + fmt(cardData.energyCost)],
+          ['ค่าใช้จ่ายอื่น', '-฿' + fmt(cardData.extra)]
         ];
-        if (currentCalc.dayRental > 0) rows.push(['ค่าเช่ารถ / ค่างวดวันนี้', '-฿' + fmt(currentCalc.dayRental)]);
-        if (currentCalc.wearCost > 0) rows.push(['กันค่าเสื่อมรถ', '-฿' + fmt(currentCalc.wearCost)]);
+        if (cardData.dayRental > 0) rows.push(['ค่าเช่ารถ / ค่างวดวันนี้', '-฿' + fmt(cardData.dayRental)]);
+        if (cardData.wearCost > 0) rows.push(['กันค่าเสื่อมรถ', '-฿' + fmt(cardData.wearCost)]);
 
         let ry = 492;
         for (const [k, v] of rows) {
@@ -1938,12 +2162,17 @@
       }
 
       // ==========================================
-      // 11. Summary, Calendar, Smart Insights & Backup Status
+      // 11. Summary, Calendar (Month Nav), Smart Insights & Backup Status
       // ==========================================
       function renderBackupStatus() {
+        if (cloudUser) {
+          el.backupStatusLine.textContent = `ซิงก์คลาวด์อัตโนมัติ (${cloudUser.email || 'Google'})`;
+          el.backupStatusLine.className = 'text-[11px] text-[#489b75] font-semibold mt-0.5';
+          return;
+        }
         if (!appMeta.lastBackupAt) {
           el.backupStatusLine.textContent = logs.length >= 3
-            ? 'แนะนำให้กดสำรองไฟล์เก็บไว้กันข้อมูลหายนะครับ'
+            ? 'แนะนำให้ผูก Google Sync หรือสำรองไฟล์กันข้อมูลหายนะ'
             : 'เก็บในเครื่องนี้ • ยังไม่เคยสำรองไฟล์';
           el.backupStatusLine.className = logs.length >= 3
             ? 'text-[11px] text-[#b45309] font-semibold mt-0.5'
@@ -1981,16 +2210,31 @@
 
       function renderCalendar() {
         const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth();
-        const monthName = now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-        el.calMonthTitle.textContent = `ปฏิทินกำไร • ${monthName}`;
+        const year = calViewYear;
+        const month = calViewMonth;
+        const viewDate = new Date(year, month, 1);
+        const monthName = viewDate.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+        if (currentVizMode === 'cal') {
+          el.calMonthTitle.textContent = `ปฏิทินกำไร • ${monthName}`;
+        }
+        const btnNext = document.getElementById('btn-cal-next');
+        if (btnNext) {
+          btnNext.disabled = (year > now.getFullYear()) || (year === now.getFullYear() && month >= now.getMonth());
+        }
 
         const firstDow = new Date(year, month, 1).getDay();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
         const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
         const dayMap = aggregateByDay(monthLogs);
+        const monthDays = Object.values(dayMap);
+        const monthNet = monthDays.reduce((s, d) => s + d.netProfit, 0);
+        const calSumEl = document.getElementById('cal-month-sum');
+        if (calSumEl) {
+          calSumEl.textContent = monthDays.length > 0
+            ? `รวม ${monthNet < 0 ? '-' : '+'}฿${Math.round(Math.abs(monthNet)).toLocaleString()} (${monthDays.length} วัน)`
+            : 'ยังไม่มีรายการเดือนนี้';
+        }
         const goodThreshold = config.goalOn !== false ? (Number(config.dailyGoal) || 1000) : 600;
 
         el.calGrid.innerHTML = '';
@@ -2008,7 +2252,6 @@
           cell.type = 'button';
 
           if (!info) {
-            // Unlogged day: neutral soft background (NOT loss!)
             cell.className = 'cal-cell bg-[#f7f3ec] text-[#a6998c]';
             cell.innerHTML = `<span class="tabular">${day}</span>`;
             cell.disabled = true;
@@ -2179,38 +2422,53 @@
 
         if (list.length === 0) {
           el.historyList.innerHTML = 'ยังไม่มีรายการบันทึกในช่วงเวลานี้ ลองกรอกยอดหน้า “จดวันนี้” แล้วกดบันทึกดูนะ';
+          const moreBtnEmpty = document.getElementById('btn-history-more');
+          if (moreBtnEmpty) moreBtnEmpty.classList.add('hidden');
           return;
         }
 
-        el.historyList.innerHTML = list.map((r) => {
-          const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43]">${r.platform}</span>` : '';
+        const visibleList = list.slice(0, historyPageLimit);
+        el.historyList.innerHTML = visibleList.map((r) => {
+          const platTag = r.platform ? `<span class="px-1.5 py-0.5 rounded bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] shrink-0">${r.platform}</span>` : '';
+          const vehBadge = r.vehicleType === 'moto' ? '<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>' : '';
           const hrsTag = r.hours ? ` • ${r.hours} ชม.` : '';
           const extraDesc = (Array.isArray(r.extraItems) && r.extraItems.length > 0)
-            ? ' • อื่นๆ: ' + r.extraItems.map((x) => `${x.label || 'อื่นๆ'} ${x.amount}`).join(', ')
+            ? ' • ' + r.extraItems.map((x) => `${x.label || 'อื่นๆ'} -฿${fmt(x.amount)}`).join(' • ')
             : (r.extra > 0 ? ` • อื่นๆ -฿${fmt(r.extra)}` : '');
           return `
-            <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc]">
-              <div class="min-w-0">
-                <div class="font-bold text-[#2e261f] flex items-center gap-1.5 flex-wrap">
+            <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0 ${r.net >= 0 ? 'bg-[#489b75]' : 'bg-[#eb7a6b]'}"></span>
                   <span class="truncate">${r.date}</span>
-                  ${platTag}
-                  ${r.note ? `<span class="text-[#75685c] font-normal truncate">• ${r.note}</span>` : ''}
+                  ${vehBadge}${platTag}
                 </div>
-                <div class="text-[11px] text-[#75685c] tabular mt-0.5 truncate">
-                  รับ ฿${fmt(r.payout)}${r.km > 0 ? ' • ' + r.km + ' กม.' : ''}${hrsTag} • พลังงาน -฿${fmt(r.energyCost)}${extraDesc}
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-sm font-bold tabular ${r.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                    ${r.net < 0 ? '-' : '+'}฿${fmt(Math.abs(r.net))}
+                  </span>
+                  <button type="button" data-edit="${r.id}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
+                  <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
                 </div>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span class="text-sm font-bold tabular mr-1 ${r.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
-                  ${r.net < 0 ? '-' : '+'}฿${fmt(Math.abs(r.net))}
-                </span>
-                <button type="button" data-edit="${r.id}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">แก้</button>
-                <button type="button" data-del="${r.id}" class="w-6 h-6 rounded-lg hover:bg-[#efe8dc] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold cursor-pointer" title="ลบรายการ">✕</button>
+              <div class="text-[11px] text-[#75685c] tabular leading-relaxed">
+                รับ ฿${fmt(r.payout)}${r.km > 0 ? ' • ' + r.km + ' กม.' : ''}${hrsTag} • พลังงาน -฿${fmt(r.energyCost)}${extraDesc}
               </div>
+              ${r.note ? `<div class="text-[11px] text-[#5a4e43] bg-white/70 rounded-lg px-2 py-1 leading-snug">📝 ${r.note}</div>` : ''}
             </div>
           `;
         }).join('');
+
+        const moreBtn = document.getElementById('btn-history-more');
+        if (moreBtn) {
+          const remaining = list.length - visibleList.length;
+          if (remaining > 0) {
+            moreBtn.textContent = `ดูรายการเพิ่ม (เหลืออีก ${remaining} กะ)`;
+            moreBtn.classList.remove('hidden');
+          } else {
+            moreBtn.classList.add('hidden');
+          }
+        }
 
         el.historyList.querySelectorAll('[data-edit]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -2226,6 +2484,8 @@
             const target = logs.find((item) => String(item.id) === String(id));
             const iso = target ? target.isoDate : null;
             logs = logs.filter((item) => String(item.id) !== String(id));
+            appMeta.deletedIds[String(id)] = Date.now();
+            writeJSON(META_KEY, appMeta);
             // Clean up dailyFixed ONLY if zero shifts remain on that date
             if (iso && !logs.some((r) => r.isoDate === iso)) {
               delete dailyFixed[iso];
@@ -2319,6 +2579,8 @@
                   sosData = { ...sosData, ...parsed.sosData };
                   writeJSON(SOS_KEY, sosData);
                 }
+                appMeta.deletedIds = {};
+                writeJSON(META_KEY, appMeta);
                 migrateExistingData();
                 writeJSON(CFG_KEY, config);
                 writeJSON(LOG_KEY, logs);
@@ -2361,36 +2623,53 @@
       el.tabBtnToday.addEventListener('click', () => switchTab('today'));
       el.tabBtnHistory.addEventListener('click', () => switchTab('history'));
 
-      function switchViz(mode) {
-        const isCal = mode === 'cal';
-        el.vizBtnCal.classList.toggle('active', isCal);
-        el.vizBtnChart.classList.toggle('active', !isCal);
-        el.vizCalPanel.classList.toggle('hidden', !isCal);
-        el.vizChartPanel.classList.toggle('hidden', isCal);
-        if (isCal) {
-          const now = new Date();
-          el.calMonthTitle.textContent = 'ปฏิทินกำไร • ' + now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-        } else {
-          el.calMonthTitle.textContent = 'กราฟแนวโน้มและสัดส่วนต้นทุน';
-        }
-      }
-
       el.btnCancelEdit.addEventListener('click', clearEntryForm);
       el.inpDate.addEventListener('change', updateTodayCalc);
 
-      document.querySelectorAll('.plat-chip').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const p = btn.getAttribute('data-plat');
-          selectedPlatform = selectedPlatform === p ? '' : p;
-          config.lastPlatform = selectedPlatform;
-          writeJSON(CFG_KEY, config);
-          renderPlatformChips();
+      const btnTodayViewLogs = document.getElementById('btn-today-view-logs');
+      if (btnTodayViewLogs) btnTodayViewLogs.addEventListener('click', () => switchTab('history'));
+
+      const btnToggleEffOverride = document.getElementById('btn-toggle-eff-override');
+      if (btnToggleEffOverride) {
+        btnToggleEffOverride.addEventListener('click', () => {
+          el.fieldEffOverrideWrap.classList.toggle('hidden');
+          if (!el.fieldEffOverrideWrap.classList.contains('hidden')) {
+            el.inpEffOverride.focus();
+          }
         });
-      });
+      }
+
+      const btnCalPrev = document.getElementById('btn-cal-prev');
+      const btnCalNext = document.getElementById('btn-cal-next');
+      if (btnCalPrev) {
+        btnCalPrev.addEventListener('click', () => {
+          calViewMonth -= 1;
+          if (calViewMonth < 0) { calViewMonth = 11; calViewYear -= 1; }
+          renderCalendar();
+        });
+      }
+      if (btnCalNext) {
+        btnCalNext.addEventListener('click', () => {
+          const now = new Date();
+          if (calViewYear > now.getFullYear() || (calViewYear === now.getFullYear() && calViewMonth >= now.getMonth())) return;
+          calViewMonth += 1;
+          if (calViewMonth > 11) { calViewMonth = 0; calViewYear += 1; }
+          renderCalendar();
+        });
+      }
+
+      const btnHistoryMore = document.getElementById('btn-history-more');
+      if (btnHistoryMore) {
+        btnHistoryMore.addEventListener('click', () => {
+          historyPageLimit += 15;
+          renderHistory();
+        });
+      }
 
       document.querySelectorAll('[data-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
           historyFilter = btn.getAttribute('data-filter') || 'month';
+          historyPageLimit = 15;
           document.querySelectorAll('[data-filter]').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
           renderHistory();
@@ -2418,6 +2697,10 @@
             carCare.oilInterval = 2500; carCare.tireInterval = 10000; writeJSON(CARE_KEY, carCare);
           } else if (nextVehType === 'car' && carCare.oilInterval === 2500) {
             carCare.oilInterval = 10000; carCare.tireInterval = 15000; writeJSON(CARE_KEY, carCare);
+          }
+          if (nextVehType === 'moto' && selectedPlatform === 'Taxi') {
+            selectedPlatform = '';
+            config.lastPlatform = '';
           }
         }
         config = {
@@ -2454,6 +2737,8 @@
       });
 
       document.getElementById('btn-google-sync').addEventListener('click', () => el.modalSync.classList.remove('hidden'));
+      const btnHeaderSync = document.getElementById('btn-header-sync');
+      if (btnHeaderSync) btnHeaderSync.addEventListener('click', () => el.modalSync.classList.remove('hidden'));
       document.getElementById('btn-close-sync').addEventListener('click', () => el.modalSync.classList.add('hidden'));
       el.modalSync.addEventListener('click', (e) => {
         if (e.target === el.modalSync) el.modalSync.classList.add('hidden');
@@ -2463,19 +2748,6 @@
         const isHidden = el.extraWrap.classList.toggle('hidden');
         el.extraArrow.textContent = isHidden ? '+' : '−';
         if (!isHidden && extraExpenses.length === 0) addExpenseRow('', '');
-      });
-
-      document.querySelectorAll('.quick-cat').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const cat = btn.getAttribute('data-cat') || '';
-          const emptyRow = extraExpenses.find((x) => !x.label && !x.amount);
-          if (emptyRow) {
-            emptyRow.label = cat;
-            renderExpenseRows(emptyRow.id);
-          } else {
-            addExpenseRow(cat, '');
-          }
-        });
       });
 
       document.getElementById('btn-add-expense-row').addEventListener('click', () => addExpenseRow('', ''));
@@ -2505,10 +2777,16 @@
 
         const record = {
           id: editingId || Date.now(),
+          updatedAt: Date.now(),
           isoDate,
           shortDate,
           date: isoDate === todayISO() ? `${shortDate} ${nowTime}` : shortDate,
           platform: selectedPlatform,
+          vehicleType: currentCalc.vehicleType || config.vehicleType || 'car',
+          fuelId: currentCalc.fuelId || config.fuelId,
+          unitPrice: currentCalc.unitPrice,
+          effUsed: currentCalc.effUsed,
+          wearRate: currentCalc.wearRate,
           mode: currentCalc.mode,
           payout: currentCalc.payout,
           km: currentCalc.km,
@@ -2522,6 +2800,8 @@
           net: currentCalc.sessionNet,
           note: el.inpNote.value.trim()
         };
+
+        delete appMeta.deletedIds[String(record.id)];
 
         if (editingId) {
           logs = logs.map((r) => (r.id === editingId ? record : r));
@@ -2537,7 +2817,8 @@
         }
 
         logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
-        writeJSON(LOG_KEY, logs.slice(0, 180));
+        if (logs.length > 2000) logs = logs.slice(0, 2000);
+        writeJSON(LOG_KEY, logs);
 
         clearEntryForm();
         renderHistory();
@@ -2552,6 +2833,9 @@
           'ลบทั้งหมด',
           '#eb7a6b',
           () => {
+            const nowTs = Date.now();
+            logs.forEach((r) => { appMeta.deletedIds[String(r.id)] = nowTs; });
+            writeJSON(META_KEY, appMeta);
             logs = [];
             dailyFixed = {};
             writeJSON(LOG_KEY, logs);
@@ -2950,18 +3234,31 @@
 
 
       // ==========================================
-      // 16. Cloudflare D1 + Google OAuth Cloud Sync
+      // 16. Cloudflare D1 + Google OAuth Cloud Sync (V2.2 Hardened)
       // ==========================================
       let cloudUser = null;
       let cloudConfigured = false;
       let syncTimer = null;
 
+      function pruneDeletedIds(map) {
+        const out = {};
+        const cutoff = Date.now() - (90 * 24 * 60 * 60 * 1000);
+        if (!map || typeof map !== 'object') return out;
+        for (const [k, ts] of Object.entries(map)) {
+          const numTs = Number(ts) || 0;
+          if (numTs >= cutoff) out[String(k)] = numTs;
+        }
+        return out;
+      }
+
       function getFullSyncPayload() {
+        appMeta.deletedIds = pruneDeletedIds(appMeta.deletedIds);
         return {
-          schemaVersion: 2,
+          schemaVersion: 3,
           config,
           dailyFixed,
           logs,
+          deletedIds: appMeta.deletedIds,
           carCare,
           sosData,
           darkMode: isDarkMode
@@ -2970,36 +3267,80 @@
 
       function mergeCloudPayload(remote) {
         if (!remote || typeof remote !== 'object') return;
-        // Merge logs by id (preserve both local and cloud records without loss)
-        const remoteLogs = Array.isArray(remote.logs) ? remote.logs : [];
-        const byId = new Map();
-        for (const r of remoteLogs) byId.set(String(r.id), r);
-        for (const r of logs) {
-          if (!byId.has(String(r.id))) byId.set(String(r.id), r);
-        }
-        logs = Array.from(byId.values())
-          .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id)
-          .slice(0, 180);
+        isMergingCloud = true;
+        try {
+          // Merge tombstones (latest deletion wins)
+          const mergedDeleted = pruneDeletedIds(appMeta.deletedIds);
+          if (remote.deletedIds && typeof remote.deletedIds === 'object') {
+            for (const [id, ts] of Object.entries(remote.deletedIds)) {
+              const numTs = Number(ts) || 0;
+              if (numTs > (mergedDeleted[String(id)] || 0)) {
+                mergedDeleted[String(id)] = numTs;
+              }
+            }
+          }
+          appMeta.deletedIds = mergedDeleted;
 
-        if (remote.dailyFixed && typeof remote.dailyFixed === 'object') {
-          dailyFixed = { ...remote.dailyFixed, ...dailyFixed };
-        }
-        if (remote.config && typeof remote.config === 'object') {
-          config = { ...config, ...remote.config };
-        }
-        if (remote.carCare && typeof remote.carCare === 'object') {
-          carCare = { ...carCare, ...remote.carCare };
-        }
-        if (remote.sosData && typeof remote.sosData === 'object') {
-          sosData = { ...sosData, ...remote.sosData };
-        }
+          // Merge logs by id respecting updatedAt and tombstones (no zombie resurrection!)
+          const remoteLogs = Array.isArray(remote.logs) ? remote.logs : [];
+          const byId = new Map();
+          for (const r of remoteLogs) {
+            const key = String(r.id);
+            const delTs = mergedDeleted[key] || 0;
+            const recTs = Number(r.updatedAt) || Number(r.id) || 0;
+            if (delTs > recTs) continue;
+            byId.set(key, r);
+          }
+          for (const r of logs) {
+            const key = String(r.id);
+            const delTs = mergedDeleted[key] || 0;
+            const localTs = Number(r.updatedAt) || Number(r.id) || 0;
+            if (delTs > localTs) continue;
+            const existing = byId.get(key);
+            if (!existing) {
+              byId.set(key, r);
+            } else {
+              const remoteTs = Number(existing.updatedAt) || Number(existing.id) || 0;
+              if (localTs >= remoteTs) byId.set(key, r);
+            }
+          }
+          logs = Array.from(byId.values())
+            .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id)
+            .slice(0, 2000);
 
-        migrateExistingData();
-        writeJSON(CFG_KEY, config);
-        writeJSON(LOG_KEY, logs);
-        writeJSON(DAILY_FIXED_KEY, dailyFixed);
-        writeJSON(CARE_KEY, carCare);
-        writeJSON(SOS_KEY, sosData);
+          if (remote.dailyFixed && typeof remote.dailyFixed === 'object') {
+            dailyFixed = { ...remote.dailyFixed, ...dailyFixed };
+          }
+          if (remote.config && typeof remote.config === 'object') {
+            const mergedLastOdo = Math.max(Number(config.lastOdo) || 0, Number(remote.config.lastOdo) || 0) || undefined;
+            config = { ...config, ...remote.config };
+            if (mergedLastOdo) config.lastOdo = mergedLastOdo;
+          }
+          if (remote.carCare && typeof remote.carCare === 'object') {
+            carCare = { ...carCare, ...remote.carCare };
+          }
+          if (remote.sosData && typeof remote.sosData === 'object') {
+            sosData = { ...sosData, ...remote.sosData };
+          }
+          if (typeof remote.darkMode === 'boolean' && localStorage.getItem(DARK_KEY) === null) {
+            isDarkMode = remote.darkMode;
+            applyDarkMode(isDarkMode);
+            _origWriteJSON(DARK_KEY, isDarkMode);
+          }
+
+          migrateExistingData();
+          _origWriteJSON(META_KEY, appMeta);
+          _origWriteJSON(CFG_KEY, config);
+          _origWriteJSON(LOG_KEY, logs);
+          _origWriteJSON(DAILY_FIXED_KEY, dailyFixed);
+          _origWriteJSON(CARE_KEY, carCare);
+          _origWriteJSON(SOS_KEY, sosData);
+          if (config.lastOdo && typeof inpOdoStart !== 'undefined' && inpOdoStart && !inpOdoStart.value) {
+            inpOdoStart.value = config.lastOdo;
+          }
+        } finally {
+          isMergingCloud = false;
+        }
       }
 
       async function pushCloudSync(silent = true) {
@@ -3012,7 +3353,7 @@
           });
           if (res.ok) {
             appMeta.lastBackupAt = Date.now();
-            writeJSON(META_KEY, appMeta);
+            _origWriteJSON(META_KEY, appMeta);
             renderCloudSyncUI();
             if (!silent) showToast('ซิงก์ข้อมูลขึ้นคลาวด์เรียบร้อยแล้ว!');
           }
@@ -3022,13 +3363,15 @@
       }
 
       function scheduleCloudSync() {
-        if (!cloudUser) return;
+        if (!cloudUser || isMergingCloud) return;
         if (syncTimer) clearTimeout(syncTimer);
         syncTimer = setTimeout(() => pushCloudSync(true), 800);
       }
 
       function renderCloudSyncUI() {
         const btn = document.getElementById('btn-google-sync');
+        const headerBtn = document.getElementById('btn-header-sync');
+        const headerDot = document.getElementById('header-sync-dot');
         const guestBox = document.getElementById('sync-guest-actions');
         const userBox = document.getElementById('sync-user-actions');
         const emailEl = document.getElementById('sync-user-email');
@@ -3044,6 +3387,8 @@
             btn.textContent = '☁️ ซิงก์แล้ว';
             btn.className = 'px-3 py-1.5 rounded-xl bg-[#eaf5ef] border border-[#bde3ce] text-[11px] font-bold text-[#276348] shrink-0 cursor-pointer transition';
           }
+          if (headerDot) headerDot.classList.remove('hidden');
+          if (headerBtn) headerBtn.title = `ซิงก์คลาวด์แล้ว (${cloudUser.email || 'Google'})`;
           if (guestBox) guestBox.classList.add('hidden');
           if (userBox) userBox.classList.remove('hidden');
           if (emailEl) emailEl.textContent = cloudUser.email || cloudUser.name || 'เชื่อมต่อ Google แล้ว';
@@ -3054,6 +3399,8 @@
             btn.textContent = 'Google Sync';
             btn.className = 'px-3 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-[11px] font-bold text-[#2e261f] shrink-0 cursor-pointer transition';
           }
+          if (headerDot) headerDot.classList.add('hidden');
+          if (headerBtn) headerBtn.title = 'สำรองข้อมูลคลาวด์ (Google Sync)';
           if (guestBox) guestBox.classList.remove('hidden');
           if (userBox) userBox.classList.add('hidden');
           if (loginLink && !cloudConfigured) {
@@ -3065,6 +3412,19 @@
       }
 
       async function initCloudSync() {
+        // Handle OAuth error redirects from Worker cleanly
+        const params = new URLSearchParams(window.location.search);
+        const syncErr = params.get('sync_error');
+        if (syncErr) {
+          const errMap = {
+            not_configured: 'ระบบคลาวด์ยังไม่พร้อมใช้งานในขณะนี้ (ใช้สำรองไฟล์แทนได้ครับ)',
+            invalid_state: 'หมดเวลาล็อกอิน Google กรุณาลองกดเข้าสู่ระบบใหม่อีกครั้ง',
+            oauth_failed: 'ไม่สามารถเชื่อมต่อ Google ได้ กรุณาลองใหม่อีกครั้งใน Chrome หรือ Safari'
+          };
+          showToast(errMap[syncErr] || 'ไม่สามารถเชื่อมต่อ Google Sync ได้ กรุณาลองใหม่', true);
+          window.history.replaceState({}, '', '/');
+        }
+
         try {
           const res = await fetch('/api/me', { cache: 'no-store' });
           if (!res.ok) return;
@@ -3077,19 +3437,22 @@
             const syncRes = await fetch('/api/sync', { cache: 'no-store' });
             if (syncRes.ok) {
               const syncData = await syncRes.json();
-              if (syncData && syncData.payload && Object.keys(syncData.payload).length > 0) {
-                mergeCloudPayload(syncData.payload);
+              const remotePayload = syncData && syncData.payload ? syncData.payload : {};
+              const remoteSig = JSON.stringify(remotePayload);
+              if (Object.keys(remotePayload).length > 0) {
+                mergeCloudPayload(remotePayload);
                 renderVehiclePill();
-                renderPlatformChips();
                 updateTodayCalc();
                 renderHistory();
                 renderCarCare();
                 renderSosInputs();
               }
-              // Push merged state back up to keep cloud fresh
-              await pushCloudSync(true);
+              // Only push back when merged state actually differs from remote
+              if (JSON.stringify(getFullSyncPayload()) !== remoteSig) {
+                await pushCloudSync(true);
+              }
             }
-            if (window.location.search.includes('synced=1')) {
+            if (params.get('synced') === '1') {
               showToast('เชื่อมต่อ Google Cloud Sync สำเร็จแล้ว!');
               window.history.replaceState({}, '', '/');
             }
@@ -3128,7 +3491,7 @@
       const _origWriteJSON = writeJSON;
       writeJSON = function(key, val) {
         _origWriteJSON(key, val);
-        if (key === LOG_KEY || key === CFG_KEY || key === DAILY_FIXED_KEY || key === CARE_KEY || key === SOS_KEY) {
+        if (!isMergingCloud && (key === LOG_KEY || key === CFG_KEY || key === DAILY_FIXED_KEY || key === CARE_KEY || key === SOS_KEY || key === DARK_KEY)) {
           scheduleCloudSync();
         }
       };
@@ -3143,15 +3506,18 @@
       let hasRealHourlyRate = false;
 
       function switchVizV14(mode) {
+        currentVizMode = mode;
         el.vizBtnCal.classList.toggle('active', mode === 'cal');
         el.vizBtnChart.classList.toggle('active', mode === 'chart');
         if (vizBtnTime) vizBtnTime.classList.toggle('active', mode === 'time');
         el.vizCalPanel.classList.toggle('hidden', mode !== 'cal');
         el.vizChartPanel.classList.toggle('hidden', mode !== 'chart');
         if (vizTimePanel) vizTimePanel.classList.toggle('hidden', mode !== 'time');
+        const calNav = document.getElementById('cal-nav-wrap');
+        if (calNav) calNav.classList.toggle('hidden', mode !== 'cal');
         if (mode === 'cal') {
-          const now = new Date();
-          el.calMonthTitle.textContent = 'ปฏิทินกำไร • ' + now.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+          const viewDate = new Date(calViewYear, calViewMonth, 1);
+          el.calMonthTitle.textContent = 'ปฏิทินกำไร • ' + viewDate.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
         } else if (mode === 'chart') {
           el.calMonthTitle.textContent = 'กราฟแนวโน้มและสัดส่วนต้นทุน';
         } else {
@@ -3402,6 +3768,7 @@
         if (cfgVehCar) cfgVehCar.classList.toggle('active', draftVehType === 'car');
         if (cfgVehMoto) cfgVehMoto.classList.toggle('active', draftVehType === 'moto');
         renderEffPresetsForType(draftVehType);
+        renderFuelGrid();
       }
 
       if (cfgVehCar) {
@@ -3529,14 +3896,16 @@
 
       function checkCarCareAlerts() {
         const totalKm = Math.round(getTotalLoggedKm());
-        const warnKm = config.vehicleType === 'moto' ? 300 : 1000;
+        const isMoto = config.vehicleType === 'moto';
+        const warnKm = isMoto ? 300 : 1000;
         const alerts = [];
 
-        const oilRem = (carCare.oilInterval || 10000) - Math.max(0, totalKm - (carCare.oilBaseKm || 0));
+        const oilRem = (carCare.oilInterval || (isMoto ? 2500 : 10000)) - Math.max(0, totalKm - (carCare.oilBaseKm || 0));
         if (oilRem <= warnKm) alerts.push(oilRem <= 0 ? 'ถึงรอบเปลี่ยนน้ำมันเครื่องแล้ว!' : `น้ำมันเครื่องเหลืออีก ${oilRem.toLocaleString()} กม.`);
 
-        const tireRem = (carCare.tireInterval || 15000) - Math.max(0, totalKm - (carCare.tireBaseKm || 0));
-        if (tireRem <= warnKm) alerts.push(tireRem <= 0 ? 'ถึงรอบเช็กยาง/เบรกแล้ว!' : `ยาง/เบรกเหลืออีก ${tireRem.toLocaleString()} กม.`);
+        const tireLabel = isMoto ? 'โซ่/สายพาน/เบรก' : 'ยาง/เบรก';
+        const tireRem = (carCare.tireInterval || (isMoto ? 10000 : 15000)) - Math.max(0, totalKm - (carCare.tireBaseKm || 0));
+        if (tireRem <= warnKm) alerts.push(tireRem <= 0 ? `ถึงรอบเช็ก${tireLabel}แล้ว!` : `${tireLabel}เหลืออีก ${tireRem.toLocaleString()} กม.`);
 
         for (const [iso, label] of [[carCare.prbDate, 'พ.ร.บ./ภาษี'], [carCare.insDate, 'ประกันรถ']]) {
           if (!iso) continue;
@@ -3594,15 +3963,22 @@
         }).join('');
       };
 
-      // Enhance renderCarCare with customizable interval input + alert check
+      // Enhance renderCarCare with vehicle-aware labels, km unit, customizable interval input + alert check
       const _origRenderCarCare = renderCarCare;
       renderCarCare = function() {
         _origRenderCarCare();
         const totalKm = Math.round(getTotalLoggedKm());
-        const warnKm = config.vehicleType === 'moto' ? 300 : 1000;
+        const isMoto = config.vehicleType === 'moto';
+        const warnKm = isMoto ? 300 : 1000;
+
+        const prbTitle = document.getElementById('care-prb-title');
+        const insTitle = document.getElementById('care-ins-title');
+        if (prbTitle) prbTitle.textContent = isMoto ? 'พ.ร.บ. / ภาษีรถจักรยานยนต์' : 'พ.ร.บ. / ภาษีรถยนต์';
+        if (insTitle) insTitle.textContent = isMoto ? 'ประกันภัยรถจักรยานยนต์' : 'ประกันภัยรถยนต์';
+
         const items = [
-          { key: 'oil', title: 'เปลี่ยนถ่ายน้ำมันเครื่อง', interval: carCare.oilInterval || 10000, baseKm: carCare.oilBaseKm || 0 },
-          { key: 'tire', title: 'สลับยาง / เช็กผ้าเบรก', interval: carCare.tireInterval || 15000, baseKm: carCare.tireBaseKm || 0 }
+          { key: 'oil', title: 'เปลี่ยนถ่ายน้ำมันเครื่อง', interval: carCare.oilInterval || (isMoto ? 2500 : 10000), baseKm: carCare.oilBaseKm || 0 },
+          { key: 'tire', title: isMoto ? 'เช็กโซ่-สเตอร์ / สายพาน / เบรก' : 'สลับยาง / เช็กผ้าเบรก', interval: carCare.tireInterval || (isMoto ? 10000 : 15000), baseKm: carCare.tireBaseKm || 0 }
         ];
         const listEl = document.getElementById('care-km-list');
         if (listEl) {
@@ -3618,10 +3994,11 @@
               <div class="p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-bold text-[#2e261f]">${it.title}</span>
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1 shrink-0">
                     <input type="number" min="500" step="500" value="${it.interval}" data-care-int="${it.key}" title="รอบเช็ก (กม.)"
-                      class="soft-input w-20 rounded-lg px-2 py-0.5 text-[11px] font-bold tabular text-right" />
-                    <button type="button" data-care-reset="${it.key}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-bold text-[#489b75] cursor-pointer">
+                      class="soft-input w-16 rounded-lg px-1.5 py-0.5 text-[11px] font-bold tabular text-right" />
+                    <span class="text-[10px] text-[#75685c] font-semibold">กม.</span>
+                    <button type="button" data-care-reset="${it.key}" class="ml-0.5 px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-bold text-[#489b75] cursor-pointer">
                       ทำแล้ว
                     </button>
                   </div>
@@ -3670,6 +4047,13 @@
         if (hasUnseenOilChange) setTimeout(markOilSeen, 800);
       });
 
+      // Register Offline-Ready Service Worker
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+
       // Run initial checks
       computeOilDiffs();
       checkCarCareAlerts();
@@ -3677,7 +4061,6 @@
 
       // Init
       el.inpDate.value = todayISO();
-      renderPlatformChips();
       renderVehiclePill();
       updateTodayCalc();
       renderHistory();
