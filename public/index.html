@@ -296,7 +296,7 @@
     <!-- ==================== HEADER ==================== -->
     <header class="flex items-center justify-between mb-3.5">
       <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-2xl bg-[#eaf5ef] border border-[#cde6d7] flex items-center justify-center shrink-0">
+        <div id="header-veh-icon" class="w-10 h-10 rounded-2xl bg-[#eaf5ef] border border-[#cde6d7] flex items-center justify-center shrink-0">
           <svg class="w-6 h-6 text-[#489b75]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l1.5-4.5A2 2 0 018.4 7h7.2a2 2 0 011.9 1.5L19 13m-14 0h14m-14 0v4a1 1 0 001 1h1.5a1 1 0 001-1v-1h7v1a1 1 0 001 1H18a1 1 0 001-1v-4"/>
             <circle cx="8" cy="13.5" r="0.9" fill="currentColor"/>
@@ -317,8 +317,8 @@
         <button id="tab-btn-history" type="button" class="pill-tab px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
           สรุปยอด
         </button>
-        <button id="tab-btn-tools" type="button" class="pill-tab px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
-          เครื่องมือ
+        <button id="tab-btn-tools" type="button" class="pill-tab relative px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
+          เครื่องมือ<span id="dot-tab-tools" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]"></span>
         </button>
       </nav>
     </header>
@@ -442,20 +442,49 @@
           </div>
 
           <div id="field-km-wrap">
-            <label for="inp-km" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
-              ระยะทางที่วิ่ง (กม.)
-            </label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="inp-km" class="text-xs font-semibold text-[#5a4e43]">ระยะทาง (กม.)</label>
+              <button id="btn-toggle-odo" type="button" class="text-[10px] font-bold text-[#489b75] underline cursor-pointer">คิดจากเลขไมล์</button>
+            </div>
             <input id="inp-km" type="number" inputmode="decimal" min="0" placeholder="เช่น 140"
               class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
           </div>
 
           <div id="field-bill-wrap" class="hidden">
             <label for="inp-bill" class="block text-xs font-semibold text-[#5a4e43] mb-1.5">
-              บิลเติมน้ำมัน/ไฟ (บาท)
+              บิลเติมวันนี้ (บาท)
             </label>
-            <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="เช่น 350"
+            <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="0 (วันไม่เติม)"
               class="soft-input w-full rounded-2xl px-3.5 py-3 text-lg font-bold tabular" />
           </div>
+        </div>
+
+        <!-- Collapsible Odometer (ODO) Helper -->
+        <div id="odo-drawer" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-[#276348]">คำนวณจากเลขไมล์รวม (จำค่าไว้ให้พรุ่งนี้)</span>
+            <span id="odo-diff-lbl" class="font-extrabold text-[#276348] tabular">= 0 กม.</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inp-odo-start" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์ก่อนวิ่ง</label>
+              <input id="inp-odo-start" type="number" inputmode="decimal" min="0" placeholder="เช่น 24150"
+                class="soft-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
+            </div>
+            <div>
+              <label for="inp-odo-end" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์ตอนเลิกวิ่ง</label>
+              <input id="inp-odo-end" type="number" inputmode="decimal" min="0" placeholder="เช่น 24290"
+                class="soft-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bill Mode: Quick "Not Refueled Today = 0" Pill -->
+        <div id="bill-zero-row" class="hidden flex items-center justify-between gap-2">
+          <button id="btn-bill-zero" type="button" class="px-3 py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer">
+            วันนี้ไม่ได้เติม (ใช้น้ำมันเดิม = ฿0)
+          </button>
+          <span class="text-[10px] text-[#75685c]">ยอดจริงดูรวมรายสัปดาห์</span>
         </div>
 
         <!-- Auto Mode: Optional Per-Shift Efficiency Override -->
@@ -732,8 +761,8 @@
     <section id="view-tools" class="hidden flex-1 flex flex-col gap-3.5">
       <!-- Sub-tool Segmented Bar (3 Essential Tools) -->
       <div class="bg-[#efe9df] p-1 rounded-2xl grid grid-cols-3 gap-1 text-[11px] font-semibold">
-        <button id="sub-btn-oil" type="button" class="filter-pill active py-2 rounded-xl cursor-pointer">ราคาน้ำมัน</button>
-        <button id="sub-btn-care" type="button" class="filter-pill py-2 rounded-xl cursor-pointer">ดูแลรถ</button>
+        <button id="sub-btn-oil" type="button" class="filter-pill relative active py-2 rounded-xl cursor-pointer">ราคาน้ำมัน<span id="dot-sub-oil" class="hidden absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#eb7a6b]"></span></button>
+        <button id="sub-btn-care" type="button" class="filter-pill relative py-2 rounded-xl cursor-pointer">ดูแลรถ<span id="dot-sub-care" class="hidden absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#eb7a6b]"></span></button>
         <button id="sub-btn-sos" type="button" class="filter-pill py-2 rounded-xl cursor-pointer">ฉุกเฉิน SOS</button>
       </div>
 
@@ -774,6 +803,9 @@
               <div id="care-total-km" class="text-sm font-bold text-[#489b75] tabular">0 กม.</div>
             </div>
           </div>
+
+          <!-- Near-Due Maintenance Alert Banner -->
+          <div id="care-alert-banner" class="hidden p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-[11px] font-semibold text-[#b8493b] leading-snug"></div>
 
           <!-- Mileage-based trackers -->
           <div id="care-km-list" class="space-y-3"></div>
@@ -896,10 +928,23 @@
         </button>
       </div>
 
+      <!-- Vehicle Type Selector (Car vs Motorcycle/Rider) -->
+      <div class="mb-4">
+        <div class="text-xs font-bold text-[#5a4e43] mb-2">1. ประเภทรถที่ใช้ขับ</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="cfg-veh-car" type="button" class="fuel-chip active py-2.5 rounded-2xl text-xs cursor-pointer flex items-center justify-center gap-1.5">
+            <span>🚗</span><span>รถยนต์</span>
+          </button>
+          <button id="cfg-veh-moto" type="button" class="fuel-chip py-2.5 rounded-2xl text-xs cursor-pointer flex items-center justify-center gap-1.5">
+            <span>🛵</span><span>มอเตอร์ไซค์ / ไรเดอร์</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Fuel / Energy Type Grid -->
       <div class="mb-4">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-[#5a4e43]">1. เลือกเชื้อเพลิง / พลังงาน</span>
+          <span class="text-xs font-bold text-[#5a4e43]">2. เลือกเชื้อเพลิง / พลังงาน</span>
           <span id="fuel-source-badge" class="text-[10px] text-[#489b75] font-semibold">อ้างอิง ปตท./บางจาก 5 ธ.ค. 69</span>
         </div>
         <div id="fuel-grid" class="grid grid-cols-2 gap-2"></div>
@@ -922,12 +967,7 @@
 
         <div>
           <div class="text-[11px] text-[#75685c] mb-1.5">ไม่ชัวร์อัตราสิ้นเปลือง? จิ้มค่าเฉลี่ยรุ่นรถได้เลย:</div>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-eff="12" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">เก๋งทั่วไป (12)</button>
-            <button type="button" data-eff="15" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">อีโคคาร์ (15)</button>
-            <button type="button" data-eff="22" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">ไฮบริด (22)</button>
-            <button type="button" data-eff="6.5" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">EV (6.5 กม./หน่วย)</button>
-          </div>
+          <div id="cfg-eff-presets" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Daily Profit Goal (Toggleable) -->
@@ -1208,9 +1248,32 @@
         tough: "/mascot-tough.jpg"
       };
 
+      const MOTO_MASCOT_SRCS = {
+        idle: "/mascot-moto-idle.jpg",
+        good: "/mascot-moto-idle.jpg",
+        goal: "/mascot-moto-goal.jpg",
+        tough: "/mascot-moto-tough.jpg"
+      };
+
       function getMascotSVG(mood) {
-        const src = MASCOT_SRCS[mood] || MASCOT_SRCS.idle;
+        const pool = (typeof config !== 'undefined' && config.vehicleType === 'moto') ? MOTO_MASCOT_SRCS : MASCOT_SRCS;
+        const src = pool[mood] || pool.idle;
         return `<img src="${src}" alt="Vroomi mascot" class="w-full h-full object-cover" />`;
+      }
+
+      function renderHeaderVehicleIcon() {
+        const box = document.getElementById('header-veh-icon');
+        if (!box) return;
+        const isMoto = typeof config !== 'undefined' && config.vehicleType === 'moto';
+        if (isMoto) {
+          box.innerHTML = `<svg class="w-6 h-6 text-[#489b75]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M9 17.5h4.5l2.5-5.5h-4l-1.5 2.5H7.5"/><path d="M14.5 9h2.5l1.5 3"/><path d="M11 11.5h2.5"/></svg>`;
+        } else {
+          box.innerHTML = `<svg class="w-6 h-6 text-[#489b75]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l1.5-4.5A2 2 0 018.4 7h7.2a2 2 0 011.9 1.5L19 13m-14 0h14m-14 0v4a1 1 0 001 1h1.5a1 1 0 001-1v-1h7v1a1 1 0 001 1H18a1 1 0 001-1v-4"/><circle cx="8" cy="13.5" r="0.9" fill="currentColor"/><circle cx="16" cy="13.5" r="0.9" fill="currentColor"/></svg>`;
+        }
+        const donateMini = document.getElementById('donate-mini-mascot');
+        if (donateMini) donateMini.innerHTML = getMascotSVG('idle');
+        const oilMini = document.getElementById('oil-mascot-mini');
+        if (oilMini) oilMini.innerHTML = getMascotSVG('idle');
       }
 
       // ==========================================
@@ -1464,6 +1527,7 @@
       // 7. Vehicle & Settings UI
       // ==========================================
       function renderVehiclePill() {
+        renderHeaderVehicleIcon();
         const meta = getFuelMeta(config.fuelId);
         const isEV = meta.id.startsWith('ev');
         el.pillFuelLine.textContent = `${meta.name} • ฿${Number(config.price).toFixed(2)}/${meta.unit}`;
@@ -2219,6 +2283,8 @@
           exportedAt: new Date().toISOString(),
           config,
           dailyFixed,
+          carCare,
+          sosData,
           logs
         }, null, 2);
         downloadFile('vroomi-backup.json', payload, 'application/json');
@@ -2245,6 +2311,14 @@
                 logs = parsed.logs;
                 if (parsed.config) config = { ...config, ...parsed.config };
                 if (parsed.dailyFixed && typeof parsed.dailyFixed === 'object') dailyFixed = parsed.dailyFixed;
+                if (parsed.carCare && typeof parsed.carCare === 'object') {
+                  carCare = { ...carCare, ...parsed.carCare };
+                  writeJSON(CARE_KEY, carCare);
+                }
+                if (parsed.sosData && typeof parsed.sosData === 'object') {
+                  sosData = { ...sosData, ...parsed.sosData };
+                  writeJSON(SOS_KEY, sosData);
+                }
                 migrateExistingData();
                 writeJSON(CFG_KEY, config);
                 writeJSON(LOG_KEY, logs);
@@ -2252,6 +2326,8 @@
                 renderVehiclePill();
                 updateTodayCalc();
                 renderHistory();
+                if (typeof renderCarCare === 'function') renderCarCare();
+                if (typeof renderSosInputs === 'function') renderSosInputs();
                 showToast(`กู้คืนข้อมูล ${logs.length} กะเรียบร้อยแล้ว!`);
               }
             );
@@ -2267,12 +2343,19 @@
       // 13. Event Wiring
       // ==========================================
       function switchTab(name) {
-        const isToday = name === 'today';
-        el.tabBtnToday.classList.toggle('active', isToday);
-        el.tabBtnHistory.classList.toggle('active', !isToday);
-        el.viewToday.classList.toggle('hidden', !isToday);
-        el.viewHistory.classList.toggle('hidden', isToday);
-        if (!isToday) renderHistory();
+        const tbTools = document.getElementById('tab-btn-tools');
+        const vTools = document.getElementById('view-tools');
+        el.tabBtnToday.classList.toggle('active', name === 'today');
+        el.tabBtnHistory.classList.toggle('active', name === 'history');
+        if (tbTools) tbTools.classList.toggle('active', name === 'tools');
+        el.viewToday.classList.toggle('hidden', name !== 'today');
+        el.viewHistory.classList.toggle('hidden', name !== 'history');
+        if (vTools) vTools.classList.toggle('hidden', name !== 'tools');
+        if (name === 'history') renderHistory();
+        if (name === 'tools') {
+          if (typeof renderOilBoard === 'function') renderOilBoard();
+          if (typeof renderCarCare === 'function') renderCarCare();
+        }
       }
 
       el.tabBtnToday.addEventListener('click', () => switchTab('today'));
@@ -2292,10 +2375,6 @@
         }
       }
 
-      el.vizBtnCal.addEventListener('click', () => switchViz('cal'));
-      el.vizBtnChart.addEventListener('click', () => switchViz('chart'));
-      el.modeBtnAuto.addEventListener('click', () => setEntryMode('auto'));
-      el.modeBtnBill.addEventListener('click', () => setEntryMode('bill'));
       el.btnCancelEdit.addEventListener('click', clearEntryForm);
       el.inpDate.addEventListener('change', updateTodayCalc);
 
@@ -2318,7 +2397,6 @@
         });
       });
 
-      document.getElementById('btn-open-vehicle').addEventListener('click', openVehicleModal);
       document.getElementById('btn-close-vehicle').addEventListener('click', closeVehicleModal);
       el.modalVehicle.addEventListener('click', (e) => {
         if (e.target === el.modalVehicle) closeVehicleModal();
@@ -2333,8 +2411,18 @@
       });
 
       document.getElementById('btn-save-vehicle').addEventListener('click', () => {
+        const prevVehType = config.vehicleType || 'car';
+        const nextVehType = typeof draftVehType !== 'undefined' ? draftVehType : prevVehType;
+        if (prevVehType !== nextVehType) {
+          if (nextVehType === 'moto' && carCare.oilInterval === 10000) {
+            carCare.oilInterval = 2500; carCare.tireInterval = 10000; writeJSON(CARE_KEY, carCare);
+          } else if (nextVehType === 'car' && carCare.oilInterval === 2500) {
+            carCare.oilInterval = 10000; carCare.tireInterval = 15000; writeJSON(CARE_KEY, carCare);
+          }
+        }
         config = {
           ...config,
+          vehicleType: nextVehType,
           fuelId: draftFuelId,
           price: Math.max(0, parseFloat(el.cfgPrice.value) || 0),
           manualPrice: Math.abs((parseFloat(el.cfgPrice.value) || 0) - getFuelMeta(draftFuelId).price) > 0.01,
@@ -2349,6 +2437,9 @@
         writeJSON(CFG_KEY, config);
         renderVehiclePill();
         updateTodayCalc();
+        if (typeof renderCarCare === 'function') renderCarCare();
+        if (typeof renderTimeInsights === 'function') renderTimeInsights();
+        if (typeof updateNotificationDots === 'function') updateNotificationDots();
         closeVehicleModal();
       });
 
@@ -2509,7 +2600,7 @@
           if (data.live) {
             writeJSON(OIL_CACHE_KEY, { date: today, data });
           }
-          applyOilPriceData(data);
+          applyOilPriceData(data); if (typeof computeOilDiffs === "function") { computeOilDiffs(); renderOilBoard(); updateNotificationDots(); }
         } catch {
           // Offline or local preview: silently keep built-in verified prices
         }
@@ -2563,9 +2654,7 @@
         }
       }
 
-      el.tabBtnToday.onclick = () => switchMainTab('today');
-      el.tabBtnHistory.onclick = () => switchMainTab('history');
-      tabBtnTools.addEventListener('click', () => switchMainTab('tools'));
+      tabBtnTools.addEventListener('click', () => switchTab('tools'));
 
       function switchSubTool(sub) {
         subBtnOil.classList.toggle('active', sub === 'oil');
@@ -2574,8 +2663,6 @@
         subPanelCare.classList.toggle('hidden', sub !== 'care');
       }
 
-      subBtnOil.addEventListener('click', () => switchSubTool('oil'));
-      subBtnCare.addEventListener('click', () => switchSubTool('care'));
 
       // --- A. Daily Oil Price Graphic Board ---
       const OIL_DISPLAY_IDS = [
@@ -3270,6 +3357,323 @@
           if (pwaBanner) pwaBanner.classList.add('hidden');
         });
       }
+
+
+      // ==========================================
+      // 18. V2.1: Motorcycle Mode, ODO Helper, Oil Diff & Care Alert Dots
+      // ==========================================
+      const OIL_SEEN_KEY = 'vroomi_oil_seen_v1';
+      let oilDiffs = {};
+      let hasUnseenOilChange = false;
+      let hasCareAlert = false;
+
+      if (!config.vehicleType) config.vehicleType = 'car';
+
+      // --- Vehicle Type Switcher in Settings ---
+      let draftVehType = config.vehicleType || 'car';
+      const cfgVehCar = document.getElementById('cfg-veh-car');
+      const cfgVehMoto = document.getElementById('cfg-veh-moto');
+      const cfgEffPresetsEl = document.getElementById('cfg-eff-presets');
+
+      function renderEffPresetsForType(vType) {
+        const list = vType === 'moto'
+          ? [
+              { label: 'มอไซค์ออโต้ (40)', eff: 40 },
+              { label: 'รถเกียร์/เวฟ (50)', eff: 50 },
+              { label: 'บิ๊กสกู๊ตเตอร์ (30)', eff: 30 },
+              { label: 'มอไซค์ไฟฟ้า (25 กม./หน่วย)', eff: 25 }
+            ]
+          : [
+              { label: 'เก๋งทั่วไป (12)', eff: 12 },
+              { label: 'อีโคคาร์ (15)', eff: 15 },
+              { label: 'ไฮบริด (22)', eff: 22 },
+              { label: 'EV (6.5 กม./หน่วย)', eff: 6.5 }
+            ];
+        if (!cfgEffPresetsEl) return;
+        cfgEffPresetsEl.innerHTML = list.map((p) =>
+          `<button type="button" data-eff="${p.eff}" class="eff-preset px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer">${p.label}</button>`
+        ).join('');
+        cfgEffPresetsEl.querySelectorAll('.eff-preset').forEach((btn) => {
+          btn.addEventListener('click', () => { el.cfgEff.value = btn.getAttribute('data-eff'); });
+        });
+      }
+
+      function syncVehTypeButtons() {
+        if (cfgVehCar) cfgVehCar.classList.toggle('active', draftVehType === 'car');
+        if (cfgVehMoto) cfgVehMoto.classList.toggle('active', draftVehType === 'moto');
+        renderEffPresetsForType(draftVehType);
+      }
+
+      if (cfgVehCar) {
+        cfgVehCar.addEventListener('click', () => {
+          draftVehType = 'car';
+          if (parseFloat(el.cfgEff.value) >= 28) el.cfgEff.value = 14;
+          if (parseFloat(el.cfgWearRate.value) <= 0.5) el.cfgWearRate.value = 1.0;
+          syncVehTypeButtons();
+        });
+      }
+      if (cfgVehMoto) {
+        cfgVehMoto.addEventListener('click', () => {
+          draftVehType = 'moto';
+          if (parseFloat(el.cfgEff.value) < 25) el.cfgEff.value = 40;
+          if (parseFloat(el.cfgWearRate.value) >= 0.9) el.cfgWearRate.value = 0.4;
+          syncVehTypeButtons();
+        });
+      }
+
+      // Hook into openVehicleModal & saveVehicle cleanly
+      const _origOpenVeh = openVehicleModal;
+      openVehicleModal = function() {
+        draftVehType = config.vehicleType || 'car';
+        _origOpenVeh();
+        syncVehTypeButtons();
+      };
+      document.getElementById('btn-open-vehicle').onclick = openVehicleModal;
+
+
+
+      // --- Odometer (ODO) Helper & Bill Zero Pill ---
+      const btnToggleOdo = document.getElementById('btn-toggle-odo');
+      const odoDrawer = document.getElementById('odo-drawer');
+      const inpOdoStart = document.getElementById('inp-odo-start');
+      const inpOdoEnd = document.getElementById('inp-odo-end');
+      const odoDiffLbl = document.getElementById('odo-diff-lbl');
+      const billZeroRow = document.getElementById('bill-zero-row');
+      const btnBillZero = document.getElementById('btn-bill-zero');
+
+      if (config.lastOdo && inpOdoStart) inpOdoStart.value = config.lastOdo;
+
+      if (btnToggleOdo && odoDrawer) {
+        btnToggleOdo.addEventListener('click', () => {
+          odoDrawer.classList.toggle('hidden');
+          if (!odoDrawer.classList.contains('hidden') && config.lastOdo && !inpOdoStart.value) {
+            inpOdoStart.value = config.lastOdo;
+          }
+        });
+      }
+
+      function syncOdoToKm() {
+        const st = parseFloat(inpOdoStart.value) || 0;
+        const en = parseFloat(inpOdoEnd.value) || 0;
+        const diff = en > st ? Math.round((en - st) * 10) / 10 : 0;
+        if (odoDiffLbl) odoDiffLbl.textContent = `= ${diff} กม.`;
+        if (diff > 0) {
+          el.inpKm.value = diff;
+          updateTodayCalc();
+        }
+      }
+      if (inpOdoStart) inpOdoStart.addEventListener('input', syncOdoToKm);
+      if (inpOdoEnd) inpOdoEnd.addEventListener('input', syncOdoToKm);
+
+      // Save lastOdo on shift save
+      el.btnSaveToday.addEventListener('click', () => {
+        const en = parseFloat(inpOdoEnd && inpOdoEnd.value) || 0;
+        if (en > 0) {
+          config.lastOdo = en;
+          writeJSON(CFG_KEY, config);
+          if (inpOdoStart) inpOdoStart.value = en;
+          if (inpOdoEnd) inpOdoEnd.value = '';
+          if (odoDiffLbl) odoDiffLbl.textContent = '= 0 กม.';
+        }
+        setTimeout(() => { renderCarCare(); updateNotificationDots(); }, 60);
+      });
+
+      // Toggle ODO drawer / Bill Zero pill when switching entry modes
+      const _origSetEntryMode = setEntryMode;
+      setEntryMode = function(mode) {
+        _origSetEntryMode(mode);
+        const isAuto = mode === 'auto';
+        if (odoDrawer && !isAuto) odoDrawer.classList.add('hidden');
+        if (billZeroRow) billZeroRow.classList.toggle('hidden', isAuto);
+      };
+      el.modeBtnAuto.onclick = () => setEntryMode('auto');
+      el.modeBtnBill.onclick = () => setEntryMode('bill');
+
+      if (btnBillZero) {
+        btnBillZero.addEventListener('click', () => {
+          el.inpBill.value = '';
+          updateTodayCalc();
+          showToast('ตั้งค่าน้ำมันวันนี้เป็น ฿0 (ใช้น้ำมันเดิม) แล้วครับ');
+        });
+      }
+
+      // --- Notification Dots + Oil Price Diffs + Editable Care Intervals ---
+      function computeOilDiffs() {
+        const seen = readJSON(OIL_SEEN_KEY, null);
+        oilDiffs = {};
+        hasUnseenOilChange = false;
+        if (!seen) {
+          const snap = {};
+          OIL_DISPLAY_IDS.forEach((it) => { snap[it.id] = getFuelMeta(it.id).price; });
+          writeJSON(OIL_SEEN_KEY, snap);
+          return;
+        }
+        for (const it of OIL_DISPLAY_IDS) {
+          const cur = Number(getFuelMeta(it.id).price) || 0;
+          const prev = Number(seen[it.id]) || 0;
+          const diff = Math.round((cur - prev) * 100) / 100;
+          if (prev > 0 && Math.abs(diff) >= 0.01) {
+            oilDiffs[it.id] = diff;
+            hasUnseenOilChange = true;
+          }
+        }
+      }
+
+      function markOilSeen() {
+        const snap = {};
+        OIL_DISPLAY_IDS.forEach((it) => { snap[it.id] = Number(getFuelMeta(it.id).price) || 0; });
+        writeJSON(OIL_SEEN_KEY, snap);
+        hasUnseenOilChange = false;
+        updateNotificationDots();
+      }
+
+      function checkCarCareAlerts() {
+        const totalKm = Math.round(getTotalLoggedKm());
+        const warnKm = config.vehicleType === 'moto' ? 300 : 1000;
+        const alerts = [];
+
+        const oilRem = (carCare.oilInterval || 10000) - Math.max(0, totalKm - (carCare.oilBaseKm || 0));
+        if (oilRem <= warnKm) alerts.push(oilRem <= 0 ? 'ถึงรอบเปลี่ยนน้ำมันเครื่องแล้ว!' : `น้ำมันเครื่องเหลืออีก ${oilRem.toLocaleString()} กม.`);
+
+        const tireRem = (carCare.tireInterval || 15000) - Math.max(0, totalKm - (carCare.tireBaseKm || 0));
+        if (tireRem <= warnKm) alerts.push(tireRem <= 0 ? 'ถึงรอบเช็กยาง/เบรกแล้ว!' : `ยาง/เบรกเหลืออีก ${tireRem.toLocaleString()} กม.`);
+
+        for (const [iso, label] of [[carCare.prbDate, 'พ.ร.บ./ภาษี'], [carCare.insDate, 'ประกันรถ']]) {
+          if (!iso) continue;
+          const p = iso.split('-').map(Number);
+          if (p.length !== 3) continue;
+          const days = Math.round((new Date(p[0], p[1] - 1, p[2]).getTime() - new Date().setHours(0,0,0,0)) / 86400000);
+          if (days <= 30) alerts.push(days < 0 ? `${label} หมดอายุแล้ว!` : `${label} เหลืออีก ${days} วัน`);
+        }
+
+        hasCareAlert = alerts.length > 0;
+        const banner = document.getElementById('care-alert-banner');
+        if (banner) {
+          if (alerts.length > 0) {
+            banner.textContent = '⚠️ แจ้งเตือนดูแลรถ: ' + alerts.join(' • ');
+            banner.classList.remove('hidden');
+          } else {
+            banner.classList.add('hidden');
+          }
+        }
+      }
+
+      function updateNotificationDots() {
+        const dTools = document.getElementById('dot-tab-tools');
+        const dOil = document.getElementById('dot-sub-oil');
+        const dCare = document.getElementById('dot-sub-care');
+        if (dOil) dOil.classList.toggle('hidden', !hasUnseenOilChange);
+        if (dCare) dCare.classList.toggle('hidden', !hasCareAlert);
+        if (dTools) dTools.classList.toggle('hidden', !(hasUnseenOilChange || hasCareAlert));
+      }
+
+      // Enhance renderOilBoard to show ▲/▼ price change badges
+      const _origRenderOilBoard = renderOilBoard;
+      renderOilBoard = function() {
+        _origRenderOilBoard();
+        const board = document.getElementById('oil-price-board');
+        if (!board) return;
+        board.innerHTML = OIL_DISPLAY_IDS.map((item) => {
+          const meta = getFuelMeta(item.id);
+          const diff = oilDiffs[item.id];
+          let diffBadge = '';
+          if (diff > 0) diffBadge = `<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-[#fdf0ee] text-[#b8493b] text-[10px] font-bold tabular">▲ +${diff.toFixed(2)}</span>`;
+          else if (diff < 0) diffBadge = `<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-[#eaf5ef] text-[#276348] text-[10px] font-bold tabular">▼ ${diff.toFixed(2)}</span>`;
+          return `
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc]">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
+                <span class="text-xs sm:text-sm font-bold text-[#2e261f] truncate">${meta.name}</span>
+                ${diffBadge}
+              </div>
+              <div class="text-base font-extrabold text-[#2e261f] tabular shrink-0">
+                ${Number(meta.price).toFixed(2)} <span class="text-[10px] font-medium text-[#75685c]">บ./${meta.unit}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      // Enhance renderCarCare with customizable interval input + alert check
+      const _origRenderCarCare = renderCarCare;
+      renderCarCare = function() {
+        _origRenderCarCare();
+        const totalKm = Math.round(getTotalLoggedKm());
+        const warnKm = config.vehicleType === 'moto' ? 300 : 1000;
+        const items = [
+          { key: 'oil', title: 'เปลี่ยนถ่ายน้ำมันเครื่อง', interval: carCare.oilInterval || 10000, baseKm: carCare.oilBaseKm || 0 },
+          { key: 'tire', title: 'สลับยาง / เช็กผ้าเบรก', interval: carCare.tireInterval || 15000, baseKm: carCare.tireBaseKm || 0 }
+        ];
+        const listEl = document.getElementById('care-km-list');
+        if (listEl) {
+          listEl.innerHTML = items.map((it) => {
+            const used = Math.max(0, totalKm - it.baseKm);
+            const remain = it.interval - used;
+            const pct = Math.min(100, Math.round((used / it.interval) * 100));
+            const barColor = remain <= 0 ? '#eb7a6b' : (remain <= warnKm ? '#f2b44d' : '#489b75');
+            const statusTxt = remain <= 0
+              ? `ถึงรอบเช็กแล้ว! (เกิน ${Math.abs(remain).toLocaleString()} กม.)`
+              : `เหลืออีก ${remain.toLocaleString()} กม.`;
+            return `
+              <div class="p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-[#2e261f]">${it.title}</span>
+                  <div class="flex items-center gap-1.5">
+                    <input type="number" min="500" step="500" value="${it.interval}" data-care-int="${it.key}" title="รอบเช็ก (กม.)"
+                      class="soft-input w-20 rounded-lg px-2 py-0.5 text-[11px] font-bold tabular text-right" />
+                    <button type="button" data-care-reset="${it.key}" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[10px] font-bold text-[#489b75] cursor-pointer">
+                      ทำแล้ว
+                    </button>
+                  </div>
+                </div>
+                <div class="h-2 w-full rounded-full bg-[#e8dfd2] overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${barColor}"></div>
+                </div>
+                <div class="text-[11px] font-semibold tabular" style="color:${barColor}">${statusTxt}</div>
+              </div>
+            `;
+          }).join('');
+
+          listEl.querySelectorAll('[data-care-reset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const k = btn.getAttribute('data-care-reset');
+              if (k === 'oil') carCare.oilBaseKm = totalKm;
+              if (k === 'tire') carCare.tireBaseKm = totalKm;
+              writeJSON(CARE_KEY, carCare);
+              renderCarCare();
+              updateNotificationDots();
+            });
+          });
+          listEl.querySelectorAll('[data-care-int]').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const k = e.target.getAttribute('data-care-int');
+              const val = Math.max(500, parseInt(e.target.value, 10) || 10000);
+              if (k === 'oil') carCare.oilInterval = val;
+              if (k === 'tire') carCare.tireInterval = val;
+              writeJSON(CARE_KEY, carCare);
+              renderCarCare();
+              updateNotificationDots();
+            });
+          });
+        }
+        checkCarCareAlerts();
+        updateNotificationDots();
+      };
+
+      // Clear oil unseen dot when user opens Tools -> Oil Price Board
+      tabBtnTools.addEventListener('click', () => {
+        if (!subPanelOil.classList.contains('hidden') && hasUnseenOilChange) {
+          setTimeout(markOilSeen, 800);
+        }
+      });
+      subBtnOil.addEventListener('click', () => {
+        if (hasUnseenOilChange) setTimeout(markOilSeen, 800);
+      });
+
+      // Run initial checks
+      computeOilDiffs();
+      checkCarCareAlerts();
+      updateNotificationDots();
 
       // Init
       el.inpDate.value = todayISO();
