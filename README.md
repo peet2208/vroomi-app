@@ -39,3 +39,16 @@ npx wrangler secret put SESSION_SECRET
 ```bash
 npx wrangler deploy
 ```
+
+## ระบบรับฟีดแบ็ก / แจ้งปัญหา (`/api/feedback`)
+- ฟีดแบ็กที่ผู้ใช้ส่งจากในแอปจะถูกบันทึกลงตาราง `feedback` บน **Cloudflare D1** โดยอัตโนมัติ (ไม่ต้องล็อกอินก็ส่งได้)
+- ดูฟีดแบ็กล่าสุดจาก CLI:
+```bash
+npx wrangler d1 execute vroomi-db --remote --command "SELECT id, category, message, contact, datetime(created_at/1000, 'unixepoch', '+7 hours') AS th_time FROM feedback ORDER BY created_at DESC LIMIT 20"
+```
+- *(ทางเลือก)* หากต้องการให้เด้งแจ้งเตือนเข้า **Telegram** ทันทีที่มีคนส่งฟีดแบ็ก ให้ตั้ง Secrets เพิ่ม:
+```bash
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put TELEGRAM_CHAT_ID
+```
+

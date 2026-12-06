@@ -388,7 +388,171 @@ async function handleSyncPost(request, env) {
 }
 
 // ==========================================
-// 3. Main Worker Router
+// 3. Feedback / Bug Report API (D1 + Optional Telegram Alert)
+// ==========================================
+let feedbackTableReady = false;
+
+const FEEDBACK_CATEGORIES = {
+  bug: '🐛 แจ้งบั๊ก / ปัญหา',
+  feature: '💡 เสนอฟีเจอร์',
+  other: '💬 ติชมทั่วไป'
+};
+
+async function ensureFeedbackTable(db) {
+  if (feedbackTableReady) return;
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS feedback (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL,
+      message TEXT NOT NULL,
+      contact TEXT NOT NULL DEFAULT '',
+      meta TEXT NOT NULL DEFAULT '{}',
+      user_email TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    )`
+  ).run();
+  feedbackTableReady = true;
+}
+
+async function notifyTelegramFeedback(env, record) {
+  if (!env || !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  const catLabel = FEEDBACK_CATEGORIES[record.category] || record.category;
+  const timeStr = new Date(record.createdAt).toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  });
+
+  const metaBits = [];
+  if (record.metaObj.version) metaBits.push(record.metaObj.version);
+  if (record.metaObj.vehicleType) metaBits.push(record.metaObj.vehicleType === 'moto' ? 'มอเตอร์ไซค์' : 'รถยนต์');
+  if (record.metaObj.darkMode !== undefined) metaBits.push(record.metaObj.darkMode ? 'Dark' : 'Light');
+  if (record.metaObj.screen) metaBits.push(record.metaObj.screen);
+
+  const lines = [
+    `📣 Vroomi Feedback #${record.id || '-'}`,
+    `ประเภท: ${catLabel}`,
+    `เวลา: ${timeStr}`,
+    '',
+    record.message
+  ];
+  if (record.contact) lines.push('', `ช่องทางติดต่อ: ${record.contact}`);
+  if (record.userEmail) lines.push(`บัญชี Google: ${record.userEmail}`);
+  if (metaBits.length > 0) lines.push(`ข้อมูลเครื่อง: ${metaBits.join(' • ')}`);
+  if (record.metaObj.ua) lines.push(`UA: ${String(record.metaObj.ua).slice(0, 140)}`);
+
+  const tgUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`;
+  await fetchWithTimeout(tgUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: env.TELEGRAM_CHAT_ID,
+      text: lines.join('\n')
+    })
+  });
+}
+
+async function handleFeedbackPost(request, env, ctx) {
+  if (request.method !== 'POST') {
+    return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+  }
+
+  const rawText = await request.text();
+  if (rawText.length > 10000) {
+    return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawText);
+  } catch {
+    return jsonRes({ ok: false, error: 'invalid_json' }, 400);
+  }
+
+  if (!body || typeof body !== 'object') {
+    return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
+  }
+
+  // Honeypot field for simple bot filtering
+  if (typeof body.website === 'string' && body.website.trim().length > 0) {
+    return jsonRes({ ok: true, id: 0 });
+  }
+
+  const category = typeof body.category === 'string' && FEEDBACK_CATEGORIES[body.category]
+    ? body.category
+    : 'other';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  const contact = typeof body.contact === 'string' ? body.contact.trim().slice(0, 120) : '';
+
+  if (message.length < 3) {
+    return jsonRes({ ok: false, error: 'message_too_short' }, 400);
+  }
+  if (message.length > 1500) {
+    return jsonRes({ ok: false, error: 'message_too_long' }, 400);
+  }
+
+  const rawMeta = body.meta && typeof body.meta === 'object' ? body.meta : {};
+  const metaObj = {
+    version: typeof rawMeta.version === 'string' ? rawMeta.version.slice(0, 32) : '',
+    vehicleType: rawMeta.vehicleType === 'moto' ? 'moto' : (rawMeta.vehicleType === 'car' ? 'car' : ''),
+    darkMode: Boolean(rawMeta.darkMode),
+    screen: typeof rawMeta.screen === 'string' ? rawMeta.screen.slice(0, 32) : '',
+    inApp: Boolean(rawMeta.inApp),
+    ua: (request.headers.get('User-Agent') || '').slice(0, 220)
+  };
+  const metaJson = JSON.stringify(metaObj);
+
+  let userEmail = '';
+  try {
+    const session = await verifySession(request, env);
+    if (session && session.email) userEmail = String(session.email).slice(0, 160);
+  } catch { /* ignore session errors for guest feedback */ }
+
+  const createdAt = Date.now();
+  const hasDB = Boolean(env && env.DB);
+  const hasTg = Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
+
+  if (!hasDB && !hasTg) {
+    return jsonRes({ ok: false, error: 'feedback_not_configured' }, 503);
+  }
+
+  let insertedId = 0;
+  if (hasDB) {
+    try {
+      await ensureFeedbackTable(env.DB);
+      const res = await env.DB.prepare(
+        `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).bind(category, message, contact, metaJson, userEmail, createdAt).run();
+      insertedId = (res && res.meta && res.meta.last_row_id) ? res.meta.last_row_id : 0;
+    } catch {
+      feedbackTableReady = false;
+      if (!hasTg) return jsonRes({ ok: false, error: 'db_error' }, 500);
+    }
+  }
+
+  if (hasTg) {
+    const tgTask = notifyTelegramFeedback(env, {
+      id: insertedId,
+      category,
+      message,
+      contact,
+      userEmail,
+      metaObj,
+      createdAt
+    }).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(tgTask);
+    } else {
+      await tgTask;
+    }
+  }
+
+  return jsonRes({ ok: true, id: insertedId });
+}
+
+// ==========================================
+// 4. Main Worker Router
 // ==========================================
 export default {
   async fetch(request, env, ctx) {
@@ -396,6 +560,10 @@ export default {
 
     if (url.pathname === '/api/oil-prices') {
       return handleOilPrices(request, ctx);
+    }
+
+    if (url.pathname === '/api/feedback') {
+      return handleFeedbackPost(request, env, ctx);
     }
 
     if (url.pathname === '/auth/google') {

@@ -771,6 +771,21 @@
         </button>
       </div>
 
+      <!-- Beta Feedback / Bug Report Card -->
+      <div class="cozy-card p-4 bg-white flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-[#eaf5ef] border border-[#cde6d7] flex items-center justify-center text-lg shrink-0" aria-hidden="true">💬</div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-[#2e261f]">เจอบั๊กหรืออยากให้เพิ่มอะไร?</div>
+            <div class="text-[11px] text-[#75685c] leading-snug">ส่งฟีดแบ็กตรงถึงคนทำแอป ไม่ต้องล็อกอิน</div>
+          </div>
+        </div>
+        <button id="btn-open-feedback-card" type="button"
+          class="px-3.5 py-2 rounded-xl bg-[#eaf5ef] hover:brightness-95 border border-[#cde6d7] text-[#276348] text-xs font-bold shrink-0 cursor-pointer transition">
+          แจ้งปัญหา
+        </button>
+      </div>
+
       <!-- Backup & Sync Status Card (Bottom — Tidy & Non-Intrusive) -->
       <div class="cozy-card p-4 bg-white">
         <div class="flex items-start justify-between gap-2.5">
@@ -958,13 +973,15 @@
       </div>
     </section>
 
-    <!-- Subtle App Footer: Guide, Privacy & Version -->
-    <footer class="mt-5 pt-3 border-t border-[#efe8dc] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[#8c7e70]">
+    <!-- Subtle App Footer: Guide, Feedback, Privacy & Version -->
+    <footer class="mt-5 pt-3 border-t border-[#efe8dc] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-[#8c7e70]">
       <a href="/guide" class="inline-flex items-center gap-1 font-semibold text-[#489b75] hover:underline">📖 คู่มือ &amp; วิดีโอแนะนำ</a>
+      <span aria-hidden="true">•</span>
+      <button id="btn-open-feedback" type="button" class="inline-flex items-center gap-1 font-semibold text-[#5a4e43] hover:text-[#489b75] hover:underline cursor-pointer bg-transparent border-0 p-0">💬 แจ้งปัญหา / แนะนำ</button>
       <span aria-hidden="true">•</span>
       <a href="/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span class="tabular">V2.2.1</span>
+      <span class="tabular">V2.2.2</span>
     </footer>
   </div>
 
@@ -1176,6 +1193,104 @@
         <div class="text-[10px] text-[#a6998c]">
           กดบันทึกรูปแล้วเปิดแอป TrueMoney หรือแอปธนาคารเพื่อสแกนจากอัลบั้มได้เลยครับ
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FEEDBACK / BUG REPORT MODAL ==================== -->
+  <div id="modal-feedback" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
+    <div class="w-full max-w-md bg-[#faf7f2] rounded-t-[30px] sm:rounded-[30px] border border-[#e7ded0] max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex-1 overflow-y-auto p-5 sm:p-6 pb-4">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#eaf5ef] text-[#276348] text-[10px] font-bold mb-1.5">💬 ช่วงทดสอบ Vroomi</span>
+            <h2 id="feedback-modal-title" class="text-lg font-bold text-[#2e261f] leading-tight">แจ้งปัญหา / แนะนำฟีเจอร์</h2>
+            <p class="text-[11px] text-[#75685c] mt-0.5">ส่งตรงถึงคนทำแอป ไม่ต้องล็อกอิน ช่วยกันปั้นให้ตรงหน้างานที่สุดครับ</p>
+          </div>
+          <button id="btn-close-feedback" type="button" aria-label="ปิดหน้าต่าง"
+            class="w-8 h-8 rounded-full bg-white border border-[#e7ded0] flex items-center justify-center text-[#75685c] hover:text-[#2e261f] shrink-0 cursor-pointer">
+            ✕
+          </button>
+        </div>
+
+        <!-- Feedback Form View -->
+        <form id="fb-form" class="space-y-3.5" novalidate>
+          <!-- Category Selector -->
+          <div>
+            <div class="text-xs font-bold text-[#5a4e43] mb-2">เรื่องที่อยากบอก</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-fb-cat="bug" class="fb-cat-chip fuel-chip active py-2.5 px-1.5 rounded-2xl text-[11px] cursor-pointer text-center">
+                🐛 แจ้งบั๊ก
+              </button>
+              <button type="button" data-fb-cat="feature" class="fb-cat-chip fuel-chip py-2.5 px-1.5 rounded-2xl text-[11px] cursor-pointer text-center">
+                💡 เสนอฟีเจอร์
+              </button>
+              <button type="button" data-fb-cat="other" class="fb-cat-chip fuel-chip py-2.5 px-1.5 rounded-2xl text-[11px] cursor-pointer text-center">
+                💬 ติชมทั่วไป
+              </button>
+            </div>
+          </div>
+
+          <!-- Message & Optional Contact Card -->
+          <div class="bg-white rounded-2xl border border-[#ece4d8] p-4 space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="fb-message" class="text-xs font-semibold text-[#5a4e43]">รายละเอียด <span class="text-[#eb7a6b]">*</span></label>
+                <span id="fb-char-count" class="text-[10px] text-[#a6998c] tabular">0 / 1500</span>
+              </div>
+              <textarea id="fb-message" rows="4" maxlength="1500"
+                placeholder="เช่น กดบันทึกแล้ว..., เปิดบน iPhone/Android แล้วปุ่ม..., คำนวณไม่ตรงตรงไหน..."
+                class="soft-input w-full rounded-xl px-3 py-2.5 text-xs leading-relaxed resize-none"></textarea>
+            </div>
+
+            <div>
+              <label for="fb-contact" class="block text-xs font-semibold text-[#5a4e43] mb-1">
+                ช่องทางติดต่อกลับ <span class="text-[10px] font-normal text-[#a6998c]">(ไม่บังคับ)</span>
+              </label>
+              <input id="fb-contact" type="text" maxlength="120"
+                placeholder="เช่น ชื่อเฟซ / LINE ID / อีเมล เผื่อทักบอกตอนแก้เสร็จ"
+                class="soft-input w-full rounded-xl px-3 py-2 text-xs" />
+            </div>
+
+            <!-- Honeypot (hidden from humans) -->
+            <input id="fb-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"
+              style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+          </div>
+
+          <div id="fb-error" class="hidden px-3 py-2 rounded-xl bg-[#fdf0ee] border border-[#f5c8c1] text-[11px] font-semibold text-[#b8493b]"></div>
+
+          <p class="text-[10.5px] text-[#75685c] leading-relaxed px-1">
+            ระบบจะแนบข้อมูลเทคนิคเบื้องต้น (รุ่นเบราว์เซอร์, โหมดรถ, เวอร์ชันแอป) เพื่อช่วยเช็กปัญหาได้ไวขึ้น โดย<strong>ไม่แนบข้อมูลยอดเงิน</strong>ของคุณครับ
+          </p>
+        </form>
+
+        <!-- Success View -->
+        <div id="fb-success-view" class="hidden py-6 text-center space-y-3">
+          <div class="w-14 h-14 rounded-2xl bg-[#eaf5ef] border border-[#cde6d7] text-[#489b75] mx-auto flex items-center justify-center text-2xl">
+            ✓
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-[#2e261f]">ได้รับข้อความแล้ว ขอบคุณมากครับ!</h3>
+            <p class="text-xs text-[#75685c] mt-1 leading-relaxed">
+              ขอบคุณที่ช่วยลองและช่วยติชมนะครับ คนทำแอปจะรีบนำไปเช็กและปรับปรุงให้ดีขึ้นเรื่อยๆ ครับ
+            </p>
+          </div>
+          <div class="pt-2 space-y-2">
+            <button id="btn-fb-done" type="button" class="btn-sage w-full py-3 rounded-2xl font-bold text-xs cursor-pointer">
+              กลับไปใช้งาน Vroomi
+            </button>
+            <button id="btn-fb-another" type="button"
+              class="w-full py-2.5 rounded-2xl bg-white border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] cursor-pointer">
+              ส่งข้อความเพิ่มเติม
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fb-modal-footer" class="sticky-modal-footer px-5 py-3.5 bg-[#faf7f2] border-t border-[#e7ded0] shrink-0">
+        <button id="btn-submit-feedback" type="button" class="btn-sage w-full py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
+          ส่งข้อความถึงคนทำแอป
+        </button>
       </div>
     </div>
   </div>
@@ -4168,6 +4283,205 @@
       computeOilDiffs();
       checkCarCareAlerts();
       updateNotificationDots();
+
+      // ==========================================
+      // 17. Feedback / Bug Report Modal (/api/feedback)
+      // ==========================================
+      (() => {
+        const modalFb = document.getElementById('modal-feedback');
+        const btnOpenFooter = document.getElementById('btn-open-feedback');
+        const btnOpenCard = document.getElementById('btn-open-feedback-card');
+        const btnClose = document.getElementById('btn-close-feedback');
+        const btnSubmit = document.getElementById('btn-submit-feedback');
+        const btnDone = document.getElementById('btn-fb-done');
+        const btnAnother = document.getElementById('btn-fb-another');
+        const formEl = document.getElementById('fb-form');
+        const successEl = document.getElementById('fb-success-view');
+        const footerEl = document.getElementById('fb-modal-footer');
+        const msgEl = document.getElementById('fb-message');
+        const contactEl = document.getElementById('fb-contact');
+        const hpEl = document.getElementById('fb-hp');
+        const charCountEl = document.getElementById('fb-char-count');
+        const errEl = document.getElementById('fb-error');
+        const catBtns = document.querySelectorAll('.fb-cat-chip');
+
+        if (!modalFb || !formEl || !msgEl || !btnSubmit) return;
+
+        const PLACEHOLDERS = {
+          bug: 'เช่น กดบันทึกแล้ว..., เปิดบน iPhone/Android แล้วปุ่ม..., คำนวณไม่ตรงตรงไหน...',
+          feature: 'เช่น อยากให้เพิ่มปุ่ม..., อยากให้คำนวณ..., อยากดูสรุปแบบ...',
+          other: 'ใช้แล้วชอบตรงไหน หรืออยากให้ปรับอะไรให้ใช้ง่ายขึ้น บอกได้เลยครับ'
+        };
+
+        let fbCategory = 'bug';
+        let fbSubmitting = false;
+        let lastSentAt = 0;
+
+        function setFbError(text) {
+          if (!errEl) return;
+          if (!text) {
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+          } else {
+            errEl.textContent = text;
+            errEl.classList.remove('hidden');
+          }
+        }
+
+        function setFbCategory(cat) {
+          fbCategory = PLACEHOLDERS[cat] ? cat : 'bug';
+          catBtns.forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-fb-cat') === fbCategory);
+          });
+          msgEl.placeholder = PLACEHOLDERS[fbCategory];
+        }
+
+        function updateCharCount() {
+          if (charCountEl) charCountEl.textContent = `${msgEl.value.length} / 1500`;
+        }
+
+        function showFormView() {
+          formEl.classList.remove('hidden');
+          if (footerEl) footerEl.classList.remove('hidden');
+          if (successEl) successEl.classList.add('hidden');
+          setFbError('');
+        }
+
+        function openFeedbackModal() {
+          showFormView();
+          updateCharCount();
+          modalFb.classList.remove('hidden');
+          setTimeout(() => msgEl.focus(), 60);
+        }
+
+        function closeFeedbackModal() {
+          modalFb.classList.add('hidden');
+        }
+
+        catBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setFbCategory(btn.getAttribute('data-fb-cat'));
+          });
+        });
+
+        msgEl.addEventListener('input', () => {
+          updateCharCount();
+          if (errEl && !errEl.classList.contains('hidden')) setFbError('');
+        });
+
+        if (btnOpenFooter) btnOpenFooter.addEventListener('click', openFeedbackModal);
+        if (btnOpenCard) btnOpenCard.addEventListener('click', openFeedbackModal);
+        if (btnClose) btnClose.addEventListener('click', closeFeedbackModal);
+        if (btnDone) btnDone.addEventListener('click', closeFeedbackModal);
+        if (btnAnother) {
+          btnAnother.addEventListener('click', () => {
+            msgEl.value = '';
+            updateCharCount();
+            showFormView();
+            setTimeout(() => msgEl.focus(), 60);
+          });
+        }
+        modalFb.addEventListener('click', (e) => {
+          if (e.target === modalFb) closeFeedbackModal();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !modalFb.classList.contains('hidden')) {
+            closeFeedbackModal();
+          }
+        });
+
+        async function submitFeedback() {
+          if (fbSubmitting) return;
+          setFbError('');
+
+          const message = msgEl.value.trim();
+          const contact = contactEl ? contactEl.value.trim() : '';
+
+          if (message.length < 3) {
+            setFbError('กรุณาพิมพ์รายละเอียดอย่างน้อย 3 ตัวอักษรครับ');
+            msgEl.focus();
+            return;
+          }
+          if (navigator.onLine === false) {
+            setFbError('ตอนนี้เครื่องออฟไลน์อยู่ กรุณาต่อเน็ตแล้วลองส่งใหม่อีกครั้งครับ');
+            return;
+          }
+          const sinceLast = Date.now() - lastSentAt;
+          if (lastSentAt > 0 && sinceLast < 12000) {
+            const waitSec = Math.ceil((12000 - sinceLast) / 1000);
+            setFbError(`เพิ่งส่งข้อความไปสักครู่ รออีก ${waitSec} วินาทีแล้วค่อยส่งใหม่นะครับ`);
+            return;
+          }
+
+          fbSubmitting = true;
+          const origLabel = btnSubmit.textContent;
+          btnSubmit.disabled = true;
+          btnSubmit.textContent = 'กำลังส่งข้อความ...';
+          btnSubmit.classList.add('opacity-70');
+
+          try {
+            const ua = navigator.userAgent || '';
+            const res = await fetch('/api/feedback', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                category: fbCategory,
+                message,
+                contact,
+                website: hpEl ? hpEl.value : '',
+                meta: {
+                  version: 'V2.2.2',
+                  vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
+                  darkMode: Boolean(isDarkMode),
+                  screen: `${window.innerWidth}x${window.innerHeight}`,
+                  inApp: /Line\/|FBAN|FBAV|Instagram/i.test(ua)
+                }
+              })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+              throw new Error(data.error || 'send_failed');
+            }
+            lastSentAt = Date.now();
+            msgEl.value = '';
+            updateCharCount();
+            formEl.classList.add('hidden');
+            if (footerEl) footerEl.classList.add('hidden');
+            if (successEl) successEl.classList.remove('hidden');
+          } catch (err) {
+            const code = err && err.message ? err.message : '';
+            if (code === 'message_too_short') {
+              setFbError('กรุณาพิมพ์รายละเอียดเพิ่มเติมอีกนิดนะครับ');
+            } else if (code === 'message_too_long') {
+              setFbError('ข้อความยาวเกิน 1,500 ตัวอักษร กรุณาย่อลงนิดนะครับ');
+            } else {
+              setFbError('ส่งไม่สำเร็จในขณะนี้ กรุณาลองใหม่อีกครั้งนะครับ');
+            }
+          } finally {
+            fbSubmitting = false;
+            btnSubmit.disabled = false;
+            btnSubmit.textContent = origLabel;
+            btnSubmit.classList.remove('opacity-70');
+          }
+        }
+
+        btnSubmit.addEventListener('click', submitFeedback);
+        formEl.addEventListener('submit', (e) => {
+          e.preventDefault();
+          submitFeedback();
+        });
+
+        // Support deep link /?feedback=1
+        try {
+          const qp = new URLSearchParams(window.location.search);
+          if (qp.get('feedback') === '1') {
+            openFeedbackModal();
+            qp.delete('feedback');
+            const clean = qp.toString();
+            window.history.replaceState({}, '', window.location.pathname + (clean ? '?' + clean : ''));
+          }
+        } catch { /* ignore */ }
+      })();
 
       // Init
       el.inpDate.value = todayISO();

@@ -6,7 +6,7 @@
  * - Never caches /api/me, /api/sync, or /auth/* (always live network)
  */
 
-const CACHE_NAME = 'vroomi-static-v2.2.2';
+const CACHE_NAME = 'vroomi-static-v2.2.3';
 const PRECACHE_URLS = [
   '/',
   '/styles.css',
@@ -48,11 +48,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept auth, private sync endpoints, or large video / Range streams
+  // Never intercept auth, private sync/feedback endpoints, or large video / Range streams
   if (
     url.pathname.startsWith('/auth/') ||
     url.pathname === '/api/me' ||
     url.pathname === '/api/sync' ||
+    url.pathname === '/api/feedback' ||
     url.pathname.endsWith('.mp4') ||
     req.headers.has('range')
   ) {
