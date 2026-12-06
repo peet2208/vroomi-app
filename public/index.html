@@ -151,22 +151,43 @@
     }
 
     .cal-cell {
-      aspect-ratio: 1 / 1;
+      position: relative;
+      height: 46px;
       border-radius: 11px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 3px;
       font-size: 11px;
-      transition: transform 0.1s ease, border-color 0.12s ease;
-    }
-
-    .cal-cell.has-data {
       cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease;
     }
 
-    .cal-cell.has-data:active {
+    .cal-cell:active {
       transform: scale(0.94);
+    }
+
+    .cal-cell.cal-selected {
+      box-shadow: 0 0 0 2px #2e261f;
+      z-index: 2;
+    }
+
+    .cal-mini {
+      font-size: 9px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .cal-rest {
+      background-color: #eef4fc;
+      border: 1px solid #c9ddf5;
+      color: #3567a3;
+    }
+
+    .cal-due-ring {
+      border: 1.5px dashed #8b7cf6 !important;
     }
 
     .bounce-gentle {
@@ -313,6 +334,25 @@
     }
     body.dark-mode .text-\[\#9a6714\] {
       color: #f4c872 !important;
+    }
+    .due-quick-btn.active {
+      background-color: #6d5ce7 !important;
+      border-color: #6d5ce7 !important;
+      color: #ffffff !important;
+    }
+    body.dark-mode .border-\[\#dcd7fb\] {
+      border-color: #3b345c !important;
+    }
+    body.dark-mode .cal-cell.cal-selected {
+      box-shadow: 0 0 0 2px #f3ede3;
+    }
+    body.dark-mode .cal-rest {
+      background-color: #1d242e !important;
+      border-color: #2c3849 !important;
+      color: #8fb4e3 !important;
+    }
+    body.dark-mode .cal-due-ring {
+      border-color: #b4a9ff !important;
     }
 
 
@@ -773,21 +813,40 @@
           </div>
         </div>
 
-        <!-- Option B: Monthly Installment Progress Tracker (Shown in "เดือนนี้" when Monthly mode is ON) -->
+        <!-- Option B + V2.4: Monthly Installment Progress Tracker with Flexible 1-31 Payment Due Day -->
         <div id="monthly-installment-card" class="hidden mt-4 p-3.5 rounded-2xl bg-[#f1effe] border border-[#dcd7fb] space-y-2">
           <div class="flex items-center justify-between gap-2 text-xs tabular">
-            <span class="font-bold text-[#2e261f] flex items-center gap-1.5">
-              <span>🏦</span>
-              <span id="inst-title-lbl">ค่างวดเดือนนี้ (0 วันวิ่ง)</span>
+            <span class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
+              <span class="shrink-0">🏦</span>
+              <span id="inst-title-lbl" class="truncate">ค่างวดเดือนนี้ (0 วันวิ่ง)</span>
             </span>
-            <span id="inst-ratio-lbl" class="font-extrabold text-[#6d5ce7]">฿0 / ฿12,000</span>
+            <span id="inst-ratio-lbl" class="font-extrabold text-[#6d5ce7] shrink-0 whitespace-nowrap">฿0 / ฿12,000</span>
           </div>
           <div class="inst-bar-track w-full h-2.5 rounded-full bg-white/80 overflow-hidden">
             <div id="inst-progress-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: #8b7cf6;"></div>
           </div>
           <div id="inst-status-row" class="flex items-center justify-between gap-2 text-[11px] tabular">
-            <span id="inst-status-left" class="font-semibold text-[#9a6714]"></span>
-            <span id="inst-status-right" class="text-[#75685c] shrink-0"></span>
+            <span id="inst-status-left" class="font-semibold text-[#9a6714] min-w-0"></span>
+            <button id="btn-toggle-due-inline" type="button" class="text-[#6d5ce7] font-bold underline shrink-0 cursor-pointer">วันตัดงวด</button>
+          </div>
+          <!-- Inline 1-31 Payment Due Day Picker -->
+          <div id="due-inline-picker" class="hidden pt-2 border-t border-dashed border-[#dcd7fb] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="text-[#5a4e43] font-medium">ชำระค่างวดทุกวันที่ (1–31):</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input id="inp-due-inline" type="number" inputmode="numeric" min="1" max="31" placeholder="1-31" aria-label="วันชำระค่างวด"
+                  class="soft-input no-spin w-14 rounded-lg px-2 py-1 text-center text-xs font-bold tabular" />
+                <button id="btn-save-due-inline" type="button" class="px-2.5 py-1 rounded-lg bg-[#6d5ce7] text-white text-[11px] font-bold cursor-pointer">ใช้</button>
+                <button id="btn-clear-due-inline" type="button" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[#75685c] text-[11px] font-semibold cursor-pointer">ล้าง</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <span class="text-[#75685c]">จิ้มไว:</span>
+              <button type="button" data-due-quick="5" class="due-quick-btn px-2 py-0.5 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold cursor-pointer tabular">5</button>
+              <button type="button" data-due-quick="10" class="due-quick-btn px-2 py-0.5 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold cursor-pointer tabular">10</button>
+              <button type="button" data-due-quick="25" class="due-quick-btn px-2 py-0.5 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold cursor-pointer tabular">25</button>
+              <button type="button" data-due-quick="30" class="due-quick-btn px-2 py-0.5 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold cursor-pointer">สิ้นเดือน</button>
+            </div>
           </div>
         </div>
 
@@ -805,9 +864,13 @@
             <button id="viz-btn-time" type="button" class="filter-pill py-1.5 rounded-lg cursor-pointer">วิเคราะห์เวลา</button>
           </div>
 
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div id="cal-month-title" class="text-xs font-bold text-[#5a4e43]">ปฏิทินกำไรเดือนนี้</div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div id="cal-month-title" class="text-xs font-bold text-[#5a4e43] truncate">ปฏิทินกำไรเดือนนี้</div>
             <div id="cal-nav-wrap" class="flex items-center gap-1 shrink-0">
+              <button id="btn-toggle-holidays" type="button"
+                class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] cursor-pointer transition">
+                วันสำคัญ: เปิด
+              </button>
               <button id="btn-cal-prev" type="button" aria-label="เดือนก่อนหน้า"
                 class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] hover:border-[#489b75] flex items-center justify-center cursor-pointer">‹</button>
               <button id="btn-cal-next" type="button" aria-label="เดือนถัดไป"
@@ -815,29 +878,43 @@
             </div>
           </div>
 
-          <!-- Panel A: 4-State Monthly Profit Calendar -->
+          <!-- Panel A: Clean Pro Monthly Profit Calendar -->
           <div id="viz-cal-panel">
-            <div class="flex items-center justify-between gap-2 text-[10px] text-[#75685c] mb-2">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] text-[#75685c] mb-2">
               <span id="cal-month-sum" class="font-semibold text-[#489b75] tabular"></span>
               <div class="flex items-center gap-2">
                 <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#489b75]"></span>ดี</span>
                 <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#f2b44d]"></span>พอได้</span>
-                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#eb7a6b]"></span>ขาดทุน</span>
-                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#ede7dc]"></span>ยังไม่จด</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#eb7a6b]"></span>ลบ</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#3567a3]"></span>พัก</span>
+                <span id="cal-legend-hol" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#eb7a6b]"></span>วันสำคัญ</span>
+                <span id="cal-legend-due" class="hidden font-bold text-[#6d5ce7]">○ งวด</span>
               </div>
             </div>
             <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-[#a6998c] font-semibold mb-1">
               <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
             </div>
             <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
-            <div id="cal-day-detail" class="hidden mt-2.5 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[11px] text-[#2e261f] flex items-center justify-between gap-2"></div>
+            <div id="cal-day-detail" class="hidden mt-2.5 p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] text-xs text-[#2e261f] space-y-2"></div>
+            <div id="cal-holiday-list" class="hidden mt-2.5 p-2.5 rounded-xl bg-[#faf7f2] border border-[#efe8dc] space-y-1.5">
+              <div id="cal-holiday-title" class="text-[10.5px] font-bold text-[#5a4e43]">วันสำคัญประจำเดือน</div>
+              <div id="cal-holiday-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
           </div>
 
-          <!-- Panel B: 7-Day Profit Bar Chart + Cost Breakdown -->
+          <!-- Panel B: 7-Day Profit Bar Chart + Weekly Comparison + Cost Breakdown -->
           <div id="viz-chart-panel" class="hidden space-y-4">
             <div>
               <div class="text-[11px] font-semibold text-[#75685c] mb-2.5">แนวโน้มกำไรสุทธิรายวัน (7 วันล่าสุดที่จด)</div>
               <div id="trend-chart" class="h-28 flex items-end justify-between gap-2 px-1"></div>
+            </div>
+
+            <div id="weekly-compare-wrap" class="hidden pt-3 border-t border-[#f0e9de] space-y-2">
+              <div class="flex items-center justify-between text-[11px]">
+                <span id="weekly-compare-title" class="font-semibold text-[#75685c]">เทียบกำไรรายสัปดาห์</span>
+                <span class="text-[10px] text-[#a6998c]">🔥 สัปดาห์ทำยอดสูงสุด</span>
+              </div>
+              <div id="weekly-compare-bars" class="space-y-2"></div>
             </div>
 
             <div class="pt-3 border-t border-[#f0e9de]">
@@ -1144,7 +1221,7 @@
       <span aria-hidden="true">•</span>
       <a href="/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span class="tabular">V2.3</span>
+      <span class="tabular">V2.4</span>
     </footer>
   </div>
 
@@ -1267,6 +1344,13 @@
                 <button type="button" data-monthly-preset="10000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿10,000</button>
                 <button type="button" data-monthly-preset="12000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿12,000</button>
                 <button type="button" data-monthly-preset="15000" class="cfg-monthly-preset py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] cursor-pointer tabular">฿15,000</button>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <label for="cfg-rental-due-day" class="text-[11px] font-semibold text-[#5a4e43]">
+                  วันชำระค่างวดทุกวันที่ (1–31, ไม่บังคับ)
+                </label>
+                <input id="cfg-rental-due-day" type="number" inputmode="numeric" min="1" max="31" placeholder="เช่น 5, 10, 25"
+                  class="soft-input no-spin w-28 rounded-xl px-3 py-1.5 text-xs font-bold tabular text-right shrink-0" />
               </div>
               <div id="cfg-rental-preview-box" class="p-2.5 rounded-xl bg-[#f1effe] border border-[#dcd7fb] space-y-0.5">
                 <div class="flex items-center justify-between gap-2 text-xs tabular">
@@ -1568,11 +1652,21 @@
         rentalMode: 'daily', // 'daily' | 'monthly'
         rentalAmt: 500,
         rentalMonthlyAmt: 12000,
+        rentalDueDay: 0,
+        showHolidays: true,
+        restDays: {},
         includeWear: false,
         wearRate: 1.0,
         lastPlatform: '',
         ...readJSON(CFG_KEY, {})
       };
+      if (!config.restDays || typeof config.restDays !== 'object' || Array.isArray(config.restDays)) {
+        config.restDays = {};
+      }
+      if (typeof config.showHolidays !== 'boolean') {
+        config.showHolidays = true;
+      }
+      config.rentalDueDay = Math.max(0, Math.min(31, parseInt(config.rentalDueDay, 10) || 0));
 
       let logs = readJSON(LOG_KEY, []);
       let dailyFixed = readJSON(DAILY_FIXED_KEY, {});
@@ -1650,6 +1744,8 @@
       let currentVizMode = 'cal';
       let calViewYear = new Date().getFullYear();
       let calViewMonth = new Date().getMonth();
+      let calSelectedISO = null;
+      let calDetailExpanded = false;
       const HISTORY_INITIAL_DAYS = 7;
       const HISTORY_LOAD_STEP = 10;
       let historyPageLimit = HISTORY_INITIAL_DAYS;
@@ -1795,17 +1891,28 @@
         instRatioLbl: document.getElementById('inst-ratio-lbl'),
         instProgressBar: document.getElementById('inst-progress-bar'),
         instStatusLeft: document.getElementById('inst-status-left'),
-        instStatusRight: document.getElementById('inst-status-right'),
+        btnToggleDueInline: document.getElementById('btn-toggle-due-inline'),
+        dueInlinePicker: document.getElementById('due-inline-picker'),
+        inpDueInline: document.getElementById('inp-due-inline'),
         insightBox: document.getElementById('insight-box'),
         insightList: document.getElementById('insight-list'),
         calMonthTitle: document.getElementById('cal-month-title'),
+        btnToggleHolidays: document.getElementById('btn-toggle-holidays'),
+        calLegendHol: document.getElementById('cal-legend-hol'),
+        calLegendDue: document.getElementById('cal-legend-due'),
         calGrid: document.getElementById('cal-grid'),
         calDayDetail: document.getElementById('cal-day-detail'),
+        calHolidayList: document.getElementById('cal-holiday-list'),
+        calHolidayTitle: document.getElementById('cal-holiday-title'),
+        calHolidayChips: document.getElementById('cal-holiday-chips'),
         vizBtnCal: document.getElementById('viz-btn-cal'),
         vizBtnChart: document.getElementById('viz-btn-chart'),
         vizCalPanel: document.getElementById('viz-cal-panel'),
         vizChartPanel: document.getElementById('viz-chart-panel'),
         trendChart: document.getElementById('trend-chart'),
+        weeklyCompareWrap: document.getElementById('weekly-compare-wrap'),
+        weeklyCompareTitle: document.getElementById('weekly-compare-title'),
+        weeklyCompareBars: document.getElementById('weekly-compare-bars'),
         costGrossLbl: document.getElementById('cost-gross-lbl'),
         costStackedBar: document.getElementById('cost-stacked-bar'),
         costLegend: document.getElementById('cost-legend'),
@@ -1830,6 +1937,7 @@
         cfgRentalMonthlyBox: document.getElementById('cfg-rental-monthly-box'),
         cfgRentalAmt: document.getElementById('cfg-rental-amt'),
         cfgRentalMonthlyAmt: document.getElementById('cfg-rental-monthly-amt'),
+        cfgRentalDueDay: document.getElementById('cfg-rental-due-day'),
         cfgRentalPreviewAmt: document.getElementById('cfg-rental-preview-amt'),
         cfgWear: document.getElementById('cfg-wear'),
         cfgWearWrap: document.getElementById('cfg-wear-wrap'),
@@ -2330,6 +2438,9 @@
         el.cfgRentalAmt.value = config.rentalAmt || 500;
         if (el.cfgRentalMonthlyAmt) {
           el.cfgRentalMonthlyAmt.value = config.rentalMonthlyAmt || Math.round((config.rentalAmt || 400) * 30);
+        }
+        if (el.cfgRentalDueDay) {
+          el.cfgRentalDueDay.value = config.rentalDueDay > 0 ? String(config.rentalDueDay) : '';
         }
         setDraftRentalMode(config.rentalMode === 'monthly' ? 'monthly' : 'daily');
         el.cfgRentalWrap.classList.toggle('hidden', !el.cfgRentalOn.checked);
@@ -2979,76 +3090,560 @@
         });
       }
 
+      // ==========================================
+      // 10B. V2.4 Thai Public Holidays (Verified 2026-2027) & Clean Pro Calendar
+      // ==========================================
+      const THAI_FIXED_HOLIDAYS = {
+        '01-01': 'วันขึ้นปีใหม่',
+        '04-06': 'วันจักรี',
+        '04-13': 'วันสงกรานต์',
+        '04-14': 'วันสงกรานต์',
+        '04-15': 'วันสงกรานต์',
+        '05-01': 'วันแรงงานแห่งชาติ',
+        '05-04': 'วันฉัตรมงคล',
+        '06-03': 'วันเฉลิมฯ พระบรมราชินี',
+        '07-28': 'วันเฉลิมฯ ร.10',
+        '08-12': 'วันแม่แห่งชาติ',
+        '10-13': 'วันนวมินทรมหาราช',
+        '10-23': 'วันปิยมหาราช',
+        '12-05': 'วันพ่อแห่งชาติ',
+        '12-10': 'วันรัฐธรรมนูญ',
+        '12-31': 'วันสิ้นปี'
+      };
+
+      const THAI_VARIABLE_HOLIDAYS = {
+        // 2026 (2569)
+        '2026-01-02': 'วันหยุดพิเศษปีใหม่',
+        '2026-03-03': 'วันมาฆบูชา',
+        '2026-05-31': 'วันวิสาขบูชา',
+        '2026-06-01': 'ชดเชยวันวิสาขบูชา',
+        '2026-07-29': 'วันอาสาฬหบูชา',
+        '2026-07-30': 'วันเข้าพรรษา',
+        '2026-12-07': 'ชดเชยวันพ่อแห่งชาติ',
+        // 2027 (2570)
+        '2027-02-21': 'วันมาฆบูชา',
+        '2027-02-22': 'ชดเชยวันมาฆบูชา',
+        '2027-05-20': 'วันวิสาขบูชา',
+        '2027-07-18': 'วันอาสาฬหบูชา',
+        '2027-07-19': 'วันเข้าพรรษา',
+        '2027-07-20': 'ชดเชยวันอาสาฬหบูชา',
+        '2027-10-25': 'ชดเชยวันปิยมหาราช',
+        '2027-12-06': 'ชดเชยวันพ่อแห่งชาติ'
+      };
+
+      function getThaiHoliday(iso) {
+        if (!iso || iso.length < 10) return null;
+        return THAI_VARIABLE_HOLIDAYS[iso] || THAI_FIXED_HOLIDAYS[iso.slice(5, 10)] || null;
+      }
+
+      function getMonthHolidays(year, month) {
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const items = [];
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+          const name = getThaiHoliday(iso);
+          if (name) items.push({ day: d, iso, name });
+        }
+        return items;
+      }
+
+      function fmtCompactNet(n) {
+        const r = Math.round(Number(n) || 0);
+        const sign = r < 0 ? '-' : '+';
+        const abs = Math.abs(r);
+        if (abs >= 10000) return `${sign}${Math.round(abs / 1000)}k`;
+        if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+        return `${sign}${abs}`;
+      }
+
+      function setInstallmentDueDay(rawVal) {
+        const str = String(rawVal == null ? '' : rawVal).trim();
+        let nextDay = 0;
+        if (str !== '') {
+          const parsed = parseInt(str, 10);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            nextDay = Math.max(1, Math.min(31, parsed));
+          }
+        }
+        config.rentalDueDay = nextDay;
+        writeJSON(CFG_KEY, config);
+        if (el.dueInlinePicker) el.dueInlinePicker.classList.add('hidden');
+        renderMonthlyInstallmentCard();
+        renderCalendar();
+        showToast(nextDay > 0 ? `ตั้งวันชำระค่างวดทุกวันที่ ${nextDay} แล้ว` : 'ล้างวันชำระค่างวดแล้ว');
+      }
+
+      function jumpToLogDate(iso) {
+        if (editingId) clearEntryForm();
+        el.inpDate.value = iso;
+        setEntryKind('shift');
+        updateTodayCalc();
+        switchTab('today');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`พร้อมจดยอดวันที่ ${formatThaiDate(iso)}`);
+      }
+
+      function renderCalendarDayDetail(iso, info, ctx) {
+        if (!el.calDayDetail) return;
+        const fmt = (n) => Math.round(n).toLocaleString();
+        const isRest = !info && Boolean(config.restDays && config.restDays[iso]);
+        const dayNum = parseInt(iso.slice(8, 10), 10) || 1;
+        const isDue = ctx.dueEnabled && dayNum === ctx.effectiveDueDay;
+        const holName = ctx.showHol ? getThaiHoliday(iso) : null;
+        const isPeak = Boolean(info && iso === ctx.peakISO);
+        const todayStr = todayISO();
+
+        const tagParts = [];
+        if (isPeak) {
+          tagParts.push('<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] text-[10px] font-bold">👑 ท็อปเดือนนี้</span>');
+        }
+        if (isDue) {
+          tagParts.push('<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f1effe] border border-[#dcd7fb] text-[#6d5ce7] text-[10px] font-bold">🏦 วันชำระค่างวดรถ</span>');
+        }
+        if (holName) {
+          tagParts.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fdf0ee] border border-[#f5c7c0] text-[#b8493b] text-[10px] font-bold">🇹🇭 ${escapeHtml(holName)}</span>`);
+        }
+
+        const tagsRow = tagParts.length > 0
+          ? `<div class="flex flex-wrap items-center gap-1.5">${tagParts.join('')}</div>`
+          : '';
+
+        if (info) {
+          const platforms = [...new Set((info.shifts || []).map((s) => s.platform).filter(Boolean))];
+          const platBadge = platforms.length > 0
+            ? `<span class="px-1.5 py-0.5 rounded-md bg-white border border-[#e7ded0] text-[10px] font-semibold text-[#5a4e43]">${escapeHtml(platforms.join(' / '))}</span>`
+            : '';
+          const countLbl = info.shiftCount > 0
+            ? `${info.shiftCount} กะ${info.expenseCount > 0 ? ' • ' + info.expenseCount + ' รายจ่าย' : ''}`
+            : `${info.expenseCount} รายจ่าย`;
+          const summaryBits = [countLbl];
+          if (info.km > 0) summaryBits.push(`${Math.round(info.km)} กม.`);
+          if (info.hours > 0) summaryBits.push(`${Number(info.hours.toFixed(1))} ชม.`);
+
+          // Receipt sub-breakdown when expanded
+          let receiptHtml = '';
+          if (calDetailExpanded) {
+            const rows = [];
+            if (info.payout > 0) {
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>ยอดรับสุทธิ</span><span class="font-bold text-[#2e261f] tabular">+฿${fmt(info.payout)}</span></div>`);
+            }
+            if (info.energy > 0) {
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>⛽ ค่าพลังงาน</span><span class="font-bold text-[#9a6714] tabular">-฿${fmt(info.energy)}</span></div>`);
+            }
+            if (info.extra > 0) {
+              const extraMap = new Map();
+              (info.allRecords || []).forEach((r) => {
+                if (Array.isArray(r.extraItems) && r.extraItems.length > 0) {
+                  r.extraItems.forEach((x) => {
+                    const a = Number(x.amount) || 0;
+                    if (a > 0) {
+                      const k = (x.label || 'อื่นๆ').trim();
+                      extraMap.set(k, (extraMap.get(k) || 0) + a);
+                    }
+                  });
+                } else if ((Number(r.extra) || 0) > 0) {
+                  extraMap.set('อื่นๆ', (extraMap.get('อื่นๆ') || 0) + Number(r.extra));
+                }
+              });
+              const extraSub = Array.from(extraMap.entries()).map(([k, v]) => `${escapeHtml(k)} ฿${fmt(v)}`).join(', ');
+              rows.push(`<div class="flex items-center justify-between gap-2 text-[#5a4e43]"><span class="truncate">🧾 ค่าใช้จ่ายอื่น${extraSub ? ' (' + extraSub + ')' : ''}</span><span class="font-bold text-[#eb7a6b] tabular shrink-0">-฿${fmt(info.extra)}</span></div>`);
+            }
+            if (info.fixed > 0) {
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>🏦 ค่าเช่า/ค่างวด</span><span class="font-bold text-[#6d5ce7] tabular">-฿${fmt(info.fixed)}</span></div>`);
+            }
+            if (info.wear > 0) {
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>🔧 กันค่าเสื่อมรถ</span><span class="font-bold text-[#75685c] tabular">-฿${fmt(info.wear)}</span></div>`);
+            }
+            receiptHtml = `
+              <div class="pt-2 border-t border-dashed border-[#e7ded0] space-y-1 text-[11px]">
+                ${rows.join('')}
+              </div>
+            `;
+          }
+
+          el.calDayDetail.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="font-bold text-[#2e261f]">${formatThaiDate(iso)}</span>
+                ${platBadge}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-sm font-extrabold tabular ${info.netProfit >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
+                  ${info.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(info.netProfit))}
+                </span>
+                <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
+                  class="w-6 h-6 rounded-full bg-white border border-[#e7ded0] text-[11px] font-bold text-[#75685c] flex items-center justify-center cursor-pointer">✕</button>
+              </div>
+            </div>
+            ${tagsRow}
+            <div class="flex items-center justify-between gap-2 text-[11px] text-[#75685c]">
+              <span class="tabular">${summaryBits.join(' • ')}</span>
+              <button id="btn-cal-toggle-receipt" type="button" class="text-[#489b75] font-bold cursor-pointer shrink-0">
+                ดูบิลย่อย ${calDetailExpanded ? '▴' : '▾'}
+              </button>
+            </div>
+            ${receiptHtml}
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btn-cal-add-shift" type="button"
+                class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
+                + เพิ่มกะวันนั้น
+              </button>
+              ${info.shifts.length === 1 ? `
+                <button id="btn-cal-edit-shift" type="button"
+                  class="py-1.5 px-3 rounded-xl bg-white border border-[#e7ded0] text-[#5a4e43] text-[11px] font-bold cursor-pointer">
+                  ✏️ แก้ไข
+                </button>
+              ` : ''}
+            </div>
+          `;
+        } else if (isRest) {
+          el.calDayDetail.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-[#2e261f]">${formatThaiDate(iso)} • <span class="text-[#3567a3]">วันหยุดพักผ่อน</span></div>
+              <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
+                class="w-6 h-6 rounded-full bg-white border border-[#e7ded0] text-[11px] font-bold text-[#75685c] flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            ${tagsRow}
+            <div class="text-[11px] text-[#75685c]">🛌 พักผ่อนชาร์จพลัง ไม่หักค่างวด/ค่าเช่าในวันนี้</div>
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btn-cal-unmark-rest" type="button"
+                class="flex-1 py-1.5 px-3 rounded-xl bg-white border border-[#e7ded0] text-[#5a4e43] text-[11px] font-bold cursor-pointer">
+                ยกเลิกวันหยุด
+              </button>
+              <button id="btn-cal-add-shift" type="button"
+                class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
+                + จดยอดวันนี้
+              </button>
+            </div>
+          `;
+        } else {
+          const addLabel = iso < todayStr ? '+ จดยอดย้อนหลัง' : '+ จดยอดวันนี้';
+          el.calDayDetail.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-[#2e261f]">${formatThaiDate(iso)}</div>
+              <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
+                class="w-6 h-6 rounded-full bg-white border border-[#e7ded0] text-[11px] font-bold text-[#75685c] flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            ${tagsRow}
+            <div class="text-[11px] text-[#75685c]">ยังไม่มีรายการบันทึกในวันนี้</div>
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btn-cal-add-shift" type="button"
+                class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
+                ${addLabel}
+              </button>
+              <button id="btn-cal-mark-rest" type="button"
+                class="flex-1 py-1.5 px-3 rounded-xl bg-white border border-[#c9ddf5] text-[#3567a3] text-[11px] font-bold cursor-pointer">
+                🛌 มาร์ควันหยุด
+              </button>
+            </div>
+          `;
+        }
+
+        el.calDayDetail.classList.remove('hidden');
+
+        const closeBtn = document.getElementById('btn-cal-detail-close');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', () => {
+            calSelectedISO = null;
+            calDetailExpanded = false;
+            renderCalendar();
+          });
+        }
+        const receiptBtn = document.getElementById('btn-cal-toggle-receipt');
+        if (receiptBtn) {
+          receiptBtn.addEventListener('click', () => {
+            calDetailExpanded = !calDetailExpanded;
+            renderCalendarDayDetail(iso, info, ctx);
+          });
+        }
+        const addBtn = document.getElementById('btn-cal-add-shift');
+        if (addBtn) {
+          addBtn.addEventListener('click', () => jumpToLogDate(iso));
+        }
+        const editBtn = document.getElementById('btn-cal-edit-shift');
+        if (editBtn && info && info.shifts && info.shifts[0]) {
+          editBtn.addEventListener('click', () => startEditRecord(info.shifts[0]));
+        }
+        const markRestBtn = document.getElementById('btn-cal-mark-rest');
+        if (markRestBtn) {
+          markRestBtn.addEventListener('click', () => {
+            if (!config.restDays || typeof config.restDays !== 'object') config.restDays = {};
+            config.restDays[iso] = true;
+            writeJSON(CFG_KEY, config);
+            renderHistory();
+            showToast('มาร์ควันหยุดพักแล้ว 🛌');
+          });
+        }
+        const unmarkRestBtn = document.getElementById('btn-cal-unmark-rest');
+        if (unmarkRestBtn) {
+          unmarkRestBtn.addEventListener('click', () => {
+            if (config.restDays && config.restDays[iso]) {
+              delete config.restDays[iso];
+              writeJSON(CFG_KEY, config);
+              renderHistory();
+              showToast('ยกเลิกวันหยุดแล้ว');
+            }
+          });
+        }
+      }
+
+      function renderWeeklyComparison() {
+        if (!el.weeklyCompareWrap || !el.weeklyCompareBars) return;
+        const year = calViewYear;
+        const month = calViewMonth;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
+        const dayMap = aggregateByDay(monthLogs);
+        const days = Object.values(dayMap);
+
+        if (days.length === 0) {
+          el.weeklyCompareWrap.classList.add('hidden');
+          return;
+        }
+
+        const ranges = [
+          [1, 7],
+          [8, 14],
+          [15, 21],
+          [22, 28]
+        ];
+        if (daysInMonth > 28) ranges.push([29, daysInMonth]);
+
+        const weeks = ranges.map(([start, end], idx) => {
+          let net = 0;
+          let count = 0;
+          for (let d = start; d <= end; d++) {
+            const iso = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+            if (dayMap[iso]) {
+              net += dayMap[iso].netProfit;
+              count += 1;
+            }
+          }
+          return { idx: idx + 1, start, end, net, count };
+        });
+
+        let bestIdx = -1;
+        let bestNet = 0;
+        weeks.forEach((w) => {
+          if (w.count > 0 && w.net > bestNet) {
+            bestNet = w.net;
+            bestIdx = w.idx;
+          }
+        });
+
+        const maxAbs = Math.max(100, ...weeks.map((w) => Math.abs(w.net)));
+        const monthShort = new Date(year, month, 1).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
+        if (el.weeklyCompareTitle) {
+          el.weeklyCompareTitle.textContent = `เทียบกำไรรายสัปดาห์ • ${monthShort}`;
+        }
+
+        const fmt = (n) => Math.round(n).toLocaleString();
+        el.weeklyCompareBars.innerHTML = weeks.map((w) => {
+          const isBest = w.idx === bestIdx;
+          const pct = w.count > 0 ? Math.max(8, Math.round((Math.abs(w.net) / maxAbs) * 100)) : 0;
+          const barColor = w.count === 0 ? 'transparent' : (w.net >= 0 ? '#489b75' : '#eb7a6b');
+          const netText = w.count === 0
+            ? '—'
+            : `${w.net < 0 ? '-' : '+'}฿${fmt(Math.abs(w.net))}`;
+          const netCls = w.count === 0
+            ? 'text-[#a6998c]'
+            : (w.net >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]');
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[11px] tabular">
+                <span class="font-semibold text-[#5a4e43]">
+                  ${isBest ? '🔥 ' : ''}ส.${w.idx} <span class="text-[#8c7e70] font-normal">(${w.start}–${w.end})</span>
+                  ${w.count > 0 ? `<span class="text-[10px] text-[#a6998c]">• ${w.count} วัน</span>` : ''}
+                </span>
+                <span class="font-bold ${netCls}">${netText}</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[#f0e9de] overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${barColor};"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        el.weeklyCompareWrap.classList.remove('hidden');
+      }
+
       function renderCalendar() {
-        const now = new Date();
         const year = calViewYear;
         const month = calViewMonth;
         const viewDate = new Date(year, month, 1);
         const monthName = viewDate.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+        const shortMonth = viewDate.toLocaleDateString('th-TH', { month: 'short' });
         if (currentVizMode === 'cal') {
           el.calMonthTitle.textContent = `ปฏิทินกำไร • ${monthName}`;
         }
         const btnNext = document.getElementById('btn-cal-next');
         if (btnNext) {
-          btnNext.disabled = (year > now.getFullYear()) || (year === now.getFullYear() && month >= now.getMonth());
+          btnNext.disabled = (year > 2027) || (year === 2027 && month >= 11);
         }
+
+        const showHol = config.showHolidays !== false;
+        if (el.btnToggleHolidays) {
+          el.btnToggleHolidays.textContent = showHol ? 'วันสำคัญ: เปิด' : 'วันสำคัญ: ปิด';
+          el.btnToggleHolidays.className = showHol
+            ? 'px-2 py-1 rounded-lg text-[10.5px] font-bold bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] cursor-pointer transition'
+            : 'px-2 py-1 rounded-lg text-[10.5px] font-semibold bg-[#faf7f2] border border-[#e7ded0] text-[#75685c] cursor-pointer transition';
+        }
+        if (el.calLegendHol) el.calLegendHol.classList.toggle('hidden', !showHol);
+
+        const dueEnabled = Boolean(config.rentalOn && config.rentalMode === 'monthly' && config.rentalDueDay > 0);
+        if (el.calLegendDue) el.calLegendDue.classList.toggle('hidden', !dueEnabled);
 
         const firstDow = new Date(year, month, 1).getDay();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const effectiveDueDay = dueEnabled ? Math.min(config.rentalDueDay, daysInMonth) : 0;
         const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
         const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
         const dayMap = aggregateByDay(monthLogs);
         const monthDays = Object.values(dayMap);
         const monthNet = monthDays.reduce((s, d) => s + d.netProfit, 0);
+
+        // Peak profitable day in viewed month (single crown)
+        let peakISO = null;
+        let peakVal = 0;
+        monthDays.forEach((d) => {
+          if (d.netProfit > peakVal) {
+            peakVal = d.netProfit;
+            peakISO = d.isoDate;
+          }
+        });
+
+        const monthRestCount = Object.keys(config.restDays || {}).filter(
+          (k) => k.startsWith(ymPrefix + '-') && config.restDays[k] && !dayMap[k]
+        ).length;
+
         const calSumEl = document.getElementById('cal-month-sum');
         if (calSumEl) {
-          calSumEl.textContent = monthDays.length > 0
-            ? `รวม ${monthNet < 0 ? '-' : '+'}฿${Math.round(Math.abs(monthNet)).toLocaleString()} (${monthDays.length} วัน)`
-            : 'ยังไม่มีรายการเดือนนี้';
+          if (monthDays.length > 0) {
+            calSumEl.textContent = `รวม ${monthNet < 0 ? '-' : '+'}฿${Math.round(Math.abs(monthNet)).toLocaleString()} (${monthDays.length} วัน${monthRestCount > 0 ? ' • พัก ' + monthRestCount : ''})`;
+            calSumEl.className = `font-semibold tabular ${monthNet >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}`;
+          } else if (monthRestCount > 0) {
+            calSumEl.textContent = `ยังไม่มีรายการวิ่ง • พัก ${monthRestCount} วัน`;
+            calSumEl.className = 'font-semibold text-[#75685c] tabular';
+          } else {
+            calSumEl.textContent = 'ยังไม่มีรายการเดือนนี้';
+            calSumEl.className = 'font-semibold text-[#75685c] tabular';
+          }
         }
+
         const goodThreshold = config.goalOn !== false ? (Number(config.dailyGoal) || 1000) : 600;
+        const todayStr = todayISO();
 
         el.calGrid.innerHTML = '';
-        el.calDayDetail.classList.add('hidden');
 
         for (let b = 0; b < firstDow; b++) {
           const empty = document.createElement('div');
           el.calGrid.appendChild(empty);
         }
 
+        const detailCtx = { dueEnabled, effectiveDueDay, showHol, peakISO };
+
         for (let day = 1; day <= daysInMonth; day++) {
           const iso = `${ymPrefix}-${String(day).padStart(2, '0')}`;
           const info = dayMap[iso];
+          const isRest = !info && Boolean(config.restDays && config.restDays[iso]);
+          const isDue = dueEnabled && day === effectiveDueDay;
+          const holName = showHol ? getThaiHoliday(iso) : null;
+          const isPeak = Boolean(info && iso === peakISO);
+          const isToday = iso === todayStr;
+          const isSelected = iso === calSelectedISO;
+
           const cell = document.createElement('button');
           cell.type = 'button';
+          cell.dataset.iso = iso;
 
-          if (!info) {
-            cell.className = 'cal-cell bg-[#f7f3ec] text-[#a6998c]';
-            cell.innerHTML = `<span class="tabular">${day}</span>`;
-            cell.disabled = true;
-          } else {
+          let baseCls = 'cal-cell ';
+          if (info) {
             let style = 'bg-[#fdf4e3] text-[#9a6714] border border-[#f3dfa9]';
-            if (info.netProfit >= goodThreshold) style = 'bg-[#eaf5ef] text-[#276348] border border-[#bde3ce] font-bold';
-            else if (info.netProfit < 0) style = 'bg-[#fdf0ee] text-[#b8493b] border border-[#f5c7c0] font-bold';
-
-            cell.className = `cal-cell has-data ${style}`;
-            cell.innerHTML = `<span class="tabular">${day}</span>`;
-            cell.addEventListener('click', () => {
-              const fmt = (n) => Math.round(n).toLocaleString();
-              const countLbl = info.shiftCount > 0
-                ? `${info.shiftCount} กะ${info.expenseCount > 0 ? ' • ' + info.expenseCount + ' รายจ่าย' : ''}`
-                : `${info.expenseCount} รายจ่าย`;
-              el.calDayDetail.innerHTML = `
-                <span class="font-semibold">${formatThaiDate(iso)} (${countLbl}${info.km > 0 ? ' • ' + Math.round(info.km) + ' กม.' : ''})</span>
-                <span class="font-bold tabular ${info.netProfit >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">
-                  ${info.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(info.netProfit))}
-                </span>
-              `;
-              el.calDayDetail.classList.remove('hidden');
-            });
+            if (info.netProfit >= goodThreshold) style = 'bg-[#eaf5ef] text-[#276348] border border-[#bde3ce]';
+            else if (info.netProfit < 0) style = 'bg-[#fdf0ee] text-[#b8493b] border border-[#f5c7c0]';
+            baseCls += `has-data ${style}`;
+          } else if (isRest) {
+            baseCls += 'cal-rest';
+          } else {
+            baseCls += 'bg-[#f7f3ec] text-[#75685c] border border-transparent hover:border-[#d9cebe]';
           }
+          if (isDue) baseCls += ' cal-due-ring';
+          if (isSelected) baseCls += ' cal-selected';
+          cell.className = baseCls;
+
+          const holDot = holName
+            ? '<span class="w-1.5 h-1.5 rounded-full bg-[#eb7a6b] absolute top-1 left-1" aria-hidden="true"></span>'
+            : '';
+          const crownBadge = isPeak
+            ? '<span class="text-[8px] leading-none absolute top-0.5 right-0.5" aria-hidden="true">👑</span>'
+            : '';
+          const numCls = `tabular font-bold leading-none ${isToday ? 'underline decoration-1 underline-offset-1' : ''} ${!info && !isRest && isDue ? 'text-[#6d5ce7]' : ''}`;
+
+          let subHtml = '';
+          if (info) {
+            subHtml = `<span class="cal-mini tabular">${fmtCompactNet(info.netProfit)}</span>`;
+          } else if (isRest) {
+            subHtml = '<span class="cal-mini opacity-85">พัก</span>';
+          } else if (isDue) {
+            subHtml = '<span class="cal-mini text-[#6d5ce7]">งวด</span>';
+          }
+
+          cell.innerHTML = `${holDot}${crownBadge}<span class="${numCls}">${day}</span>${subHtml}`;
+          cell.addEventListener('click', () => {
+            if (calSelectedISO === iso) {
+              calSelectedISO = null;
+              calDetailExpanded = false;
+            } else {
+              calSelectedISO = iso;
+              calDetailExpanded = false;
+            }
+            renderCalendar();
+          });
           el.calGrid.appendChild(cell);
         }
+
+        // On-demand selected day drawer (closed by default)
+        if (calSelectedISO && calSelectedISO.startsWith(ymPrefix + '-')) {
+          renderCalendarDayDetail(calSelectedISO, dayMap[calSelectedISO], detailCtx);
+        } else {
+          el.calDayDetail.classList.add('hidden');
+        }
+
+        // Monthly Thai public holidays strip (only when toggled ON & month has holidays)
+        if (el.calHolidayList && el.calHolidayChips) {
+          const monthHolidays = showHol ? getMonthHolidays(year, month) : [];
+          if (monthHolidays.length > 0) {
+            if (el.calHolidayTitle) {
+              el.calHolidayTitle.textContent = `วันสำคัญประจำเดือน (${monthHolidays.length} วัน)`;
+            }
+            el.calHolidayChips.innerHTML = monthHolidays.map((h) => {
+              const activeCls = calSelectedISO === h.iso
+                ? 'bg-[#fdf0ee] border-[#eb7a6b] text-[#b8493b] font-bold'
+                : 'bg-white border-[#e7ded0] text-[#5a4e43] font-medium';
+              return `
+                <button type="button" data-hol-iso="${h.iso}"
+                  class="cal-hol-chip px-2 py-1 rounded-lg border text-[10.5px] cursor-pointer transition tabular ${activeCls}">
+                  <span class="font-bold text-[#eb7a6b]">${h.day} ${shortMonth}</span> • ${escapeHtml(h.name)}
+                </button>
+              `;
+            }).join('');
+            el.calHolidayChips.querySelectorAll('.cal-hol-chip').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const targetIso = btn.getAttribute('data-hol-iso');
+                calSelectedISO = calSelectedISO === targetIso ? null : targetIso;
+                calDetailExpanded = false;
+                renderCalendar();
+              });
+            });
+            el.calHolidayList.classList.remove('hidden');
+          } else {
+            el.calHolidayList.classList.add('hidden');
+          }
+        }
+
+        // Keep Weekly Comparison in Chart tab synced to viewed calendar month
+        renderWeeklyComparison();
       }
 
       function renderInsights(dayMap) {
@@ -3098,6 +3693,7 @@
           el.costStackedBar.innerHTML = '';
           el.costLegend.innerHTML = '<div class="col-span-2 text-center text-[#a6998c]">ยังไม่มีข้อมูลต้นทุนในช่วงเวลานี้</div>';
           if (el.costExtraSublist) el.costExtraSublist.classList.add('hidden');
+          renderWeeklyComparison();
           return;
         }
 
@@ -3207,6 +3803,7 @@
             el.costExtraSublist.classList.add('hidden');
           }
         }
+        renderWeeklyComparison();
       }
 
       function renderMonthlyInstallmentCard() {
@@ -3231,6 +3828,10 @@
         const isComplete = remaining === 0;
         const fmt = (n) => Math.round(n).toLocaleString();
 
+        const rawDueDay = Math.max(0, Math.min(31, parseInt(config.rentalDueDay, 10) || 0));
+        const daysInCurMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const effectiveDueDay = rawDueDay > 0 ? Math.min(rawDueDay, daysInCurMonth) : 0;
+
         if (el.instTitleLbl) el.instTitleLbl.textContent = `ค่างวดเดือนนี้ (${drivenDays} วันวิ่ง)`;
         if (el.instRatioLbl) {
           el.instRatioLbl.textContent = `฿${fmt(saved)} / ฿${fmt(target)}`;
@@ -3243,15 +3844,43 @@
         if (el.instStatusLeft) {
           if (isComplete) {
             el.instStatusLeft.textContent = `✓ เก็บค่างวดเดือนนี้ครบ ฿${fmt(target)} แล้ว!`;
-            el.instStatusLeft.className = 'font-bold text-[#489b75]';
+            el.instStatusLeft.className = 'font-bold text-[#489b75] min-w-0';
+          } else if (effectiveDueDay > 0) {
+            const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            let dueDate = new Date(now.getFullYear(), now.getMonth(), effectiveDueDay);
+            let rolledNext = false;
+            if (dueDate < todayMid) {
+              const daysInNextMonth = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+              dueDate = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(rawDueDay, daysInNextMonth));
+              rolledNext = true;
+            }
+            const diffDays = Math.round((dueDate - todayMid) / 86400000);
+            if (diffDays === 0) {
+              el.instStatusLeft.textContent = `ขาด ฿${fmt(remaining)} • วันนี้วันชำระค่างวด!`;
+              el.instStatusLeft.className = 'font-bold text-[#eb7a6b] min-w-0';
+            } else if (rolledNext) {
+              const nextM = dueDate.toLocaleDateString('th-TH', { month: 'short' });
+              el.instStatusLeft.textContent = `ขาด ฿${fmt(remaining)} • รอบถัดไป ${dueDate.getDate()} ${nextM} (อีก ${diffDays} วัน)`;
+              el.instStatusLeft.className = 'font-semibold text-[#9a6714] min-w-0';
+            } else {
+              el.instStatusLeft.textContent = `ขาด ฿${fmt(remaining)} • ชำระวันที่ ${effectiveDueDay} (อีก ${diffDays} วัน)`;
+              el.instStatusLeft.className = 'font-semibold text-[#9a6714] min-w-0';
+            }
           } else {
             el.instStatusLeft.textContent = `⚠️ ยังขาดอีก ฿${fmt(remaining)} (~${daysLeft} วันวิ่ง)`;
-            el.instStatusLeft.className = 'font-semibold text-[#9a6714]';
+            el.instStatusLeft.className = 'font-semibold text-[#9a6714] min-w-0';
           }
         }
-        if (el.instStatusRight) {
-          el.instStatusRight.textContent = `หักวันละ ฿${fmt(dailyRate)}`;
+        if (el.btnToggleDueInline) {
+          el.btnToggleDueInline.textContent = rawDueDay > 0 ? `ตัดวันที่ ${rawDueDay} ✎` : 'วันตัดงวด';
         }
+        if (el.inpDueInline && document.activeElement !== el.inpDueInline) {
+          el.inpDueInline.value = rawDueDay > 0 ? String(rawDueDay) : '';
+        }
+        document.querySelectorAll('.due-quick-btn').forEach((btn) => {
+          const val = parseInt(btn.getAttribute('data-due-quick'), 10) || 0;
+          btn.classList.toggle('active', rawDueDay > 0 && val === rawDueDay);
+        });
       }
 
       function renderHistory() {
@@ -3267,6 +3896,22 @@
         const quickExpRecords = list.filter((r) => isQuickExpenseRec(r));
         const drivingDayCount = days.filter((d) => d.shiftCount > 0).length;
 
+        // Count rest days matching active filter (excluding days that have real logs)
+        const nowH = new Date();
+        const curYMH = `${nowH.getFullYear()}-${String(nowH.getMonth() + 1).padStart(2, '0')}`;
+        const sevenDaysAgoH = new Date(nowH.getFullYear(), nowH.getMonth(), nowH.getDate() - 6).getTime();
+        const restDayCount = Object.keys(config.restDays || {}).filter((iso) => {
+          if (!config.restDays[iso] || dayMap[iso]) return false;
+          if (historyFilter === 'all') return true;
+          if (historyFilter === 'month') return iso.startsWith(curYMH + '-');
+          if (historyFilter === '7d') {
+            const p = iso.split('-').map(Number);
+            if (p.length !== 3) return false;
+            return new Date(p[0], p[1] - 1, p[2]).getTime() >= sevenDaysAgoH;
+          }
+          return false;
+        }).length;
+
         const totalNet = days.reduce((s, d) => s + d.netProfit, 0);
         const totalCash = days.reduce((s, d) => s + d.cashFlow, 0);
         const totalKm = days.reduce((s, d) => s + d.km, 0);
@@ -3280,7 +3925,10 @@
         el.sumTotalNet.className = totalNet >= 0 ? 'text-3xl font-bold text-[#489b75] tabular mt-0.5' : 'text-3xl font-bold text-[#eb7a6b] tabular mt-0.5';
         el.sumCashSub.textContent = `เงินสดคงเหลือในมือ ${totalCash < 0 ? '-' : ''}฿${fmt(Math.abs(totalCash))}`;
         el.sumCount.textContent = shiftRecords.length + ' กะ';
-        el.sumDaysCount.textContent = (drivingDayCount || days.length) + ' วัน' + (quickExpRecords.length > 0 ? ` • ${quickExpRecords.length} รายจ่าย` : '');
+        const dayParts = [(drivingDayCount || days.length) + ' วัน'];
+        if (restDayCount > 0) dayParts.push(`พัก ${restDayCount} วัน`);
+        if (quickExpRecords.length > 0) dayParts.push(`${quickExpRecords.length} รายจ่าย`);
+        el.sumDaysCount.textContent = dayParts.join(' • ');
         el.sumAvg.textContent = (avgPerDay < 0 ? '-฿' : '฿') + fmt(Math.abs(avgPerDay));
         el.sumKm.textContent = Math.round(totalKm).toLocaleString() + ' กม.';
 
@@ -3630,7 +4278,13 @@
               '#489b75',
               () => {
                 logs = parsed.logs;
-                if (parsed.config) config = { ...config, ...parsed.config };
+                if (parsed.config) {
+                  const prevRest = (config.restDays && typeof config.restDays === 'object') ? config.restDays : {};
+                  const nextRest = (parsed.config.restDays && typeof parsed.config.restDays === 'object') ? parsed.config.restDays : prevRest;
+                  config = { ...config, ...parsed.config, restDays: { ...nextRest } };
+                  if (typeof config.showHolidays !== 'boolean') config.showHolidays = true;
+                  config.rentalDueDay = Math.max(0, Math.min(31, parseInt(config.rentalDueDay, 10) || 0));
+                }
                 if (parsed.dailyFixed && typeof parsed.dailyFixed === 'object') dailyFixed = parsed.dailyFixed;
                 if (parsed.carCare && typeof parsed.carCare === 'object') {
                   carCare = { ...carCare, ...parsed.carCare };
@@ -3704,6 +4358,8 @@
       const btnCalNext = document.getElementById('btn-cal-next');
       if (btnCalPrev) {
         btnCalPrev.addEventListener('click', () => {
+          calSelectedISO = null;
+          calDetailExpanded = false;
           calViewMonth -= 1;
           if (calViewMonth < 0) { calViewMonth = 11; calViewYear -= 1; }
           renderCalendar();
@@ -3711,13 +4367,56 @@
       }
       if (btnCalNext) {
         btnCalNext.addEventListener('click', () => {
-          const now = new Date();
-          if (calViewYear > now.getFullYear() || (calViewYear === now.getFullYear() && calViewMonth >= now.getMonth())) return;
+          if (calViewYear > 2027 || (calViewYear === 2027 && calViewMonth >= 11)) return;
+          calSelectedISO = null;
+          calDetailExpanded = false;
           calViewMonth += 1;
           if (calViewMonth > 11) { calViewMonth = 0; calViewYear += 1; }
           renderCalendar();
         });
       }
+
+      if (el.btnToggleHolidays) {
+        el.btnToggleHolidays.addEventListener('click', () => {
+          config.showHolidays = config.showHolidays === false;
+          writeJSON(CFG_KEY, config);
+          renderCalendar();
+        });
+      }
+
+      if (el.btnToggleDueInline && el.dueInlinePicker) {
+        el.btnToggleDueInline.addEventListener('click', () => {
+          const willOpen = el.dueInlinePicker.classList.contains('hidden');
+          el.dueInlinePicker.classList.toggle('hidden', !willOpen);
+          if (willOpen && el.inpDueInline) {
+            el.inpDueInline.value = config.rentalDueDay > 0 ? String(config.rentalDueDay) : '';
+            el.inpDueInline.focus();
+          }
+        });
+      }
+      const btnSaveDueInline = document.getElementById('btn-save-due-inline');
+      if (btnSaveDueInline) {
+        btnSaveDueInline.addEventListener('click', () => {
+          setInstallmentDueDay(el.inpDueInline ? el.inpDueInline.value : '');
+        });
+      }
+      if (el.inpDueInline) {
+        el.inpDueInline.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            setInstallmentDueDay(el.inpDueInline.value);
+          }
+        });
+      }
+      const btnClearDueInline = document.getElementById('btn-clear-due-inline');
+      if (btnClearDueInline) {
+        btnClearDueInline.addEventListener('click', () => setInstallmentDueDay(0));
+      }
+      document.querySelectorAll('.due-quick-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setInstallmentDueDay(btn.getAttribute('data-due-quick') || '0');
+        });
+      });
 
       const btnHistoryMore = document.getElementById('btn-history-more');
       if (btnHistoryMore) {
@@ -3812,6 +4511,9 @@
         const nextDailyAmt = nextRentalMode === 'monthly'
           ? Math.round(nextMonthlyAmt / 30)
           : Math.max(0, parseFloat(el.cfgRentalAmt.value) || 0);
+        const rawDueStr = el.cfgRentalDueDay ? String(el.cfgRentalDueDay.value || '').trim() : '';
+        const parsedDue = rawDueStr === '' ? 0 : parseInt(rawDueStr, 10);
+        const nextDueDay = Number.isFinite(parsedDue) && parsedDue > 0 ? Math.max(1, Math.min(31, parsedDue)) : 0;
         config = {
           ...config,
           vehicleType: nextVehType,
@@ -3824,6 +4526,7 @@
           rentalOn: el.cfgRentalOn.checked,
           rentalMode: nextRentalMode,
           rentalMonthlyAmt: nextMonthlyAmt,
+          rentalDueDay: nextDueDay,
           rentalAmt: nextDailyAmt,
           includeWear: el.cfgWear.checked,
           wearRate: Math.max(0, parseFloat(el.cfgWearRate.value) || 0)
@@ -4501,7 +5204,12 @@
           }
           if (remote.config && typeof remote.config === 'object') {
             const mergedLastOdo = Math.max(Number(config.lastOdo) || 0, Number(remote.config.lastOdo) || 0) || undefined;
-            config = { ...config, ...remote.config };
+            const localRest = (config.restDays && typeof config.restDays === 'object') ? config.restDays : {};
+            const remoteRest = (remote.config.restDays && typeof remote.config.restDays === 'object') ? remote.config.restDays : {};
+            const mergedRest = { ...remoteRest, ...localRest };
+            config = { ...config, ...remote.config, restDays: mergedRest };
+            if (typeof config.showHolidays !== 'boolean') config.showHolidays = true;
+            config.rentalDueDay = Math.max(0, Math.min(31, parseInt(config.rentalDueDay, 10) || 0));
             if (mergedLastOdo) config.lastOdo = mergedLastOdo;
           }
           if (remote.carCare && typeof remote.carCare === 'object') {
@@ -5538,7 +6246,7 @@
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: 'V2.3',
+                  version: 'V2.4',
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,

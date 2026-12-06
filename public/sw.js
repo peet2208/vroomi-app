@@ -1,12 +1,12 @@
 /**
- * Vroomi V2.2 — Offline-Ready PWA Service Worker
+ * Vroomi V2.4 — Offline-Ready PWA Service Worker
  * - Pre-caches app shell, pre-built CSS, manifest, and all 11 mascot/icon/QR images
  * - Network-First for HTML, CSS, and /api/oil-prices (falls back to cache when offline)
  * - Cache-First with background refresh for static images
  * - Never caches /api/me, /api/sync, or /auth/* (always live network)
  */
 
-const CACHE_NAME = 'vroomi-static-v2.3.1';
+const CACHE_NAME = 'vroomi-static-v2.4.0';
 const PRECACHE_URLS = [
   '/',
   '/styles.css',
