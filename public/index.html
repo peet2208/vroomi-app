@@ -1650,7 +1650,9 @@
       let currentVizMode = 'cal';
       let calViewYear = new Date().getFullYear();
       let calViewMonth = new Date().getMonth();
-      let historyPageLimit = 15;
+      const HISTORY_INITIAL_DAYS = 7;
+      const HISTORY_LOAD_STEP = 10;
+      let historyPageLimit = HISTORY_INITIAL_DAYS;
       let expandedHistoryDays = new Set();
       let historyHasAutoExpanded = false;
       let costExtraSublistOpen = false;
@@ -3515,7 +3517,12 @@
           const remainingDays = sortedDays.length - visibleDays.length;
           if (remainingDays > 0) {
             const remainingShifts = sortedDays.slice(historyPageLimit).reduce((s, d) => s + d.shifts.length, 0);
-            moreBtn.textContent = `ดูรายการเพิ่ม (เหลืออีก ${remainingDays} วัน • ${remainingShifts} กะ)`;
+            moreBtn.dataset.mode = 'more';
+            moreBtn.textContent = `ดูรายการเพิ่ม (เหลืออีก ${remainingDays} วัน${remainingShifts > 0 ? ' • ' + remainingShifts + ' กะ' : ''})`;
+            moreBtn.classList.remove('hidden');
+          } else if (sortedDays.length > HISTORY_INITIAL_DAYS) {
+            moreBtn.dataset.mode = 'collapse';
+            moreBtn.textContent = `ย่อกลับเหลือ ${HISTORY_INITIAL_DAYS} วันล่าสุด ▴`;
             moreBtn.classList.remove('hidden');
           } else {
             moreBtn.classList.add('hidden');
@@ -3715,7 +3722,11 @@
       const btnHistoryMore = document.getElementById('btn-history-more');
       if (btnHistoryMore) {
         btnHistoryMore.addEventListener('click', () => {
-          historyPageLimit += 15;
+          if (btnHistoryMore.dataset.mode === 'collapse') {
+            historyPageLimit = HISTORY_INITIAL_DAYS;
+          } else {
+            historyPageLimit += HISTORY_LOAD_STEP;
+          }
           renderHistory();
         });
       }
@@ -3723,7 +3734,7 @@
       document.querySelectorAll('[data-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
           historyFilter = btn.getAttribute('data-filter') || 'month';
-          historyPageLimit = 15;
+          historyPageLimit = HISTORY_INITIAL_DAYS;
           document.querySelectorAll('[data-filter]').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
           renderHistory();
