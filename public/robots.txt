@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vroomi-app.peet2208.workers.dev/sitemap.xml
