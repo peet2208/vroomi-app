@@ -5646,6 +5646,7 @@
       function importSnapshotKey(source) {return 'vroomi_trust_import_snapshot_v2:'+scope+':'+source;}
       function readLegacySource(source) {
         const claim=readClaim(source);
+        if(claim && claim.owner!==scope)throw Error('account_changed');
         if(claim && claim.owner===scope){
           const frozen=safeGet(importSnapshotKey(source));
           if(!frozen)throw Error('missing_import_snapshot');
