@@ -1603,6 +1603,7 @@
       <button id="trust-import-defer" type="button" class="w-full mt-2 py-3 rounded-2xl border border-[#e7ded0]">ยังไม่นำเข้า</button>
     </div>
   </div>
+  <!-- VROOMI_CLIENT: trust003-v2 -->
   <div id="trust-update-banner" class="hidden fixed bottom-4 left-4 right-4 z-[110] rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] p-3 text-[#8a5a10] text-sm shadow-lg" role="alert">
     <p>Vroomi มีอัปเดตเพื่อความปลอดภัย ข้อมูลที่บันทึกในเครื่องยังอยู่ กรุณาบันทึกรายการที่กำลังกรอกก่อนอัปเดต</p>
     <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
@@ -5371,7 +5372,7 @@
 
       async function pushCloudSync(silent = true) {
         const owner = currentCloudOwner();
-        if (!owner || !syncReady || storageWriteFailed) {
+        if (!owner || !syncReady || storageWriteFailed || pendingLegacyImport()) {
           if (!silent) showToast('ยังไม่ได้ตรวจสอบข้อมูลคลาวด์ของบัญชีนี้ กรุณาเชื่อมต่อใหม่', true);
           return;
         }
@@ -5389,7 +5390,8 @@
             body: JSON.stringify(getFullSyncPayload())
           });
           if (epoch !== syncEpoch || currentCloudOwner() !== owner || controller.signal.aborted) return;
-          if (res.status === 401 || res.status === 409 || res.status === 428) {
+          if (res.status === 428) { requestClientUpgrade(); return false; }
+          if (res.status === 401 || res.status === 409) {
             invalidateWorkspace();
             return;
           }
@@ -5414,7 +5416,7 @@
       }
 
       function scheduleCloudSync() {
-        if (!currentCloudOwner() || !syncReady || isMergingCloud || storageWriteFailed) return;
+        if (!currentCloudOwner() || !syncReady || isMergingCloud || storageWriteFailed || pendingLegacyImport()) return;
         if (syncTimer) clearTimeout(syncTimer);
         syncTimer = setTimeout(() => pushCloudSync(true), 800);
       }
@@ -5490,7 +5492,8 @@
             const epoch = syncEpoch;
             const syncRes = await fetch('/api/sync', { cache: 'no-store', headers: { 'X-Vroomi-Owner': owner } });
             if (epoch !== syncEpoch || currentCloudOwner() !== owner) return;
-            if (syncRes.status === 401 || syncRes.status === 409 || syncRes.status === 428) { invalidateWorkspace(); return; }
+            if (syncRes.status === 428) { requestClientUpgrade(); return; }
+            if (syncRes.status === 401 || syncRes.status === 409) { invalidateWorkspace(); return; }
             if (syncRes.ok) {
               const syncData = await syncRes.json();
               if (epoch !== syncEpoch || currentCloudOwner() !== owner) return;
@@ -5562,7 +5565,8 @@
           btnGoogleLogout.disabled = true;
           try {
             const res = await fetch('/auth/logout', { method: 'POST', headers: { 'X-Vroomi-Owner': owner } });
-            if (res.status === 401 || res.status === 409 || res.status === 428) { invalidateWorkspace(); return; }
+            if (res.status === 428) { btnGoogleLogout.disabled = false; requestClientUpgrade(); return; }
+            if (res.status === 401 || res.status === 409) { invalidateWorkspace(); return; }
             if (!res.ok) throw new Error('logout_failed');
             cloudUser = null;
             safeSet(TRUST_ACTIVE, 'guest');
@@ -5634,6 +5638,9 @@
         const raw = safeGet(claimKey(source));
         if (!raw) return null;
         try { return JSON.parse(raw) || {state:'invalid'}; } catch { return {state:'invalid'}; }
+      }
+      function pendingLegacyImport() {
+        return legacySources.some(source=>{const c=readClaim(source);return c && c.owner===scope && c.state==='pending';});
       }
       function readLegacySource(source) {
         const fields = {config:CFG_KEY,logs:LOG_KEY,dailyFixed:DAILY_FIXED_KEY,carCare:CARE_KEY,sosData:SOS_KEY,meta:META_KEY,darkMode:DARK_KEY};
@@ -6423,10 +6430,39 @@
       });
 
       // Register Offline-Ready Service Worker
+      // TRUST-003 upgrade: explicit notice and retry, no silent 428 or reload loop.
+      let upgradeRequested=false;
+      let updateRegistration=null;
+      function requestClientUpgrade() {
+        syncReady=false;
+        syncEpoch++;
+        if(syncTimer)clearTimeout(syncTimer);
+        if(syncController)syncController.abort();
+        document.getElementById('trust-update-banner').classList.remove('hidden');
+        renderCloudSyncUI();
+        if(!upgradeRequested){
+          upgradeRequested=true;
+          if(updateRegistration)updateRegistration.update().catch(()=>{});
+          else if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
+        }
+      }
+      document.getElementById('trust-update-now').addEventListener('click',async()=>{
+        if(storageWriteFailed){showToast('กรุณาสำรองข้อมูลก่อนอัปเดต เนื่องจากพื้นที่จัดเก็บมีปัญหา',true);return;}
+        if(navigator.onLine===false){showToast('กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนอัปเดต',true);return;}
+        try{if(updateRegistration)await updateRegistration.update();}catch{}
+        window.location.reload();
+      });
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        navigator.serviceWorker.addEventListener('message',event=>{
+          if(event.data && event.data.type==='VROOMI_UPDATE_REQUIRED')requestClientUpgrade();
         });
+        navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>{
+          updateRegistration=r;
+          return r.update();
+        }).catch(()=>{});
+      }
+      if(new URLSearchParams(window.location.search).get('vroomi_updated')==='1'){
+        showToast('อัปเดต Vroomi แล้ว ข้อมูลที่บันทึกในเครื่องยังอยู่');
       }
 
       // Run initial checks
