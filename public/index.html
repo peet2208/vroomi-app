@@ -1641,8 +1641,15 @@
         } catch { return null; }
         finally { clearTimeout(timeout); }
       }
+      const startScope = safeGet(TRUST_ACTIVE);
       const bootIdentity = await loadIdentity();
       const cachedScope = safeGet(TRUST_ACTIVE);
+      // A different tab may have changed accounts while identity was in flight.
+      if (cachedScope !== startScope) {
+        document.body.style.visibility = 'hidden';
+        window.location.reload();
+        return;
+      }
       const scope = selectWorkspace(bootIdentity, cachedScope, safeGet(TRUST_QUARANTINE) === '1');
       // Once an authenticated transition occurs, unowned legacy keys stay quarantined.
       // They are not deleted, moved or attached to an account automatically.
@@ -1673,7 +1680,7 @@
         if (event.persisted) invalidateWorkspace();
       });
       window.addEventListener('online', () => {
-        if (!bootIdentity) invalidateWorkspace();
+        if (!bootIdentity || (scope.startsWith('account:') && !syncReady)) invalidateWorkspace();
       });
       document.addEventListener('visibilitychange', async () => {
         if (document.visibilityState !== 'visible' || workspaceInvalid) return;
@@ -1709,12 +1716,14 @@
       }
 
       let storageWarningShown = false;
+      let storageWriteFailed = false;
       function writeJSON(key, val) {
         try {
           if (TRUST_PERSONAL_KEYS.has(key) && !workspaceActive()) throw new Error('workspace_changed');
           if (!safeSet(workspaceKey(scope, key), JSON.stringify(val))) throw new Error('storage_failed');
           return true;
         } catch {
+          storageWriteFailed = true;
           if (!storageWarningShown) {
             storageWarningShown = true;
             window.alert('บันทึกข้อมูลลงเครื่องไม่สำเร็จ กรุณาอย่าปิดแอปจนกว่าจะสำรองข้อมูลได้ และตรวจสอบพื้นที่จัดเก็บหรือบัญชีที่ใช้งาน');
@@ -3148,7 +3157,7 @@
       // ==========================================
       function renderBackupStatus() {
         if (cloudUser) {
-          el.backupStatusLine.textContent = `ซิงก์คลาวด์อัตโนมัติ (${cloudUser.email || 'Google'})`;
+          el.backupStatusLine.textContent = syncReady ? `ซิงก์คลาวด์อัตโนมัติ (${cloudUser.email || 'Google'})` : 'รอตรวจสอบข้อมูลคลาวด์ของบัญชีนี้';
           el.backupStatusLine.className = 'text-[11px] text-[#489b75] font-semibold mt-0.5';
           return;
         }
@@ -5346,7 +5355,7 @@
 
       async function pushCloudSync(silent = true) {
         const owner = currentCloudOwner();
-        if (!owner || !syncReady) {
+        if (!owner || !syncReady || storageWriteFailed) {
           if (!silent) showToast('ยังไม่ได้ตรวจสอบข้อมูลคลาวด์ของบัญชีนี้ กรุณาเชื่อมต่อใหม่', true);
           return;
         }
@@ -5368,7 +5377,10 @@
             invalidateWorkspace();
             return;
           }
-          if (!res.ok) throw new Error('sync_failed');
+          if (!res.ok) {
+            if (res.status === 413) showToast('ข้อมูลเกินขนาดที่คลาวด์รองรับ ข้อมูลในเครื่องยังอยู่ กรุณาสำรองไฟล์', true);
+            throw new Error('sync_failed');
+          }
           const result = await res.json();
           if (epoch !== syncEpoch || currentCloudOwner() !== owner || controller.signal.aborted) return;
           if (result.owner !== owner) { invalidateWorkspace(); return; }
@@ -5384,7 +5396,7 @@
       }
 
       function scheduleCloudSync() {
-        if (!currentCloudOwner() || !syncReady || isMergingCloud) return;
+        if (!currentCloudOwner() || !syncReady || isMergingCloud || storageWriteFailed) return;
         if (syncTimer) clearTimeout(syncTimer);
         syncTimer = setTimeout(() => pushCloudSync(true), 800);
       }
@@ -5413,7 +5425,7 @@
           if (guestBox) guestBox.classList.add('hidden');
           if (userBox) userBox.classList.remove('hidden');
           if (emailEl) emailEl.textContent = cloudUser.email || cloudUser.name || 'เชื่อมต่อ Google แล้ว';
-          el.backupStatusLine.textContent = `ซิงก์คลาวด์อัตโนมัติ (${cloudUser.email || 'Google'})`;
+          el.backupStatusLine.textContent = syncReady ? `ซิงก์คลาวด์อัตโนมัติ (${cloudUser.email || 'Google'})` : 'รอตรวจสอบข้อมูลคลาวด์ของบัญชีนี้';
           el.backupStatusLine.className = 'text-[11px] text-[#489b75] font-semibold mt-0.5';
         } else {
           if (btn) {
@@ -5479,6 +5491,10 @@
                 renderSosInputs();
               }
               // No upload until a successful read for this exact account.
+              if (storageWriteFailed) {
+                showToast('บันทึกข้อมูลในเครื่องไม่สำเร็จ จึงหยุดการซิงก์เพื่อความปลอดภัย', true);
+                return;
+              }
               syncReady = true;
               renderCloudSyncUI();
               // Only push back when merged state actually differs from remote
@@ -5502,6 +5518,10 @@
       const btnSyncNow = document.getElementById('btn-sync-now');
       if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
+          if (!syncReady) {
+            invalidateWorkspace();
+            return;
+          }
           btnSyncNow.textContent = 'กำลังซิงก์...';
           await pushCloudSync(false);
           btnSyncNow.textContent = 'ซิงก์ข้อมูลตอนนี้เลย';
