@@ -16,3 +16,10 @@
 Decision: ☐ HOLD (default) ☐ Ready for separate CEO release decision. UAT result ____ / 8; blockers ____; evidence location ____.
 If any failed/unverified item: HOLD. No automatic promotion. Retention apply and marketing dispatch require separate approval. TRUST-009 remains backlog (capacity/large import/whole-payload concurrency); any actual data-loss or security failure remains a release blocker, not waived by backlog status.
 Details: TRUST003_STAGING_UAT.md · VROOMI_TRUST_SPRINT01.md · TRUST001_ADMIN_GUIDE.md · TRUST005_RETENTION_RUNBOOK.md · TRUST007_PROVIDER_REGISTER.md · TRUST008_INCIDENT_RESPONSE.md.
+
+## Sprint 02 / Plus gates — ALL PENDING
+CEO Brief #018: isolated Plus-only code gate 102/102 PASS; 239 TRUST waived for this commit only. Full Batch UAT must rerun 341/341 (239 TRUST + 102 Plus), including native scripts from checkout; record real evidence, candidate SHA and reviewer. No release waiver.
+- [ ] PLUS-001/002: flag off/on, no reduced free rights, sparse/legacy/zero/mismatch, complete denominators, daily fixed once, scenarios, older client/version, A/B workspace, edit/backup/restore/sync, capacity and large histories.
+- [ ] PLUS-003: verify actual Chrome/Edge/Android/iOS print/Save PDF, A4 portrait, Thai glyphs, pagination, dark/light, empty/partial/negative data, cancel/reprint, unsupported print, no non-report UI, no external upload, account switch/logout/stale tab/failure/afterprint cleanup; all free functions and ordinary printing unaffected.
+- [ ] Verify Bangkok boundary, 7 days, selected month/leap day, 6/12 calendar months including current through today, selected past/current calendar year, all, invalid dates and future exclusion. Reconcile exact dates, totals, known coverage, WHT/fees, expense categories and estimates; daily fixed once, quick expense once.
+- [ ] Verify notice/purpose, legal/accountant and independent Risk & Audit review; no claim of official income/tax/loan certification. Confirm isolated Cloudflare branch/auto-deploy/DB/OAuth before opening staging. No release without separate explicit CEO approval. All eight original gates remain mandatory.

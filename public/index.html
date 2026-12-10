@@ -372,6 +372,23 @@
     }
 
   </style>
+<style>
+#plus-print-sheet{display:none}
+@media print{
+ @page vroomiReport{size:A4 portrait;margin:12mm}
+ body.vroomi-plus-print{display:block!important;background:#fff!important;color:#111!important;overflow:visible!important;width:auto!important;min-height:0!important}
+ body.vroomi-plus-print > :not(#plus-print-sheet){display:none!important}
+ body.vroomi-plus-print #plus-print-sheet{page:vroomiReport;display:block!important;font:11pt/1.45 "IBM Plex Sans Thai",Tahoma,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}
+ #plus-print-sheet h1{font-size:18pt;margin:0 0 5mm;color:#111}
+ #plus-print-sheet h2{font-size:13pt;margin:4mm 0 2mm;break-after:avoid}
+ #plus-print-sheet p{margin:2mm 0}
+ #plus-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
+ #plus-print-sheet th,#plus-print-sheet td{border:1px solid #999;padding:2mm;text-align:left;vertical-align:top}
+ #plus-print-sheet th{background:#eee;color:#111}
+ #plus-print-sheet tr{break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet thead{display:table-header-group}
+}
+</style>
 </head>
 <body class="flex flex-col items-center">
 
@@ -814,8 +831,26 @@
           <p class="text-xs text-[#75685c]">เป็นการประมาณการเบื้องต้น ไม่ใช่คำแนะนำทางภาษีหรือการยืนยันสิทธิ์หักค่าใช้จ่ายจากกรมสรรพากร อัตราที่เลือกเป็นสมมติฐานเท่านั้น รายจ่ายที่บันทึกอาจหักไม่ได้ ต้องตรวจประเภทเงินได้ ปีภาษี และเอกสาร ไม่รวมค่าลดหย่อนหรือเครดิตภาษี</p>
           <a class="text-xs underline" href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">หลักเกณฑ์กรมสรรพากร</a>
         </details>
+        <details class="border rounded-xl p-3 space-y-2">
+          <summary class="text-sm font-bold cursor-pointer">รายงานรายได้และค่าใช้จ่าย PDF · Preview</summary>
+          <label class="block text-xs">ช่วงเวลารายงาน (แยกจากตัวกรองประวัติ)
+            <select id="plus-print-period" class="soft-input w-full p-2 rounded-lg mt-1">
+              <option value="7d">7 วันล่าสุด</option><option value="month" selected>รายเดือน</option>
+              <option value="6m">6 เดือนย้อนหลัง (รวมเดือนนี้)</option><option value="12m">12 เดือนย้อนหลัง (รวมเดือนนี้)</option>
+              <option value="year">รายปีปฏิทิน (ม.ค.–ธ.ค.)</option><option value="all">ทั้งหมด</option>
+            </select>
+          </label>
+          <label id="plus-print-month-wrap" class="block text-xs">เดือน (ว่าง = เดือนนี้)
+            <input id="plus-print-month" type="month" class="soft-input w-full p-2 rounded-lg mt-1">
+          </label>
+          <label id="plus-print-year-wrap" class="hidden text-xs">ปี ค.ศ. (ว่าง = ปีนี้)
+            <input id="plus-print-year" type="text" inputmode="numeric" maxlength="4" placeholder="เช่น 2026" class="soft-input w-full p-2 rounded-lg mt-1">
+          </label>
+          <p class="text-xs">ช่วงย้อนหลังรวมเดือนปัจจุบันถึงวันนี้ ตามเวลาไทย รายปีปัจจุบันนับถึงวันนี้ ไม่ใช่เอกสารรับรองรายได้หรือภาษี</p>
+          <button id="plus-print-button" type="button" class="w-full rounded-xl border p-3 font-bold text-sm">พิมพ์รายงาน A4 / บันทึก PDF</button>
+          <p id="plus-print-status" role="status" class="text-xs">สร้างบนอุปกรณ์ ไม่อัปโหลดไฟล์ เลือกบันทึก PDF ในหน้าต่างพิมพ์</p>
+        </details>
       </section>
-
       <!-- Period Filter + Cozy Summary Card (Cash Flow vs Net Profit) — TOP PRIORITY -->
       <div class="cozy-card p-5">
         <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-4">
@@ -1689,6 +1724,7 @@
     <p>Vroomi มีอัปเดตเพื่อความปลอดภัย ข้อมูลที่บันทึกในเครื่องยังอยู่ กรุณาบันทึกรายการที่กำลังกรอกก่อนอัปเดต</p>
     <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
   </div>
+<section id="plus-print-sheet"></section>
   <script>
     (async () => {
       // ==========================================
@@ -2108,6 +2144,124 @@
         return {recorded,ready,rate:r,lump:ready&&r!==null?t.gross*r/100:null,afterLump:ready&&r!==null?t.gross*(1-r/100):null,afterRecorded:ready?t.gross-recorded:null};
       }
       // END PLUS002 COACH HELPERS
+
+      // BEGIN PLUS003 REPORT HELPERS
+      function plusReportToday(now=new Date()){
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+        const get=k=>parts.find(p=>p.type===k).value;
+        return get('year')+'-'+get('month')+'-'+get('day');
+      }
+      function plusReportRange(period,today,month='',year=''){
+        if(!coachDate(today))return null;
+        const y=Number(today.slice(0,4)),m=Number(today.slice(5,7));
+        const iso=d=>d.toISOString().slice(0,10);
+        const startMonth=(yy,mm)=>iso(new Date(Date.UTC(yy,mm-1,1)));
+        const endMonth=(yy,mm)=>iso(new Date(Date.UTC(yy,mm,0)));
+        if(period==='all')return {label:'ทั้งหมด',start:null,end:null};
+        if(period==='7d')return {label:'7 วันล่าสุด',start:iso(new Date(Date.parse(today+'T00:00:00Z')-6*86400000)),end:today};
+        if(period==='6m'||period==='12m'){
+          const n=period==='6m'?6:12;
+          return {label:n+' เดือนย้อนหลัง (รวมเดือนนี้)',start:startMonth(y,m-n+1),end:today};
+        }
+        if(period==='month'){
+          const value=month||today.slice(0,7);
+          if(!/^\d{4}-\d{2}$/.test(value)||!coachDate(value+'-01')||value<'1900-01'||value>today.slice(0,7))return null;
+          const yy=Number(value.slice(0,4)),mm=Number(value.slice(5,7)),end=endMonth(yy,mm);
+          return {label:'รายเดือน '+value,start:value+'-01',end:end>today?today:end};
+        }
+        if(period==='year'){
+          const value=year||today.slice(0,4);
+          if(!/^\d{4}$/.test(value)||Number(value)<1900||Number(value)>y)return null;
+          return {label:'รายปีปฏิทิน ค.ศ. '+value,start:value+'-01-01',end:Number(value)===y?today:value+'-12-31'};
+        }
+        return null;
+      }
+      function plusReportSelection(records,range){
+        const invalid=records.filter(r=>!r||!coachDate(r.isoDate)).length;
+        return {records:range.start===null?records.slice():records.filter(r=>r&&coachDate(r.isoDate)&&r.isoDate>=range.start&&r.isoDate<=range.end),unassigned:range.start===null?0:invalid};
+      }
+      function buildPlusReport(records,fixed,filter){
+        const a=coachAnalyze(records,fixed),valid=records.filter(r=>r&&coachDate(r.isoDate));
+        const shifts=valid.filter(r=>r.entryType!=='expense'),dates=valid.map(r=>r.isoDate).sort();
+        const amount=(items,get)=>{let sum=0,known=0;for(const r of items){const n=get(r);if(n!==null){sum+=n;known++;}}return {value:known?sum:null,known,total:items.length};};
+        const num=(r,key,min=0)=>coachNumber(r[key],min);
+        const fin=key=>amount(shifts,r=>{const n=readPlusFinance(r)?.[key];return n==null?null:n/100;});
+        const days=[...new Set(shifts.map(r=>r.isoDate))];
+        const drivingFixed=amount(days,d=>Object.hasOwn(fixed||{},d)?coachNumber(fixed[d],0):0);
+        const categories=new Map();let categoryReview=0,categoryKnown=0;
+        for(const r of valid){
+          const b=plusExpenseBreakdown(r);
+          if(b.status==='unknown')continue;
+          categoryKnown++;if(b.status==='review'||b.status==='partial')categoryReview++;
+          for(const i of b.items)categories.set(i.category,(categories.get(i.category)||0)+i.amountSatang);
+        }
+        const energy=(mode)=>amount(shifts.filter(r=>r.mode===mode),r=>num(r,'energyCost'));
+        const otherEnergy=amount(shifts.filter(r=>r.mode!=='auto'&&r.mode!=='bill'),r=>num(r,'energyCost'));
+        return {filter,first:dates[0]||null,last:dates.at(-1)||null,records:records.length,invalid:a.invalidDate,shifts:shifts.length,quick:valid.length-shifts.length,days:a.dayCount,
+          payout:amount(shifts,r=>num(r,'payout')),gross:fin('grossSatang'),fees:fin('platformFeeSatang'),wht:fin('withholdingSatang'),
+          extras:amount(valid,r=>num(r,'extra')),bill:energy('bill'),estimate:energy('auto'),otherEnergy,
+          wear:amount(valid,r=>num(r,'wearCost')),fixed:drivingFixed,net:a.totalNet,
+          review:a.tax.reviewReceipts,categoryKnown,categoryReview,categories:[...categories].map(([key,cents])=>[PLUS_EXPENSE_CATEGORIES[key],cents/100])};
+      }
+      // END PLUS003 REPORT HELPERS
+      // BEGIN PLUS003 PRINT UI
+      function printPlusReport(){
+        if(!PLUS_PREVIEW||!workspaceActive())return;
+        const sheet=document.getElementById('plus-print-sheet'),status=document.getElementById('plus-print-status');
+        const clear=()=>{document.body.classList.remove('vroomi-plus-print');sheet.replaceChildren();};
+        clear();
+        try{
+          if(typeof window.print!=='function')throw Error('print_unavailable');
+          const today=plusReportToday();
+          const range=plusReportRange(document.getElementById('plus-print-period').value,today,document.getElementById('plus-print-month').value,document.getElementById('plus-print-year').value.trim());
+          if(!range){status.textContent='กรุณาเลือกเดือนหรือปีที่ถูกต้องและไม่อยู่ในอนาคต';return;}
+          const selection=plusReportSelection(logs,range);
+          const r=buildPlusReport(selection.records,dailyFixed,range.label);
+          const add=(tag,msg,parent=sheet)=>{const n=document.createElement(tag);n.textContent=msg;parent.appendChild(n);return n;};
+          const money=n=>n===null?'—':n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+          const coverage=v=>v.known+'/'+v.total;
+          const table=(rows)=>{
+            const t=add('table',''),h=add('thead','',t),hr=add('tr','',h);
+            for(const x of ['รายการ','บาท (ยอดที่ทราบ)','ข้อมูลครบ'])add('th',x,hr);
+            const b=add('tbody','',t);
+            for(const row of rows){const tr=add('tr','',b);for(const x of row)add('td',String(x),tr);}
+          };
+          add('h1','Vroomi | สรุปรายได้และค่าใช้จ่าย');
+          add('p','Preview · ข้อมูลที่ผู้ใช้บันทึกเอง ไม่ใช่เอกสารรับรองภาษี รายได้ หรือเครดิต');
+          add('p','ช่วงที่เลือก: '+r.filter+' | '+(range.start?range.start+' ถึง '+range.end:'ทุกวันที่บันทึก')+' | วันที่สร้าง (ค.ศ.): '+today);
+          add('p','วันที่มีรายการจริง: '+(r.first?r.first+' ถึง '+r.last:'ไม่มีข้อมูล'));
+          add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ไม่ถูกต้อง '+r.invalid+' รายการ');
+          if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่วันที่ไม่ถูกต้อง จึงจัดเข้าช่วงนี้ไม่ได้ โปรดตรวจสอบก่อนนำรายงานไปใช้');
+          add('h2','1. รายได้และยอดหักที่บันทึก');
+          table([['ยอดรับสุทธิ',r.payout],['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมแพลตฟอร์ม',r.fees],['ภาษีหัก ณ ที่จ่าย (ไม่ใช่รายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
+          add('p','— = ไม่มีข้อมูลที่ทราบ; 0 = บันทึกศูนย์หรือไม่มีต้นทุนคงที่ในวันนั้นตามระบบเดิม ยอดที่ทราบบางส่วนไม่ใช่ยอดรวมครบถ้วน ตรวจยอดรับกับ Statement: '+r.review+' กะที่ไม่ตรง');
+          add('h2','2. ค่าใช้จ่ายและกำไรจากสมุด');
+          table([['รายจ่ายอื่น (รวมรายการด่วนครั้งเดียว)',r.extras],['พลังงานตามบิลที่กรอก',r.bill],['พลังงานประมาณการ',r.estimate],['พลังงานไม่ระบุประเภท',r.otherEnergy],['ต้นทุนคงที่ (หนึ่งครั้งต่อวันวิ่ง)',r.fixed],['ค่าเสื่อมประมาณการ',r.wear]].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([['กำไรสุทธิจากสมุด (ไม่หักค่าธรรมเนียม/ภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด']]));
+          add('p','รายการค่าใช้จ่ายไม่เท่ากับสิทธิ์หักภาษี ค่าเสื่อมเป็นประมาณการ ไม่ใช่ค่าเสื่อมภาษี และค่าเช่า/ค่างวดต้องตรวจหลักฐานแยกกัน');
+          add('h2','3. หมวดรายจ่ายอื่น');
+          if(r.categories.length)table(r.categories.map(([k,v])=>[k,money(v),'ยอดที่ทราบ']));
+          else add('p','ยังไม่มีรายจ่ายอื่นที่จัดหมวดได้');
+          add('p','ข้อมูลรายจ่ายอื่น '+r.categoryKnown+'/'+(r.records-r.invalid)+' รายการ; ตรวจการจัดหมวด '+r.categoryReview+' รายการ หมวดพลังงานในรายจ่ายอื่นไม่ใช่บิลพลังงานแยก ห้ามนำมารวมซ้ำ');
+          add('h2','4. เอกสารที่ควรตรวจประกอบ (รายการแนะนำ ไม่ใช่สถานะยืนยัน)');
+          for(const x of ['Statement รายรับ/ค่าธรรมเนียมจากแพลตฟอร์ม และหลักฐานรายรับเงินสด','หนังสือรับรองภาษีหัก ณ ที่จ่าย (ถ้ามี)','บิลพลังงาน ใบเสร็จทางด่วน/จอดรถ/ซ่อมบำรุง','สัญญาเช่าหรือเอกสารค่างวดรถ และหลักฐานแยกต้นทุนส่วนตัว/ใช้ร่วมกัน'])add('p','□ '+x);
+          add('p','ตรวจประเภทเงินได้ ปีภาษี และสิทธิ์หักค่าใช้จ่ายกับกรมสรรพากรหรือผู้เชี่ยวชาญ ไม่ใช่คำแนะนำภาษีหรือการรับประกันการยอมรับจากธนาคาร ไม่มีการคำนวณภาษีที่ต้องจ่าย เก็บไฟล์อย่างปลอดภัย');
+          if(!workspaceActive()){clear();return;}
+          document.body.classList.add('vroomi-plus-print');
+          status.textContent='เลือก A4 และบันทึกเป็น PDF ในหน้าต่างพิมพ์ (หากอุปกรณ์รองรับ)';
+          window.print();
+        }catch(e){clear();status.textContent='เปิดหน้าต่างพิมพ์ไม่ได้ กรุณาลองผ่านเบราว์เซอร์ที่รองรับ';}
+      }
+      function clearPlusReport(){
+        document.body.classList.remove('vroomi-plus-print');
+        document.getElementById('plus-print-sheet').replaceChildren();
+      }
+      function renderPlusReportPeriod(){
+        const value=document.getElementById('plus-print-period').value;
+        document.getElementById('plus-print-month-wrap').classList.toggle('hidden',value!=='month');
+        document.getElementById('plus-print-year-wrap').classList.toggle('hidden',value!=='year');
+      }
+      // END PLUS003 PRINT UI
+
 
       function migrateExistingData() {
         let changed = false;
@@ -7287,6 +7441,12 @@
         } catch { /* ignore */ }
       })();
 
+      if(PLUS_PREVIEW){
+        document.getElementById('plus-print-period').addEventListener('change',renderPlusReportPeriod);
+        document.getElementById('plus-print-button').addEventListener('click',printPlusReport);
+        window.addEventListener('beforeprint',()=>{if(!workspaceActive())clearPlusReport();});
+        window.addEventListener('afterprint',clearPlusReport);
+      }
       // Init
       el.inpDate.value = todayISO();
       renderVehiclePill();
