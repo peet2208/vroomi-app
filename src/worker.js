@@ -35,7 +35,7 @@ const FALLBACK_PRICES = {
 };
 
 const ZERO_DIFFS = Object.fromEntries(Object.keys(FALLBACK_PRICES).map((key) => [key, 0]));
-const OIL_CACHE_VERSION = 'v25';
+const OIL_CACHE_VERSION = 'v251';
 const SYNC_MAX_BODY_BYTES = 1_850_000;
 const SYNC_MAX_ROW_BYTES = 1_900_000;
 const SYNC_WRITE_ATTEMPTS = 6;
@@ -94,7 +94,7 @@ function decodeXmlEntities(str) {
     .replace(/&quot;/g, '"');
 }
 
-export function mapProductToKey(product) {
+export function mapProductToKey(product, provider) {
   const name = String(product || '').normalize('NFKC').toLowerCase();
   const compact = name.replace(/[\s_–—-]+/g, '');
   const premium = /พรีเมียม|พรีเมี่ยม|ซูเปอร์|ซุปเปอร์|premium|superpower|ไฮพรีเมียม/.test(compact);
@@ -112,7 +112,8 @@ export function mapProductToKey(product) {
     if (/91(?!\d)/.test(compact)) return premium ? null : 'g91';
     return null;
   }
-  if (!premium && /(?:เบนซิน|gasoline|benzine|benzin)95(?!\d)/.test(compact)) return 'benzine95';
+  if (!premium && (/(?:เบนซิน|gasoline|benzine|benzin)95(?!\d)/.test(compact)
+    || (provider === 'PTT' && compact === 'เบนซิน'))) return 'benzine95';
   return null;
 }
 
@@ -135,7 +136,7 @@ function parsePttOilXml(rawSoapXml) {
     const prodMatch = block.match(/<PRODUCT>([\s\S]*?)<\/PRODUCT>/i);
     const priceMatch = block.match(/<PRICE>([\s\S]*?)<\/PRICE>/i);
     if (!prodMatch || !priceMatch) continue;
-    const key = mapProductToKey(prodMatch[1].trim());
+    const key = mapProductToKey(prodMatch[1].trim(), 'PTT');
     const price = readOilPrice(priceMatch[1]);
     if (key && price !== null) prices[key] = price;
   }
@@ -171,6 +172,7 @@ async function fetchFromBangchak() {
   const tomorrowPrices = {};
   const tomorrowDiff = {};
   const yesterdayDiff = {};
+  let forecastAvailable = false;
 
   for (const item of items) {
     if (!item) continue;
@@ -180,6 +182,7 @@ async function fetchFromBangchak() {
     prices[key] = todayPrice;
     const tomorrowPrice = readOilPrice(item.PriceTomorrow);
     const yesterdayPrice = readOilPrice(item.PriceYesterday);
+    if (tomorrowPrice !== null) forecastAvailable = true;
     tomorrowPrices[key] = tomorrowPrice ?? todayPrice;
     tomorrowDiff[key] = tomorrowPrice === null ? 0 : round2(tomorrowPrice - todayPrice);
     yesterdayDiff[key] = yesterdayPrice === null ? 0 : round2(todayPrice - yesterdayPrice);
@@ -190,6 +193,7 @@ async function fetchFromBangchak() {
     tomorrowPrices,
     tomorrowDiff,
     yesterdayDiff,
+    forecastAvailable,
     announcedDate: first && first.OilPriceDate ? String(first.OilPriceDate) : '',
     announcedTime: first && first.OilPriceTime ? String(first.OilPriceTime) : ''
   };
@@ -232,11 +236,12 @@ async function handleOilPrices(request, ctx) {
     return [key, { provider: source, live: source !== 'fallback' }];
   }));
   const payload = {
-    ok: true, live, provider,
+    ok: true, live, provider, schema: OIL_CACHE_VERSION,
     source: live ? `อัปเดต ${thaiDate} ${thaiTime} น. • แสดงราคาอ้างอิงเมื่อไม่มีราคาเผยแพร่` : 'ราคาอ้างอิง • เชื่อมต่อแหล่งราคาไม่ได้',
     updatedAt: now.toISOString(),
     cacheTtlSeconds: live ? ttl : 60,
     prices, priceMeta, tomorrowPrices, tomorrowDiff, yesterdayDiff,
+    forecastAvailable: bcp?.forecastAvailable === true,
     hasTomorrowChange: Object.values(tomorrowDiff).some((diff) => Math.abs(diff) >= 0.01)
   };
 

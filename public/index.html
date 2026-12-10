@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v2.5.0">
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-v4yCwKbJvoR0YFexKacFIIcDG6QFW+7/ex33NC/C0Po=' 'sha256-CMR3B8JwXpm9R7/Pu5QjQU8tLwdX77EgqGXI1UUP4Xs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta name="vroomi-release" content="v2.5.1">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-tPk95O6Wnq6xE4pRLFxPb3Ut7oT0knhJYSZrRrpKheo=' 'sha256-GI6Np5w6JZsTNsTtjLNtHKWa4c9jbnDV3qN657/5mPE=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <meta name="theme-color" content="#489b75">
   <link rel="manifest" href="/manifest.json">
@@ -2312,7 +2312,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div id="oil-mascot-mini" class="w-12 h-12 rounded-2xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[#2e261f]">ราคาน้ำมันวันนี้ (กทม.)</div>
-                <div id="oil-card-source" class="text-[11px] text-[#489b75] font-semibold truncate">ปตท./บางจาก ล่าสุด</div>
+                <div id="oil-card-source" class="text-[11px] text-[#489b75] font-semibold">แหล่งราคาแยกตามรายการ</div>
               </div>
             </div>
             <button id="btn-refresh-oil" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#faf7f2] hover:bg-[#efe9df] border border-[#e7ded0] text-[10.5px] font-bold text-[#5a4e43] shrink-0 cursor-pointer transition">
@@ -2321,7 +2321,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
 
           <div id="oil-tomorrow-status" class="mt-3 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[11px] text-[#5a4e43] leading-snug">
-            ✓ พรุ่งนี้ตี 5 ยังไม่มีประกาศปรับราคา • เช็กอัตโนมัติทุก 15 นาทีช่วงเย็น
+            ยังไม่ได้เช็กประกาศราคาพรุ่งนี้
           </div>
 
           <div id="oil-price-board" class="mt-3 space-y-2"></div>
@@ -3214,17 +3214,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // 1. Grounded Dec 5, 2026 Thailand Fuel Prices
       // ==========================================
       const FUEL_OPTIONS = [
-        { id: 'g95', name: 'แก๊สโซฮอล์ 95', short: 'G95', cat: 'oil', price: 38.19, unit: 'ลิตร', defaultEff: 14, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'e20', name: 'แก๊สโซฮอล์ E20', short: 'E20', cat: 'oil', price: 29.60, unit: 'ลิตร', defaultEff: 13.5, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'g91', name: 'แก๊สโซฮอล์ 91', short: 'G91', cat: 'oil', price: 37.82, unit: 'ลิตร', defaultEff: 14, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'e85', name: 'แก๊สโซฮอล์ E85', short: 'E85', cat: 'oil', price: 31.29, unit: 'ลิตร', defaultEff: 11.5, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'benzine95', name: 'เบนซิน 95', short: 'เบนซิน 95', cat: 'oil', price: 45.84, unit: 'ลิตร', defaultEff: 14, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'g95_premium', name: 'G95 พรีเมียม', short: 'G95 พรีเมียม', cat: 'oil', price: 46.84, unit: 'ลิตร', defaultEff: 14.5, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'diesel', name: 'ดีเซล B7', short: 'ดีเซล B7', cat: 'oil', price: 39.34, unit: 'ลิตร', defaultEff: 13, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
-        { id: 'diesel_b20', name: 'ดีเซล B20', short: 'ดีเซล B20', cat: 'oil', price: 39.34, unit: 'ลิตร', defaultEff: 13, source: 'ค่าเฉลี่ย/บางจาก (แก้ไขได้)' },
-        { id: 'diesel_premium', name: 'ดีเซลพรีเมียม', short: 'ดีเซลพรีเมียม', cat: 'oil', price: 45.84, unit: 'ลิตร', defaultEff: 13.5, source: 'ปตท./บางจาก 5 ธ.ค. 69' },
+        { id: 'g95', name: 'แก๊สโซฮอล์ 95', short: 'G95', cat: 'oil', price: 38.19, unit: 'ลิตร', defaultEff: 14, source: 'ราคาอ้างอิง' },
+        { id: 'e20', name: 'แก๊สโซฮอล์ E20', short: 'E20', cat: 'oil', price: 29.60, unit: 'ลิตร', defaultEff: 13.5, source: 'ราคาอ้างอิง' },
+        { id: 'g91', name: 'แก๊สโซฮอล์ 91', short: 'G91', cat: 'oil', price: 37.82, unit: 'ลิตร', defaultEff: 14, source: 'ราคาอ้างอิง' },
+        { id: 'e85', name: 'แก๊สโซฮอล์ E85', short: 'E85', cat: 'oil', price: 31.29, unit: 'ลิตร', defaultEff: 11.5, source: 'ราคาอ้างอิง' },
+        { id: 'benzine95', name: 'เบนซิน 95', short: 'เบนซิน 95', cat: 'oil', price: 45.84, unit: 'ลิตร', defaultEff: 14, source: 'ราคาอ้างอิง' },
+        { id: 'g95_premium', name: 'G95 พรีเมียม', short: 'G95 พรีเมียม', cat: 'oil', price: 46.84, unit: 'ลิตร', defaultEff: 14.5, source: 'ราคาอ้างอิง' },
+        { id: 'diesel', name: 'ดีเซล B7', short: 'ดีเซล B7', cat: 'oil', price: 39.34, unit: 'ลิตร', defaultEff: 13, source: 'ราคาอ้างอิง' },
+        { id: 'diesel_b20', name: 'ดีเซล B20', short: 'ดีเซล B20', cat: 'oil', price: 39.34, unit: 'ลิตร', defaultEff: 13, source: 'ราคาอ้างอิง' },
+        { id: 'diesel_premium', name: 'ดีเซลพรีเมียม', short: 'ดีเซลพรีเมียม', cat: 'oil', price: 45.84, unit: 'ลิตร', defaultEff: 13.5, source: 'ราคาอ้างอิง' },
         { id: 'lpg', name: 'แก๊ส LPG', short: 'LPG', cat: 'gas', price: 14.50, unit: 'ลิตร', defaultEff: 10, source: 'ค่าเฉลี่ย (แก้ไขได้)' },
-        { id: 'ngv', name: 'แก๊ส NGV', short: 'NGV', cat: 'gas', price: 21.00, unit: 'กก.', defaultEff: 14, source: 'ปตท. 5 ธ.ค. 69' },
+        { id: 'ngv', name: 'แก๊ส NGV', short: 'NGV', cat: 'gas', price: 21.00, unit: 'กก.', defaultEff: 14, source: 'ราคาอ้างอิง' },
         { id: 'ev_home', name: 'EV ชาร์จบ้าน (ปกติ)', short: 'EV บ้าน', cat: 'ev', price: 4.50, unit: 'หน่วย', defaultEff: 6.5, source: 'ค่าไฟบ้านเฉลี่ย (แก้ไขได้)' },
         { id: 'ev_tou', name: 'EV ชาร์จบ้าน (TOU)', short: 'EV TOU', cat: 'ev', price: 3.20, unit: 'หน่วย', defaultEff: 6.5, source: 'Off-Peak 22:00-09:00 รวม Ft (แก้ไขได้)' },
         { id: 'ev_ac', name: 'EV ตู้ AC สาธารณะ', short: 'EV AC', cat: 'ev', price: 7.00, unit: 'หน่วย', defaultEff: 6.5, source: 'เรตตู้ AC เฉลี่ย (แก้ไขได้)' },
@@ -8539,11 +8539,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
       });
 
       const OIL_CACHE_KEY = 'vroomi_oil_cache_v2';
+      const OIL_FEED_SCHEMA = 'v251';
+      const OIL_PROVIDER_NAMES = { PTT: 'ปตท.', Bangchak: 'บางจาก' };
       const OIL_TMR_DISMISS_KEY = 'vroomi_oil_tmr_dismiss_v1';
       let oilForecast = {
         tomorrowPrices: {},
         tomorrowDiff: {},
         yesterdayDiff: {},
+        forecastAvailable: false,
         hasTomorrowChange: false,
         cacheTtlSeconds: 3600,
         updatedAt: ''
@@ -8566,71 +8569,99 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
+      function getVerifiedOilQuote(data, id) {
+        const details = data?.priceMeta?.[id];
+        const price = data?.prices?.[id];
+        if (!details || !Object.hasOwn(OIL_PROVIDER_NAMES, details.provider)
+          || !(details.live === true || details.cached === true) || !Number.isFinite(price) || price <= 0) return null;
+        return { price, provider: details.provider, live: details.live === true };
+      }
+
+      function keepLastVerifiedOilQuotes(data, previous) {
+        const prices = { ...data.prices };
+        const priceMeta = { ...data.priceMeta };
+        for (const { id } of OIL_DISPLAY_IDS) {
+          if (getVerifiedOilQuote(data, id)) continue;
+          const quote = getVerifiedOilQuote(previous, id);
+          if (!quote) continue;
+          prices[id] = quote.price;
+          priceMeta[id] = { provider: quote.provider, live: false, cached: true };
+        }
+        return { ...data, prices, priceMeta };
+      }
+
       function applyOilPriceData(data) {
-        if (!data || !data.prices) return;
-        FUEL_OPTIONS.forEach((f) => {
-          const details = data.priceMeta?.[f.id];
-          if (typeof data.prices[f.id] === 'number' && data.prices[f.id] > 0 && (details?.live ?? data.live)) {
-            f.price = data.prices[f.id];
-            f.source = data.offline ? 'ราคาที่บันทึกไว้ • ออฟไลน์' : (details?.provider || data.source || f.source);
+        const fresh = !data.offline && data.schema === OIL_FEED_SCHEMA;
+        for (const { id } of OIL_DISPLAY_IDS) {
+          const fuel = getFuelMeta(id);
+          const quote = getVerifiedOilQuote(data, id);
+          if (quote) {
+            fuel.price = quote.price;
+            fuel.oilProvider = OIL_PROVIDER_NAMES[quote.provider];
           }
-        });
+          fuel.oilPriceLive = fresh && quote?.live === true;
+          fuel.source = fuel.oilPriceLive ? fuel.oilProvider
+            : fuel.oilProvider ? `ราคาที่บันทึกไว้ · ${fuel.oilProvider}` : 'ราคาอ้างอิง';
+        }
+        const forecastAvailable = fresh && data.forecastAvailable === true;
         oilForecast = {
-          tomorrowPrices: data.tomorrowPrices || {},
-          tomorrowDiff: data.tomorrowDiff || {},
-          yesterdayDiff: data.yesterdayDiff || {},
-          hasTomorrowChange: Boolean(data.hasTomorrowChange) || Object.values(data.tomorrowDiff || {}).some((d) => Math.abs(Number(d) || 0) >= 0.01),
+          tomorrowPrices: forecastAvailable ? data.tomorrowPrices || {} : {},
+          tomorrowDiff: forecastAvailable ? data.tomorrowDiff || {} : {},
+          yesterdayDiff: fresh ? data.yesterdayDiff || {} : {},
+          forecastAvailable,
+          hasTomorrowChange: forecastAvailable && data.hasTomorrowChange === true,
           cacheTtlSeconds: Number(data.cacheTtlSeconds) || 3600,
-          updatedAt: data.updatedAt || ''
+          updatedAt: fresh && data.live ? data.updatedAt || '' : ''
         };
 
-        const badge = document.getElementById('fuel-source-badge');
-        if (badge && data.source) badge.textContent = data.source;
-
         const activeMeta = getFuelMeta(config.fuelId);
-        if (!config.manualPrice && !data.offline && (data.priceMeta?.[config.fuelId]?.live ?? data.live) && typeof data.prices[config.fuelId] === 'number') {
+        const badge = document.getElementById('fuel-source-badge');
+        if (badge) badge.textContent = activeMeta.source;
+        if (!config.manualPrice && activeMeta.oilPriceLive && config.price !== activeMeta.price) {
           config.price = activeMeta.price;
           writeJSON(CFG_KEY, config);
         }
         renderVehiclePill();
         updateTodayCalc();
-        if (typeof updateCfgDualFuelUI === 'function') updateCfgDualFuelUI();
-        if (typeof renderOilTomorrowBanner === 'function') renderOilTomorrowBanner();
-        if (typeof renderFuelLogbook === 'function') renderFuelLogbook();
+        updateCfgDualFuelUI();
+        computeOilDiffs();
+        renderOilBoard();
+        renderOilTomorrowBanner();
+        renderFuelLogbook();
+        updateNotificationDots();
       }
 
       let isFetchingOil = false;
       async function fetchLiveOilPrices(force = false) {
         if (isFetchingOil) return;
         const cached = readJSON(OIL_CACHE_KEY, null);
-        const nowMs = Date.now();
-        if (cached && cached.data && cached.data.prices) {
-          applyOilPriceData({ ...cached.data, offline: nowMs - (Number(cached.fetchedAt) || 0) >= getClientOilTtlMs(cached.data.cacheTtlSeconds) });
-          const ttlMs = getClientOilTtlMs(cached.data.cacheTtlSeconds);
-          if (!force && (nowMs - (Number(cached.fetchedAt) || 0)) < ttlMs) {
-            if (typeof computeOilDiffs === 'function') { computeOilDiffs(); renderOilBoard(); updateNotificationDots(); }
-            return;
-          }
+        if (cached?.data?.prices) {
+          const checkedAt = Date.parse(cached.data.updatedAt) || 0;
+          const cacheIsFresh = cached.data.schema === OIL_FEED_SCHEMA
+            && Date.now() - checkedAt < getClientOilTtlMs(cached.data.cacheTtlSeconds);
+          applyOilPriceData({ ...cached.data, offline: !cacheIsFresh });
+          if (!force && cacheIsFresh) return;
         }
         isFetchingOil = true;
         try {
-          const res = await fetch('/api/oil-prices');
-          if (!res.ok) return;
-          const data = await res.json();
-          if (!data || !data.prices) return;
-          data.offline = res.headers.get('X-Vroomi-Offline-Price') === '1';
-          if (data.live && !data.offline) {
-            writeJSON(OIL_CACHE_KEY, { fetchedAt: Date.now(), data });
+          const res = await fetch('/api/oil-prices', { cache: 'reload' });
+          if (!res.ok) throw new Error('Oil price request failed');
+          const incoming = await res.json();
+          if (!incoming?.prices) throw new Error('Oil price data is missing');
+          const latest = readJSON(OIL_CACHE_KEY, null)?.data;
+          if (res.headers.get('X-Vroomi-Offline-Price') === '1') {
+            applyOilPriceData({ ...(latest || incoming), offline: true });
+            if (force) showToast('ใช้ราคาที่บันทึกไว้หรือราคาอ้างอิง', true);
+            return;
           }
-          applyOilPriceData(data);
-          if (typeof computeOilDiffs === 'function') {
-            computeOilDiffs();
-            renderOilBoard();
-            updateNotificationDots();
-          }
-          if (force) showToast(data.live && !data.offline ? 'อัปเดตราคาน้ำมันล่าสุดแล้วครับ' : 'ใช้ราคาที่บันทึกไว้หรือราคาอ้างอิง', !data.live || data.offline);
+          const data = keepLastVerifiedOilQuotes(incoming, latest);
+          const live = data.schema === OIL_FEED_SCHEMA && data.live;
+          if (live) writeJSON(OIL_CACHE_KEY, { fetchedAt: Date.now(), data });
+          applyOilPriceData({ ...data, offline: !live });
+          if (force) showToast(live ? 'เช็กราคาล่าสุดแล้ว ดูแหล่งราคาได้ที่แต่ละรายการ' : 'ใช้ราคาที่บันทึกไว้หรือราคาอ้างอิง', !live);
         } catch {
-          if (force) showToast('ไม่สามารถเชื่อมต่อได้ ใช้ราคาที่บันทึกไว้ล่าสุด', true);
+          applyOilPriceData({ ...readJSON(OIL_CACHE_KEY, null)?.data, offline: true });
+          if (force) showToast('เชื่อมต่อไม่ได้ ใช้ราคาที่บันทึกไว้หรือราคาอ้างอิง', true);
         } finally {
           isFetchingOil = false;
         }
@@ -8720,29 +8751,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         { id: 'ngv', color: '#0d9488' }
       ];
 
-      function renderOilBoard() {
+      function renderOilBoardHeading() {
         const mini = document.getElementById('oil-mascot-mini');
         if (mini) mini.innerHTML = getMascotSVG('idle');
-        const g95 = getFuelMeta('g95');
         const srcEl = document.getElementById('oil-card-source');
-        if (srcEl) srcEl.textContent = g95.source || 'ปตท./บางจาก ล่าสุด';
-
-        const board = document.getElementById('oil-price-board');
-        if (!board) return;
-        board.innerHTML = OIL_DISPLAY_IDS.map((item) => {
-          const meta = getFuelMeta(item.id);
-          return `
-            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc]">
-              <div class="flex items-center gap-2.5">
-                <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
-                <span class="text-xs sm:text-sm font-bold text-[#2e261f]">${meta.name}</span>
-              </div>
-              <div class="text-base font-extrabold text-[#2e261f] tabular">
-                ${Number(meta.price).toFixed(2)} <span class="text-[10px] font-medium text-[#75685c]">บ./${meta.unit}</span>
-              </div>
-            </div>
-          `;
-        }).join('');
+        if (!srcEl) return;
+        const checked = new Date(oilForecast.updatedAt);
+        srcEl.textContent = Number.isFinite(checked.getTime())
+          ? `เช็ก ${checked.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })} น.`
+          : 'แหล่งราคาแยกตามรายการ';
       }
 
       document.getElementById('btn-download-oil-card').addEventListener('click', () => {
@@ -8771,10 +8788,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         g.font = '700 40px "IBM Plex Sans Thai", sans-serif';
         g.fillText('ราคาน้ำมันวันนี้ (กทม.)', 92, 174);
 
-        const g95 = getFuelMeta('g95');
         g.fillStyle = '#489b75';
         g.font = '600 22px "IBM Plex Sans Thai", sans-serif';
-        g.fillText(g95.source || 'อัปเดตล่าสุด ปตท./บางจาก', 92, 214);
+        g.fillText('ดูแหล่งราคาของแต่ละรายการ', 92, 214);
 
         if (oilForecast.hasTomorrowChange) {
           g.fillStyle = '#b8493b';
@@ -10472,8 +10488,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // ==========================================
       // 18. V2.1: Motorcycle Mode, ODO Helper, Oil Diff & Care Alert Dots
       // ==========================================
-      const OIL_SEEN_KEY = 'vroomi_oil_seen_v1';
-      let oilDiffs = {};
+      const OIL_SEEN_KEY = 'vroomi_oil_seen_v2';
       let hasUnseenOilChange = false;
       let hasCareAlert = false;
 
@@ -10978,40 +10993,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderTipJar();
 
       // --- Notification Dots + Oil Price Diffs + Editable Care Intervals ---
-      function computeOilDiffs() {
-        const seen = readJSON(OIL_SEEN_KEY, null);
-        oilDiffs = {};
-        hasUnseenOilChange = false;
-        const tmrSig = getTomorrowSig();
+      function currentPublishedOilPrices() {
+        const prices = {};
+        for (const { id } of OIL_DISPLAY_IDS) {
+          const fuel = getFuelMeta(id);
+          if (fuel.oilPriceLive) prices[id] = fuel.price;
+        }
+        return prices;
+      }
 
-        if (!seen) {
-          const snap = { _tmrSig: '' };
-          OIL_DISPLAY_IDS.forEach((it) => { snap[it.id] = getFuelMeta(it.id).price; });
-          writeJSON(OIL_SEEN_KEY, snap);
-          if (tmrSig) hasUnseenOilChange = true;
-          return;
-        }
-        for (const it of OIL_DISPLAY_IDS) {
-          const cur = Number(getFuelMeta(it.id).price) || 0;
-          const prev = Number(seen[it.id]) || 0;
-          const diff = Math.round((cur - prev) * 100) / 100;
-          if (prev > 0 && Math.abs(diff) >= 0.01) {
-            oilDiffs[it.id] = diff;
-            hasUnseenOilChange = true;
-          } else {
-            const yDiff = Number((oilForecast.yesterdayDiff || {})[it.id]) || 0;
-            if (Math.abs(yDiff) >= 0.01) oilDiffs[it.id] = yDiff;
-          }
-        }
-        if (tmrSig && seen._tmrSig !== tmrSig) {
-          hasUnseenOilChange = true;
+      function computeOilDiffs() {
+        const seen = readJSON(OIL_SEEN_KEY, {}) || {};
+        const current = currentPublishedOilPrices();
+        const tomorrow = getTomorrowSig();
+        hasUnseenOilChange = Object.entries(current).some(([id, price]) => seen[id] > 0 && Math.round((price - seen[id]) * 100) !== 0)
+          || Boolean(tomorrow && seen._tmrSig !== tomorrow);
+        if (Object.keys(current).some((id) => !Object.hasOwn(seen, id))) {
+          writeJSON(OIL_SEEN_KEY, { ...current, ...seen });
         }
       }
 
       function markOilSeen() {
-        const snap = { _tmrSig: getTomorrowSig() };
-        OIL_DISPLAY_IDS.forEach((it) => { snap[it.id] = Number(getFuelMeta(it.id).price) || 0; });
-        writeJSON(OIL_SEEN_KEY, snap);
+        const seen = readJSON(OIL_SEEN_KEY, {}) || {};
+        writeJSON(OIL_SEEN_KEY, { ...seen, ...currentPublishedOilPrices(), _tmrSig: getTomorrowSig() || seen._tmrSig || '' });
         hasUnseenOilChange = false;
         updateNotificationDots();
       }
@@ -11150,10 +11154,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         setDotColor(dTools, toolsLv);
       }
 
-      // Enhance renderOilBoard to show today ▲/▼ diffs AND tomorrow 05:00 AM price alerts!
-      const _origRenderOilBoard = renderOilBoard;
-      renderOilBoard = function() {
-        _origRenderOilBoard();
+      function renderOilBoard() {
+        renderOilBoardHeading();
         const statusBox = document.getElementById('oil-tomorrow-status');
         if (statusBox) {
           if (oilForecast && oilForecast.hasTomorrowChange) {
@@ -11174,7 +11176,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             statusBox.textContent = `📢 มีประกาศปรับราคาน้ำมัน พรุ่งนี้ตี 5 (05:00 น.) — ${tip}`;
           } else {
             statusBox.className = 'mt-3 px-3 py-2 rounded-xl bg-[#faf7f2] border border-[#efe8dc] text-[11px] text-[#5a4e43] leading-snug';
-            statusBox.textContent = '✓ พรุ่งนี้ตี 5 ยังไม่มีประกาศปรับราคา • เช็กอัตโนมัติทุก 15 นาทีช่วงเย็น (16:30–20:30 น.)';
+            statusBox.textContent = oilForecast.forecastAvailable
+              ? 'บางจากยังไม่แสดงการปรับราคาพรุ่งนี้ • เช็กทุก 15 นาทีช่วงเย็น (16:30–20:30 น.)'
+              : 'ยังเช็กประกาศราคาพรุ่งนี้ไม่ได้';
           }
         }
 
@@ -11182,15 +11186,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!board) return;
         board.innerHTML = OIL_DISPLAY_IDS.map((item) => {
           const meta = getFuelMeta(item.id);
-          const diff = oilDiffs[item.id];
+          const diff = meta.oilPriceLive ? Number(oilForecast.yesterdayDiff[item.id]) || 0 : 0;
           const tmrDiff = Number((oilForecast.tomorrowDiff || {})[item.id]) || 0;
           const tmrPrice = Number((oilForecast.tomorrowPrices || {})[item.id]) || (Number(meta.price) + tmrDiff);
           const isMyFuel = item.id === config.fuelId;
           const isMySec = isDualFuelActive() && item.id === config.secondaryFuelId;
 
           let diffBadge = '';
-          if (diff > 0) diffBadge = `<span class="ml-1 px-1.5 py-0.5 rounded-md bg-[#fdf0ee] text-[#b8493b] text-[10px] font-bold tabular">▲ +${diff.toFixed(2)}</span>`;
-          else if (diff < 0) diffBadge = `<span class="ml-1 px-1.5 py-0.5 rounded-md bg-[#eaf5ef] text-[#276348] text-[10px] font-bold tabular">▼ ${diff.toFixed(2)}</span>`;
+          if (diff > 0) diffBadge = `<span class="text-[#b8493b] font-semibold tabular"> · ▲ +${diff.toFixed(2)} เทียบรอบก่อน</span>`;
+          else if (diff < 0) diffBadge = `<span class="text-[#276348] font-semibold tabular"> · ▼ ${diff.toFixed(2)} เทียบรอบก่อน</span>`;
 
           let tmrLine = '';
           if (Math.abs(tmrDiff) >= 0.01) {
@@ -11200,15 +11204,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
 
           return `
-            <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border ${(isMyFuel || isMySec) ? 'border-[#489b75]' : 'border-[#efe8dc]'}">
+            <div data-oil-fuel="${item.id}" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#faf7f2] border ${(isMyFuel || isMySec) ? 'border-[#489b75]' : 'border-[#efe8dc]'}">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
                   <span class="text-xs sm:text-sm font-bold text-[#2e261f] truncate">${meta.name}</span>
                   ${isMyFuel ? '<span class="px-1.5 py-0.5 rounded bg-[#eaf5ef] text-[#276348] text-[9.5px] font-bold shrink-0">รถคุณ</span>' : ''}
                   ${isMySec ? '<span class="px-1.5 py-0.5 rounded bg-[#eef4fc] text-[#3567a3] text-[9.5px] font-bold shrink-0">น้ำมันเสริม</span>' : ''}
-                  ${diffBadge}
                 </div>
+                <div class="mt-0.5 text-[11px] text-[#75685c]">${escapeHtml(meta.source)}${diffBadge}</div>
                 ${tmrLine}
               </div>
               <div class="text-base font-extrabold text-[#2e261f] tabular shrink-0">
@@ -11217,7 +11221,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           `;
         }).join('');
-      };
+      }
 
       // Enhance renderCarCare with vehicle-aware labels, km unit, customizable interval input + alert check
       const _origRenderCarCare = renderCarCare;
@@ -12737,7 +12741,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }).join('  •  ');
             ctx.fillText(`พรุ่งนี้ตี 5 ปรับราคา!  ${summaryTxt}`, 102, 298);
           } else {
-            ctx.fillText('พรุ่งนี้ตี 5 ยังไม่มีประกาศปรับราคาน้ำมัน', 102, 298);
+            ctx.fillText(data.oilForecast.forecastAvailable
+              ? 'บางจากยังไม่แสดงการปรับราคาพรุ่งนี้' : 'ยังเช็กประกาศราคาพรุ่งนี้ไม่ได้', 102, 298);
           }
 
           const list = data.oilDisplayIds || [];
@@ -12764,6 +12769,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             ctx.fillStyle = ink;
             ctx.font = `700 26px ${fontMain}`;
             ctx.fillText(meta.name, x + 58, y + 54);
+
+            ctx.fillStyle = muted;
+            ctx.font = `600 18px ${fontMain}`;
+            ctx.fillText(meta.source, x + 30, y + 77, colW - 150);
 
             const priceText = `฿${Number(meta.price).toFixed(2)}`;
             ctx.fillStyle = ink;

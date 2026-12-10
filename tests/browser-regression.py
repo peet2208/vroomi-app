@@ -58,7 +58,8 @@ def serve(legacy_html, legacy_sw):
                 data, mime = json.dumps({'ok': True,'accountId':'fixture-account',
                     'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}).encode(), 'application/json'
             elif path == '/api/oil-prices':
-                data, mime = json.dumps(SAMPLES).encode(), 'application/json'
+                status = state.get('oil_status', 200)
+                data, mime = json.dumps(state.get('oil_prices', SAMPLES)).encode(), 'application/json'
             elif path == '/manifest.json':
                 data, mime = manifest, 'application/manifest+json'
             elif path == '/styles.css':
@@ -286,10 +287,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.0'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.1'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.4.0", "vroomi-assets-v2.5.1", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.0", "vroomi-assets-v2.5.2", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         assert new.locator('#inp-payout').input_value()=='712.35'
@@ -297,8 +298,8 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.0", "vroomi-assets-v2.4.0",
-                "vroomi-assets-v2.5.1", "unrelated-cache"}.issubset(names), names
+        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.1", "vroomi-assets-v2.5.0",
+                "vroomi-assets-v2.5.2", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
         if mobile:
             old.context.set_offline(True)
@@ -306,7 +307,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
             # WebKit desktop's offline emulation can fail navigation internally before worker dispatch.
             fixtures['disconnect'] = True
         new.reload(wait_until='domcontentloaded')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.0'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.1'
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.evaluate('''Promise.all([fetch('/api/me'), fetch('/api/sync'), fetch('/auth/google')]
           .map(promise=>promise.then(()=>false,()=>true))).then(flags=>flags.every(Boolean))''')
@@ -586,6 +587,57 @@ def run_staging_ui(browser, legacy_html, legacy_sw, mobile):
     print('PASS blocked storage, save and edit confirmation, PNG progress, file sharing and opaque date picker',flush=True)
 
 
+def run_oil_price_sources(browser, legacy_html, legacy_sw, mobile):
+    ptt = {'provider': 'PTT', 'live': True}
+    bangchak = {'provider': 'Bangchak', 'live': True}
+    fallback = {'provider': 'fallback', 'live': False}
+    fresh = {
+        'schema': 'v251', 'live': True, 'updatedAt': '2026-12-11T14:59:00Z', 'cacheTtlSeconds': 3600,
+        'prices': {'benzine95': 47.68, 'e85': 31.38, 'e20': 29.6, 'ngv': 21},
+        'priceMeta': {'benzine95': ptt, 'e85': bangchak, 'e20': bangchak, 'ngv': fallback},
+        'yesterdayDiff': {'e85': .75}, 'forecastAvailable': True, 'hasTomorrowChange': False,
+    }
+    with serve(legacy_html, legacy_sw) as (url, fixtures):
+        fixtures['oil_prices'] = fresh
+        old_cache = {'fetchedAt': 1999999999999, 'data': {'live': True, 'prices': {'benzine95': 45.84},
+            'source': 'ปตท./บางจาก ล่าสุด'}}
+        page, errors = boot(browser, url, {
+            K+'oil_cache_v2': old_cache,
+            K+'cfg_v1': {'fuelId': 'e20', 'price': 28.99, 'eff': 13.5, 'manualPrice': True},
+        }, mobile=mobile)
+        click(page, 'tab-btn-tools')
+        benzine = page.locator('[data-oil-fuel="benzine95"]')
+        e85 = page.locator('[data-oil-fuel="e85"]')
+        ngv = page.locator('[data-oil-fuel="ngv"]')
+        expect(benzine).to_contain_text('47.68')
+        expect(benzine).to_contain_text('ปตท.')
+        expect(e85).to_contain_text('บางจาก')
+        expect(e85).to_contain_text('+0.75 เทียบรอบก่อน')
+        expect(ngv).to_contain_text('ราคาอ้างอิง')
+        expect(page.locator('#oil-tomorrow-status')).to_contain_text('บางจากยังไม่แสดงการปรับราคาพรุ่งนี้')
+        assert state(page, K+'cfg_v1')['price'] == 28.99
+
+        fixtures['oil_prices'] = {**fresh, 'prices': {**fresh['prices'], 'benzine95': 45.84},
+            'priceMeta': {**fresh['priceMeta'], 'benzine95': fallback}}
+        click(page, 'btn-refresh-oil')
+        expect(benzine).to_contain_text('ราคาที่บันทึกไว้ · ปตท.')
+        expect(benzine).to_contain_text('47.68')
+        expect(e85).to_contain_text('+0.75 เทียบรอบก่อน')
+        page.reload(wait_until='domcontentloaded')
+        click(page, 'tab-btn-tools')
+        expect(benzine).to_contain_text('ราคาที่บันทึกไว้ · ปตท.')
+
+        fixtures['oil_status'] = 503
+        click(page, 'btn-refresh-oil')
+        expect(e85).to_contain_text('ราคาที่บันทึกไว้ · บางจาก')
+        expect(e85).not_to_contain_text('+0.75')
+        expect(page.locator('#oil-tomorrow-status')).to_contain_text('ยังเช็กประกาศราคาพรุ่งนี้ไม่ได้')
+        assert state(page, K+'cfg_v1')['price'] == 28.99
+        assert not errors, errors
+        page.context.close()
+    print('PASS per-fuel providers, old cache migration, partial quotes, offline labels and manual price', flush=True)
+
+
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--legacy-index',type=Path,required=True)
@@ -610,4 +662,5 @@ if __name__ == '__main__':
         run_shift_features(browser,*previous,mobile=not args.webkit,downloads=args.downloads)
         run_rating_milestone(browser,*previous,mobile=not args.webkit)
         run_staging_ui(browser,*previous,mobile=not args.webkit)
+        run_oil_price_sources(browser,*previous,mobile=not args.webkit)
         browser.close()

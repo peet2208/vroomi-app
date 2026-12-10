@@ -210,11 +210,17 @@ test('fuel mapping and partial provider failure keep explicit reference status',
     'Gasohol 95': 'g95', 'Hi Premium 97': null
   };
   for (const [label, expected] of Object.entries(products)) assert.equal(mapProductToKey(label), expected);
+  assert.equal(mapProductToKey('เบนซิน', 'PTT'), 'benzine95');
+  assert.equal(mapProductToKey('เบนซิน', 'Bangchak'), null);
+  assert.equal(mapProductToKey('เบนซินแก๊สโซฮอล์ 95', 'PTT'), 'g95');
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
+  const pttProducts = [
+    ['Gasohol E85', 31.38], ['เบนซิน', 47.68], ['Super Power GSH 95', 47.05],
+    ['ดีเซล B20', 32.90], ['Hi Premium Diesel S', 49.05]
+  ];
   const soap = '<CurrentOilPriceResult>'
-    + ['Gasohol E85', 'เบนซิน 95', 'Super Power GSH 95', 'ดีเซล B20', 'Hi Premium Diesel S'].map((label, i) =>
-      `<FUEL><PRODUCT>${label}</PRODUCT><PRICE>${31 + i}</PRICE></FUEL>`).join('')
+    + pttProducts.map(([label, price]) => `<FUEL><PRODUCT>${label}</PRODUCT><PRICE>${price}</PRICE></FUEL>`).join('')
     + '<FUEL><PRODUCT>Gasohol 95</PRODUCT><PRICE>45000</PRICE></FUEL></CurrentOilPriceResult>';
   const cacheKeys = [];
   globalThis.caches = { default: { match: async (req) => { cacheKeys.push(req.url); }, put: async () => {} } };
@@ -225,16 +231,23 @@ test('fuel mapping and partial provider failure keep explicit reference status',
     const route = () => worker.fetch(new Request(origin + '/api/oil-prices'), {}, { waitUntil() {} });
     const actual = await (await route()).json();
     for (const [index, key] of ['e85', 'benzine95', 'g95_premium', 'diesel_b20', 'diesel_premium'].entries()) {
-      assert.equal(actual.prices[key], 31 + index);
+      assert.equal(actual.prices[key], pttProducts[index][1]);
       assert.deepEqual(actual.priceMeta[key], { provider: 'PTT', live: true });
     }
     assert.equal(actual.priceMeta.g95.live, false);
     assert.equal(actual.tomorrowDiff.diesel, .5);
     assert.equal(actual.tomorrowDiff.e85, 0);
-    assert.ok(cacheKeys[0].endsWith('schema=v25'));
+    assert.equal(actual.forecastAvailable, true);
+    assert.equal(actual.schema, 'v251');
+    assert.ok(cacheKeys[0].endsWith('schema=v251'));
+    globalThis.fetch = async (url) => String(url).includes('bangchak')
+      ? new Response(JSON.stringify([{ OilList: [{ OilName: 'Diesel B7', PriceToday: '40' }] }]))
+      : new Response(soap);
+    assert.equal((await (await route()).json()).forecastAvailable, false);
     globalThis.fetch = async () => { throw Error('fixture network failure'); };
     const fallback = await (await route()).json();
     assert.equal(fallback.live, false);
+    assert.equal(fallback.forecastAvailable, false);
     assert.equal(fallback.hasTomorrowChange, false);
     assert.equal(fallback.cacheTtlSeconds, 60);
     assert.equal(fallback.priceMeta.e85.live, false);
