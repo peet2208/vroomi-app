@@ -1,0 +1,78 @@
+// TRUST-003 isolated synthetic tests. No network, OAuth, production or real data.
+import { readFileSync } from 'node:fs';
+async function runTrust003Tests(worker, html) {
+  const results = [];
+  async function test(name, fn) {
+    try { if (await fn() !== true) throw Error('assertion failed'); results.push({name, pass:true}); }
+    catch(e) { results.push({name, pass:false, error:String(e)}); }
+  }
+  const extract = (s,a,b) => { const i=s.indexOf(a),j=s.indexOf(b,i); if(i<0||j<0)throw Error('missing source section '+a); return s.slice(i,j); };
+  const helpers=extract(html,'// BEGIN TRUST003 STORAGE HELPERS','// END TRUST003 STORAGE HELPERS');
+  const sync=extract(html,'      function currentCloudOwner()','      function renderCloudSyncUI()');
+  const init=extract(html,'      async function initCloudSync()','      const btnCloseSync2');
+  const A={loggedIn:true,user:{sub:'A',email:'a@example.test'}},B={loggedIn:true,user:{sub:'B'}},G={loggedIn:false};
+  const h=new Function(helpers+';return {accountScope,workspaceKey,selectWorkspace,ownerMatches}')();
+  await test('worker syntax',()=>{new Function(worker.replace('export default {','return {'));return true});
+  await test('inline application syntax',()=>{const script=html.match(/<script>\s*\(async \(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/,'').replace(/<\/script>$/,'');new Function(script);return true});
+  await test('first guest preserves legacy',()=>h.selectWorkspace(G,null,false)==='legacy');
+  await test('A signs in to its own scope',()=>h.selectWorkspace(A,'legacy',false)==='account:A');
+  await test('B never selects A scope on successful identity',()=>h.selectWorkspace(B,'account:A',true)==='account:B');
+  await test('logout selects separate guest',()=>h.selectWorkspace(G,'account:A',true)==='guest');
+  await test('offline keeps last local scope only',()=>h.selectWorkspace(null,'account:A',true)==='account:A');
+  await test('incompatible identity never opens legacy',()=>h.selectWorkspace({loggedIn:true,user:{}},'legacy',false)==='guest');
+  await test('same account returns to same scope',()=>h.selectWorkspace(A,'guest',true)==='account:A');
+  await test('all seven personal keys isolate A, B, guest and legacy',()=>['vroomi_cfg_v1','vroomi_logs_v1','vroomi_daily_fixed_v1','vroomi_meta_v1','vroomi_carcare_v1','vroomi_sos_v1','vroomi_dark_mode_v1'].every(k=>new Set(['account:A','account:B','guest','legacy'].map(s=>h.workspaceKey(s,k))).size===4));
+  await test('legacy key unchanged',()=>h.workspaceKey('legacy','vroomi_logs_v1')==='vroomi_logs_v1');
+  await test('public oil cache remains shared',()=>h.workspaceKey('account:A','vroomi_oil_cache_v2')==='vroomi_oil_cache_v2');
+  await test('synthetic storage A/B isolation and legacy preservation',()=>{const m=new Map();for(const [s,v] of [['legacy',11],['account:A',85],['account:B',21],['guest',7]])m.set(h.workspaceKey(s,'vroomi_logs_v1'),v);return m.size===4&&m.get(h.workspaceKey('account:A','vroomi_logs_v1'))===85&&m.get(h.workspaceKey('account:B','vroomi_logs_v1'))===21&&m.get('vroomi_logs_v1')===11});
+  const router=new Function('URL',worker.replace('export default {','const router = {')+
+    ';verifySession=async r=>r.session;jsonRes=(body,status=200,headers={})=>({body,status,headers});return router;'
+  )(class {constructor(u){this.pathname=u.split('https://test.example')[1];this.protocol='https:';}});
+  const db=new Map([['A',{payload:'{"logs":[{"id":1,"payout":85}]}',updated_at:1}],['B',{payload:'{"logs":[{"id":2,"payout":21}]}',updated_at:2}]]);
+  let reads=0,writes=0,bodyReads=0;
+  const env={GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',DB:{prepare(sql){return{bind(...args){return{async first(){reads++;return db.get(args[0]);},async run(){writes++;db.set(args[0],{payload:args[4],updated_at:args[5]});return {success:true};}}}}}}};
+  const request=(path,method,session,header,body={logs:[{id:3,payout:123}]})=>({url:'https://test.example'+path,method,session,headers:{get:k=>k.toLowerCase()==='x-vroomi-owner'?header:null},async text(){bodyReads++;return JSON.stringify(body);}});
+  const call=(...args)=>router.fetch(request(...args),env,{});
+  const a={sub:'A',email:'a@example.test'},b={sub:'B',email:'b@example.test'};
+  await test('unauthenticated GET returns 401 before DB access',async()=>{const n=reads;return (await call('/api/sync','GET',null,'A')).status===401&&reads===n});
+  await test('old client GET without owner rejected before DB access',async()=>{const n=reads;return (await call('/api/sync','GET',a,null)).status===428&&reads===n});
+  await test('stale A GET on B session rejected before DB access',async()=>{const n=reads;return (await call('/api/sync','GET',b,'A')).status===409&&reads===n});
+  await test('matching GET reads only requested owner',async()=>{const r=await call('/api/sync','GET',a,'A');return r.status===200&&r.body.owner==='A'&&r.body.payload.logs[0].payout===85});
+  await test('stale A POST on B rejected before body or DB',async()=>{const n=writes,p=bodyReads;return (await call('/api/sync','POST',b,'A')).status===409&&writes===n&&bodyReads===p});
+  await test('old client POST rejected before body or DB',async()=>{const n=writes,p=bodyReads;return (await call('/api/sync','POST',a,null)).status===428&&writes===n&&bodyReads===p});
+  await test('matching POST updates A only',async()=>{const before=db.get('B').payload,r=await call('/api/sync','POST',a,'A');return r.status===200&&r.body.owner==='A'&&JSON.parse(db.get('A').payload).logs[0].payout===123&&db.get('B').payload===before});
+  await test('stale logout cannot clear B session',async()=>{const r=await call('/auth/logout','POST',b,'A');return r.status===409&&!r.headers['Set-Cookie']});
+  await test('matching logout clears session',async()=>{const r=await call('/auth/logout','POST',a,'A');return r.status===200&&r.headers['Set-Cookie'].includes('Max-Age=0')});
+  await test('me returns stable subject',async()=>{const r=await call('/api/me','GET',b,null);return r.body.loggedIn&&r.body.user.sub==='B'});
+  const make=new Function('o',helpers+
+    `const scope=o.scope||'account:A',bootIdentity=o.info===undefined?{loggedIn:true,configured:true,user:{sub:'A'}}:o.info;
+    let cloudUser=o.user===undefined?{sub:'A'}:o.user, cloudConfigured=false,syncReady=!!o.ready,syncEpoch=0,syncController=null,syncTimer=null,isMergingCloud=false,storageWriteFailed=!!o.failed;
+    const workspaceActive=()=>o.active!==false, invalidateWorkspace=()=>{o.invalidated=true;syncReady=false;syncEpoch++;};
+    const appMeta={}, META_KEY='meta', _origWriteJSON=()=>{o.saved=(o.saved||0)+1;return true;};
+    const fetch=(url,opts)=>{o.calls.push({url,opts});return o.fetch(url,opts)};
+    class AbortController {constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
+    class URLSearchParams {get(){return null}}
+    const window={location:{search:''},history:{replaceState(){}}};
+    const getFullSyncPayload=()=>({logs:[{id:1}]}),mergeCloudPayload=p=>{o.merged=p};
+    const renderVehiclePill=()=>{},updateTodayCalc=()=>{},renderHistory=()=>{},renderCarCare=()=>{},renderSosInputs=()=>{},renderCloudSyncUI=()=>{},showToast=()=>{};
+    `+sync+init+`;return {pushCloudSync,initCloudSync,currentCloudOwner,ready:()=>syncReady};`);
+  const fixture=(opts={})=>({calls:[],fetch:async()=>({status:200,ok:true,json:async()=>({owner:'A',payload:{logs:[{id:1}]}})}),...opts});
+  await test('client refuses upload before initial remote read',async()=>{const o=fixture();await make(o).pushCloudSync();return o.calls.length===0});
+  await test('client refuses upload if local storage failed',async()=>{const o=fixture({ready:true,failed:true});await make(o).pushCloudSync();return o.calls.length===0});
+  await test('client refuses mismatched scope/user',async()=>{const o=fixture({ready:true,user:{sub:'B'}});await make(o).pushCloudSync();return o.calls.length===0});
+  await test('client refuses stale tab',async()=>{const o=fixture({ready:true,active:false});await make(o).pushCloudSync();return o.calls.length===0});
+  await test('client sends owner binding and accepts matching reply',async()=>{const o=fixture({ready:true});await make(o).pushCloudSync();return o.calls.length===1&&o.calls[0].opts.headers['X-Vroomi-Owner']==='A'&&o.saved===1});
+  await test('client ignores stale asynchronous POST result',async()=>{const o=fixture({ready:true,fetch:async()=>{o.active=false;return{status:200,ok:true,json:async()=>({owner:'A'})}}});await make(o).pushCloudSync();return !o.saved});
+  await test('client invalidates on server mismatch',async()=>{const o=fixture({ready:true,fetch:async()=>({status:409,ok:false})});await make(o).pushCloudSync();return o.invalidated===true&&!o.saved});
+  await test('client invalidates on mismatched POST reply',async()=>{const o=fixture({ready:true,fetch:async()=>({status:200,ok:true,json:async()=>({owner:'B'})})});await make(o).pushCloudSync();return o.invalidated===true&&!o.saved});
+  await test('failed initial GET never permits upload',async()=>{const o=fixture({fetch:async()=>({status:503,ok:false})});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&o.calls.length===1&&!o.merged});
+  await test('matching initial GET enables same-owner sync',async()=>{const o=fixture();const m=make(o);await m.initCloudSync();return m.ready()&&o.calls[0].opts.headers['X-Vroomi-Owner']==='A'&&o.merged.logs[0].id===1});
+  await test('mismatched initial GET never merges or uploads',async()=>{const o=fixture({fetch:async()=>({status:200,ok:true,json:async()=>({owner:'B',payload:{logs:[{id:2}]}})})});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&!o.merged&&o.calls.length===1});
+  await test('stale async GET never merges',async()=>{const o=fixture({fetch:async()=>{o.active=false;return{status:200,ok:true,json:async()=>({owner:'A',payload:{logs:[{id:2}]}})}}});const m=make(o);await m.initCloudSync();return !m.ready()&&!o.merged});
+  await test('offline boot does not call sync',async()=>{const o=fixture({info:null,user:null});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&o.calls.length===0});
+  return results;
+}
+const results = await runTrust003Tests(readFileSync(new URL('../src/worker.js', import.meta.url),'utf8'),readFileSync(new URL('../public/index.html', import.meta.url),'utf8'));
+for (const r of results) console.log((r.pass?'PASS ':'FAIL ')+r.name+(r.error?' — '+r.error:''));
+console.log(`${results.filter(r=>r.pass).length}/${results.length} passed`);
+if(results.some(r=>!r.pass))process.exitCode=1;
