@@ -473,6 +473,52 @@ async function checkAccountGeneration(request,session,env) {
   const generation=await accountDeletionGeneration(session.sub,env);
   return generation===null ? !request.headers.get('X-Vroomi-Generation') : request.headers.get('X-Vroomi-Generation')===generation;
 }
+// BEGIN TRUST006 CONSENT
+const MARKETING_VERSION='marketing-email-v1';
+const MARKETING_WORDING="ฉันยินยอมให้ Vroomi ใช้อีเมลบัญชี Google ของฉันเพื่อส่งข่าวสาร เคล็ดลับ สิทธิประโยชน์ และข้อเสนอผลิตภัณฑ์หรือบริการเสริมสำหรับคนขับ (เช่น บริการดูแลรถและประกันภัย) จาก Vroomi ทางอีเมล ฉันถอนความยินยอมได้ทุกเมื่อ การไม่ยินยอมไม่มีผลต่อการใช้ Vroomi ฟรี";
+function marketingState(row) {
+  return {granted:Boolean(row && row.granted===1 && row.wording_version===MARKETING_VERSION),
+    lastEventId:row&&row.id||0,updatedAt:row&&row.created_at||null,version:MARKETING_VERSION,wording:MARKETING_WORDING};
+}
+async function handlePrivacy(request,env) {
+  const session=await verifySession(request,env);
+  const ownerStatus=checkExpectedOwner(request,session);
+  if(ownerStatus)return ownerError(ownerStatus);
+  if(!await checkAccountGeneration(request,session,env))return ownerError(409);
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return jsonRes({ok:false,error:'invalid_content_type'},415);
+  const raw=await request.text();
+  if(raw.length>2048)return jsonRes({ok:false,error:'payload_too_large'},413);
+  let body;try{body=JSON.parse(raw)}catch{return jsonRes({ok:false,error:'invalid_json'},400)}
+  if(!body||typeof body!=='object'||Array.isArray(body))return jsonRes({ok:false,error:'invalid_payload'},400);
+  const live=[session.sessionKey,session.sub,session.origin,Date.now()];
+  if(body.action==='set'){
+    if(typeof body.granted!=='boolean'||!Number.isSafeInteger(body.expectedEventId)||body.expectedEventId<0||
+      (body.granted&&body.version!==MARKETING_VERSION))return jsonRes({ok:false,error:'invalid_consent'},400);
+    // Compare-and-append: delayed stale grants cannot overwrite a withdrawal.
+    const result=await env.DB.prepare(
+      "INSERT INTO marketing_consent_events (google_sub,granted,wording_version,wording,source,created_at) SELECT ?,?,?,?,'privacy_center',? WHERE EXISTS (SELECT 1 FROM auth_sessions WHERE session_key=? AND google_sub=? AND origin=? AND expires_at>?) AND COALESCE((SELECT MAX(id) FROM marketing_consent_events WHERE google_sub=?),0)=?"
+    ).bind(session.sub,body.granted?1:0,MARKETING_VERSION,MARKETING_WORDING,live[3],...live,session.sub,body.expectedEventId).run();
+    if(!result.success)return jsonRes({ok:false,error:'consent_write_failed'},503);
+    if(result.meta?.changes!==1)return jsonRes({ok:false,error:'consent_changed'},409);
+    if(!Number.isSafeInteger(result.meta.last_row_id)||result.meta.last_row_id<=0)return jsonRes({ok:false,error:'consent_write_unconfirmed'},503);
+    return jsonRes({ok:true,owner:session.sub,consent:marketingState({id:result.meta.last_row_id,granted:body.granted?1:0,wording_version:MARKETING_VERSION,created_at:live[3]})});
+  }
+  if(body.action==='read'||body.action==='history'){
+    const before=body.action==='history'?body.before:Number.MAX_SAFE_INTEGER;
+    if(!Number.isSafeInteger(before)||before<=0)return jsonRes({ok:false,error:'invalid_cursor'},400);
+    const result=await env.DB.prepare(
+      "SELECT e.id,e.granted,e.wording_version,e.wording,e.source,e.created_at FROM auth_sessions s LEFT JOIN marketing_consent_events e ON e.google_sub=s.google_sub AND e.id<? WHERE s.session_key=? AND s.google_sub=? AND s.origin=? AND s.expires_at>? ORDER BY e.id DESC LIMIT 26"
+    ).bind(before,...live).all();
+    if(!result.success)return jsonRes({ok:false,error:'consent_read_failed'},503);
+    if(!result.results?.length)return ownerError(401);
+    const rows=result.results.filter(row=>row.id!==null&&row.id!==undefined);
+    const events=rows.slice(0,25);
+    return jsonRes({ok:true,owner:session.sub,consent:body.action==='read'?marketingState(events[0]):undefined,events,nextBefore:rows.length>25?events.at(-1).id:null});
+  }
+  return jsonRes({ok:false,error:'invalid_action'},400);
+}
+// END TRUST006 CONSENT
+
 async function handleAccountDelete(request,env) {
   const session=await verifySession(request,env);
   const ownerStatus=checkExpectedOwner(request,session);
@@ -787,10 +833,10 @@ export default {
       return handleFeedbackAdmin(request, env, url.pathname === '/admin/feedback/' ? '/admin/feedback' : url.pathname);
     }
 
-    if (['/auth/google','/auth/callback','/auth/logout','/api/me','/api/sync','/api/account/delete'].includes(url.pathname)) {
+    if (['/auth/google','/auth/callback','/auth/logout','/api/me','/api/sync','/api/account/delete','/api/account/privacy'].includes(url.pathname)) {
       if (!isAllowedAuthOrigin(request,env)) return jsonRes({ok:false,error:'origin_not_allowed'},403);
       const path = url.pathname, method = request.method;
-      const allowed = path === '/api/sync' ? ['GET','POST'] : ['/auth/logout','/api/account/delete'].includes(path) ? ['POST'] : ['GET'];
+      const allowed = path === '/api/sync' ? ['GET','POST'] : ['/auth/logout','/api/account/delete','/api/account/privacy'].includes(path) ? ['POST'] : ['GET'];
       if (!allowed.includes(method)) return jsonRes({ok:false,error:'method_not_allowed'},405);
       // OAuth callback is intentionally cross-site; it requires state + PKCE.
       if (path !== '/auth/callback' && !requestOriginOK(request,method==='POST')) return jsonRes({ok:false,error:'origin_not_allowed'},403);
@@ -798,6 +844,7 @@ export default {
         if (path === '/auth/google') return await handleAuthGoogle(request,env);
         if (path === '/auth/callback') return await handleAuthCallback(request,env);
         if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
+        if (path === '/api/account/privacy') return await handlePrivacy(request,env);
         if (path === '/api/account/delete') return await handleAccountDelete(request,env);
         if (path === '/auth/logout') {
           const session = await verifySession(request,env);

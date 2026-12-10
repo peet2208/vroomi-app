@@ -1219,6 +1219,8 @@
       <span aria-hidden="true">•</span>
       <button id="btn-open-feedback" type="button" class="inline-flex items-center gap-1 font-semibold text-[#5a4e43] hover:text-[#489b75] hover:underline cursor-pointer bg-transparent border-0 p-0">💬 แจ้งปัญหา / แนะนำ</button>
       <span aria-hidden="true">•</span>
+      <button id="privacy-center-open" type="button" class="font-semibold text-[#489b75] hover:underline">🔒 ความเป็นส่วนตัว</button>
+      <span aria-hidden="true">•</span>
       <a href="/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
       <span class="tabular">V2.4</span>
@@ -1455,6 +1457,7 @@
         </div>
         <button id="trust-delete-open" type="button" class="w-full py-2 text-xs text-[#b8493b] underline">ลบบัญชีและข้อมูลบน Cloud</button>
       </div>
+      <button id="privacy-center-sync" type="button" class="w-full py-2 text-xs font-semibold text-[#489b75] underline">ศูนย์ความเป็นส่วนตัว</button>
       <div id="trust-recovery" class="hidden mt-3 text-xs text-[#75685c] space-y-2">
         <p>ข้อมูลเดิมยังอยู่ในเครื่อง เลือกนำเข้าเมื่อพร้อม</p>
         <button id="trust-recover-legacy" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">นำเข้าข้อมูลเดิม</button>
@@ -1593,12 +1596,35 @@
       </div>
     </div>
   </div>
+  <div id="privacy-center" style="z-index:115" class="fixed inset-0 hidden bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="privacy-center-title">
+    <section style="max-height:90dvh;overflow-y:auto" class="w-full max-w-sm bg-white rounded-3xl p-5 text-[#2e261f] shadow-xl">
+      <div class="flex items-center justify-between gap-2"><h2 id="privacy-center-title" class="text-lg font-bold">🔒 ความเป็นส่วนตัวของฉัน</h2><button id="privacy-center-close" type="button" aria-label="ปิด">✕</button></div>
+      <p id="privacy-account" class="mt-2 text-xs break-all"></p>
+      <a href="/privacy" class="block mt-3 text-sm text-[#489b75] underline">อ่านนโยบายความเป็นส่วนตัว</a>
+      <div class="mt-4 p-3 border rounded-xl">
+        <h3 class="font-bold text-sm">ข่าวสารและข้อเสนอจาก Vroomi</h3>
+        <p id="privacy-wording" class="text-xs mt-2">ฉันยินยอมให้ Vroomi ใช้อีเมลบัญชี Google ของฉันเพื่อส่งข่าวสาร เคล็ดลับ สิทธิประโยชน์ และข้อเสนอผลิตภัณฑ์หรือบริการเสริมสำหรับคนขับ (เช่น บริการดูแลรถและประกันภัย) จาก Vroomi ทางอีเมล ฉันถอนความยินยอมได้ทุกเมื่อ การไม่ยินยอมไม่มีผลต่อการใช้ Vroomi ฟรี</p>
+        <label class="flex items-center gap-3 mt-3 text-sm"><input id="privacy-marketing" type="checkbox" disabled style="width:24px;height:24px;accent-color:#489b75"> ยินยอมรับทางอีเมล</label>
+        <p id="privacy-status" class="text-xs mt-2" role="status">กำลังตรวจสอบสถานะ…</p>
+        <p id="privacy-date" class="text-xs mt-1"></p>
+        <button id="privacy-refresh" type="button" class="text-xs underline mt-2">ตรวจสอบสถานะล่าสุด</button>
+        <div id="privacy-history" class="text-xs mt-3 space-y-1"></div>
+        <button id="privacy-more" type="button" class="hidden text-xs underline mt-2">ดูประวัติก่อนหน้า</button>
+      </div>
+      <button id="privacy-local-export" type="button" class="w-full mt-3 py-2 border rounded-xl text-sm">ดาวน์โหลดข้อมูลในเครื่อง (JSON)</button>
+      <button id="privacy-cloud-export" type="button" class="w-full mt-2 py-2 border rounded-xl text-sm">ดาวน์โหลดข้อมูล Cloud (JSON)</button>
+      <button id="privacy-rights" type="button" class="w-full mt-2 py-2 border rounded-xl text-sm">ขอเข้าถึง แก้ไข หรือลบข้อมูลเพิ่มเติม / ร้องเรียน</button>
+      <p class="text-xs mt-2">การดาวน์โหลดข้างต้นเป็นข้อมูลที่จดไว้ ไม่ใช่สำเนาข้อมูลส่วนบุคคลทั้งหมด หากต้องการสำเนาประวัติความยินยอม ข้อมูลช่วยเหลือ หรือใช้สิทธิอื่น โปรดส่งคำขอผ่านช่องทางด้านบน</p>
+      <button id="privacy-delete" type="button" class="w-full mt-3 py-2 border rounded-xl text-sm text-[#b8493b] font-bold">ลบบัญชีและข้อมูล Cloud</button>
+      <p id="privacy-action-status" role="status" class="text-xs mt-2"></p>
+    </section>
+  </div>
   <div id="trust-delete-modal" style="z-index:120" class="fixed inset-0 hidden bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="trust-delete-title">
     <section style="max-height:90dvh;overflow-y:auto" class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl text-[#2e261f]">
       <h2 id="trust-delete-title" class="text-lg font-bold text-[#b8493b]">ลบบัญชี Vroomi ถาวร</h2>
       <p id="trust-delete-account" class="text-sm break-all mt-2"></p>
       <p class="text-sm mt-3">ระบบจะลบประวัติและการตั้งค่าที่ซิงก์บน Cloud พร้อมออกจากระบบทุกอุปกรณ์ของบัญชีนี้ ไม่สามารถกู้คืนจากระบบที่ใช้งานอยู่ได้</p>
-      <p class="text-xs mt-2">ข้อมูลบัญชีนี้ในเบราว์เซอร์ปัจจุบันจะถูกลบเมื่อได้รับผลยืนยัน ข้อมูล Guest/ต้นฉบับที่แยกไว้ ไฟล์สำรอง และข้อมูลในเครื่องอื่นไม่ถูกลบจากระยะไกล Feedback ที่ระบบผูกเจ้าของบัญชีได้จะถูกลบด้วย ส่วน Feedback เก่าหรือ Guest และสำเนาสำรองระบบอาจยังอยู่ตามกระบวนการรักษาข้อมูลและคำขอสิทธิ ไม่ใช่การลบบัญชี Google ของคุณ</p>
+      <p class="text-xs mt-2">ข้อมูลบัญชีนี้ในเบราว์เซอร์ปัจจุบันจะถูกลบเมื่อได้รับผลยืนยัน ข้อมูล Guest/ต้นฉบับที่แยกไว้ ไฟล์สำรอง และข้อมูลในเครื่องอื่นไม่ถูกลบจากระยะไกล หลักฐานความยินยอมและ Feedback ที่ระบบผูกเจ้าของบัญชีได้จะถูกลบด้วย ส่วน Feedback เก่าหรือ Guest และสำเนาสำรองระบบอาจยังอยู่ตามกระบวนการรักษาข้อมูลและคำขอสิทธิ ไม่ใช่การลบบัญชี Google ของคุณ</p>
       <p class="text-xs mt-2">หากมีข้อมูลที่ยังไม่ซิงก์ ให้ยกเลิกและสำรองไฟล์จากเมนูเดิมก่อนลบ หากต้องการใช้สิทธิข้อมูลเพิ่มเติมเกี่ยวกับ Feedback ที่ไม่ผูกบัญชี กรุณาติดต่อผ่านเมนูแจ้งปัญหา โดยไม่ส่งรหัสผ่าน</p>
       <button id="trust-delete-export" type="button" class="w-full mt-3 py-2 rounded-xl border border-[#e7ded0]">ดาวน์โหลดข้อมูล Cloud ก่อนลบ (ไม่บังคับ)</button>
       <label class="block text-xs mt-4" for="trust-delete-confirm">พิมพ์คำว่า ลบบัญชี เพื่อยืนยัน</label>
@@ -5670,6 +5696,112 @@
           renderCloudSyncUI();
         }
       });
+
+      // BEGIN TRUST006 PRIVACY CENTER
+      const privacyCenter=document.getElementById('privacy-center'), privacyCheck=document.getElementById('privacy-marketing');
+      const privacyStatus=document.getElementById('privacy-status'), privacyDate=document.getElementById('privacy-date');
+      const privacyActionStatus=document.getElementById('privacy-action-status'), privacyHistory=document.getElementById('privacy-history');
+      const privacyMore=document.getElementById('privacy-more'), privacyRefresh=document.getElementById('privacy-refresh');
+      let privacyState=null,privacyCursor=null,privacyEpoch=0,privacyBusy=false,privacyOpened=false;
+      function clearPrivacyCenter(){
+        privacyEpoch++;privacyState=null;privacyCursor=null;privacyBusy=false;
+        privacyCheck.checked=false;privacyCheck.disabled=true;privacyDate.textContent='';
+        privacyHistory.replaceChildren();privacyMore.classList.add('hidden');privacyMore.disabled=false;privacyRefresh.disabled=false;
+      }
+      function closePrivacyCenter(){privacyOpened=false;clearPrivacyCenter();privacyCenter.classList.add('hidden');}
+      function privacyCurrent(owner,epoch){return privacyOpened&&privacyEpoch===epoch&&currentCloudOwner()===owner&&!deleteBusy;}
+      function renderPrivacyState(state){
+        privacyState=state;privacyCheck.checked=state.granted===true;privacyCheck.disabled=privacyBusy;
+        privacyStatus.textContent=state.granted?'ยินยอมรับข่าวสารทางอีเมล':'ไม่ยินยอมรับข่าวสาร';
+        privacyDate.textContent=state.updatedAt?'เปลี่ยนแปลงล่าสุด: '+new Date(state.updatedAt).toLocaleString('th-TH')+' · '+state.version:'ค่าเริ่มต้น: ไม่ยินยอม';
+        document.getElementById('privacy-wording').textContent=state.wording;
+      }
+      function renderPrivacyHistory(data,append){
+        if(!append)privacyHistory.replaceChildren();
+        for(const event of data.events||[]){
+          const item=document.createElement('p');
+          item.textContent=(event.granted===1?'ยินยอม':'ถอน / ไม่ยินยอม')+' · '+new Date(event.created_at).toLocaleString('th-TH')+' · '+event.wording_version;
+          privacyHistory.append(item);
+        }
+        privacyCursor=data.nextBefore||null;privacyMore.classList.toggle('hidden',!privacyCursor);
+      }
+      async function privacyRequest(owner,body){
+        const r=await fetch('/api/account/privacy',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',...cloudOwnerHeaders(owner)},body:JSON.stringify(body)});
+        const d=await r.json();if(!r.ok||!d.ok||d.owner!==owner)throw Error('privacy_unconfirmed');
+        return d;
+      }
+      async function refreshPrivacy(append=false){
+        if(privacyBusy)return;
+        const owner=currentCloudOwner(),epoch=privacyEpoch;
+        if(!owner){clearPrivacyCenter();privacyStatus.textContent=scope.startsWith('account:')?'ยังไม่ยืนยันบัญชี — ตรวจสอบหรือเปลี่ยนความยินยอมเมื่อออนไลน์':'Guest: ไม่ได้ยินยอมรับข่าวสาร เข้าสู่ระบบ Google เมื่อต้องการเลือก';return;}
+        privacyBusy=true;privacyCheck.disabled=true;privacyRefresh.disabled=true;privacyMore.disabled=true;
+        try{
+          const d=await privacyRequest(owner,append?{action:'history',before:privacyCursor}:{action:'read'});
+          if(!privacyCurrent(owner,epoch))return;
+          if(!append)renderPrivacyState(d.consent);
+          renderPrivacyHistory(d,append);
+        }catch{
+          if(privacyCurrent(owner,epoch)){clearPrivacyCenter();privacyStatus.textContent='ยังตรวจสอบสถานะไม่ได้ กรุณาลองใหม่เมื่อเชื่อมต่ออินเทอร์เน็ต';}
+        }finally{
+          if(privacyCurrent(owner,epoch)){privacyBusy=false;privacyCheck.disabled=!privacyState;privacyRefresh.disabled=false;privacyMore.disabled=false;}
+        }
+      }
+      function openPrivacyCenter(){
+        clearPrivacyCenter();privacyOpened=true;privacyActionStatus.textContent='';
+        const owner=currentCloudOwner();
+        document.getElementById('privacy-account').textContent=owner?'บัญชี: '+(cloudUser.email||cloudUser.name||'Google'):'ใช้งานแบบ Guest / ยังไม่ได้ยืนยันบัญชี';
+        document.getElementById('privacy-delete').disabled=!owner;document.getElementById('privacy-cloud-export').disabled=!owner;
+        document.getElementById('privacy-local-export').disabled=!workspaceActive()||(scope.startsWith('account:')&&!owner);
+        privacyStatus.textContent='กำลังตรวจสอบสถานะ…';privacyCenter.classList.remove('hidden');refreshPrivacy();
+      }
+      for(const id of ['privacy-center-open','privacy-center-sync'])document.getElementById(id).addEventListener('click',openPrivacyCenter);
+      document.getElementById('privacy-center-close').addEventListener('click',closePrivacyCenter);
+      privacyRefresh.addEventListener('click',()=>refreshPrivacy());
+      privacyMore.addEventListener('click',()=>{if(privacyCursor)refreshPrivacy(true);});
+      privacyCheck.addEventListener('change',async()=>{
+        const requested=privacyCheck.checked,owner=currentCloudOwner(),epoch=privacyEpoch,previous=privacyState;
+        privacyCheck.checked=Boolean(previous&&previous.granted);
+        if(!owner||!previous||privacyBusy||!privacyCurrent(owner,epoch))return;
+        privacyBusy=true;privacyCheck.disabled=true;privacyRefresh.disabled=true;privacyMore.disabled=true;privacyStatus.textContent='กำลังบันทึก…';
+        try{
+          const d=await privacyRequest(owner,{action:'set',granted:requested,version:previous.version,expectedEventId:previous.lastEventId});
+          if(!privacyCurrent(owner,epoch))return;
+          renderPrivacyState(d.consent);privacyBusy=false;await refreshPrivacy();
+        }catch{
+          if(privacyCurrent(owner,epoch)){clearPrivacyCenter();privacyStatus.textContent='ยังยืนยันผลไม่ได้ กรุณาตรวจสอบสถานะล่าสุดก่อนเปลี่ยนอีกครั้ง';}
+        }finally{
+          if(privacyCurrent(owner,epoch)){privacyBusy=false;privacyCheck.disabled=!privacyState;privacyRefresh.disabled=false;privacyMore.disabled=false;}
+        }
+      });
+      document.getElementById('privacy-local-export').addEventListener('click',()=>{
+        if(!workspaceActive()||(scope.startsWith('account:')&&!currentCloudOwner()))return;
+        try{
+          // Download only; unlike the existing backup button, do not change metadata or sync.
+          downloadFile('vroomi-backup.json',JSON.stringify({app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString(),config,dailyFixed,carCare,sosData,logs},null,2),'application/json');
+          privacyActionStatus.textContent='จัดทำไฟล์ข้อมูลในเครื่องแล้ว กรุณาเก็บในที่ปลอดภัย';
+        }catch{privacyActionStatus.textContent='ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่';}
+      });
+      document.getElementById('privacy-cloud-export').addEventListener('click',async()=>{
+        const owner=currentCloudOwner(),epoch=privacyEpoch;if(!owner||!privacyCurrent(owner,epoch))return;
+        privacyActionStatus.textContent='กำลังดาวน์โหลด…';
+        try{
+          const r=await fetch('/api/sync',{cache:'no-store',headers:cloudOwnerHeaders(owner)}),d=await r.json();
+          if(!r.ok||d.owner!==owner||!d.payload||typeof d.payload!=='object'||Array.isArray(d.payload)||!privacyCurrent(owner,epoch))throw Error('export_failed');
+          downloadFile('vroomi-cloud-backup.json',JSON.stringify({app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString(),...d.payload},null,2),'application/json');
+          privacyActionStatus.textContent='ดาวน์โหลดข้อมูล Cloud แล้ว';
+        }catch{if(privacyCurrent(owner,epoch))privacyActionStatus.textContent='ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่';}
+      });
+      document.getElementById('privacy-rights').addEventListener('click',()=>{
+        closePrivacyCenter();el.modalSync.classList.add('hidden');document.getElementById('btn-open-feedback').click();
+        showToast('แจ้งประเภทสิทธิที่ต้องการใช้ในข้อความ โดยไม่ส่งรหัสผ่านหรือเอกสารส่วนตัวเกินจำเป็น');
+      });
+      document.getElementById('privacy-delete').addEventListener('click',()=>{
+        if(!currentCloudOwner()||privacyBusy||deleteBusy||importBusy)return;
+        closePrivacyCenter();document.getElementById('trust-delete-open').click();
+      });
+      window.addEventListener('pagehide',closePrivacyCenter);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden&&privacyOpened)closePrivacyCenter();});
+      // END TRUST006 PRIVACY CENTER
 
       // Hook auto-sync into writeJSON whenever user mutates saved data
       const _origWriteJSON = writeJSON;
