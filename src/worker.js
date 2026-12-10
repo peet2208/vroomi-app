@@ -464,8 +464,11 @@ function checkExpectedOwner(request, session) {
 }
 
 function ownerError(status) {
-  return jsonRes({ ok: false, error: status === 401 ? 'unauthorized' :
-    status === 428 ? 'owner_required' : 'account_changed' }, status);
+  if (status === 428) return jsonRes({
+    ok: false, error: 'owner_required', updateRequired: true,
+    minimumClient: 'trust003-v2', message: 'กรุณาอัปเดต Vroomi ก่อนซิงก์ ข้อมูลที่จดในเครื่องยังอยู่'
+  }, 428, { 'X-Vroomi-Update-Required': 'trust003-v2' });
+  return jsonRes({ ok: false, error: status === 401 ? 'unauthorized' : 'account_changed' }, status);
 }
 
 async function handleSyncGet(request, env) {
