@@ -455,10 +455,24 @@ async function handleAuthCallback(request, env) {
   }
 }
 
+// TRUST-003: bind each request to the account selected by the client.
+function checkExpectedOwner(request, session) {
+  if (!session) return 401;
+  const expected = request.headers.get('X-Vroomi-Owner');
+  if (!expected) return 428;
+  return expected === session.sub ? 0 : 409;
+}
+
+function ownerError(status) {
+  return jsonRes({ ok: false, error: status === 401 ? 'unauthorized' :
+    status === 428 ? 'owner_required' : 'account_changed' }, status);
+}
+
 async function handleSyncGet(request, env) {
   if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
   const session = await verifySession(request, env);
-  if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
+  const ownerStatus = checkExpectedOwner(request, session);
+  if (ownerStatus) return ownerError(ownerStatus);
 
   const row = await env.DB.prepare(
     'SELECT payload, updated_at FROM user_sync WHERE google_sub = ?'
@@ -468,13 +482,14 @@ async function handleSyncGet(request, env) {
   if (row && row.payload) {
     try { parsed = JSON.parse(row.payload); } catch { parsed = {}; }
   }
-  return jsonRes({ ok: true, payload: parsed, updatedAt: row ? row.updated_at : 0 });
+  return jsonRes({ ok: true, owner: session.sub, payload: parsed, updatedAt: row ? row.updated_at : 0 });
 }
 
 async function handleSyncPost(request, env) {
   if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
   const session = await verifySession(request, env);
-  if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
+  const ownerStatus = checkExpectedOwner(request, session);
+  if (ownerStatus) return ownerError(ownerStatus);
 
   const rawText = await request.text();
   if (rawText.length > 1000000) return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
@@ -490,7 +505,7 @@ async function handleSyncPost(request, env) {
      ON CONFLICT(google_sub) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
   ).bind(session.sub, session.email, session.name, session.picture, JSON.stringify(body), now).run();
 
-  return jsonRes({ ok: true, updatedAt: now });
+  return jsonRes({ ok: true, owner: session.sub, updatedAt: now });
 }
 
 // ==========================================
@@ -681,6 +696,9 @@ export default {
     }
 
     if (url.pathname === '/auth/logout' && request.method === 'POST') {
+      const session = await verifySession(request, env);
+      const ownerStatus = checkExpectedOwner(request, session);
+      if (ownerStatus) return ownerError(ownerStatus);
       return jsonRes({ ok: true }, 200, {
         'Set-Cookie': `${SESSION_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`
       });
@@ -692,7 +710,7 @@ export default {
       return jsonRes({
         configured,
         loggedIn: Boolean(session),
-        user: session ? { name: session.name, email: session.email, picture: session.picture } : null
+        user: session ? { sub: session.sub, name: session.name, email: session.email, picture: session.picture } : null
       });
     }
 
