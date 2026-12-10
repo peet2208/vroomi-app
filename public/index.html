@@ -1650,7 +1650,8 @@
         window.location.reload();
         return;
       }
-      const scope = selectWorkspace(bootIdentity, cachedScope, safeGet(TRUST_QUARANTINE) === '1');
+      const legacyWasQuarantined = safeGet(TRUST_QUARANTINE) === '1';
+      const scope = selectWorkspace(bootIdentity, cachedScope, legacyWasQuarantined);
       // Once an authenticated transition occurs, unowned legacy keys stay quarantined.
       // They are not deleted, moved or attached to an account automatically.
       const quarantineOK = !scope.startsWith('account:') || safeSet(TRUST_QUARANTINE, '1');
@@ -5571,7 +5572,7 @@
         return source !== scope && [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(source, key)) !== null);
       }
       function recoverWorkspace(source) {
-        if (!workspaceActive() || !hasRecoveryData(source)) return;
+        if (!['legacy', 'guest'].includes(source) || !workspaceActive() || !hasRecoveryData(source)) return;
         if (!window.confirm('ยืนยันว่าข้อมูลชุดนี้เป็นของคุณเท่านั้นหรือคุณมีสิทธิ์เข้าถึง การสำรองจะไม่รวมข้อมูลเข้าบัญชีโดยอัตโนมัติ')) return;
         try {
           const fields = { config: CFG_KEY, logs: LOG_KEY, dailyFixed: DAILY_FIXED_KEY, carCare: CARE_KEY, sosData: SOS_KEY, meta: META_KEY, darkMode: DARK_KEY };
@@ -6509,6 +6510,9 @@
       renderHistory();
       checkInAppBrowser();
       fetchLiveOilPrices();
+      if (scope.startsWith('account:') && !legacyWasQuarantined && hasRecoveryData('legacy')) {
+        showToast('ข้อมูลเดิมยังอยู่ในเครื่อง หากต้องการใช้กับบัญชีนี้ กรุณาเปิด Google Sync แล้วสำรองข้อมูลเดิมก่อนกู้คืน', true);
+      }
       initCloudSync();
     })();
   </script>
