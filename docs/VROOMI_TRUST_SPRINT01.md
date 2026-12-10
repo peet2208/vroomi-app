@@ -1,6 +1,6 @@
 # VROOMI TRUST — Sprint 01
 Updated: 2026-12-10 (ICT). Owner: CEO. Branch: feature/vroomi-trust-sprint01.
-Status: planning / implementation not yet verified. No production release approved.
+Status: TRUST-003 Phase 1A/1B implemented in feature branch; isolated synthetic harness 41/41 PASS; ready for static/code review only. Browser/staging and release gates remain open. No production release approved.
 
 ## Baseline
 Read-only audit inspected commit 188d2ca8bbc223a0e0c364504e0f5f210192c043 (worker.js, index.html, schema.sql, sw.js). Production parity not established. GitHub reported no push workflow runs for this commit; Cloudflare auto-deploy and preview bindings still unverified. Do not run application code, migrations or preview against production until isolated configuration is confirmed.
@@ -36,6 +36,16 @@ Phase split defined for implementation in this sprint; no production release app
 ## Handoff
 - Completed: read-only initial audit, separate branch created, AGENTS.md shared rules.
 - Current blocker: Cloudflare production/preview configuration not verified; no runtime test environment or deployment access established here.
-- Next smallest task: inspect current sync/localStorage ownership code and design account isolation using synthetic fixtures. No changes to financial logic. Then implement and test on isolated local environment.
+- Next smallest task: Risk & Audit review of TRUST-003 code and synthetic test evidence, then verify isolated local/staging D1 + OAuth and execute browser acceptance. Do not merge/deploy.
 - Marketing parallel: prepare draft education content; use aggregate non-identifying metrics only; no publishing or paid spend without instruction.
 - CEO brief: report actual actions and tests, blockers and production impact. Do not mark untested changes complete.
+
+## TRUST-003 implementation handoff — 2026-12-10
+- Phase 1A: worker.js expected-owner header checked before D1 or request-body processing; HTTP 401/428/409; same-owner response marker; logout account binding; /api/me includes subject; invalid persisted JSON and non-object/array payload fail closed.
+- Phase 1B: index.html selects scope before loading personal records; 7 personal keys per account; no automatic legacy/guest import; legacy source remains intact; explicit owner-confirmed JSON recovery using existing backup/restore; immutable tab scope and active-marker invalidation; offline last-known local scope without cloud authentication; no upload until successful owner-matched GET; stale response ignored; storage failure and oversized payload warnings. Financial calculations unchanged.
+- Code commits: 3e439987455de737e374102fc7c26579fd810d4b, d4fd92fcc366d6f186ebda30f8c2aa311c6a6eea, 1674c0edc642a148ab158b7788a19e67f51b80ef, 7df875be07f492fe68d6d7a138723351684c5426, a599a20903f8926b9363df063b2d330dfeb8145c.
+- Test commits: 11b60720a36ec4b984884279662537a1c976c95b, 5b718e47399b27992006737109d8feadd874ac66.
+- Test evidence: 41/41 synthetic tests PASS executing the test harness core against fetched feature-branch source in an isolated JS runtime. Actual worker routing with mock session and D1; actual client storage/identity/sync functions with mock browser and fetch; syntax compilation. No real OAuth/session cryptography, DOM/Service Worker, browser multi-tab/device, actual D1 or production network tested. Reproduce locally with `node tests/trust003.test.mjs` (Node runner command not itself executed here).
+- Important limitations: historical raw legacy records have no verified owner. Recovery is explicit export, not automatic or verified ownership; existing restore may overwrite current records, warn users and require a safe migration/restore rehearsal before release. Local scope is not encryption; cached account records remain accessible offline on that device. New server rejects legacy clients with 428 until refresh, so rollout must ensure compatible app shell/cache and avoid silent loss of pending writes. Same-account concurrency and existing 2,000-record limits remain pre-existing data integrity issues to assess prior to release. Current branch baseline not confirmed equal to deployed version.
+- Production: no main edits, merge, migration, deployment command, production D1 access or real user records. Cloudflare automatic preview/deploy behavior unverified.
+- Risk gates: browser A→logout→B and A re-login; guest migration/backup recovery, including nonempty cloud; offline/reconnect, two tabs, old service worker/client, local quota failures, both origins, real OAuth/D1 on separate staging; verify rollback and actual deployed baseline; Audit signoff and CEO release approval.
