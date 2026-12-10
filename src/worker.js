@@ -816,9 +816,46 @@ async function handleFeedbackAdmin(request, env, path) {
 }
 
 // ==========================================
+// BEGIN TRUST005 RETENTION
+// No public endpoint, no cron configured. Explicit environment approval required.
+// Fixed allowlist only; never deletes or rewrites user_sync, consent events or deletion guards.
+const RETENTION_BATCH=100;
+const RETENTION_DAY=86400000;
+async function runRetention(env,now=Date.now()){
+  const mode=env.RETENTION_MODE;
+  if(!['dry-run','apply'].includes(mode)||env.RETENTION_APPROVED!=='yes'||env.RETENTION_HOLD!=='off')return {mode:'disabled'};
+  if(!Number.isSafeInteger(now)||now<=365*RETENTION_DAY||!env.DB)throw Error('retention_config_invalid');
+  const cutoff=now-365*RETENTION_DAY;
+  // Feedback is eligible only when explicitly reviewed closed and hold cleared.
+  // Unreviewed, open rights requests, disputes and legal holds are retained.
+  const sessionSelect='SELECT session_key FROM auth_sessions WHERE expires_at<=? ORDER BY expires_at,session_key LIMIT ?';
+  const feedbackSelect='SELECT r.feedback_id FROM feedback_retention_review r JOIN feedback f ON f.id=r.feedback_id WHERE r.hold=0 AND r.closed_at<=? AND r.reviewed_at<=? AND f.created_at<=r.closed_at ORDER BY r.closed_at,r.feedback_id LIMIT ?';
+  if(mode==='dry-run'){
+    const rows=await env.DB.batch([
+      env.DB.prepare('SELECT COUNT(*) AS n FROM ('+sessionSelect+')').bind(now,RETENTION_BATCH),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM ('+feedbackSelect+')').bind(cutoff,now,RETENTION_BATCH)
+    ]);
+    if(!rows.every(r=>r.success))throw Error('retention_read_failed');
+    return {mode,expiredSessions:rows[0].results[0].n,closedFeedback:rows[1].results[0].n,limit:RETENTION_BATCH};
+  }
+  // Atomic batch. Predicate applied at deletion, not to stale IDs from a previous dry run.
+  const rows=await env.DB.batch([
+    env.DB.prepare('DELETE FROM auth_sessions WHERE session_key IN ('+sessionSelect+') AND expires_at<=?').bind(now,RETENTION_BATCH,now),
+    env.DB.prepare('DELETE FROM feedback WHERE id IN ('+feedbackSelect+')').bind(cutoff,now,RETENTION_BATCH)
+  ]);
+  if(!rows.every(r=>r.success))throw Error('retention_write_failed');
+  return {mode,expiredSessions:rows[0].meta.changes,closedFeedback:rows[1].meta.changes,limit:RETENTION_BATCH};
+}
+// END TRUST005 RETENTION
+
 // 4. Main Worker Router
 // ==========================================
 export default {
+  async scheduled(controller,env,ctx){
+    // Only scheduled invocation can run cleanup. Log counts only, no IDs/PII.
+    try { const result=await runRetention(env); console.log('vroomi_retention',JSON.stringify(result)); }
+    catch { console.error('vroomi_retention_failed'); throw Error('retention_failed'); }
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 

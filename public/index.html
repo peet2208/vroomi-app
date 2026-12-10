@@ -2511,7 +2511,6 @@
         delete appMeta.deletedIds[String(record.id)];
         logs.unshift(record);
         logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
-        if (logs.length > 2000) logs = logs.slice(0, 2000);
         writeJSON(LOG_KEY, logs);
 
         if (el.inpQuickAmt) el.inpQuickAmt.value = '';
@@ -4810,7 +4809,6 @@
         }
 
         logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
-        if (logs.length > 2000) logs = logs.slice(0, 2000);
         expandedHistoryDays.add(isoDate);
         writeJSON(LOG_KEY, logs);
 
@@ -5304,11 +5302,11 @@
 
       function pruneDeletedIds(map) {
         const out = {};
-        const cutoff = Date.now() - (90 * 24 * 60 * 60 * 1000);
+        // Do not expire deletion markers while stale/offline clients can replay records.
         if (!map || typeof map !== 'object') return out;
         for (const [k, ts] of Object.entries(map)) {
-          const numTs = Number(ts) || 0;
-          if (numTs >= cutoff) out[String(k)] = numTs;
+          const numTs = Number(ts);
+          if (Number.isFinite(numTs) && numTs > 0) Object.defineProperty(out,String(k),{value:numTs,enumerable:true,writable:true,configurable:true});
         }
         return out;
       }
@@ -5367,8 +5365,7 @@
             }
           }
           logs = Array.from(byId.values())
-            .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id)
-            .slice(0, 2000);
+            .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
 
           if (remote.dailyFixed && typeof remote.dailyFixed === 'object') {
             dailyFixed = { ...remote.dailyFixed, ...dailyFixed };
