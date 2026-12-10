@@ -480,7 +480,8 @@ async function handleSyncGet(request, env) {
 
   let parsed = {};
   if (row && row.payload) {
-    try { parsed = JSON.parse(row.payload); } catch { parsed = {}; }
+    try { parsed = JSON.parse(row.payload); } catch { return jsonRes({ ok: false, error: 'invalid_stored_payload' }, 500); }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return jsonRes({ ok: false, error: 'invalid_stored_payload' }, 500);
   }
   return jsonRes({ ok: true, owner: session.sub, payload: parsed, updatedAt: row ? row.updated_at : 0 });
 }
@@ -496,7 +497,7 @@ async function handleSyncPost(request, env) {
 
   let body;
   try { body = JSON.parse(rawText); } catch { return jsonRes({ ok: false, error: 'invalid_json' }, 400); }
-  if (!body || typeof body !== 'object') return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
 
   const now = Date.now();
   await env.DB.prepare(
