@@ -1,6 +1,6 @@
 // TRUST-003 isolated synthetic tests. No network, OAuth, production or real data.
 import { readFileSync } from 'node:fs';
-async function runTrust003Tests(worker, html) {
+async function runTrust003Tests(worker, html, serviceWorker) {
   const results = [];
   async function test(name, fn) {
     try { if (await fn() !== true) throw Error('assertion failed'); results.push({name, pass:true}); }
@@ -58,6 +58,7 @@ async function runTrust003Tests(worker, html) {
     `const scope=o.scope||'account:A',bootIdentity=o.info===undefined?{loggedIn:true,configured:true,user:{sub:'A'}}:o.info;
     let cloudUser=o.user===undefined?{sub:'A'}:o.user, cloudConfigured=false,syncReady=!!o.ready,syncEpoch=0,syncController=null,syncTimer=null,isMergingCloud=false,storageWriteFailed=!!o.failed;
     const workspaceActive=()=>o.active!==false, invalidateWorkspace=()=>{o.invalidated=true;syncReady=false;syncEpoch++;};
+    let accountHadData=false; const pendingLegacyImport=()=>!!o.pending, maybeOfferLegacyImport=()=>{o.offered=true}, requestClientUpgrade=()=>{o.upgrade=true;syncReady=false};
     const appMeta={}, META_KEY='meta', _origWriteJSON=()=>{o.saved=(o.saved||0)+1;return true;};
     const fetch=(url,opts)=>{o.calls.push({url,opts});return o.fetch(url,opts)};
     class AbortController {constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
@@ -80,9 +81,36 @@ async function runTrust003Tests(worker, html) {
   await test('mismatched initial GET never merges or uploads',async()=>{const o=fixture({fetch:async()=>({status:200,ok:true,json:async()=>({owner:'B',payload:{logs:[{id:2}]}})})});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&!o.merged&&o.calls.length===1});
   await test('stale async GET never merges',async()=>{const o=fixture({fetch:async()=>{o.active=false;return{status:200,ok:true,json:async()=>({owner:'A',payload:{logs:[{id:2}]}})}}});const m=make(o);await m.initCloudSync();return !m.ready()&&!o.merged});
   await test('offline boot does not call sync',async()=>{const o=fixture({info:null,user:null});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&o.calls.length===0});
+  await test('old API provides explicit update signal',async()=>{const r=await call('/api/sync','GET',a,null);return r.status===428&&r.body.updateRequired===true&&r.headers['X-Vroomi-Update-Required']==='trust003-v2'});
+  await test('client 428 stops sync and signals update',async()=>{const o=fixture({ready:true,fetch:async()=>({status:428,ok:false})});const m=make(o);await m.pushCloudSync();return o.upgrade===true&&!m.ready()&&!o.saved});
+  await test('pending import cannot upload partial state',async()=>{const o=fixture({ready:true,pending:true});await make(o).pushCloudSync();return o.calls.length===0});
+  const importCode=extract(html,'// BEGIN TRUST003 IMPORT HELPERS','// END TRUST003 IMPORT HELPERS');
+  const imp=new Function(importCode+';return {legacyClaimAllows,buildLegacyImport}')();
+  const rec=(id,payout)=>({id,payout,isoDate:'2026-12-10',updatedAt:id});
+  const current={logs:[rec(100,50)],dailyFixed:{'2026-12-10':200},deletedIds:{},config:{price:38},carCare:{oilBaseKm:10},sosData:{famName:'A'},darkMode:false};
+  const source={logs:[rec(200,70)],dailyFixed:{'2026-12-09':300},config:{price:40},carCare:{oilBaseKm:20},sosData:{famName:'B'},darkMode:true};
+  await test('import preserves existing account and source records',()=>{const snap=JSON.stringify(source),p=imp.buildLegacyImport(current,source,true);return p.added===1&&p.payload.logs.length===2&&p.payload.dailyFixed['2026-12-10']===200&&p.payload.dailyFixed['2026-12-09']===300&&p.payload.config.price===38&&JSON.stringify(source)===snap});
+  await test('new account imports legacy preferences',()=>{const p=imp.buildLegacyImport({...current,logs:[]},source,false);return p.payload.config.price===40&&p.payload.carCare.oilBaseKm===20&&p.payload.sosData.famName==='B'&&p.payload.darkMode===true});
+  await test('same record import is idempotent',()=>{const p=imp.buildLegacyImport(current,source,true);const q=imp.buildLegacyImport(p.payload,source,true);return q.added===0&&q.payload.logs.length===2});
+  await test('conflicting record and daily snapshot retain account value',()=>{const p=imp.buildLegacyImport(current,{...source,logs:[rec(100,99)],dailyFixed:{'2026-12-10':999}},true);return p.added===0&&p.conflicts===2&&p.payload.logs[0].payout===50&&p.payload.dailyFixed['2026-12-10']===200});
+  await test('deleted records are not resurrected',()=>{const p=imp.buildLegacyImport({...current,deletedIds:{200:200}},{...source,logs:[rec(200,70),rec(300,80)],deletedIds:{300:300}},true);return p.added===0&&p.payload.logs.length===1});
+  await test('claim prevents another account or repeat completed import',()=>imp.legacyClaimAllows(null,'account:A')&&imp.legacyClaimAllows({owner:'account:A',state:'pending'},'account:A')&&!imp.legacyClaimAllows({owner:'account:A',state:'pending'},'account:B')&&!imp.legacyClaimAllows({owner:'account:A',state:'complete'},'account:A'));
+  await test('oversized import refuses truncation and preserves source',()=>{const large={...source,logs:Array.from({length:2001},(_,i)=>rec(i+1000,1))};try{imp.buildLegacyImport(current,large,true);return false}catch(e){return e.message==='existing_history_limit'&&large.logs.length===2001}});
+  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes('vroomi-static-trust003-v2')&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
+  const swUpgrade=extract(serviceWorker,'async function upgradeLegacyClient','self.addEventListener(\'fetch\'');
+  const mockUpgrade=new Function('self','fetch','URL',`const UPGRADE_HEADER='X-Vroomi-Update-Required',upgradedClients=new Set();`+swUpgrade+';return upgradeLegacyClient');
+  class FakeURL {
+    constructor(u,base){this.raw=u.startsWith('/')?(base||'https://test.example')+u:u;this.origin='https://test.example';this.pathname=this.raw.split(this.origin)[1].split('?')[0];this.params=new Map();this.searchParams={has:k=>this.params.has(k),set:(k,v)=>this.params.set(k,v)};}
+    toString(){return this.raw+(this.params.size?'?'+[...this.params].map(([k,v])=>k+'='+v).join('&'):'')}
+  }
+  const upgradeFixture=(shell=true)=>{const o={navigations:[],messages:[],fetches:0};const self={location:{origin:'https://test.example'},clients:{get:async()=>({url:'https://test.example/',postMessage:v=>o.messages.push(v),navigate:async v=>o.navigations.push(v)})}};o.fn=mockUpgrade(self,async()=>{o.fetches++;return{ok:true,text:async()=>shell?'VROOMI_CLIENT: trust003-v2':'old shell'}},FakeURL);return o};
+  const upgradeResponse=(status=428,header='trust003-v2')=>({status,headers:{get:()=>header}});
+  await test('SW upgrades rejected old controlled client once',async()=>{const o=upgradeFixture();await o.fn('tab1',upgradeResponse());await o.fn('tab1',upgradeResponse());return o.navigations.length===1&&o.messages.length===1&&o.navigations[0].includes('vroomi_updated=1')});
+  await test('SW never reloads if new shell is unavailable',async()=>{const o=upgradeFixture(false);await o.fn('tab1',upgradeResponse());return o.navigations.length===0&&o.fetches===1});
+  await test('SW does not upgrade unrelated rejection',async()=>{const o=upgradeFixture();await o.fn('tab1',upgradeResponse(409));await o.fn('tab1',upgradeResponse(428,'other'));return o.navigations.length===0&&o.fetches===0});
   return results;
 }
-const results = await runTrust003Tests(readFileSync(new URL('../src/worker.js', import.meta.url),'utf8'),readFileSync(new URL('../public/index.html', import.meta.url),'utf8'));
+const results = await runTrust003Tests(readFileSync(new URL('../src/worker.js', import.meta.url),'utf8'),readFileSync(new URL('../public/index.html', import.meta.url),'utf8'),readFileSync(new URL('../public/sw.js', import.meta.url),'utf8'));
 for (const r of results) console.log((r.pass?'PASS ':'FAIL ')+r.name+(r.error?' — '+r.error:''));
 console.log(`${results.filter(r=>r.pass).length}/${results.length} passed`);
 if(results.some(r=>!r.pass))process.exitCode=1;
