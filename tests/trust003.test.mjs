@@ -44,6 +44,16 @@ async function runTrust003Tests(worker, html) {
   await test('stale logout cannot clear B session',async()=>{const r=await call('/auth/logout','POST',b,'A');return r.status===409&&!r.headers['Set-Cookie']});
   await test('matching logout clears session',async()=>{const r=await call('/auth/logout','POST',a,'A');return r.status===200&&r.headers['Set-Cookie'].includes('Max-Age=0')});
   await test('me returns stable subject',async()=>{const r=await call('/api/me','GET',b,null);return r.body.loggedIn&&r.body.user.sub==='B'});
+  await test('unreadable cloud payload fails closed and is not replaced',async()=>{const old=db.get('A');db.set('A',{payload:'{broken',updated_at:1});const n=writes,r=await call('/api/sync','GET',a,'A');db.set('A',old);return r.status===500&&writes===n});
+  await test('array payload cannot overwrite cloud data',async()=>{const n=writes,r=await call('/api/sync','POST',a,'A',[]);return r.status===400&&writes===n});
+  const storageCode=extract(html,'      function safeGet(key)','      async function loadIdentity()')+extract(html,'      function readJSON(key, fallback)','      function todayISO()');
+  const storage=new Function('o',helpers+`const scope=o.scope,workspaceActive=()=>o.active;
+    const localStorage={getItem:k=>o.map.get(k)??null,setItem:(k,v)=>{if(o.fail)throw Error('quota');o.map.set(k,v);}};
+    const window={alert:()=>{o.alerts=(o.alerts||0)+1}};
+    `+storageCode+';return {readJSON,writeJSON,failed:()=>storageWriteFailed};');
+  await test('actual storage functions write only to selected account',()=>{const m=new Map([['vroomi_logs_v1','[85]']]);const a=storage({scope:'account:A',active:true,map:m}),b=storage({scope:'account:B',active:true,map:m});return a.writeJSON('vroomi_logs_v1',[12])&&b.writeJSON('vroomi_logs_v1',[21])&&a.readJSON('vroomi_logs_v1',[])[0]===12&&b.readJSON('vroomi_logs_v1',[])[0]===21&&m.get('vroomi_logs_v1')==='[85]'});
+  await test('actual storage function rejects stale local write',()=>{const o={scope:'account:A',active:false,map:new Map()};const a=storage(o);return a.writeJSON('vroomi_logs_v1',[12])===false&&a.failed()&&o.map.size===0&&o.alerts===1});
+  await test('actual storage quota failure is visible and blocks success',()=>{const o={scope:'account:A',active:true,map:new Map(),fail:true};const a=storage(o);return a.writeJSON('vroomi_logs_v1',[12])===false&&a.failed()&&o.alerts===1});
   const make=new Function('o',helpers+
     `const scope=o.scope||'account:A',bootIdentity=o.info===undefined?{loggedIn:true,configured:true,user:{sub:'A'}}:o.info;
     let cloudUser=o.user===undefined?{sub:'A'}:o.user, cloudConfigured=false,syncReady=!!o.ready,syncEpoch=0,syncController=null,syncTimer=null,isMergingCloud=false,storageWriteFailed=!!o.failed;
