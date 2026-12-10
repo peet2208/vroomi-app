@@ -599,6 +599,18 @@
             </div>
           </div>
 
+          <details id="plus-finance-panel" class="hidden rounded-2xl border border-[#e7ded0] p-3">
+            <summary class="cursor-pointer text-xs font-bold text-[#75685c]">รายละเอียดรายรับสำหรับรายงาน (ไม่บังคับ) · Preview</summary>
+            <p class="text-xs mt-2 text-[#75685c]">กรอกตามสรุปยอดจากแพลตฟอร์ม ไม่ทราบให้เว้นว่าง ยอดเงินสุทธิด้านบนยังใช้คำนวณกำไรเหมือนเดิม</p>
+            <div class="space-y-2 mt-3">
+              <label class="block text-xs">ยอดรับก่อนหักค่าธรรมเนียม (บาท)<input id="plus-gross" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ค่าธรรมเนียมแพลตฟอร์มที่ถูกหัก (บาท)<input id="plus-fee" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ภาษีหัก ณ ที่จ่าย (บาท)<input id="plus-wht" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ / 0 หากทราบว่าไม่มี" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+            </div>
+            <p id="plus-finance-status" role="status" class="text-xs mt-2"></p>
+            <p class="text-xs mt-2 text-[#75685c]">ยอดไม่ตรงอาจมีโบนัสหรือรายการปรับปรุงอื่น ให้ตรวจสอบ Statement ข้อมูลนี้ไม่ใช่เอกสารรับรองหรือผลคำนวณภาษี</p>
+          </details>
+
           <!-- Collapsible Odometer (ODO) Helper -->
           <div id="odo-drawer" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] space-y-2">
             <div class="flex items-center justify-between text-[11px]">
@@ -1868,6 +1880,91 @@
         return '📝';
       }
 
+      // BEGIN PLUS001 FINANCE HELPERS
+      function plusPreviewEnabled(search) {
+        return new URLSearchParams(search).get('plus')==='preview';
+      }
+      function parseOptionalSatang(value) {
+        const s=String(value??'').trim();
+        if(!s)return null;
+        if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(s))throw Error('invalid_plus_amount');
+        const [whole,frac='']=s.split('.');
+        return Number(whole)*100+Number(frac.padEnd(2,'0'));
+      }
+      function buildPlusFinance(values) {
+        const grossSatang=parseOptionalSatang(values.gross);
+        const platformFeeSatang=parseOptionalSatang(values.fee);
+        const withholdingSatang=parseOptionalSatang(values.wht);
+        if([grossSatang,platformFeeSatang,withholdingSatang].every(v=>v===null))return null;
+        return {version:1,grossSatang,platformFeeSatang,withholdingSatang};
+      }
+      function readPlusFinance(record) {
+        const f=record?.plusFinance;
+        if(!f||f.version!==1)return null;
+        const out={version:1};
+        for(const k of ['grossSatang','platformFeeSatang','withholdingSatang']){
+          const v=f[k];
+          out[k]=Number.isSafeInteger(v)&&v>=0&&v<=999999999999?v:null;
+        }
+        return out;
+      }
+      function plusReconciliation(record) {
+        const f=readPlusFinance(record);
+        if(!f||[f.grossSatang,f.platformFeeSatang,f.withholdingSatang].some(v=>v===null))return {status:'incomplete',differenceSatang:null};
+        if(typeof record.payout!=='number'||!Number.isFinite(record.payout)||record.payout<0)return {status:'incomplete',differenceSatang:null};
+        const received=Math.round(record.payout*100);
+        if(!Number.isSafeInteger(received))return {status:'incomplete',differenceSatang:null};
+        const differenceSatang=f.grossSatang-f.platformFeeSatang-f.withholdingSatang-received;
+        return {status:differenceSatang===0?'matched':'review',differenceSatang};
+      }
+      const PLUS_EXPENSE_CATEGORIES=Object.freeze({
+        toll:'ค่าทางด่วน',parking:'ค่าจอดรถ',vehicle_cleaning:'ล้างรถ',maintenance:'ซ่อม/บำรุง',
+        vehicle_rent:'ค่าเช่ารถ',vehicle_installment:'ค่างวดรถ',vehicle_insurance:'ประกันรถ',
+        vehicle_registration:'พ.ร.บ./ภาษีรถ',energy:'พลังงาน',communications:'โทรศัพท์/อินเทอร์เน็ต',
+        personal_or_mixed:'ส่วนตัว/ใช้ร่วมกัน',uncategorized:'ยังไม่จัดหมวด'
+      });
+      function plusExpenseCategory(label,explicit) {
+        if(typeof explicit==='string'&&Object.hasOwn(PLUS_EXPENSE_CATEGORIES,explicit))return explicit;
+        const known={
+          'ทางด่วน':'toll','ค่าทางด่วน':'toll','ค่าจอด':'parking','ค่าจอดรถ':'parking',
+          'ล้างรถ':'vehicle_cleaning','ล้าง/อัดฉีด':'vehicle_cleaning',
+          'ซ่อม':'maintenance','ค่าซ่อม':'maintenance','ซ่อมรถ':'maintenance','ค่าซ่อมรถ':'maintenance','บำรุง':'maintenance','ค่าบำรุงรักษา':'maintenance','บำรุงรักษา':'maintenance',
+          'ค่าเช่ารถ':'vehicle_rent','ค่าผ่อนรถ':'vehicle_installment','ค่างวด':'vehicle_installment',
+          'ประกันรถ':'vehicle_insurance','ค่าประกันรถ':'vehicle_insurance','พ.ร.บ.':'vehicle_registration','ภาษีรถ':'vehicle_registration',
+          'น้ำมัน':'energy','ค่าน้ำมัน':'energy','ค่าแก๊ส':'energy','ค่าชาร์จ':'energy',
+          'ค่าเน็ต':'communications','อาหาร':'personal_or_mixed','กาแฟ/น้ำ':'personal_or_mixed'
+        };
+        const key=String(label??'').trim();
+        return Object.hasOwn(known,key)?known[key]:'uncategorized';
+      }
+      function plusExpenseBreakdown(record) {
+        const total=record?.extra;
+        if(total==null||total===''||!Number.isFinite(Number(total))||Number(total)<0||!Number.isSafeInteger(Math.round(Number(total)*100)))return {status:'unknown',items:[]};
+        const cents=Math.round(Number(total)*100),items=[];
+        let allocated=0;
+        for(const item of Array.isArray(record.extraItems)?record.extraItems:[]){
+          const amount=Number(item?.amount),n=Math.round(amount*100);
+          if(!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(n)||n<=0)continue;
+          items.push({category:plusExpenseCategory(item.label,item.categoryCode),amountSatang:n});
+          allocated+=n;
+        }
+        if(allocated>cents)return {status:'review',items:cents?[{category:'uncategorized',amountSatang:cents}]:[]};
+        if(allocated<cents)items.push({category:'uncategorized',amountSatang:cents-allocated});
+        return {status:allocated===cents?'complete':'partial',items};
+      }
+      function plusExpenseItem(item) {
+        const result={label:(item.label||'อื่นๆ').trim(),amount:parseFloat(item.amount)||0};
+        if(typeof item.categoryCode==='string'&&item.categoryCode)result.categoryCode=item.categoryCode;
+        return result;
+      }
+      function plusFinanceForSave(previous,enabled,values) {
+        if(!enabled)return previous&&Object.hasOwn(previous,'plusFinance')?{plusFinance:previous.plusFinance}:{};
+        if(previous?.plusFinance&&previous.plusFinance.version!==1)return {plusFinance:previous.plusFinance};
+        const detail=buildPlusFinance(values);
+        return detail?{plusFinance:detail}:{};
+      }
+      // END PLUS001 FINANCE HELPERS
+
       function migrateExistingData() {
         let changed = false;
         logs = logs.map((r) => {
@@ -1927,6 +2024,36 @@
       let selectedPlatform = config.lastPlatform || '';
       let extraExpenses = [];
       let pendingConfirmFn = null;
+      const PLUS_PREVIEW=plusPreviewEnabled(window.location.search);
+      const plusPanel=document.getElementById('plus-finance-panel');
+      const plusFields={gross:document.getElementById('plus-gross'),fee:document.getElementById('plus-fee'),wht:document.getElementById('plus-wht')};
+      const plusStatus=document.getElementById('plus-finance-status');
+      let plusPrevious=null;
+      plusPanel.classList.toggle('hidden',!PLUS_PREVIEW);
+      function plusFormValues(){return Object.fromEntries(Object.entries(plusFields).map(([k,v])=>[k,v.value]));}
+      function showPlusStatus(){
+        if(!PLUS_PREVIEW)return;
+        if(plusPrevious?.plusFinance&&plusPrevious.plusFinance.version!==1){plusStatus.textContent='รายละเอียดจากเวอร์ชันใหม่กว่า จะเก็บไว้โดยไม่แก้ไข';return;}
+        try{
+          const f=buildPlusFinance(plusFormValues());
+          const payout=Number(document.getElementById('inp-payout').value||0);
+          const r=plusReconciliation({plusFinance:f,payout});
+          plusStatus.textContent=!f?'ไม่จำเป็นต้องกรอก':r.status==='incomplete'?'ข้อมูลบางส่วนยังไม่ระบุ':r.status==='matched'?'ยอดก่อนหัก − ค่าธรรมเนียม − ภาษี ตรงกับยอดสุทธิ':'ยอดไม่ตรงกับยอดสุทธิ กรุณาตรวจ Statement (ระบบไม่เปลี่ยนกำไร)';
+        }catch{plusStatus.textContent='กรอกตัวเลขตั้งแต่ 0 และทศนิยมไม่เกิน 2 ตำแหน่ง หรือเว้นว่าง';}
+      }
+      function resetPlusForm(record=null){
+        plusPrevious=record;
+        const f=readPlusFinance(record);
+        const mapping={gross:'grossSatang',fee:'platformFeeSatang',wht:'withholdingSatang'};
+        for(const [key,inp] of Object.entries(plusFields)){
+          const v=f?.[mapping[key]];
+          inp.value=v==null?'':(v/100).toFixed(2);
+          inp.disabled=Boolean(record?.plusFinance&&record.plusFinance.version!==1);
+        }
+        plusPanel.open=false;showPlusStatus();
+      }
+      for(const input of Object.values(plusFields))input.addEventListener('input',showPlusStatus);
+      document.getElementById('inp-payout').addEventListener('input',showPlusStatus);
       if (!appMeta.deletedIds || typeof appMeta.deletedIds !== 'object') {
         appMeta.deletedIds = {};
       }
@@ -2309,6 +2436,19 @@
               class="w-7 h-7 rounded-xl bg-[#faf7f2] hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold shrink-0 cursor-pointer">✕</button>
           `;
           el.expenseRows.appendChild(row);
+          if(PLUS_PREVIEW){
+            const select=document.createElement('select');
+            select.className='soft-input w-full rounded-xl px-2 py-1.5 text-xs';
+            select.setAttribute('aria-label','หมวดค่าใช้จ่าย (ไม่บังคับ)');
+            const auto=document.createElement('option');
+            auto.value='';auto.textContent='หมวดอัตโนมัติจากชื่อรายการ (เลือกได้)';select.appendChild(auto);
+            for(const [code,label] of Object.entries(PLUS_EXPENSE_CATEGORIES)){
+              const opt=document.createElement('option');opt.value=code;opt.textContent=label;select.appendChild(opt);
+            }
+            select.value=Object.hasOwn(PLUS_EXPENSE_CATEGORIES,item.categoryCode)?item.categoryCode:'';
+            select.addEventListener('change',()=>{if(select.value)item.categoryCode=select.value;else delete item.categoryCode;});
+            el.expenseRows.appendChild(select);
+          }
         });
 
         el.expenseRows.querySelectorAll('[data-exp-amt]').forEach((inp) => {
@@ -2935,6 +3075,7 @@
         el.btnSaveToday.textContent = 'บันทึกกะวันนี้';
         el.inpDate.value = todayISO();
         el.inpPayout.value = '';
+        resetPlusForm();
         el.inpKm.value = '';
         el.inpBill.value = '';
         el.inpBillKm.value = '';
@@ -2998,6 +3139,7 @@
         renderPlatformChips();
         setEntryMode(rec.mode === 'bill' ? 'bill' : 'auto');
         el.inpPayout.value = rec.payout || '';
+        resetPlusForm(rec);
         setShiftHoursInputs(rec.hours);
         if (rec.mode === 'bill') {
           el.inpBill.value = Math.round(rec.energyCost) || '';
@@ -3013,7 +3155,8 @@
           extraExpenses = rec.extraItems.map((x, idx) => ({
             id: 'edit_' + idx + '_' + Date.now(),
             label: x.label || '',
-            amount: x.amount || ''
+            amount: x.amount || '',
+            ...(typeof x.categoryCode==='string'&&x.categoryCode?{categoryCode:x.categoryCode}:{})
           }));
           el.extraWrap.classList.remove('hidden');
           el.extraArrow.textContent = '−';
@@ -4759,7 +4902,15 @@
         const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
         const cleanedExtras = extraExpenses
           .filter((x) => (parseFloat(x.amount) || 0) > 0)
-          .map((x) => ({ label: (x.label || 'อื่นๆ').trim(), amount: parseFloat(x.amount) || 0 }));
+          .map(plusExpenseItem);
+
+        let plusExtension={};
+        try{
+          const previous=editingId?logs.find(r=>r.id===editingId):null;
+          plusExtension=plusFinanceForSave(previous,PLUS_PREVIEW,plusFormValues());
+        }catch{
+          plusPanel.open=true;showPlusStatus();showToast('ตรวจสอบรายละเอียดรายรับ หรือเว้นว่างก่อนบันทึก',true);return;
+        }
 
         // Snapshot day-level fixed rental ONCE per day
         if (dailyFixed[isoDate] === undefined && config.rentalOn && config.rentalAmt > 0) {
@@ -4790,7 +4941,8 @@
           wearCost: currentCalc.wearCost,
           cashFlow: currentCalc.sessionCashFlow,
           net: currentCalc.sessionNet,
-          note: el.inpNote.value.trim()
+          note: el.inpNote.value.trim(),
+          ...plusExtension
         };
 
         delete appMeta.deletedIds[String(record.id)];
