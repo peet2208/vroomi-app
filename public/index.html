@@ -1418,7 +1418,7 @@
       </div>
       <h3 id="sync-modal-title" class="text-base font-bold text-[#2e261f]">สำรองข้อมูลบนคลาวด์ด้วย Google</h3>
       <p id="sync-modal-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed">
-        ผูกบัญชี Google เพื่อซิงก์ยอดที่จดไว้ทั้งหมดขึ้น Cloudflare Cloud อัตโนมัติ เปลี่ยนมือถือหรือล้างเครื่องข้อมูลก็ไม่หาย
+        ผูกบัญชี Google เพื่อซิงก์ข้อมูลของบัญชีนี้ ข้อมูล Guest และข้อมูลเดิมที่ยังไม่ระบุเจ้าของจะไม่รวมอัตโนมัติ คุณสามารถสำรองไฟล์ของตัวเองและเลือกกู้คืนได้
       </p>
 
       <div id="sync-inapp-note" class="hidden mt-3 p-2.5 rounded-xl bg-[#fdf4e3] border border-[#f2d69b] text-[11px] text-[#8a5a10]">
@@ -1453,6 +1453,11 @@
             ปิดหน้าต่าง
           </button>
         </div>
+      </div>
+      <div id="trust-recovery" class="hidden mt-3 text-xs text-[#75685c] space-y-2">
+        <p>ข้อมูลเดิมยังเก็บอยู่ในเครื่อง ไม่ถูกนำเข้าบัญชีอัตโนมัติ สำรองเฉพาะข้อมูลที่เป็นของคุณก่อนกู้คืน (การกู้คืนอาจเขียนทับข้อมูลปัจจุบัน)</p>
+        <button id="trust-recover-legacy" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">สำรองข้อมูลเดิมก่อนอัปเดต</button>
+        <button id="trust-recover-guest" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">สำรองข้อมูล Guest</button>
       </div>
     </div>
   </div>
@@ -1588,7 +1593,93 @@
     </div>
   </div>
   <script>
-    (() => {
+    (async () => {
+      // ==========================================
+      // TRUST-003 — local workspace selection before any personal data is loaded
+      // ==========================================
+      // BEGIN TRUST003 STORAGE HELPERS (also exercised by isolated tests)
+      const TRUST_ACTIVE = 'vroomi_trust_active_v1';
+      const TRUST_QUARANTINE = 'vroomi_trust_legacy_quarantined_v1';
+      const TRUST_PERSONAL_KEYS = new Set([
+        'vroomi_cfg_v1', 'vroomi_logs_v1', 'vroomi_daily_fixed_v1',
+        'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1'
+      ]);
+      function accountScope(sub) {
+        return typeof sub === 'string' && sub.length > 0 ? 'account:' + encodeURIComponent(sub) : null;
+      }
+      function workspaceKey(scope, key) {
+        return TRUST_PERSONAL_KEYS.has(key) && scope !== 'legacy'
+          ? 'vroomi_trust_scope_v1:' + scope + ':' + key : key;
+      }
+      function selectWorkspace(info, cached, quarantined) {
+        if (info && info.loggedIn === true) {
+          const owner = accountScope(info.user && info.user.sub);
+          // Missing subject is incompatible with this version: never open unowned records.
+          return owner || 'guest';
+        }
+        if (!info && typeof cached === 'string' && cached.startsWith('account:')) return cached;
+        return quarantined || (cached && cached !== 'legacy') ? 'guest' : 'legacy';
+      }
+      function ownerMatches(info, scope) {
+        return Boolean(info && info.loggedIn === true && accountScope(info.user && info.user.sub) === scope);
+      }
+      // END TRUST003 STORAGE HELPERS
+      function safeGet(key) {
+        try { return localStorage.getItem(key); } catch { return null; }
+      }
+      function safeSet(key, value) {
+        try { localStorage.setItem(key, value); return true; } catch { return false; }
+      }
+      async function loadIdentity() {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        try {
+          const r = await fetch('/api/me', { cache: 'no-store', signal: controller.signal });
+          if (!r.ok) return null;
+          const value = await r.json();
+          return value && typeof value.loggedIn === 'boolean' ? value : null;
+        } catch { return null; }
+        finally { clearTimeout(timeout); }
+      }
+      const bootIdentity = await loadIdentity();
+      const cachedScope = safeGet(TRUST_ACTIVE);
+      const scope = selectWorkspace(bootIdentity, cachedScope, safeGet(TRUST_QUARANTINE) === '1');
+      // Once an authenticated transition occurs, unowned legacy keys stay quarantined.
+      // They are not deleted, moved or attached to an account automatically.
+      const quarantineOK = !scope.startsWith('account:') || safeSet(TRUST_QUARANTINE, '1');
+      const workspaceOK = quarantineOK && safeSet(TRUST_ACTIVE, scope);
+      let workspaceInvalid = false;
+      let syncReady = false;
+      let syncEpoch = 0;
+      let syncController = null;
+      function workspaceActive() {
+        return workspaceOK && !workspaceInvalid && safeGet(TRUST_ACTIVE) === scope;
+      }
+      function invalidateWorkspace() {
+        if (workspaceInvalid) return;
+        workspaceInvalid = true;
+        syncReady = false;
+        syncEpoch++;
+        if (syncController) syncController.abort();
+        document.body.style.visibility = 'hidden';
+        window.location.reload();
+      }
+      window.addEventListener('storage', (event) => {
+        if (event.key === TRUST_ACTIVE || event.key === null) {
+          if (!workspaceActive()) invalidateWorkspace();
+        }
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) invalidateWorkspace();
+      });
+      window.addEventListener('online', () => {
+        if (!bootIdentity) invalidateWorkspace();
+      });
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible' || workspaceInvalid) return;
+        const fresh = await loadIdentity();
+        if (fresh && selectWorkspace(fresh, scope, safeGet(TRUST_QUARANTINE) === '1') !== scope) invalidateWorkspace();
+      });
       // ==========================================
       // 1. Grounded Dec 5, 2026 Thailand Fuel Prices
       // ==========================================
@@ -1610,17 +1701,26 @@
 
       function readJSON(key, fallback) {
         try {
-          const raw = localStorage.getItem(key);
+          const raw = safeGet(workspaceKey(scope, key));
           return raw ? JSON.parse(raw) : fallback;
         } catch {
           return fallback;
         }
       }
 
+      let storageWarningShown = false;
       function writeJSON(key, val) {
         try {
-          localStorage.setItem(key, JSON.stringify(val));
-        } catch { /* ignore */ }
+          if (TRUST_PERSONAL_KEYS.has(key) && !workspaceActive()) throw new Error('workspace_changed');
+          if (!safeSet(workspaceKey(scope, key), JSON.stringify(val))) throw new Error('storage_failed');
+          return true;
+        } catch {
+          if (!storageWarningShown) {
+            storageWarningShown = true;
+            window.alert('บันทึกข้อมูลลงเครื่องไม่สำเร็จ กรุณาอย่าปิดแอปจนกว่าจะสำรองข้อมูลได้ และตรวจสอบพื้นที่จัดเก็บหรือบัญชีที่ใช้งาน');
+          }
+          return false;
+        }
       }
 
       function todayISO() {
@@ -5218,7 +5318,7 @@
           if (remote.sosData && typeof remote.sosData === 'object') {
             sosData = { ...sosData, ...remote.sosData };
           }
-          if (typeof remote.darkMode === 'boolean' && localStorage.getItem(DARK_KEY) === null) {
+          if (typeof remote.darkMode === 'boolean' && safeGet(workspaceKey(scope, DARK_KEY)) === null) {
             isDarkMode = remote.darkMode;
             applyDarkMode(isDarkMode);
             _origWriteJSON(DARK_KEY, isDarkMode);
@@ -5239,27 +5339,52 @@
         }
       }
 
+      function currentCloudOwner() {
+        return cloudUser && ownerMatches({ loggedIn: true, user: cloudUser }, scope) &&
+          workspaceActive() ? cloudUser.sub : null;
+      }
+
       async function pushCloudSync(silent = true) {
-        if (!cloudUser) return;
+        const owner = currentCloudOwner();
+        if (!owner || !syncReady) {
+          if (!silent) showToast('ยังไม่ได้ตรวจสอบข้อมูลคลาวด์ของบัญชีนี้ กรุณาเชื่อมต่อใหม่', true);
+          return;
+        }
+        const epoch = syncEpoch;
+        // Cancel a superseded client request; server checks the expected owner independently.
+        if (syncController) syncController.abort();
+        const controller = new AbortController();
+        syncController = controller;
         try {
           const res = await fetch('/api/sync', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'X-Vroomi-Owner': owner },
+            signal: controller.signal,
             body: JSON.stringify(getFullSyncPayload())
           });
-          if (res.ok) {
-            appMeta.lastBackupAt = Date.now();
-            _origWriteJSON(META_KEY, appMeta);
-            renderCloudSyncUI();
-            if (!silent) showToast('ซิงก์ข้อมูลขึ้นคลาวด์เรียบร้อยแล้ว!');
+          if (epoch !== syncEpoch || currentCloudOwner() !== owner || controller.signal.aborted) return;
+          if (res.status === 401 || res.status === 409 || res.status === 428) {
+            invalidateWorkspace();
+            return;
           }
+          if (!res.ok) throw new Error('sync_failed');
+          const result = await res.json();
+          if (epoch !== syncEpoch || currentCloudOwner() !== owner || controller.signal.aborted) return;
+          if (result.owner !== owner) { invalidateWorkspace(); return; }
+          appMeta.lastBackupAt = Date.now();
+          _origWriteJSON(META_KEY, appMeta);
+          renderCloudSyncUI();
+          if (!silent) showToast('ซิงก์ข้อมูลขึ้นคลาวด์เรียบร้อยแล้ว!');
         } catch {
-          if (!silent) showToast('ไม่สามารถซิงก์ได้ในขณะนี้', true);
+          if (!silent && !controller.signal.aborted) showToast('ไม่สามารถซิงก์ได้ในขณะนี้', true);
+        } finally {
+          if (syncController === controller) syncController = null;
         }
       }
 
       function scheduleCloudSync() {
-        if (!cloudUser || isMergingCloud) return;
+        if (!currentCloudOwner() || !syncReady || isMergingCloud) return;
         if (syncTimer) clearTimeout(syncTimer);
         syncTimer = setTimeout(() => pushCloudSync(true), 800);
       }
@@ -5280,7 +5405,7 @@
 
         if (cloudUser) {
           if (btn) {
-            btn.textContent = '☁️ ซิงก์แล้ว';
+            btn.textContent = syncReady ? '☁️ ซิงก์แล้ว' : '☁️ รอตรวจสอบ';
             btn.className = 'px-3 py-1.5 rounded-xl bg-[#eaf5ef] border border-[#bde3ce] text-[11px] font-bold text-[#276348] shrink-0 cursor-pointer transition';
           }
           if (headerDot) headerDot.classList.remove('hidden');
@@ -5322,18 +5447,28 @@
         }
 
         try {
-          const res = await fetch('/api/me', { cache: 'no-store' });
-          if (!res.ok) return;
-          const info = await res.json();
-          cloudConfigured = Boolean(info.configured);
-          cloudUser = info.loggedIn ? info.user : null;
+          const info = bootIdentity;
+          cloudConfigured = Boolean(info && info.configured);
+          cloudUser = ownerMatches(info, scope) && workspaceActive() ? info.user : null;
           renderCloudSyncUI();
+          if (!info && scope.startsWith('account:')) {
+            showToast('ออฟไลน์: แสดงข้อมูลในเครื่องของบัญชีล่าสุด ยังไม่ได้ยืนยันตัวตนหรือซิงก์', true);
+          }
 
           if (cloudUser) {
-            const syncRes = await fetch('/api/sync', { cache: 'no-store' });
+            const owner = currentCloudOwner();
+            const epoch = syncEpoch;
+            const syncRes = await fetch('/api/sync', { cache: 'no-store', headers: { 'X-Vroomi-Owner': owner } });
+            if (epoch !== syncEpoch || currentCloudOwner() !== owner) return;
+            if (syncRes.status === 401 || syncRes.status === 409 || syncRes.status === 428) { invalidateWorkspace(); return; }
             if (syncRes.ok) {
               const syncData = await syncRes.json();
-              const remotePayload = syncData && syncData.payload ? syncData.payload : {};
+              if (epoch !== syncEpoch || currentCloudOwner() !== owner) return;
+              if (!syncData || syncData.owner !== owner || !syncData.payload || typeof syncData.payload !== 'object' || Array.isArray(syncData.payload)) {
+                showToast('ตรวจสอบข้อมูลคลาวด์ไม่สำเร็จ จึงยังไม่ส่งข้อมูลขึ้นคลาวด์', true);
+                return;
+              }
+              const remotePayload = syncData.payload;
               const remoteSig = JSON.stringify(remotePayload);
               if (Object.keys(remotePayload).length > 0) {
                 mergeCloudPayload(remotePayload);
@@ -5343,12 +5478,15 @@
                 renderCarCare();
                 renderSosInputs();
               }
+              // No upload until a successful read for this exact account.
+              syncReady = true;
+              renderCloudSyncUI();
               // Only push back when merged state actually differs from remote
               if (JSON.stringify(getFullSyncPayload()) !== remoteSig) {
                 await pushCloudSync(true);
               }
             }
-            if (params.get('synced') === '1') {
+            if (syncReady && params.get('synced') === '1') {
               showToast('เชื่อมต่อ Google Cloud Sync สำเร็จแล้ว!');
               window.history.replaceState({}, '', '/');
             }
@@ -5374,23 +5512,68 @@
       const btnGoogleLogout = document.getElementById('btn-google-logout');
       if (btnGoogleLogout) {
         btnGoogleLogout.addEventListener('click', async () => {
-          try { await fetch('/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
-          cloudUser = null;
-          renderCloudSyncUI();
-          renderBackupStatus();
-          el.modalSync.classList.add('hidden');
-          showToast('ออกจากระบบคลาวด์แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)');
+          const owner = currentCloudOwner();
+          if (!owner) { invalidateWorkspace(); return; }
+          const wasReady = syncReady;
+          syncReady = false;
+          syncEpoch++;
+          if (syncTimer) clearTimeout(syncTimer);
+          if (syncController) syncController.abort();
+          btnGoogleLogout.disabled = true;
+          try {
+            const res = await fetch('/auth/logout', { method: 'POST', headers: { 'X-Vroomi-Owner': owner } });
+            if (res.status === 401 || res.status === 409 || res.status === 428) { invalidateWorkspace(); return; }
+            if (!res.ok) throw new Error('logout_failed');
+            cloudUser = null;
+            safeSet(TRUST_ACTIVE, 'guest');
+            invalidateWorkspace();
+          } catch {
+            syncReady = wasReady && Boolean(currentCloudOwner());
+            btnGoogleLogout.disabled = false;
+            showToast('ออกจากระบบไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่', true);
+          }
         });
       }
 
       // Hook auto-sync into writeJSON whenever user mutates saved data
       const _origWriteJSON = writeJSON;
       writeJSON = function(key, val) {
-        _origWriteJSON(key, val);
-        if (!isMergingCloud && (key === LOG_KEY || key === CFG_KEY || key === DAILY_FIXED_KEY || key === CARE_KEY || key === SOS_KEY || key === DARK_KEY)) {
+        const saved = _origWriteJSON(key, val);
+        if (saved && !isMergingCloud && TRUST_PERSONAL_KEYS.has(key)) {
           scheduleCloudSync();
         }
+        return saved;
       };
+
+      // Explicit recovery: export only. Never silently merge an unknown owner's data.
+      // Existing backup/restore remains available; the original keys remain untouched.
+      function hasRecoveryData(source) {
+        return source !== scope && [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(source, key)) !== null);
+      }
+      function recoverWorkspace(source) {
+        if (!workspaceActive() || !hasRecoveryData(source)) return;
+        if (!window.confirm('ยืนยันว่าข้อมูลชุดนี้เป็นของคุณเท่านั้นหรือคุณมีสิทธิ์เข้าถึง การสำรองจะไม่รวมข้อมูลเข้าบัญชีโดยอัตโนมัติ')) return;
+        try {
+          const fields = { config: CFG_KEY, logs: LOG_KEY, dailyFixed: DAILY_FIXED_KEY, carCare: CARE_KEY, sosData: SOS_KEY, meta: META_KEY, darkMode: DARK_KEY };
+          const backup = { app: 'Vroomi', schemaVersion: 2, exportedAt: new Date().toISOString(), logs: [] };
+          for (const [field, key] of Object.entries(fields)) {
+            const raw = safeGet(workspaceKey(source, key));
+            if (raw !== null) backup[field] = JSON.parse(raw);
+          }
+          if (!Array.isArray(backup.logs)) throw new Error('invalid_backup');
+          downloadFile('vroomi-recovery-' + source + '.json', JSON.stringify(backup, null, 2), 'application/json');
+          showToast('สำรองข้อมูลแล้ว ตรวจสอบไฟล์ก่อนเลือกกู้คืน');
+        } catch { showToast('สำรองข้อมูลเดิมไม่สำเร็จ ข้อมูลต้นฉบับยังอยู่ในเครื่อง', true); }
+      }
+      const recoveryPanel = document.getElementById('trust-recovery');
+      for (const source of ['legacy', 'guest']) {
+        const btn = document.getElementById('trust-recover-' + source);
+        if (hasRecoveryData(source)) {
+          recoveryPanel.classList.remove('hidden');
+          btn.classList.remove('hidden');
+          btn.addEventListener('click', () => recoverWorkspace(source));
+        }
+      }
 
 
       // ==========================================
