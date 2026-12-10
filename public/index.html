@@ -1672,6 +1672,7 @@
       // They are not deleted, moved or attached to an account automatically.
       const quarantineOK = !scope.startsWith('account:') || safeSet(TRUST_QUARANTINE, '1');
       const workspaceOK = quarantineOK && safeSet(TRUST_ACTIVE, scope);
+      const accountHadDataAtBoot = [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(scope,key)) !== null);
       let workspaceInvalid = false;
       let syncReady = false;
       let syncEpoch = 0;
@@ -5632,7 +5633,7 @@
       const importStatus = document.getElementById('trust-import-status');
       let importSource = null;
       let importBusy = false;
-      let accountHadData = [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(scope,key)) !== null);
+      let accountHadData = accountHadDataAtBoot;
       function claimKey(source) { return 'vroomi_trust_import_claim_v2:' + source; }
       function readClaim(source) {
         const raw = safeGet(claimKey(source));
@@ -5665,11 +5666,23 @@
         const panel=document.getElementById('trust-recovery');
         let any=false;
         for(const source of legacySources){
-          const visible=eligibleSource(source);
-          document.getElementById('trust-recover-'+source).classList.toggle('hidden',!visible);
+          const claim=readClaim(source);
+          const ownCompleted=Boolean(currentCloudOwner() && claim && claim.owner===scope && claim.state==='complete');
+          const visible=eligibleSource(source)||ownCompleted;
+          const btn=document.getElementById('trust-recover-'+source);
+          btn.textContent=ownCompleted?'สำรองต้นฉบับ'+(source==='guest'?' Guest':'ก่อนอัปเดต'):(source==='guest'?'นำเข้าข้อมูล Guest':'นำเข้าข้อมูลเดิม');
+          btn.classList.toggle('hidden',!visible);
           any ||= visible;
         }
         panel.classList.toggle('hidden',!any);
+      }
+      function exportOwnImportedSource(source) {
+        const claim=readClaim(source);
+        if(!currentCloudOwner()||!claim||claim.owner!==scope||claim.state!=='complete')return;
+        try{
+          const data=readLegacySource(source);
+          downloadFile('vroomi-original-'+source+'.json',JSON.stringify({...data,app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString()},null,2),'application/json');
+        }catch{showToast('สำรองต้นฉบับไม่สำเร็จ ข้อมูลเดิมยังอยู่ในเครื่อง',true);}
       }
       function offerLegacyImport(source) {
         if (!eligibleSource(source) || importBusy) return;
@@ -5685,10 +5698,14 @@
       function maybeOfferLegacyImport() {
         refreshImportButtons();
         if(importBusy || importSource) return;
-        const source=legacySources.find(s=>eligibleSource(s)&&safeGet('vroomi_trust_import_defer_v2:'+scope+':'+s)!=='1');
+        const source=legacySources.find(s=>eligibleSource(s)&&((readClaim(s)||{}).state==='pending'||safeGet('vroomi_trust_import_defer_v2:'+scope+':'+s)!=='1'));
         if(source) offerLegacyImport(source);
       }
-      for(const source of legacySources) document.getElementById('trust-recover-'+source).addEventListener('click',()=>offerLegacyImport(source));
+      for(const source of legacySources) document.getElementById('trust-recover-'+source).addEventListener('click',()=>{
+        const claim=readClaim(source);
+        if(claim&&claim.owner===scope&&claim.state==='complete')exportOwnImportedSource(source);
+        else offerLegacyImport(source);
+      });
       importDefer.addEventListener('click',()=>{
         if(importBusy)return;
         if(importSource)safeSet('vroomi_trust_import_defer_v2:'+scope+':'+importSource,'1');
@@ -5730,7 +5747,7 @@
         } catch(e) {
           importStatus.textContent=e.message==='lock_unavailable'?'เบราว์เซอร์นี้ยังไม่รองรับการนำเข้าที่ปลอดภัย กรุณาเปิดด้วย Chrome/Safari รุ่นล่าสุด':
             e.message==='existing_history_limit'?'จำนวนรายการเกินขีดจำกัดปัจจุบัน จึงยังไม่นำเข้า ข้อมูลเดิมยังอยู่':
-            'ยังนำเข้าไม่สำเร็จ ข้อมูลเดิมยังอยู่ กรุณาตรวจสอบบัญชีและพื้นที่จัดเก็บแล้วลองใหม่';
+            'ยังนำเข้าไม่สำเร็จ ข้อมูลเดิมยังอยู่ กรุณาตรวจสอบบัญชีและพื้นที่จัดเก็บ หากยังไม่สำเร็จให้เปิดแอปใหม่เพื่อทำรายการต่อ';
         } finally {importBusy=false;importAccept.disabled=false;importDefer.disabled=false;}
       });
 
