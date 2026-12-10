@@ -6,7 +6,9 @@
  * - Never caches /api/me, /api/sync, or /auth/* (always live network)
  */
 
-const CACHE_NAME = 'vroomi-static-v2.4.0';
+const CACHE_NAME = 'vroomi-static-trust003-v2';
+const UPGRADE_HEADER = 'X-Vroomi-Update-Required';
+const upgradedClients = new Set();
 const PRECACHE_URLS = [
   '/',
   '/styles.css',
@@ -36,17 +38,40 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('vroomi-static-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+// Upgrade an already-open unguarded client only after a genuine server rejection,
+// and only after confirming the current network shell is available. Never replay a POST.
+// Persisted legacy records remain untouched; an unsaved form may need re-entry.
+async function upgradeLegacyClient(clientId, response) {
+  if (!clientId || response.status !== 428 || response.headers.get(UPGRADE_HEADER) !== 'trust003-v2' || upgradedClients.has(clientId)) return;
+  upgradedClients.add(clientId);
+  try {
+    const client = await self.clients.get(clientId);
+    if (!client) return;
+    const url = new URL(client.url);
+    if (url.origin !== self.location.origin || !['/','/index.html'].includes(url.pathname) || url.searchParams.has('vroomi_updated')) return;
+    client.postMessage({type:'VROOMI_UPDATE_REQUIRED'});
+    const shell = await fetch(new URL('/?vroomi_upgrade_probe=trust003-v2',self.location.origin).toString(),{cache:'no-store',credentials:'same-origin'});
+    if (!shell.ok || !(await shell.text()).includes('VROOMI_CLIENT: trust003-v2')) return;
+    url.searchParams.set('vroomi_updated','1');
+    await client.navigate(url.toString());
+  } catch { /* no unsafe sync, no repeated navigation */ }
+}
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if ((url.pathname === '/api/sync' || url.pathname === '/auth/logout') && !req.headers.has('X-Vroomi-Owner')) {
+    const network = fetch(req);
+    event.respondWith(network);
+    event.waitUntil(network.then(res=>upgradeLegacyClient(event.clientId,res)).catch(()=>{}));
+    return;
+  }
+  if (req.method !== 'GET') return;
 
   // Never intercept auth, private sync/feedback endpoints, or large video / Range streams
   if (
@@ -69,7 +94,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/api/oil-prices'
   ) {
     event.respondWith(
-      fetch(req)
+      fetch(req, {cache:'no-store'})
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
