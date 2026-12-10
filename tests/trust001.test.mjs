@@ -16,7 +16,9 @@ async function runTrust001Tests(worker,html,serviceWorker,platform){
         if(sql.startsWith('CREATE TABLE'))return {success:true};
         if(!sql.includes('INSERT INTO feedback'))throw Error('unexpected SQL');
         if(badResult)return{success:false,meta:{last_row_id:1}};
-        const [category,message,contact,meta,user_email,created_at]=args;
+        const [category,message,contact,meta,key,sub,host,now,created_at,key2,sub2,host2,now2]=args;
+        if(!sql.includes('owner_sub')||key!==key2||sub!==sub2||host!==host2||now!==now2)throw Error('unsafe owner link');
+        const user_email=!revoked&&key===DRIVER.sessionKey&&sub===DRIVER.sub&&host===origin&&now>0?DRIVER.email:'';
         if(badId)return{success:true,meta:{last_row_id:0}};
         const id=++nextId;feedbackWrites++;rows.push({id,category,message,contact,meta,user_email,created_at});return{success:true,meta:{last_row_id:id}};
       },

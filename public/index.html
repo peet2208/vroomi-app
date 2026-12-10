@@ -1453,6 +1453,7 @@
             ปิดหน้าต่าง
           </button>
         </div>
+        <button id="trust-delete-open" type="button" class="w-full py-2 text-xs text-[#b8493b] underline">ลบบัญชีและข้อมูลบน Cloud</button>
       </div>
       <div id="trust-recovery" class="hidden mt-3 text-xs text-[#75685c] space-y-2">
         <p>ข้อมูลเดิมยังอยู่ในเครื่อง เลือกนำเข้าเมื่อพร้อม</p>
@@ -1592,6 +1593,21 @@
       </div>
     </div>
   </div>
+  <div id="trust-delete-modal" style="z-index:120" class="fixed inset-0 hidden bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="trust-delete-title">
+    <section style="max-height:90dvh;overflow-y:auto" class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl text-[#2e261f]">
+      <h2 id="trust-delete-title" class="text-lg font-bold text-[#b8493b]">ลบบัญชี Vroomi ถาวร</h2>
+      <p id="trust-delete-account" class="text-sm break-all mt-2"></p>
+      <p class="text-sm mt-3">ระบบจะลบประวัติและการตั้งค่าที่ซิงก์บน Cloud พร้อมออกจากระบบทุกอุปกรณ์ของบัญชีนี้ ไม่สามารถกู้คืนจากระบบที่ใช้งานอยู่ได้</p>
+      <p class="text-xs mt-2">ข้อมูลบัญชีนี้ในเบราว์เซอร์ปัจจุบันจะถูกลบเมื่อได้รับผลยืนยัน ข้อมูล Guest/ต้นฉบับที่แยกไว้ ไฟล์สำรอง และข้อมูลในเครื่องอื่นไม่ถูกลบจากระยะไกล Feedback ที่ระบบผูกเจ้าของบัญชีได้จะถูกลบด้วย ส่วน Feedback เก่าหรือ Guest และสำเนาสำรองระบบอาจยังอยู่ตามกระบวนการรักษาข้อมูลและคำขอสิทธิ ไม่ใช่การลบบัญชี Google ของคุณ</p>
+      <p class="text-xs mt-2">หากมีข้อมูลที่ยังไม่ซิงก์ ให้ยกเลิกและสำรองไฟล์จากเมนูเดิมก่อนลบ หากต้องการใช้สิทธิข้อมูลเพิ่มเติมเกี่ยวกับ Feedback ที่ไม่ผูกบัญชี กรุณาติดต่อผ่านเมนูแจ้งปัญหา โดยไม่ส่งรหัสผ่าน</p>
+      <button id="trust-delete-export" type="button" class="w-full mt-3 py-2 rounded-xl border border-[#e7ded0]">ดาวน์โหลดข้อมูล Cloud ก่อนลบ (ไม่บังคับ)</button>
+      <label class="block text-xs mt-4" for="trust-delete-confirm">พิมพ์คำว่า ลบบัญชี เพื่อยืนยัน</label>
+      <input id="trust-delete-confirm" class="w-full mt-1 p-3 border rounded-xl" autocomplete="off" spellcheck="false" placeholder="ลบบัญชี">
+      <p id="trust-delete-status" class="text-xs mt-2" role="status"></p>
+      <button id="trust-delete-submit" type="button" disabled style="background:#b8493b" class="w-full mt-3 py-3 rounded-xl font-bold text-white disabled:opacity-50">ลบบัญชีถาวร</button>
+      <button id="trust-delete-cancel" type="button" class="w-full mt-2 py-3 rounded-xl border">ยกเลิก</button>
+    </section>
+  </div>
   <div id="trust-import-modal" class="fixed inset-0 z-[100] hidden bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="trust-import-title">
     <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl text-[#2e261f]">
       <h2 id="trust-import-title" class="text-lg font-bold">พบข้อมูลที่จดไว้ในเครื่อง</h2>
@@ -1620,8 +1636,10 @@
         'vroomi_cfg_v1', 'vroomi_logs_v1', 'vroomi_daily_fixed_v1',
         'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1'
       ]);
-      function accountScope(sub) {
-        return typeof sub === 'string' && sub.length > 0 ? 'account:' + encodeURIComponent(sub) : null;
+      function accountScope(sub,generation=null) {
+        if(typeof sub!=='string'||!sub.length)return null;
+        if(generation!==null && generation!==undefined && !/^[A-Za-z0-9_-]{43}$/.test(generation))return null;
+        return 'account:'+encodeURIComponent(sub)+(generation?':generation:'+generation:'');
       }
       function workspaceKey(scope, key) {
         return TRUST_PERSONAL_KEYS.has(key) && scope !== 'legacy'
@@ -1629,7 +1647,7 @@
       }
       function selectWorkspace(info, cached, quarantined) {
         if (info && info.loggedIn === true) {
-          const owner = accountScope(info.user && info.user.sub);
+          const owner = accountScope(info.user && info.user.sub,info.user && info.user.generation);
           // Missing subject is incompatible with this version: never open unowned records.
           return owner || 'guest';
         }
@@ -1637,7 +1655,7 @@
         return quarantined || (cached && cached !== 'legacy') ? 'guest' : 'legacy';
       }
       function ownerMatches(info, scope) {
-        return Boolean(info && info.loggedIn === true && accountScope(info.user && info.user.sub) === scope);
+        return Boolean(info && info.loggedIn === true && accountScope(info.user && info.user.sub,info.user && info.user.generation) === scope);
       }
       // END TRUST003 STORAGE HELPERS
       function safeGet(key) {
@@ -1650,7 +1668,7 @@
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 3500);
         try {
-          const r = await fetch('/api/me', { cache: 'no-store', signal: controller.signal, headers: { 'X-Vroomi-Client': 'trust003-v2' } });
+          const r = await fetch('/api/me', { cache: 'no-store', signal: controller.signal, headers: { 'X-Vroomi-Client': 'trust003-v2', 'X-Vroomi-Account-Epoch':'1' } });
           if (!r.ok) return null;
           const value = await r.json();
           return value && typeof value.loggedIn === 'boolean' ? value : null;
@@ -5371,6 +5389,9 @@
           workspaceActive() ? cloudUser.sub : null;
       }
 
+      function cloudOwnerHeaders(owner) {
+        return {'X-Vroomi-Owner':owner,...(cloudUser && cloudUser.generation?{'X-Vroomi-Generation':cloudUser.generation}:{})};
+      }
       async function pushCloudSync(silent = true) {
         const owner = currentCloudOwner();
         if (!owner || !syncReady || storageWriteFailed || pendingLegacyImport()) {
@@ -5386,7 +5407,7 @@
           const res = await fetch('/api/sync', {
             method: 'POST',
             cache: 'no-store',
-            headers: { 'Content-Type': 'application/json', 'X-Vroomi-Owner': owner },
+            headers: { 'Content-Type': 'application/json', ...cloudOwnerHeaders(owner) },
             signal: controller.signal,
             body: JSON.stringify(getFullSyncPayload())
           });
@@ -5492,7 +5513,7 @@
           if (cloudUser) {
             const owner = currentCloudOwner();
             const epoch = syncEpoch;
-            const syncRes = await fetch('/api/sync', { cache: 'no-store', headers: { 'X-Vroomi-Owner': owner } });
+            const syncRes = await fetch('/api/sync', { cache: 'no-store', headers: cloudOwnerHeaders(owner) });
             if (epoch !== syncEpoch || currentCloudOwner() !== owner) return;
             if (syncRes.status === 428) { requestClientUpgrade(); return; }
             if (syncRes.status === 401 || syncRes.status === 409) { invalidateWorkspace(); return; }
@@ -5566,7 +5587,7 @@
           if (syncController) syncController.abort();
           btnGoogleLogout.disabled = true;
           try {
-            const res = await fetch('/auth/logout', { method: 'POST', headers: { 'X-Vroomi-Owner': owner } });
+            const res = await fetch('/auth/logout', { method: 'POST', headers: cloudOwnerHeaders(owner) });
             if (res.status === 428) { btnGoogleLogout.disabled = false; requestClientUpgrade(); return; }
             if (res.status === 401 || res.status === 409) { invalidateWorkspace(); return; }
             if (!res.ok) throw new Error('logout_failed');
@@ -5580,6 +5601,75 @@
           }
         });
       }
+
+      // BEGIN TRUST002 DELETE HELPERS
+      function deletionConfirmed(value){return value==='ลบบัญชี';}
+      function accountDeletionKeys(ownerScope,personalKeys) {
+        if(typeof ownerScope!=='string'||!ownerScope.startsWith('account:'))throw Error('invalid_scope');
+        return [...personalKeys].map(k=>workspaceKey(ownerScope,k)).concat(
+          ['legacy','guest'].flatMap(source=>[
+            'vroomi_trust_import_snapshot_v2:'+ownerScope+':'+source,
+            'vroomi_trust_import_defer_v2:'+ownerScope+':'+source
+          ]));
+      }
+      // END TRUST002 DELETE HELPERS
+      const deleteModal=document.getElementById('trust-delete-modal'), deleteConfirm=document.getElementById('trust-delete-confirm');
+      const deleteSubmit=document.getElementById('trust-delete-submit'), deleteCancel=document.getElementById('trust-delete-cancel');
+      const deleteExport=document.getElementById('trust-delete-export'), deleteStatus=document.getElementById('trust-delete-status');
+      let deleteBusy=false;
+      document.getElementById('trust-delete-open').addEventListener('click',()=>{
+        if(!currentCloudOwner()||importBusy||deleteBusy)return;
+        deleteConfirm.value='';deleteSubmit.disabled=true;deleteStatus.textContent='';
+        document.getElementById('trust-delete-account').textContent='บัญชี: '+(cloudUser.email||cloudUser.name||'Google');
+        deleteModal.classList.remove('hidden');
+      });
+      deleteConfirm.addEventListener('input',()=>{deleteSubmit.disabled=deleteBusy||!deletionConfirmed(deleteConfirm.value);});
+      deleteCancel.addEventListener('click',()=>{if(!deleteBusy)deleteModal.classList.add('hidden');});
+      function deleteControls(busy){
+        deleteBusy=busy;deleteConfirm.disabled=busy;deleteCancel.disabled=busy;deleteExport.disabled=busy;
+        deleteSubmit.disabled=busy||!deletionConfirmed(deleteConfirm.value);
+      }
+      deleteExport.addEventListener('click',async()=>{
+        const owner=currentCloudOwner();if(!owner||deleteBusy)return;
+        deleteControls(true);deleteStatus.textContent='กำลังดาวน์โหลดข้อมูล Cloud…';
+        try{
+          const r=await fetch('/api/sync',{cache:'no-store',headers:cloudOwnerHeaders(owner)});
+          const d=await r.json();
+          if(!r.ok||d.owner!==owner||currentCloudOwner()!==owner||!d.payload||typeof d.payload!=='object')throw Error('export_failed');
+          downloadFile('vroomi-cloud-backup.json',JSON.stringify({app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString(),...d.payload},null,2),'application/json');
+          deleteStatus.textContent='ดาวน์โหลดข้อมูลแล้ว กรุณาเก็บไฟล์ไว้ในที่ปลอดภัย';
+        }catch{deleteStatus.textContent='ดาวน์โหลดไม่สำเร็จ กรุณาลองอีกครั้ง';}
+        finally{deleteControls(false);}
+      });
+      deleteSubmit.addEventListener('click',async()=>{
+        const owner=currentCloudOwner();
+        if(!owner||deleteBusy||importBusy||!deletionConfirmed(deleteConfirm.value))return;
+        const ownerScope=scope;
+        deleteControls(true);syncReady=false;syncEpoch++;
+        if(syncTimer)clearTimeout(syncTimer);if(syncController)syncController.abort();
+        deleteStatus.textContent='กำลังลบบัญชีและข้อมูลบน Cloud…';
+        try{
+          const r=await fetch('/api/account/delete',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',...cloudOwnerHeaders(owner)},body:JSON.stringify({confirm:'DELETE_VROOMI_ACCOUNT'})});
+          const d=await r.json();
+          if(!r.ok||d.deleted!==true||d.owner!==owner)throw Error('delete_not_confirmed');
+          // Server has confirmed. Invalidate same-owner tabs before touching scoped storage.
+          let cleanupOK=true;
+          if(safeGet(TRUST_ACTIVE)===ownerScope && !safeSet(TRUST_ACTIVE,'guest'))cleanupOK=false;
+          workspaceInvalid=true;syncReady=false;cloudUser=null;
+          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
+            try{localStorage.removeItem(key);}catch{cleanupOK=false;}
+          }
+          deleteStatus.textContent=cleanupOK?'ลบบัญชีบน Cloud เรียบร้อยแล้ว':'ลบบัญชีบน Cloud แล้ว แต่ล้างข้อมูลในเครื่องไม่ครบ กรุณาตรวจสอบพื้นที่จัดเก็บเบราว์เซอร์';
+          // Shared legacy/guest sources and their claims stay quarantined; never clear unrelated storage.
+          window.alert(deleteStatus.textContent);
+          window.location.reload();
+        }catch{
+          // Ambiguous network result: no local deletion, no automatic upload, reload to recheck identity.
+          deleteStatus.textContent='ยังยืนยันผลการลบไม่ได้ ระบบพักการซิงก์ไว้ กรุณาเปิดแอปใหม่เพื่อตรวจสอบสถานะบัญชี';
+          deleteConfirm.value='';deleteControls(false);
+          renderCloudSyncUI();
+        }
+      });
 
       // Hook auto-sync into writeJSON whenever user mutates saved data
       const _origWriteJSON = writeJSON;
@@ -5669,6 +5759,8 @@
         return data;
       }
       function eligibleSource(source) {
+        // After account deletion a fresh generation must not import unowned pre-deletion sources.
+        if(cloudUser && cloudUser.generation)return false;
         return legacySources.includes(source) && scope.startsWith('account:') && source !== scope &&
           Boolean(currentCloudOwner()) && syncReady && legacyClaimAllows(readClaim(source),scope) &&
           [...TRUST_PERSONAL_KEYS].some(key=>safeGet(workspaceKey(source,key))!==null);

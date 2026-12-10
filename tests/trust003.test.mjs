@@ -26,7 +26,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   await test('public oil cache remains shared',()=>h.workspaceKey('account:A','vroomi_oil_cache_v2')==='vroomi_oil_cache_v2');
   await test('synthetic storage A/B isolation and legacy preservation',()=>{const m=new Map();for(const [s,v] of [['legacy',11],['account:A',85],['account:B',21],['guest',7]])m.set(h.workspaceKey(s,'vroomi_logs_v1'),v);return m.size===4&&m.get(h.workspaceKey('account:A','vroomi_logs_v1'))===85&&m.get(h.workspaceKey('account:B','vroomi_logs_v1'))===21&&m.get('vroomi_logs_v1')===11});
   const router=new Function('URL','Response',worker.replace('export default {','const router = {')+
-    ';verifySession=async r=>r.session?{...r.session,sessionKey:"mock-session",origin:"https://test.example"}:null;revokeSession=async()=>{};jsonRes=(body,status=200,headers={})=>({body,status,headers});return router;'
+    ';verifySession=async r=>r.session?{...r.session,sessionKey:"mock-session",origin:"https://test.example"}:null;revokeSession=async()=>{};accountDeletionGeneration=async()=>null;jsonRes=(body,status=200,headers={})=>({body,status,headers});return router;'
   )(class {constructor(u){this.origin='https://test.example';this.pathname=u.split(this.origin)[1];this.protocol='https:';}},class {constructor(body,opts){this.body=JSON.parse(body);this.status=opts.status;this.headers={};for(const [k,v] of opts.headers)if(!this.headers[k])this.headers[k]=v;}});
   const db=new Map([['A',{payload:'{"logs":[{"id":1,"payout":85}]}',updated_at:1}],['B',{payload:'{"logs":[{"id":2,"payout":21}]}',updated_at:2}]]);
   let reads=0,writes=0,bodyReads=0;

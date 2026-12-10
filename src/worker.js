@@ -346,7 +346,16 @@ async function sessionDigest(token, env) {
   if (!secret || typeof token !== 'string' || !/^v2\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
   return hmacSign('vroomi/session/v2:' + token, secret);
 }
-async function createSessionToken(sub, request, env) {
+// TRUST-002: stable pseudonymous guard survives account deletion and secret rotation.
+async function deletionSubjectDigest(sub) {
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('vroomi/deletion/v1:'+sub))));
+}
+async function accountDeletionGeneration(sub,env) {
+  const digest=await deletionSubjectDigest(sub);
+  const row=await env.DB.prepare('SELECT generation, deleted_at FROM account_deletion_guard WHERE subject_digest = ?').bind(digest).first();
+  return row ? row.generation : null;
+}
+async function createSessionToken(sub, request, env, issuedAt=Date.now()) {
   const token = 'v2.' + randomSecret();
   const sessionKey = await sessionDigest(token,env);
   if (!sessionKey) throw Error('session_not_configured');
@@ -354,9 +363,10 @@ async function createSessionToken(sub, request, env) {
   const oldKey = await sessionDigest(parseCookies(request)[SESSION_COOKIE],env);
   const statements = [];
   if (oldKey) statements.push(env.DB.prepare('DELETE FROM auth_sessions WHERE session_key = ? AND origin = ?').bind(oldKey,origin));
-  statements.push(env.DB.prepare('INSERT INTO auth_sessions (session_key, google_sub, origin, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').bind(sessionKey,sub,origin,now,now+SESSION_MAX_AGE*1000));
+  const subjectDigest=await deletionSubjectDigest(sub);
+  statements.push(env.DB.prepare('INSERT INTO auth_sessions (session_key, google_sub, origin, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM account_deletion_guard WHERE subject_digest = ? AND deleted_at >= ?)').bind(sessionKey,sub,origin,now,now+SESSION_MAX_AGE*1000,subjectDigest,issuedAt));
   const results = await env.DB.batch(statements);
-  if (!results.every(r=>r.success)) throw Error('session_create_failed');
+  if (!results.every(r=>r.success) || results.at(-1)?.meta?.changes !== 1) throw Error('session_create_failed');
   return token;
 }
 async function verifySession(request, env) {
@@ -394,6 +404,8 @@ async function handleAuthGoogle(request, env) {
   if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
   const url = new URL(request.url);
   const state = randomSecret(), verifier = randomSecret();
+  const issuedAt=Date.now(), stateData=state+'.'+verifier+'.'+issuedAt;
+  const stateSignature=await hmacSign('vroomi/oauth-state/v2:'+url.origin+':'+stateData,getSigningSecret(env));
   const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   authUrl.searchParams.set('client_id',env.GOOGLE_CLIENT_ID);
   authUrl.searchParams.set('redirect_uri',url.origin+'/auth/callback');
@@ -403,7 +415,7 @@ async function handleAuthGoogle(request, env) {
   authUrl.searchParams.set('code_challenge',await pkceChallenge(verifier));
   authUrl.searchParams.set('code_challenge_method','S256');
   authUrl.searchParams.set('prompt','select_account');
-  return authRedirect(request,authUrl.toString(),[STATE_COOKIE+'='+state+'.'+verifier+'; Max-Age=600; '+cookieFlags(),clearCookie(OLD_STATE_COOKIE)]);
+  return authRedirect(request,authUrl.toString(),[STATE_COOKIE+'='+stateData+'.'+stateSignature+'; Max-Age=600; '+cookieFlags(),clearCookie(OLD_STATE_COOKIE)]);
 }
 async function handleAuthCallback(request, env) {
   const fail = code => authRedirect(request,'/?sync_error='+code,[clearCookie(STATE_COOKIE),clearCookie(OLD_STATE_COOKIE)]);
@@ -411,9 +423,12 @@ async function handleAuthCallback(request, env) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code'), state = url.searchParams.get('state');
   const stored = parseCookies(request)[STATE_COOKIE] || '';
-  const [expected,verifier,...rest] = stored.split('.');
+  const [expected,verifier,issuedRaw,signature,...rest] = stored.split('.');
+  const issuedAt=Number(issuedRaw), now=Date.now();
   if (!code || !state || state !== expected || rest.length ||
-    !/^[A-Za-z0-9_-]{43}$/.test(expected || '') || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '')) return fail('invalid_state');
+    !/^[A-Za-z0-9_-]{43}$/.test(expected || '') || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '') ||
+    !Number.isSafeInteger(issuedAt)||issuedAt>now||now-issuedAt>600000 ||
+    signature!==await hmacSign('vroomi/oauth-state/v2:'+url.origin+':'+expected+'.'+verifier+'.'+issuedRaw,getSigningSecret(env))) return fail('invalid_state');
   try {
     const tokenRes = await fetch('https://oauth2.googleapis.com/token',{
       method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -429,10 +444,10 @@ async function handleAuthCallback(request, env) {
     if (typeof profile.sub !== 'string' || !profile.sub) throw Error('invalid_subject');
     // Preserve existing account payload; only refresh identity columns.
     const upsert = await env.DB.prepare(
-      "INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at) VALUES (?, ?, ?, ?, '{}', ?) ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture"
-    ).bind(profile.sub,profile.email||'',profile.name||'',profile.picture||'',Date.now()).run();
-    if (!upsert.success) throw Error('profile_write_failed');
-    const sessionToken = await createSessionToken(profile.sub,request,env);
+      "INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at) SELECT ?, ?, ?, ?, '{}', ? WHERE NOT EXISTS (SELECT 1 FROM account_deletion_guard WHERE subject_digest = ? AND deleted_at >= ?) ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture"
+    ).bind(profile.sub,profile.email||'',profile.name||'',profile.picture||'',Date.now(),await deletionSubjectDigest(profile.sub),issuedAt).run();
+    if (!upsert.success || upsert.meta?.changes !== 1) throw Error('profile_write_failed');
+    const sessionToken = await createSessionToken(profile.sub,request,env,issuedAt);
     return authRedirect(request,'/?synced=1',[SESSION_COOKIE+'='+sessionToken+'; Max-Age='+SESSION_MAX_AGE+'; '+cookieFlags(),clearCookie(STATE_COOKIE),clearCookie(OLD_SESSION_COOKIE),clearCookie(OLD_STATE_COOKIE)]);
   } catch { return fail('oauth_failed'); }
 }
@@ -454,11 +469,38 @@ function ownerError(status) {
   return jsonRes({ ok: false, error: status === 401 ? 'unauthorized' : 'account_changed' }, status);
 }
 
+async function checkAccountGeneration(request,session,env) {
+  const generation=await accountDeletionGeneration(session.sub,env);
+  return generation===null ? !request.headers.get('X-Vroomi-Generation') : request.headers.get('X-Vroomi-Generation')===generation;
+}
+async function handleAccountDelete(request,env) {
+  const session=await verifySession(request,env);
+  const ownerStatus=checkExpectedOwner(request,session);
+  if(ownerStatus)return ownerError(ownerStatus);
+  if(!await checkAccountGeneration(request,session,env))return ownerError(409);
+  const raw=await request.text();
+  if(raw.length>1024)return jsonRes({ok:false,error:'payload_too_large'},413);
+  let body;try{body=JSON.parse(raw)}catch{return jsonRes({ok:false,error:'invalid_json'},400)}
+  if(!body||typeof body!=='object'||Array.isArray(body)||body.confirm!=='DELETE_VROOMI_ACCOUNT')return jsonRes({ok:false,error:'confirmation_required'},400);
+  const digest=await deletionSubjectDigest(session.sub), generation=randomSecret(), now=Date.now();
+  const live=[session.sessionKey,session.sub,session.origin,now];
+  // Both writes run atomically. Foreign key CASCADE revokes all devices/origins.
+  const result=await env.DB.batch([
+    env.DB.prepare('INSERT INTO account_deletion_guard (subject_digest, generation, deleted_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?) ON CONFLICT(subject_digest) DO UPDATE SET generation=excluded.generation, deleted_at=excluded.deleted_at').bind(digest,generation,now,...live),
+    env.DB.prepare('DELETE FROM user_sync WHERE google_sub = ? AND EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?)').bind(session.sub,...live)
+  ]);
+  if(!result.every(r=>r.success))return jsonRes({ok:false,error:'delete_failed'},503);
+  if(result.some(r=>r.meta?.changes!==1))return ownerError(401);
+  // Do not clear cookies here: a concurrently completed login of another account
+  // must not be logged out by a late response. All deleted-account credentials are invalid in D1.
+  return jsonRes({ok:true,deleted:true,owner:session.sub});
+}
 async function handleSyncGet(request, env) {
   if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
   const session = await verifySession(request, env);
   const ownerStatus = checkExpectedOwner(request, session);
   if (ownerStatus) return ownerError(ownerStatus);
+  if (!await checkAccountGeneration(request,session,env)) return ownerError(409);
 
   const row = await env.DB.prepare(
     'SELECT u.payload, u.updated_at FROM user_sync u JOIN auth_sessions s ON s.google_sub = u.google_sub WHERE u.google_sub = ? AND s.session_key = ? AND s.origin = ? AND s.expires_at > ?'
@@ -478,6 +520,7 @@ async function handleSyncPost(request, env) {
   const session = await verifySession(request, env);
   const ownerStatus = checkExpectedOwner(request, session);
   if (ownerStatus) return ownerError(ownerStatus);
+  if (!await checkAccountGeneration(request,session,env)) return ownerError(409);
 
   const rawText = await request.text();
   if (rawText.length > 1000000) return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
@@ -518,7 +561,8 @@ async function ensureFeedbackTable(db) {
       contact TEXT NOT NULL DEFAULT '',
       meta TEXT NOT NULL DEFAULT '{}',
       user_email TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      owner_sub TEXT REFERENCES user_sync(google_sub) ON DELETE CASCADE
     )`
   ).run();
   feedbackTableReady = true;
@@ -593,10 +637,10 @@ async function handleFeedbackPost(request, env, ctx) {
   };
   const metaJson = JSON.stringify(metaObj);
 
-  let userEmail = '';
+  let feedbackSession = null;
   try {
     const session = await verifySession(request, env);
-    if (session && session.email && request.headers.get('X-Vroomi-Owner') === session.sub) userEmail = String(session.email).slice(0, 160);
+    if (session && request.headers.get('X-Vroomi-Owner') === session.sub) feedbackSession=session;
   } catch { /* ignore session errors for guest feedback */ }
 
   const createdAt = Date.now();
@@ -605,10 +649,13 @@ async function handleFeedbackPost(request, env, ctx) {
   let insertedId;
   try {
     await ensureFeedbackTable(env.DB);
+    // Link only a live, verified owner. A concurrently revoked/deleted account
+    // cannot acquire an attributable support record after deletion.
+    const live=feedbackSession?[feedbackSession.sessionKey,feedbackSession.sub,feedbackSession.origin,createdAt]:['','','',createdAt];
     const result = await env.DB.prepare(
-      `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).bind(category,message,contact,metaJson,userEmail,createdAt).run();
+      `INSERT INTO feedback (category, message, contact, meta, user_email, created_at, owner_sub)
+       VALUES (?, ?, ?, ?, COALESCE((SELECT substr(u.email,1,160) FROM user_sync u JOIN auth_sessions s ON s.google_sub=u.google_sub WHERE s.session_key=? AND s.google_sub=? AND s.origin=? AND s.expires_at>?),''), ?, (SELECT google_sub FROM auth_sessions WHERE session_key=? AND google_sub=? AND origin=? AND expires_at>?))`
+    ).bind(category,message,contact,metaJson,...live,createdAt,...live).run();
     insertedId = result?.meta?.last_row_id;
     if (!result?.success || !Number.isSafeInteger(insertedId) || insertedId <= 0) throw Error('feedback_write_failed');
   } catch {
@@ -740,10 +787,10 @@ export default {
       return handleFeedbackAdmin(request, env, url.pathname === '/admin/feedback/' ? '/admin/feedback' : url.pathname);
     }
 
-    if (['/auth/google','/auth/callback','/auth/logout','/api/me','/api/sync'].includes(url.pathname)) {
+    if (['/auth/google','/auth/callback','/auth/logout','/api/me','/api/sync','/api/account/delete'].includes(url.pathname)) {
       if (!isAllowedAuthOrigin(request,env)) return jsonRes({ok:false,error:'origin_not_allowed'},403);
       const path = url.pathname, method = request.method;
-      const allowed = path === '/api/sync' ? ['GET','POST'] : path === '/auth/logout' ? ['POST'] : ['GET'];
+      const allowed = path === '/api/sync' ? ['GET','POST'] : ['/auth/logout','/api/account/delete'].includes(path) ? ['POST'] : ['GET'];
       if (!allowed.includes(method)) return jsonRes({ok:false,error:'method_not_allowed'},405);
       // OAuth callback is intentionally cross-site; it requires state + PKCE.
       if (path !== '/auth/callback' && !requestOriginOK(request,method==='POST')) return jsonRes({ok:false,error:'origin_not_allowed'},403);
@@ -751,10 +798,12 @@ export default {
         if (path === '/auth/google') return await handleAuthGoogle(request,env);
         if (path === '/auth/callback') return await handleAuthCallback(request,env);
         if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
+        if (path === '/api/account/delete') return await handleAccountDelete(request,env);
         if (path === '/auth/logout') {
           const session = await verifySession(request,env);
           const ownerStatus = checkExpectedOwner(request,session);
           if (ownerStatus) return ownerError(ownerStatus);
+          if (!await checkAccountGeneration(request,session,env)) return ownerError(409);
           await revokeSession(session,env);
           return new Response(JSON.stringify({ok:true}),{status:200,headers:[
             ['Content-Type','application/json; charset=utf-8'],['Cache-Control','no-store'],
@@ -766,9 +815,11 @@ export default {
           if ((cookies[SESSION_COOKIE] || cookies[OLD_SESSION_COOKIE]) &&
               request.headers.get('X-Vroomi-Client') !== 'trust003-v2') return ownerError(428);
           const session = await verifySession(request,env);
+          const generation=session?await accountDeletionGeneration(session.sub,env):null;
+          if(generation && request.headers.get('X-Vroomi-Account-Epoch')!=='1')return ownerError(428);
           return jsonRes({configured:true,loggedIn:Boolean(session),
             reauthRequired:!session&&Boolean(cookies[SESSION_COOKIE]||cookies[OLD_SESSION_COOKIE]),
-            user:session?{sub:session.sub,name:session.name,email:session.email,picture:session.picture}:null});
+            user:session?{sub:session.sub,name:session.name,email:session.email,picture:session.picture,generation}:null});
         }
         return method==='GET' ? await handleSyncGet(request,env) : await handleSyncPost(request,env);
       } catch { return jsonRes({ok:false,error:'session_service_unavailable'},503); }

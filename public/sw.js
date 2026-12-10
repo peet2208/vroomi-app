@@ -83,6 +83,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/api/me' ||
     url.pathname === '/api/sync' ||
     url.pathname === '/api/feedback' ||
+    url.pathname.startsWith('/api/account/') ||
     url.pathname.endsWith('.mp4') ||
     req.headers.has('range')
   ) {

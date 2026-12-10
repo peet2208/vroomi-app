@@ -15,6 +15,7 @@ async function runTrust004Tests(worker, platform) {
     return {
       async first(){
         dbCalls++;if(failDB)throw Error('synthetic DB unavailable');
+        if(sql.startsWith('SELECT generation, deleted_at FROM account_deletion_guard'))return null;
         if(sql.startsWith('SELECT s.google_sub')){
           const s=live(...args),u=s&&users.get(s.google_sub);
           return u?{sub:s.google_sub,email:u.email,name:u.name,picture:u.picture}:null;
