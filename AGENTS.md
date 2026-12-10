@@ -1,0 +1,28 @@
+# Vroomi — AI Engineering & Executive Board Operating Rules
+
+Status: CEO-approved direction, not a release authorization.
+Date: 2026-12-10 (Asia/Bangkok).
+Repository: peet2208/vroomi-app
+Active sprint branch: feature/vroomi-trust-sprint01
+
+## Mandatory for every agent (Codex, ChatGPT, Google Antigravity and others)
+Read this file and docs/VROOMI_TRUST_SPRINT01.md before editing. Do not assume previous chat context is accurate. Inspect actual branch, git status, commits and source. Do not overwrite another agent's uncommitted changes. Coordinate one writer per task; commit small changes; record tests and handoff. This file is a shared instruction document, not a guarantee that any external AI auto-loads it.
+Keep UI Thai, mobile-first and the current 10-second logging workflow. Preserve existing free functions, history, export, guest/offline mode and both existing origins (vroomi.app and vroomi-app.peet2208.workers.dev). Browser storage is origin-specific; do not redirect old guest users, clear localStorage, or silently copy data between accounts/origins.
+Do not use actual user records, tokens, secrets or production DB contents in AI prompts, logs, fixtures or commits. Use synthetic test data only.
+No production deployment, production migration, destructive DB operation, credential changes, main edits, merge, or real marketing publication without the required approval and verification. Check CI and Cloudflare auto-deploy settings first; use isolated preview/staging with separate D1 and OAuth configuration. Never point preview tests at production D1.
+Do not change financial calculations, historical snapshots or free entitlements as incidental changes. Backward compatibility is required. Never treat a signed cookie as encrypted. Do not promise tax/bank acceptance or insurance eligibility.
+Before release, require Risk & Audit review with reproducible evidence and CEO release approval. If any P0/P1 risk remains unresolved or a release gate is unverified, stop and report.
+
+## Business decisions
+- BD-001 keep existing features free; no six-month history paywall.
+- BD-002 develop Plus; final pricing/payment release not approved.
+- BD-003 develop Tax and Income Passport; supporting reports only; verify tax treatment and bank acceptance.
+- BD-004 develop Care; insurance sales only after licensing and applicable requirements are verified.
+- BD-005 simulated AI Executive Board; CEO retains decisions.
+- PD-001–010 privacy principles approved: minimize data, lawful purpose, no sale, no automatic sharing to financial/insurance partners, separate marketing choice, rights handling, limited access, security and incidents, retention, third-party/cross-border review.
+- EX-001 read-only audit approved; EX-002 2570 roadmap preliminary; EX-003 Sprint 01 approved; EX-004 separate branch; EX-005 Risk review before merge/deploy; EX-006 marketing in parallel.
+- CEO instruction at meeting #003: no impact to current users; support alternate AI when quota is exhausted.
+
+## Handoff protocol
+At each task start: read current branch and latest handoff; declare scope and acceptance criteria. At each task end: update sprint document with status, changed files, commit, tests (actual results only), risks, blockers, next smallest task, and whether anything touched production. Do not mark complete without evidence. Never reset or force-push another agent's work. If switching AI, commit safe work or explicitly note pending changes and stop previous writer.
+CEO report in Thai: outcome, 1–3 critical findings, example impact, decisions required, actual tests, blockers, and production impact. Detailed technical evidence stays in GitHub.
