@@ -1,6 +1,6 @@
 # VROOMI TRUST — Sprint 01
 Updated: 2026-12-10 (ICT). Owner: CEO. Branch: feature/vroomi-trust-sprint01.
-Status: TRUST-005 CEO Accepted · Pending Batch UAT; TRUST-007 Documentation Complete (actual vendor review pending); TRUST-008 next. Production LOCKED.
+Status: Sprint 01 deliverables complete 8/8 (100%); TRUST-001/002/003/004/005/006 CEO Accepted · Pending Batch UAT; TRUST-007/008 Documentation Complete pending CEO review and operational verification. Production LOCKED.
 
 ## Baseline
 Read-only audit inspected commit 188d2ca8bbc223a0e0c364504e0f5f210192c043 (worker.js, index.html, schema.sql, sw.js). Production parity not established. GitHub reported no push workflow runs for this commit; Cloudflare auto-deploy and preview bindings still unverified. Do not run application code, migrations or preview against production until isolated configuration is confirmed.
@@ -143,3 +143,7 @@ Status: Code Complete (Pending Batch UAT, retention policy finalization), awaiti
 
 ## TRUST-007 — Third-party & Cross-border Review
 Documentation Complete: docs/TRUST007_PROVIDER_REGISTER.md. Code review identified Cloudflare Workers/D1/Analytics, Google OAuth/Fonts, Telegram optional metadata, PTT/Bangchak price requests; GitHub/AI development boundary synthetic-only. Public official provider/legal references documented, roles and transfer bases provisional, Telegram case ID potentially pseudonymous, no automatic assumption of DPA or adequacy. CEO must confirm actual entity/contracts, D1 jurisdiction, settings, provider locations/retention, Google API restrictions and transfer safeguards before release; optional Telegram off if not justified. No runtime code, settings or tests changed, no production or staging access. Prior 239/239 evidence not rerun for documentation-only task. Next TRUST-008.
+
+## TRUST-008 — Incident Response / Sprint 01 closure (Brief #012)
+Documentation Complete: docs/TRUST008_INCIDENT_RESPONSE.md includes solo founder action sequence, incident types, evidence handling, PDPA s37(4) risk thresholds, 72-hour clock, staged notification and user notice template, containment/restore, incident register and tabletop. Official government sources reviewed; actual Vroomi submission access/contact and containment/restore capabilities pending. No incident occurred or notification sent in this task. No code/config/test/migration changes.
+Executive closure: docs/SPRINT01_EXECUTIVE_SUMMARY.md; one-page gate docs/BATCH_UAT_PRE_RELEASE.md preserves original six TRUST-003 items and integrates all add-ons. TRUST-005 accepted per CEO #011. TRUST-007 commit 6270d1f41d84b908c25efb077ee8df9a5dcde11a; TRUST-008 is the single documentation commit containing this section. 8/8 deliverables complete, not legal or release readiness; actual provider review, policy finalization, tabletop, full isolated regression/staging UAT, Audit and separate CEO authorization remain required. Prior 239/239 reported in Brief #011 unchanged; no rerun for docs-only changes. No production operations or real data. Next action only when CEO authorizes isolated Batch UAT; do not merge/deploy now.
