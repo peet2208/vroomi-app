@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { mapProductToKey } from '../src/worker.js';
 
@@ -299,4 +300,85 @@ test('HTTP hardening keeps session redirects and isolates the staging crawler po
   assert.equal(sync.headers.get('X-Frame-Options'), 'DENY');
   assert.equal(sync.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
   assert.equal(sync.headers.get('Strict-Transport-Security'), 'max-age=31536000');
+});
+
+test('Google uses the same request origin for login, token exchange, and return on both production domains', async (t) => {
+  const { db, env, sync } = fixture();
+  const original = { logs: [ledger(42)] };
+  await sync('POST', v24(original));
+  const exchanges = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://oauth2.googleapis.com/token') {
+      exchanges.push(options.body.get('redirect_uri'));
+      return Response.json({ access_token: 'fixture-token' });
+    }
+    assert.equal(url, 'https://www.googleapis.com/oauth2/v3/userinfo');
+    return Response.json({ sub, email: 'driver@example.invalid', name: 'Test Driver' });
+  });
+
+  for (const host of ['https://vroomi.app', 'https://vroomi-app.peet2208.workers.dev']) {
+    const start = await worker.fetch(new Request(`${host}/auth/google`), env, {});
+    assert.equal(start.status, 302);
+    assert.equal(start.headers.get('Cache-Control'), 'no-store');
+    const google = new URL(start.headers.get('Location'));
+    assert.equal(google.hostname, 'accounts.google.com');
+    assert.equal(google.searchParams.get('redirect_uri'), `${host}/auth/callback`);
+    const state = google.searchParams.get('state');
+    const stateCookie = start.headers.getSetCookie()[0];
+    assert.doesNotMatch(stateCookie, /\bDomain=/i);
+    const callback = await worker.fetch(new Request(`${host}/auth/callback?code=fixture-code&state=${state}`, {
+      headers: { Cookie: stateCookie.split(';', 1)[0] }
+    }), env, {});
+    assert.equal(callback.status, 302);
+    assert.equal(callback.headers.get('Location'), `${host}/?synced=1`);
+    assert.equal(exchanges.at(-1), `${host}/auth/callback`);
+    assert.match(callback.headers.getSetCookie()[0], /vroomi_session=.*HttpOnly; Path=\/; SameSite=Lax; Secure/);
+    assert.doesNotMatch(callback.headers.getSetCookie()[0], /\bDomain=/i);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM user_sync').get().count, 1);
+  assert.deepEqual((await sync()).payload.logs, original.logs);
+});
+
+test('campaign links redirect to the guide while counting only eligible opens by code', async (t) => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../migrations/0001_campaign_clicks.sql', import.meta.url), 'utf8'));
+  const pending = [];
+  let resumeWrites;
+  const ready = new Promise((resolve) => { resumeWrites = resolve; });
+  const env = { DB: { prepare(sql) {
+    return { bind(...values) { return { async run() {
+      await ready;
+      return db.prepare(sql).run(...values);
+    } }; } };
+  } } };
+  const ctx = { waitUntil(promise) { pending.push(promise); } };
+  const open = (path, init, host = 'https://vroomi.app') => worker.fetch(new Request(host + path, init), env, ctx);
+  const count = (code) => db.prepare('SELECT click_count FROM campaign_clicks WHERE code = ?').get(code)?.click_count ?? 0;
+  const first = await open('/go/Rider1');
+  assert.equal(first.status, 302);
+  assert.equal(first.headers.get('Location'), 'https://vroomi.app/guide');
+  assert.equal(first.headers.get('Cache-Control'), 'no-store');
+  assert.equal(pending.length, 1);
+  assert.equal(count('rider1'), 0);
+  const legacy = await open('/go/rider1', undefined, 'https://vroomi-app.peet2208.workers.dev');
+  assert.equal(legacy.headers.get('Location'), 'https://vroomi.app/guide');
+  assert.equal((await open('/go/rider-2/')).status, 302);
+  assert.equal((await open('/go/rider1', { method: 'HEAD' })).status, 302);
+  assert.equal((await open('/go/rider1', { headers: { 'Sec-Purpose': 'prefetch' } })).status, 302);
+  assert.equal((await open('/go/rider1', { method: 'POST' })).status, 405);
+  assert.equal((await open('/go/rider1/details')).status, 404);
+  assert.equal(pending.length, 3);
+  resumeWrites();
+  await Promise.all(pending);
+  assert.equal(count('rider1'), 2);
+  assert.equal(count('rider-2'), 1);
+  assert.ok(db.prepare('SELECT last_clicked_at FROM campaign_clicks WHERE code = ?').get('rider1').last_clicked_at > 0);
+
+  const warn = t.mock.method(console, 'warn', () => {});
+  const unavailable = { DB: { prepare() { throw new Error('D1 unavailable'); } } };
+  const fallback = await worker.fetch(new Request('https://vroomi.app/go/rider3'), unavailable, ctx);
+  assert.equal(fallback.status, 302);
+  assert.equal(fallback.headers.get('Location'), 'https://vroomi.app/guide');
+  await pending.at(-1);
+  assert.equal(warn.mock.callCount(), 1);
 });

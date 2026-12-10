@@ -287,10 +287,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.1'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.2'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.0", "vroomi-assets-v2.5.2", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.3", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         assert new.locator('#inp-payout').input_value()=='712.35'
@@ -298,8 +298,8 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.1", "vroomi-assets-v2.5.0",
-                "vroomi-assets-v2.5.2", "unrelated-cache"}.issubset(names), names
+        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.2", "vroomi-assets-v2.5.1",
+                "vroomi-assets-v2.5.3", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
         if mobile:
             old.context.set_offline(True)
@@ -307,7 +307,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
             # WebKit desktop's offline emulation can fail navigation internally before worker dispatch.
             fixtures['disconnect'] = True
         new.reload(wait_until='domcontentloaded')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.1'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.2'
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.evaluate('''Promise.all([fetch('/api/me'), fetch('/api/sync'), fetch('/auth/google')]
           .map(promise=>promise.then(()=>false,()=>true))).then(flags=>flags.every(Boolean))''')
@@ -563,7 +563,7 @@ def run_staging_ui(browser, legacy_html, legacy_sw, mobile):
           };
           window.resumePoster = () => { paused = false; pending?.(); };
           Object.defineProperty(navigator, 'canShare', { value: ({files}) => files[0].type === 'image/png' });
-          Object.defineProperty(navigator, 'share', { value: async ({files}) => { window.sharedName = files[0].name; } });
+          Object.defineProperty(navigator, 'share', { value: async ({files, url}) => { window.sharedName = files[0].name; window.sharedUrl = url; } });
         }""")
         click(page, 'btn-share-card')
         expect(page.locator('#vps-preview-status')).to_have_text('กำลังสร้างภาพการ์ด…')
@@ -575,6 +575,7 @@ def run_staging_ui(browser, legacy_html, legacy_sw, mobile):
         expect(page.locator('#vps-btn-share-file')).to_be_visible()
         click(page, 'vps-btn-share-file')
         assert re.fullmatch(r'vroomi-shift-(dark|light)\.png', page.evaluate('window.sharedName'))
+        assert page.evaluate('window.sharedUrl') == 'https://vroomi.app/guide'
         click(page, 'vps-close')
         expect(page.locator('#vps-preview-img')).not_to_be_visible()
         page.locator('#inp-date + .vroomi-date-trigger').click()
@@ -638,6 +639,41 @@ def run_oil_price_sources(browser, legacy_html, legacy_sw, mobile):
     print('PASS per-fuel providers, old cache migration, partial quotes, offline labels and manual price', flush=True)
 
 
+def run_domain_notice(browser, mobile):
+    html = (PUBLIC / 'index.html').read_bytes()
+    legacy = 'https://vroomi-app.peet2208.workers.dev/'
+    canonical = 'https://vroomi.app/'
+    with browser.new_context(service_workers='block', is_mobile=mobile, viewport={'width':390,'height':844}) as context:
+        for main in (legacy, canonical):
+            context.route(main, lambda route: route.fulfill(body=html, content_type='text/html; charset=utf-8'))
+            context.route(main+'api/me', lambda route: route.fulfill(json={'configured':False,'loggedIn':False}))
+            context.route(main+'api/oil-prices', lambda route: route.fulfill(json=SAMPLES))
+        context.route('**/*', lambda route: route.fallback() if route.request.url in (
+            legacy, canonical, legacy+'api/me', canonical+'api/me', legacy+'api/oil-prices', canonical+'api/oil-prices') else route.abort())
+        page = context.new_page()
+        page.goto(legacy, wait_until='domcontentloaded')
+        notice = page.locator('#vroomi-domain-notice')
+        expect(notice).to_be_visible()
+        expect(notice).to_contain_text('สำรองไฟล์ JSON')
+        assert page.url == legacy
+        page.evaluate("localStorage.setItem('vroomi_logs_v1', '[{\"id\":73,\"isoDate\":\"2026-12-11\",\"payout\":250}]')")
+        with context.expect_page() as opened:
+            notice.get_by_role('link').click()
+        new_page = opened.value
+        new_page.wait_for_load_state('domcontentloaded')
+        assert new_page.url == canonical and page.url == legacy
+        expect(new_page.locator('#vroomi-domain-notice')).not_to_be_visible()
+        expect(new_page.locator('link[rel="canonical"]')).to_have_attribute('href', canonical)
+        assert state(new_page, K+'logs_v1') in (None, [])
+        new_page.close()
+        click(page, 'btn-dismiss-domain-notice')
+        expect(notice).not_to_be_visible()
+        page.reload(wait_until='domcontentloaded')
+        expect(notice).not_to_be_visible()
+        assert state(page, K+'logs_v1')[0]['payout'] == 250
+    print('PASS domain notice persists dismissal, keeps guest history, and opens the canonical origin by click', flush=True)
+
+
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--legacy-index',type=Path,required=True)
@@ -663,4 +699,5 @@ if __name__ == '__main__':
         run_rating_milestone(browser,*previous,mobile=not args.webkit)
         run_staging_ui(browser,*previous,mobile=not args.webkit)
         run_oil_price_sources(browser,*previous,mobile=not args.webkit)
+        run_domain_notice(browser,mobile=not args.webkit)
         browser.close()

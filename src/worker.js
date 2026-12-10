@@ -20,6 +20,8 @@ const FETCH_TIMEOUT_MS = 4500;
 const SESSION_COOKIE = 'vroomi_session';
 const STATE_COOKIE = 'vroomi_oauth_state';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+const GOOGLE_CALLBACK_PATH = '/auth/callback';
+const PUBLIC_GUIDE_URL = 'https://vroomi.app/guide';
 
 const FALLBACK_PRICES = {
   g95: 38.19,
@@ -351,7 +353,7 @@ async function handleAuthGoogle(request, env) {
     return new Response('Google Cloud Sync is not configured yet. Please bind D1 (DB) and set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.', { status: 503 });
   }
   const url = new URL(request.url);
-  const redirectUri = `${url.origin}/auth/callback`;
+  const redirectUri = new URL(GOOGLE_CALLBACK_PATH, url).href;
   const stateBytes = new Uint8Array(16);
   crypto.getRandomValues(stateBytes);
   const state = toBase64Url(stateBytes);
@@ -368,6 +370,7 @@ async function handleAuthGoogle(request, env) {
     status: 302,
     headers: {
       'Location': authUrl.toString(),
+      'Cache-Control': 'no-store',
       'Set-Cookie': `${STATE_COOKIE}=${state}; Max-Age=600; ${cookieFlags(request)}`
     }
   });
@@ -394,7 +397,7 @@ async function handleAuthCallback(request, env) {
         code,
         client_id: env.GOOGLE_CLIENT_ID,
         client_secret: env.GOOGLE_CLIENT_SECRET,
-        redirect_uri: `${url.origin}/auth/callback`,
+        redirect_uri: new URL(GOOGLE_CALLBACK_PATH, url).href,
         grant_type: 'authorization_code'
       })
     });
@@ -423,6 +426,7 @@ async function handleAuthCallback(request, env) {
 
     const headers = new Headers();
     headers.set('Location', `${url.origin}/?synced=1`);
+    headers.set('Cache-Control', 'no-store');
     headers.append('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; Max-Age=${SESSION_MAX_AGE}; ${cookieFlags(request)}`);
     headers.append('Set-Cookie', `${STATE_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`);
     return new Response(null, { status: 302, headers });
@@ -693,6 +697,35 @@ async function handleFeedbackPost(request, env, ctx) {
   return jsonRes({ ok: true, id: insertedId });
 }
 
+function handleCampaignLink(request, env, ctx, pathname) {
+  const match = pathname.match(/^\/go\/([a-z0-9][a-z0-9_-]{0,63})\/?$/i);
+  if (!match) return new Response('Not found', { status: 404 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const isPrefetch = ['Sec-Purpose', 'Purpose'].some((header) => /\bprefetch\b/i.test(request.headers.get(header) || ''));
+  if (request.method === 'GET' && !isPrefetch && env.DB && ctx?.waitUntil) {
+    const code = match[1].toLowerCase();
+    const now = Date.now();
+    const countClick = async () => {
+      await env.DB.prepare(
+        `INSERT INTO campaign_clicks (code, click_count, last_clicked_at)
+         VALUES (?, 1, ?)
+         ON CONFLICT(code) DO UPDATE SET
+           click_count = campaign_clicks.click_count + 1,
+           last_clicked_at = MAX(campaign_clicks.last_clicked_at, excluded.last_clicked_at)`
+      ).bind(code, now).run();
+    };
+    ctx.waitUntil(countClick().catch((error) => {
+      console.warn('Vroomi campaign click could not be counted:', error.message);
+    }));
+  }
+  return new Response(null, {
+    status: 302,
+    headers: { Location: PUBLIC_GUIDE_URL, 'Cache-Control': 'no-store' }
+  });
+}
+
 // ==========================================
 // 4. Main Worker Router
 // ==========================================
@@ -711,11 +744,15 @@ async function routeRequest(request, env, ctx, url) {
     return handleFeedbackPost(request, env, ctx);
   }
 
+  if (url.pathname.startsWith('/go/')) {
+    return handleCampaignLink(request, env, ctx, url.pathname);
+  }
+
   if (url.pathname === '/auth/google') {
     return handleAuthGoogle(request, env);
   }
 
-  if (url.pathname === '/auth/callback') {
+  if (url.pathname === GOOGLE_CALLBACK_PATH) {
     return handleAuthCallback(request, env);
   }
 
