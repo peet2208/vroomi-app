@@ -1,0 +1,289 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import worker, { mapProductToKey } from '../src/worker.js';
+
+const origin = 'https://vroomi.invalid';
+const secret = 'local synthetic test secret';
+const sub = 'test-driver';
+const account = { sub, email: 'driver@example.invalid', name: 'Test Driver', exp: Date.now() + 3_600_000 };
+const compact = Buffer.from(JSON.stringify(account)).toString('base64url');
+const hmac = createHmac('sha256', secret).update(compact).digest('base64url');
+const cookie = 'vroomi_session=' + compact + '.' + hmac;
+const t = Date.now() - 600_000;
+const day = '2026-12-11';
+const slot = (value) => ({ present: true, value });
+const noSlot = { present: false };
+const ledger = (id, extra = {}) => ({
+  id, updatedAt: t, isoDate: day, payout: 460, km: 30, energyCost: 120, extra: 10,
+  wearCost: 0, cashFlow: 330, net: 330, platform: 'Grab', ...extra
+});
+
+function fixture() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE user_sync(
+    google_sub TEXT PRIMARY KEY, email TEXT, name TEXT, picture TEXT,
+    payload TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL
+  )`);
+  let holdReads;
+  const env = { GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-only', SESSION_SECRET: secret, DB: {
+    prepare(sql) {
+      return { bind(...args) {
+        return {
+          async first() {
+            const row = db.prepare(sql).get(...args);
+            if (holdReads && sql.startsWith('SELECT payload')) await holdReads.pause();
+            return row;
+          },
+          async run() { return { meta: { changes: db.prepare(sql).run(...args).changes } }; }
+        };
+      } };
+    }
+  } };
+  async function sync(method = 'GET', body, overrides = {}) {
+    const response = await worker.fetch(new Request(origin + '/api/sync', {
+      method, headers: { Cookie: cookie, 'Content-Type': 'application/json', ...overrides },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    }), env, {});
+    return { status: response.status, cache: response.headers.get('Cache-Control'), ...await response.json() };
+  }
+  return {
+    db, sync, env,
+    raceTwoReads() {
+      let count = 0;
+      let release;
+      const ready = new Promise((resolve) => { release = resolve; });
+      holdReads = { pause: async () => { if (++count >= 2) { holdReads = null; release(); } await ready; } };
+    }
+  };
+}
+
+function v24(payload) {
+  const { logs, dailyFixed, config, deletedIds, carCare, sosData, darkMode } = payload;
+  return { schemaVersion: 3, logs, dailyFixed, config, deletedIds, carCare, sosData, darkMode };
+}
+
+const v25 = (baseUpdatedAt, payload, edits = []) => ({ syncVersion: 2, accountId: sub, baseUpdatedAt, payload, edits });
+
+test('V2.4/V2.5 alternate for five rounds using the actual Worker API and SQLite CAS', async () => {
+  const { sync } = fixture();
+  const original = ledger(100, { note: 'V2.4 already in production' });
+  const initial = { logs: [original, ledger(101)], dailyFixed: { [day]: 0 }, config: { price: 35, eff: 14 },
+    carCare: { taxDate: '2027-01-01' }, deletedIds: {} };
+  assert.equal((await sync('POST', v24(initial))).status, 200);
+  let last = await sync();
+  const protectedData = {
+    fuelLogs: [{ id: 710, updatedAt: t, isoDate: day, brand: 'ปตท.', baht: 185.25 }],
+    liveTrips: [{ id: 810, updatedAt: t, isoDate: day, amount: 235.75, closedShiftId: null }]
+  };
+  for (let round = 1; round <= 5; round++) {
+    const newer = ledger(100, { updatedAt: t + round * 20, note: 'V2.5 round ' + round, tip: 32.75,
+      tipItems: [20, 12.75], cashFlow: 362.75, net: 362.75 });
+    const modern = v25(last.updatedAt, {
+      logs: [newer, ledger(300 + round)], ...protectedData,
+      dailyTax: { [day]: 9 }, dailyFixed: { [day]: 0 }
+    }, round === 1 ? [
+      { path: ['carCare', 'gasTankDate'], from: noSlot, to: slot('2027-11-27') },
+      { path: ['carCare', 'taxDate'], from: slot('2027-01-01'), to: slot('2027-02-01') },
+      { path: ['config', 'secondaryEff'], from: noSlot, to: slot(12.5) }
+    ] : []);
+    assert.equal((await sync('POST', modern)).status, 200);
+
+    // The legacy app submits its old fields and explicitly saves a ledger edit.
+    const legacy = v24({
+      ...initial, logs: [ledger(100, { updatedAt: t + round * 20 + 1, note: 'V2.4 round ' + round }), ledger(101), ledger(200 + round)],
+      ...(round >= 2 ? { deletedIds: { '101': t + 47 } } : {}),
+      dailyFixed: { [day]: 999 }
+    });
+    assert.equal((await sync('POST', legacy)).status, 200);
+    last = await sync();
+    assert.equal(last.cache, 'no-store');
+    const { payload } = last;
+    assert.deepEqual(payload.fuelLogs, protectedData.fuelLogs);
+    assert.deepEqual(payload.liveTrips, protectedData.liveTrips);
+    assert.equal(payload.dailyFixed[day], 0);
+    assert.equal(payload.dailyTax[day], 9);
+    assert.equal(payload.config.secondaryEff, 12.5);
+    assert.deepEqual(payload.carCare, { taxDate: '2027-02-01', gasTankDate: '2027-11-27' });
+    const record = payload.logs.find(({ id }) => id === 100);
+    assert.equal(record.tip, 32.75);
+    assert.deepEqual(record.tipItems, [20, 12.75]);
+    assert.equal(record.cashFlow, 362.75);
+    assert.equal(record.note, 'V2.4 round ' + round);
+    assert.equal(payload.logs.some(({ id }) => id === 101), round === 1);
+    assert.equal(payload.logs.length, (round === 1 ? 2 : 1) + round * 2);
+  }
+  // Even an old request with a later edit timestamp cannot resurrect an explicit deletion.
+  assert.equal((await sync('POST', v24({ logs: [ledger(101, { updatedAt: t + 5000 })] }))).status, 200);
+  assert.equal((await sync()).payload.logs.length, 11);
+});
+
+test('real SQLite serializes concurrent same-revision writes and permits a safe rebase', async () => {
+  const f = fixture();
+  await f.sync('POST', v24({ logs: [ledger(111)] }));
+  const before = await f.sync();
+  f.raceTwoReads();
+  const replies = await Promise.all([f.sync('POST', v25(before.updatedAt, { logs: [ledger(112)] })),
+    f.sync('POST', v25(before.updatedAt, { logs: [ledger(113)] }))]);
+  assert.deepEqual(replies.map(({ status }) => status).sort(), [200, 409]);
+  const stale = replies.find(({ status }) => status === 409);
+  assert.equal(stale.error, 'stale_revision');
+  const record = stale.payload.logs.some(({ id }) => id === 112) ? 113 : 112;
+  assert.equal((await f.sync('POST', v25(stale.updatedAt, { logs: [ledger(record)] }))).status, 200);
+  assert.deepEqual((await f.sync()).payload.logs.map(({ id }) => id).sort(), [111, 112, 113]);
+});
+
+test('concurrent legacy writes retry the row CAS without removing either record', async () => {
+  const f = fixture();
+  await f.sync('POST', v24({ logs: [ledger(120)] }));
+  f.raceTwoReads();
+  const replies = await Promise.all([f.sync('POST', v24({ logs: [ledger(121)] })),
+    f.sync('POST', v24({ logs: [ledger(122)] }))]);
+  assert.deepEqual(replies.map(({ status }) => status), [200, 200]);
+  assert.deepEqual((await f.sync()).payload.logs.map(({ id }) => id).sort(), [120, 121, 122]);
+});
+
+test('stale edits and deletions lose; newer explicit Undo survives legacy replay', async () => {
+  const { sync } = fixture();
+  await sync('POST', v24({ logs: [ledger(21, { updatedAt: t + 7, note: 'canonical' })] }));
+  await sync('POST', v24({ logs: [ledger(21, { updatedAt: t + 6, note: 'stale' })], deletedIds: { 21: t + 6 } }));
+  let current = await sync();
+  assert.equal(current.payload.logs[0].note, 'canonical');
+  await sync('POST', v24({ deletedIds: { 21: t + 8 } }));
+  current = await sync();
+  assert.deepEqual(current.payload.logs, []);
+  // A different recorded-deletion time is not permission to restore.
+  await sync('POST', v25(current.updatedAt, { logs: [ledger(21, { updatedAt: t + 10 })], restoredIds: { 21: t + 7 } }));
+  current = await sync();
+  assert.deepEqual(current.payload.logs, []);
+  await sync('POST', v25(current.updatedAt, { logs: [ledger(21, { updatedAt: t + 10 })], restoredIds: { 21: t + 8 } }));
+  await sync('POST', v24({ deletedIds: { 21: t + 8 } }));
+  current = await sync();
+  assert.equal(current.payload.logs[0].id, 21);
+  assert.equal(current.payload.restoredIds[21], t + 8);
+  await sync('POST', v24({ deletedIds: { 21: t + 11 } }));
+  assert.deepEqual((await sync()).payload.logs, []);
+});
+
+test('settings use field preconditions, keep independent fields and do not resurrect removals', async () => {
+  const { sync } = fixture();
+  const initial = { config: { eff: 14, price: 40, dailyGoalsByDate: { [day]: 1000 } },
+    carCare: { taxDate: '2027-03-01' } };
+  await sync('POST', v24(initial));
+  let current = await sync();
+  let result = await sync('POST', v25(current.updatedAt, {}, [
+    { path: ['config', 'eff'], from: slot(14), to: slot(15) },
+    { path: ['config', 'dailyGoalsByDate', day], from: slot(1000), to: noSlot }
+  ]));
+  assert.deepEqual(result.conflicts, []);
+  await sync('POST', v24(initial));
+  current = await sync();
+  assert.deepEqual(current.payload.config.dailyGoalsByDate, {});
+  result = await sync('POST', v25(current.updatedAt, { logs: [ledger(212)] }, [
+    { path: ['config', 'eff'], from: slot(14), to: slot(18) },
+    { path: ['carCare', 'taxDate'], from: slot('2027-03-01'), to: slot('2027-04-01') }
+  ]));
+  assert.equal(result.payload.config.eff, 15);
+  assert.equal(result.payload.carCare.taxDate, '2027-04-01');
+  assert.equal(result.payload.logs[0].id, 212);
+  assert.deepEqual(result.conflicts.map(({ path }) => path), [['config', 'eff']]);
+});
+
+test('rejected input, wrong account, bad origin and unreadable stored payload never overwrite the row', async () => {
+  const { sync, db } = fixture();
+  const old = await sync('POST', v24({ logs: [ledger(13)] }));
+  assert.equal((await sync('POST', { logs: [null] })).status, 400);
+  assert.equal((await sync('POST', { logs: [ledger(12)] }, { Origin: 'https://unrelated.invalid' })).status, 403);
+  assert.equal((await sync('POST', { ...v25(old.updatedAt, {}), accountId: 'another-driver' })).status, 409);
+  assert.equal((await sync('POST', v24({ logs: [ledger(14, { note: 'ก'.repeat(700_000) })] }))).status, 413);
+  assert.equal((await sync()).updatedAt, old.updatedAt);
+  db.prepare('UPDATE user_sync SET payload = ? WHERE google_sub = ?').run('[invalid', sub);
+  assert.equal((await sync('POST', v24({ logs: [ledger(14)] }))).status, 503);
+  assert.equal(db.prepare('SELECT payload FROM user_sync WHERE google_sub = ?').get(sub).payload, '[invalid');
+});
+
+test('fuel mapping and partial provider failure keep explicit reference status', async () => {
+  const products = {
+    'Gasohol E85': 'e85', 'เบนซิน 95': 'benzine95', 'Super Power GSH 95': 'g95_premium',
+    'ดีเซล B20': 'diesel_b20', 'Hi Premium Diesel S': 'diesel_premium', 'Diesel B7': 'diesel',
+    'Gasohol 95': 'g95', 'Hi Premium 97': null
+  };
+  for (const [label, expected] of Object.entries(products)) assert.equal(mapProductToKey(label), expected);
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const soap = '<CurrentOilPriceResult>'
+    + ['Gasohol E85', 'เบนซิน 95', 'Super Power GSH 95', 'ดีเซล B20', 'Hi Premium Diesel S'].map((label, i) =>
+      `<FUEL><PRODUCT>${label}</PRODUCT><PRICE>${31 + i}</PRICE></FUEL>`).join('')
+    + '<FUEL><PRODUCT>Gasohol 95</PRODUCT><PRICE>45000</PRICE></FUEL></CurrentOilPriceResult>';
+  const cacheKeys = [];
+  globalThis.caches = { default: { match: async (req) => { cacheKeys.push(req.url); }, put: async () => {} } };
+  globalThis.fetch = async (url) => String(url).includes('bangchak')
+    ? new Response(JSON.stringify([{ OilList: [{ OilName: 'Diesel B7', PriceToday: '40', PriceTomorrow: '40.50' }] }]))
+    : new Response(soap);
+  try {
+    const route = () => worker.fetch(new Request(origin + '/api/oil-prices'), {}, { waitUntil() {} });
+    const actual = await (await route()).json();
+    for (const [index, key] of ['e85', 'benzine95', 'g95_premium', 'diesel_b20', 'diesel_premium'].entries()) {
+      assert.equal(actual.prices[key], 31 + index);
+      assert.deepEqual(actual.priceMeta[key], { provider: 'PTT', live: true });
+    }
+    assert.equal(actual.priceMeta.g95.live, false);
+    assert.equal(actual.tomorrowDiff.diesel, .5);
+    assert.equal(actual.tomorrowDiff.e85, 0);
+    assert.ok(cacheKeys[0].endsWith('schema=v25'));
+    globalThis.fetch = async () => { throw Error('fixture network failure'); };
+    const fallback = await (await route()).json();
+    assert.equal(fallback.live, false);
+    assert.equal(fallback.hasTomorrowChange, false);
+    assert.equal(fallback.cacheTtlSeconds, 60);
+    assert.equal(fallback.priceMeta.e85.live, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.caches = originalCaches;
+  }
+});
+
+test('legacy edits preserve dual-fuel context; repeated trip links fail atomically', async () => {
+  const { sync } = fixture();
+  const ids = [{ id: 790, amount: 340.25 }];
+  const dualMeta = { gasCost: 80, petrolCost: 40 };
+  let updatedAt = (await sync()).updatedAt;
+  await sync('POST', v25(updatedAt, { logs: [ledger(601, { dualMeta, tripItems: ids })],
+    liveTrips: [{ id: 790, updatedAt: t, isoDate: day, closedShiftId: 601 }] }));
+  await sync('POST', v24({ logs: [ledger(601, { updatedAt: t+1, payout: 140, energyCost: 300, isoDate: '2026-12-12' })] }));
+  let current = await sync();
+  assert.deepEqual(current.payload.logs[0].dualMeta, dualMeta);
+  assert.equal(current.payload.logs[0].payout, 340.25);
+  assert.equal(current.payload.logs[0].isoDate, day);
+  assert.equal(current.payload.logs[0].energyCost, 120);
+  const duplicate = await sync('POST', v25(current.updatedAt, { logs: [ledger(602, { tripItems: ids })] }));
+  assert.equal(duplicate.error, 'trip_conflict');
+  assert.equal((await sync()).updatedAt, current.updatedAt);
+  await sync('POST', v24({ deletedIds: { 601: t+2 } }));
+  current = await sync();
+  assert.equal(current.payload.liveTrips[0].closedShiftId, null);
+});
+
+test('HTTP hardening keeps session redirects and isolates the staging crawler policy', async () => {
+  const assets = { ASSETS: { fetch: async () => new Response('User-agent: *\nAllow: /\n') } };
+  const request = path => new Request(origin + path);
+  const { env } = fixture();
+  const staging = { ...assets, ...env, APP_ENV: 'staging' };
+  const robots = await worker.fetch(request('/robots.txt'), staging, {});
+  assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
+  assert.equal(robots.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  const prodRobots = await worker.fetch(request('/robots.txt'), assets, {});
+  assert.match(await prodRobots.text(), /Allow: \/\n/);
+  assert.equal(prodRobots.headers.get('X-Robots-Tag'), null);
+  const auth = await worker.fetch(request('/auth/google'), staging, {});
+  assert.equal(auth.status, 302);
+  assert.match(auth.headers.get('Location'), /^https:\/\/accounts\.google\.com\//);
+  assert.match(auth.headers.get('Set-Cookie'), /HttpOnly; Path=\/; SameSite=Lax; Secure/);
+  const sync = await worker.fetch(request('/api/me'), staging, {});
+  assert.equal(sync.headers.get('Cache-Control'), 'no-store');
+  assert.equal(sync.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(sync.headers.get('X-Frame-Options'), 'DENY');
+  assert.equal(sync.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+  assert.equal(sync.headers.get('Strict-Transport-Security'), 'max-age=31536000');
+});

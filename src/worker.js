@@ -1,3 +1,5 @@
+import { isObject, mergeSyncPayload, readSyncInput } from './sync-merge.js';
+
 /**
  * Vroomi V2 — 100% Cloudflare Workers + Cloudflare D1 + Google OAuth Cloud Sync
  * Zero external npm dependencies (uses native fetch & Web Crypto API).
@@ -21,13 +23,23 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const FALLBACK_PRICES = {
   g95: 38.19,
+  e85: 31.29,
+  benzine95: 45.84,
+  g95_premium: 46.84,
+  diesel_b20: 39.34,
+  diesel_premium: 45.84,
   e20: 29.60,
   g91: 37.82,
   diesel: 39.34,
   ngv: 21.00
 };
 
-const ZERO_DIFFS = { g95: 0, e20: 0, g91: 0, diesel: 0, ngv: 0 };
+const ZERO_DIFFS = Object.fromEntries(Object.keys(FALLBACK_PRICES).map((key) => [key, 0]));
+const OIL_CACHE_VERSION = 'v25';
+const SYNC_MAX_BODY_BYTES = 1_850_000;
+const SYNC_MAX_ROW_BYTES = 1_900_000;
+const SYNC_WRITE_ATTEMPTS = 6;
+const utf8 = new TextEncoder();
 
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
@@ -82,13 +94,33 @@ function decodeXmlEntities(str) {
     .replace(/&quot;/g, '"');
 }
 
-function mapProductToKey(product) {
-  if (/แก๊สโซฮอล์\s*95/i.test(product) && !/พรีเมียม|ซูเปอร์|Super|Premium/i.test(product)) return 'g95';
-  if (/E20/i.test(product) && !/พรีเมียม|Super|Premium/i.test(product)) return 'e20';
-  if (/แก๊สโซฮอล์\s*91/i.test(product)) return 'g91';
-  if (/ดีเซล/i.test(product) && !/B20|พรีเมียม|ซูเปอร์|Super|Premium/i.test(product)) return 'diesel';
-  if (/NGV/i.test(product)) return 'ngv';
+export function mapProductToKey(product) {
+  const name = String(product || '').normalize('NFKC').toLowerCase();
+  const compact = name.replace(/[\s_–—-]+/g, '');
+  const premium = /พรีเมียม|พรีเมี่ยม|ซูเปอร์|ซุปเปอร์|premium|superpower|ไฮพรีเมียม/.test(compact);
+  if (/ngv|เอ็นจีวี/.test(compact)) return 'ngv';
+  if (/ดีเซล|diesel/.test(compact)) {
+    if (/b20/.test(compact)) return 'diesel_b20';
+    if (premium || /x99/.test(compact)) return 'diesel_premium';
+    // Other explicit blends are never substituted for B7.
+    return /b(?!7)\d+/.test(compact) ? null : 'diesel';
+  }
+  if (/e85(?!\d)/.test(compact)) return premium ? null : 'e85';
+  if (/e20(?!\d)/.test(compact)) return premium ? null : 'e20';
+  if (/(?:แก๊สโซฮอล์?|แกสโซฮอล์?|gasohol|gsh|g95)/.test(compact)) {
+    if (/95(?!\d)/.test(compact)) return premium ? 'g95_premium' : 'g95';
+    if (/91(?!\d)/.test(compact)) return premium ? null : 'g91';
+    return null;
+  }
+  if (!premium && /(?:เบนซิน|gasoline|benzine|benzin)95(?!\d)/.test(compact)) return 'benzine95';
   return null;
+}
+
+function readOilPrice(value) {
+  const text = String(value ?? '').trim();
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const price = Number(text);
+  return price >= 5 && price <= 150 ? round2(price) : null;
 }
 
 function parsePttOilXml(rawSoapXml) {
@@ -98,20 +130,16 @@ function parsePttOilXml(rawSoapXml) {
   const fuelBlocks = innerXml.match(/<FUEL>[\s\S]*?<\/FUEL>/gi);
   if (!fuelBlocks || fuelBlocks.length === 0) return null;
 
-  const prices = { ...FALLBACK_PRICES };
-  let matched = 0;
+  const prices = {};
   for (const block of fuelBlocks) {
     const prodMatch = block.match(/<PRODUCT>([\s\S]*?)<\/PRODUCT>/i);
     const priceMatch = block.match(/<PRICE>([\s\S]*?)<\/PRICE>/i);
     if (!prodMatch || !priceMatch) continue;
     const key = mapProductToKey(prodMatch[1].trim());
-    const price = parseFloat(priceMatch[1].trim());
-    if (key && Number.isFinite(price) && price > 0) {
-      prices[key] = round2(price);
-      matched++;
-    }
+    const price = readOilPrice(priceMatch[1]);
+    if (key && price !== null) prices[key] = price;
   }
-  return matched >= 2 ? prices : null;
+  return Object.keys(prices).length > 0 ? prices : null;
 }
 
 async function fetchFromPTT() {
@@ -139,40 +167,24 @@ async function fetchFromBangchak() {
   const items = typeof listStr === 'string' ? JSON.parse(listStr) : (Array.isArray(listStr) ? listStr : null);
   if (!Array.isArray(items)) return null;
 
-  const prices = { ...FALLBACK_PRICES };
-  const tomorrowPrices = { ...FALLBACK_PRICES };
-  const tomorrowDiff = { ...ZERO_DIFFS };
-  const yesterdayDiff = { ...ZERO_DIFFS };
-  let matched = 0;
+  const prices = {};
+  const tomorrowPrices = {};
+  const tomorrowDiff = {};
+  const yesterdayDiff = {};
 
   for (const item of items) {
-    const key = mapProductToKey(String(item.OilName || ''));
-    const todayP = parseFloat(item.PriceToday);
-    if (!key || !Number.isFinite(todayP) || todayP <= 0) continue;
-
-    prices[key] = round2(todayP);
-    const tmrP = parseFloat(item.PriceTomorrow);
-    const diffTmrRaw = parseFloat(item.PriceDifTomorrow);
-    const diffYstRaw = parseFloat(item.PriceDifYesterday);
-
-    if (Number.isFinite(tmrP) && tmrP > 0) {
-      tomorrowPrices[key] = round2(tmrP);
-      tomorrowDiff[key] = Number.isFinite(diffTmrRaw) ? round2(diffTmrRaw) : round2(tmrP - todayP);
-    } else {
-      tomorrowPrices[key] = round2(todayP);
-      tomorrowDiff[key] = Number.isFinite(diffTmrRaw) ? round2(diffTmrRaw) : 0;
-    }
-
-    if (Number.isFinite(diffYstRaw)) {
-      yesterdayDiff[key] = round2(diffYstRaw);
-    } else {
-      const ystP = parseFloat(item.PriceYesterday);
-      yesterdayDiff[key] = (Number.isFinite(ystP) && ystP > 0) ? round2(todayP - ystP) : 0;
-    }
-    matched++;
+    if (!item) continue;
+    const key = mapProductToKey(item.OilName);
+    const todayPrice = readOilPrice(item.PriceToday);
+    if (!key || todayPrice === null) continue;
+    prices[key] = todayPrice;
+    const tomorrowPrice = readOilPrice(item.PriceTomorrow);
+    const yesterdayPrice = readOilPrice(item.PriceYesterday);
+    tomorrowPrices[key] = tomorrowPrice ?? todayPrice;
+    tomorrowDiff[key] = tomorrowPrice === null ? 0 : round2(tomorrowPrice - todayPrice);
+    yesterdayDiff[key] = yesterdayPrice === null ? 0 : round2(todayPrice - yesterdayPrice);
   }
-
-  if (matched < 2) return null;
+  if (Object.keys(prices).length === 0) return null;
   return {
     prices,
     tomorrowPrices,
@@ -185,17 +197,16 @@ async function fetchFromBangchak() {
 
 async function handleOilPrices(request, ctx) {
   const cache = caches.default;
-  const cacheKey = new Request(new URL('/api/oil-prices', request.url).toString(), { method: 'GET' });
-  const cached = await cache.match(cacheKey);
+  const keyUrl = new URL('/api/oil-prices', request.url);
+  keyUrl.searchParams.set('schema', OIL_CACHE_VERSION);
+  const cacheKey = new Request(keyUrl);
+  const cached = await cache.match(cacheKey).catch(() => null);
   if (cached) return cached;
 
   const ttl = getSmartOilCacheTTL();
   const now = new Date();
   const thaiDate = now.toLocaleDateString('th-TH', {
-    timeZone: 'Asia/Bangkok',
-    day: 'numeric',
-    month: 'short',
-    year: '2-digit'
+    timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit'
   });
   const thaiTime = now.toLocaleTimeString('th-TH', {
     timeZone: 'Asia/Bangkok',
@@ -209,79 +220,37 @@ async function handleOilPrices(request, ctx) {
   const bcp = bcpRes.status === 'fulfilled' ? bcpRes.value : null;
   const ptt = pttRes.status === 'fulfilled' ? pttRes.value : null;
 
-  let payload = {
-    ok: true,
-    live: false,
-    provider: 'fallback',
-    source: 'ราคาอ้างอิง ปตท. (Fallback)',
+  const prices = { ...FALLBACK_PRICES, ...ptt, ...bcp?.prices };
+  const tomorrowPrices = { ...prices, ...bcp?.tomorrowPrices };
+  const tomorrowDiff = { ...ZERO_DIFFS, ...bcp?.tomorrowDiff };
+  const yesterdayDiff = { ...ZERO_DIFFS, ...bcp?.yesterdayDiff };
+  const providers = [ptt && 'PTT', bcp && 'Bangchak'].filter(Boolean);
+  const live = providers.length > 0;
+  const provider = live ? providers.join('+') : 'fallback';
+  const priceMeta = Object.fromEntries(Object.keys(prices).map((key) => {
+    const source = bcp?.prices[key] !== undefined ? 'Bangchak' : (ptt?.[key] !== undefined ? 'PTT' : 'fallback');
+    return [key, { provider: source, live: source !== 'fallback' }];
+  }));
+  const payload = {
+    ok: true, live, provider,
+    source: live ? `อัปเดต ${thaiDate} ${thaiTime} น. • แสดงราคาอ้างอิงเมื่อไม่มีราคาเผยแพร่` : 'ราคาอ้างอิง • เชื่อมต่อแหล่งราคาไม่ได้',
     updatedAt: now.toISOString(),
-    cacheTtlSeconds: ttl,
-    prices: { ...FALLBACK_PRICES },
-    tomorrowPrices: { ...FALLBACK_PRICES },
-    tomorrowDiff: { ...ZERO_DIFFS },
-    yesterdayDiff: { ...ZERO_DIFFS },
-    hasTomorrowChange: false
+    cacheTtlSeconds: live ? ttl : 60,
+    prices, priceMeta, tomorrowPrices, tomorrowDiff, yesterdayDiff,
+    hasTomorrowChange: Object.values(tomorrowDiff).some((diff) => Math.abs(diff) >= 0.01)
   };
-
-  if (bcp && ptt) {
-    const mergedPrices = { ...bcp.prices, ngv: ptt.ngv };
-    const mergedTomorrow = { ...bcp.tomorrowPrices, ngv: ptt.ngv };
-    const hasTomorrowChange = Object.values(bcp.tomorrowDiff).some((d) => Math.abs(d) >= 0.01);
-    payload = {
-      ok: true,
-      live: true,
-      provider: 'PTT+Bangchak',
-      source: `ปตท./บางจาก อัปเดต ${thaiDate} ${thaiTime} น.`,
-      updatedAt: now.toISOString(),
-      cacheTtlSeconds: ttl,
-      prices: mergedPrices,
-      tomorrowPrices: mergedTomorrow,
-      tomorrowDiff: bcp.tomorrowDiff,
-      yesterdayDiff: bcp.yesterdayDiff,
-      hasTomorrowChange
-    };
-  } else if (bcp) {
-    const hasTomorrowChange = Object.values(bcp.tomorrowDiff).some((d) => Math.abs(d) >= 0.01);
-    payload = {
-      ok: true,
-      live: true,
-      provider: 'Bangchak',
-      source: `บางจาก อัปเดต ${thaiDate} ${thaiTime} น.`,
-      updatedAt: now.toISOString(),
-      cacheTtlSeconds: ttl,
-      prices: bcp.prices,
-      tomorrowPrices: bcp.tomorrowPrices,
-      tomorrowDiff: bcp.tomorrowDiff,
-      yesterdayDiff: bcp.yesterdayDiff,
-      hasTomorrowChange
-    };
-  } else if (ptt) {
-    payload = {
-      ok: true,
-      live: true,
-      provider: 'PTT',
-      source: `ปตท. อัปเดต ${thaiDate} ${thaiTime} น.`,
-      updatedAt: now.toISOString(),
-      cacheTtlSeconds: ttl,
-      prices: ptt,
-      tomorrowPrices: { ...ptt },
-      tomorrowDiff: { ...ZERO_DIFFS },
-      yesterdayDiff: { ...ZERO_DIFFS },
-      hasTomorrowChange: false
-    };
-  }
 
   const response = new Response(JSON.stringify(payload), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=${ttl}`,
+      'Cache-Control': `public, max-age=${payload.cacheTtlSeconds}`,
       'Access-Control-Allow-Origin': '*'
     }
   });
 
   if (payload.live && ctx && typeof ctx.waitUntil === 'function') {
-    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
   }
   return response;
 }
@@ -305,7 +274,9 @@ function parseCookies(request) {
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
     const v = part.slice(idx + 1).trim();
-    if (k) map[k] = decodeURIComponent(v);
+    if (k) {
+      try { map[k] = decodeURIComponent(v); } catch { /* Ignore malformed cookies. */ }
+    }
   }
   return map;
 }
@@ -455,20 +426,47 @@ async function handleAuthCallback(request, env) {
   }
 }
 
+async function readStoredSync(env, sub) {
+  const row = await env.DB.prepare('SELECT payload, updated_at FROM user_sync WHERE google_sub = ?').bind(sub).first();
+  const payload = row ? JSON.parse(row.payload) : {};
+  if (!isObject(payload)) throw new Error('invalid_stored_payload');
+  return { payload, updatedAt: row ? Number(row.updated_at) : 0 };
+}
+
 async function handleSyncGet(request, env) {
   if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
   const session = await verifySession(request, env);
   if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
-
-  const row = await env.DB.prepare(
-    'SELECT payload, updated_at FROM user_sync WHERE google_sub = ?'
-  ).bind(session.sub).first();
-
-  let parsed = {};
-  if (row && row.payload) {
-    try { parsed = JSON.parse(row.payload); } catch { parsed = {}; }
+  try {
+    return jsonRes({ ok: true, accountId: session.sub, ...await readStoredSync(env, session.sub) });
+  } catch {
+    return jsonRes({ ok: false, error: 'sync_storage_unavailable' }, 503);
   }
-  return jsonRes({ ok: true, payload: parsed, updatedAt: row ? row.updated_at : 0 });
+}
+
+async function readSyncBody(request) {
+  const declaredLength = Number(request.headers.get('Content-Length'));
+  if (declaredLength > SYNC_MAX_BODY_BYTES) throw new Error('payload_too_large');
+  if (!request.body) throw new Error('invalid_payload');
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let bytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > SYNC_MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error('payload_too_large');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 async function handleSyncPost(request, env) {
@@ -476,21 +474,54 @@ async function handleSyncPost(request, env) {
   const session = await verifySession(request, env);
   if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
 
-  const rawText = await request.text();
-  if (rawText.length > 1000000) return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
-
-  let body;
-  try { body = JSON.parse(rawText); } catch { return jsonRes({ ok: false, error: 'invalid_json' }, 400); }
-  if (!body || typeof body !== 'object') return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
-
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return jsonRes({ ok: false, error: 'origin_mismatch' }, 403);
+  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return jsonRes({ ok: false, error: 'unsupported_media_type' }, 415);
+  }
+  let input;
   const now = Date.now();
-  await env.DB.prepare(
-    `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(google_sub) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
-  ).bind(session.sub, session.email, session.name, session.picture, JSON.stringify(body), now).run();
+  try {
+    input = readSyncInput(await readSyncBody(request), now);
+  } catch (error) {
+    const tooLarge = error.message === 'payload_too_large';
+    return jsonRes({ ok: false, error: tooLarge ? 'payload_too_large' : 'invalid_payload' }, tooLarge ? 413 : 400);
+  }
+  if (input.modern && input.accountId !== session.sub) return jsonRes({ ok: false, error: 'account_changed' }, 409);
 
-  return jsonRes({ ok: true, updatedAt: now });
+  try {
+    for (let attempt = 0; attempt < SYNC_WRITE_ATTEMPTS; attempt++) {
+      const stored = await readStoredSync(env, session.sub);
+      if (input.modern && stored.updatedAt !== input.baseUpdatedAt) {
+        return jsonRes({ ok: false, error: 'stale_revision', ...stored }, 409);
+      }
+      const merged = mergeSyncPayload(stored.payload, input, now);
+      if (!merged.changed) {
+        const reply = input.modern ? { ...stored, conflicts: merged.conflicts } : { updatedAt: stored.updatedAt };
+        return jsonRes({ ok: true, ...reply });
+      }
+      const output = JSON.stringify(merged.payload);
+      if (utf8.encode(output).byteLength > SYNC_MAX_ROW_BYTES) {
+        return jsonRes({ ok: false, error: 'sync_storage_limit' }, 413);
+      }
+      const updatedAt = Math.max(Date.now(), stored.updatedAt + 1);
+      const result = await env.DB.prepare(
+        `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(google_sub) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+         WHERE user_sync.updated_at = ?`
+      ).bind(session.sub, session.email || "", session.name || "", session.picture || "", output, updatedAt, stored.updatedAt).run();
+      if (result.meta?.changes === 1) {
+        return jsonRes(input.modern
+          ? { ok: true, updatedAt, payload: merged.payload, conflicts: merged.conflicts }
+          : { ok: true, updatedAt });
+      }
+    }
+    return jsonRes({ ok: false, error: 'sync_busy' }, 409);
+  } catch (error) {
+    if (error.message === 'trip_conflict') return jsonRes({ ok: false, error: 'trip_conflict' }, 409);
+    return jsonRes({ ok: false, error: 'sync_storage_unavailable' }, 503);
+  }
 }
 
 // ==========================================
@@ -660,48 +691,64 @@ async function handleFeedbackPost(request, env, ctx) {
 // ==========================================
 // 4. Main Worker Router
 // ==========================================
+async function routeRequest(request, env, ctx, url) {
+  if (env.APP_ENV === 'staging' && url.pathname === '/robots.txt') {
+    return new Response('User-agent: *\nDisallow: /\n', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
+  }
+
+  if (url.pathname === '/api/oil-prices') {
+    return handleOilPrices(request, ctx);
+  }
+
+  if (url.pathname === '/api/feedback') {
+    return handleFeedbackPost(request, env, ctx);
+  }
+
+  if (url.pathname === '/auth/google') {
+    return handleAuthGoogle(request, env);
+  }
+
+  if (url.pathname === '/auth/callback') {
+    return handleAuthCallback(request, env);
+  }
+
+  if (url.pathname === '/auth/logout' && request.method === 'POST') {
+    return jsonRes({ ok: true }, 200, {
+      'Set-Cookie': `${SESSION_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`
+    });
+  }
+
+  if (url.pathname === '/api/me') {
+    const configured = isCloudConfigured(env);
+    const session = configured ? await verifySession(request, env) : null;
+    return jsonRes({
+      configured,
+      loggedIn: Boolean(session),
+      user: session ? { id: session.sub, name: session.name, email: session.email, picture: session.picture } : null
+    });
+  }
+
+  if (url.pathname === '/api/sync') {
+    if (request.method === 'GET') return handleSyncGet(request, env);
+    if (request.method === 'POST') return handleSyncPost(request, env);
+    return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+  }
+
+  return env.ASSETS.fetch(request);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-
-    if (url.pathname === '/api/oil-prices') {
-      return handleOilPrices(request, ctx);
-    }
-
-    if (url.pathname === '/api/feedback') {
-      return handleFeedbackPost(request, env, ctx);
-    }
-
-    if (url.pathname === '/auth/google') {
-      return handleAuthGoogle(request, env);
-    }
-
-    if (url.pathname === '/auth/callback') {
-      return handleAuthCallback(request, env);
-    }
-
-    if (url.pathname === '/auth/logout' && request.method === 'POST') {
-      return jsonRes({ ok: true }, 200, {
-        'Set-Cookie': `${SESSION_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`
-      });
-    }
-
-    if (url.pathname === '/api/me') {
-      const configured = isCloudConfigured(env);
-      const session = configured ? await verifySession(request, env) : null;
-      return jsonRes({
-        configured,
-        loggedIn: Boolean(session),
-        user: session ? { name: session.name, email: session.email, picture: session.picture } : null
-      });
-    }
-
-    if (url.pathname === '/api/sync') {
-      if (request.method === 'GET') return handleSyncGet(request, env);
-      if (request.method === 'POST') return handleSyncPost(request, env);
-      return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
-    }
-
-    return env.ASSETS.fetch(request);
+    const routed = await routeRequest(request, env, ctx, url);
+    const response = new Response(routed.body, routed);
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('X-Frame-Options', 'DENY');
+    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (url.protocol === 'https:') response.headers.set('Strict-Transport-Security', 'max-age=31536000');
+    if (env.APP_ENV === 'staging') response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return response;
   }
 };

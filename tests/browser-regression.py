@@ -1,0 +1,613 @@
+"""Local browser regressions. No production host, database or OAuth access.
+
+Install Playwright for Python and run from the patched repo. Pass the V2.4 file
+paths exported from the baseline commit to exercise the real upgrade path.
+"""
+import argparse
+import csv
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
+import re
+from pathlib import Path
+import struct
+import socket
+from threading import Thread
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC = ROOT / 'public'
+CSS = 'safe-area-inset-bottom'
+K = 'vroomi_'
+SAMPLES = {'live': False, 'prices': {'g95': 38.19}, 'priceMeta': {'g95': {'live': False}}}
+
+
+@contextmanager
+def serve(legacy_html, legacy_sw):
+    state = {'release': '25', 'broken_shell': False, 'private_requests': []}
+    current_html = (PUBLIC / 'index.html').read_bytes()
+    current_sw = (PUBLIC / 'sw.js').read_bytes()
+    icon = (PUBLIC / 'apple-touch-icon.png').read_bytes()
+    manifest = (PUBLIC / 'manifest.json').read_bytes()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            if state.get('disconnect'):
+                self.close_connection = True
+                self.connection.shutdown(socket.SHUT_RDWR)
+                return
+            path = self.path.split('?')[0]
+            status = 200
+            headers = {}
+            if path in ('/', '/index.html'):
+                data, mime = ((legacy_html if state['release'] == '24' else current_html), 'text/html; charset=utf-8')
+                if state['broken_shell']:
+                    status, data = 503, b'<p>fixture unavailable</p>'
+            elif path == '/sw.js':
+                data, mime = (legacy_sw if state['release'] == '24' else current_sw), 'application/javascript'
+            elif path == '/api/me':
+                state['private_requests'].append(path)
+                user = {'id':'fixture-account','email':'driver@example.invalid'} if state.get('cloud') else None
+                data, mime = json.dumps({'configured': True, 'loggedIn': bool(user), 'user': user}).encode(), 'application/json'
+            elif path == '/api/sync' and state.get('cloud'):
+                state['private_requests'].append(path)
+                data, mime = json.dumps({'ok': True,'accountId':'fixture-account',
+                    'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}).encode(), 'application/json'
+            elif path == '/api/oil-prices':
+                data, mime = json.dumps(SAMPLES).encode(), 'application/json'
+            elif path == '/manifest.json':
+                data, mime = manifest, 'application/manifest+json'
+            elif path == '/styles.css':
+                data, mime = b'/* fixture stylesheet for V2.4 */', 'text/css'
+            elif path.startswith(('/illustrations/', '/fonts/')) and (PUBLIC / path.lstrip('/')).is_file():
+                asset = PUBLIC / path.lstrip('/')
+                data, mime = asset.read_bytes(), {'.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png'}[asset.suffix]
+            elif path.endswith(('.jpg', '.png', '.ico')):
+                data, mime = icon, 'image/png'
+            elif path in ('/guide', '/privacy'):
+                data, mime = b'<h1>fixture guide</h1>', 'text/html'
+            else:
+                status, data, mime = 404, b'unknown fixture route', 'text/plain'
+            self.send_response(status)
+            self.send_header('Content-Type', mime)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(data)))
+            for key, value in headers.items():
+                self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self):
+            if self.path.split('?')[0] != '/api/sync' or not state.get('cloud'):
+                self.send_error(404)
+                return
+            request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            state['sync_requests'].append(request)
+            assert request['syncVersion']==2 and request['accountId']=='fixture-account'
+            if state.get('force_conflict'):
+                state['force_conflict']=False
+                state['cloud_revision']+=1
+            result = {'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}
+            if request['baseUpdatedAt'] != state['cloud_revision']:
+                status=409
+                result.update(ok=False,error='stale_revision')
+            else:
+                status=200
+                state['cloud_revision']+=1
+                state['cloud_payload']=request['payload']
+                result.update(ok=True,updatedAt=state['cloud_revision'],payload=state['cloud_payload'],conflicts=[])
+            content=json.dumps(result).encode()
+            self.send_response(status)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+
+    http = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    thread = Thread(target=http.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f'http://127.0.0.1:{http.server_port}/', state
+    finally:
+        http.shutdown()
+        http.server_close()
+        thread.join()
+
+
+def boot(browser, url, data=None, when=(2026, 12, 11, 15), mobile=False, blocked_storage=False):
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=mobile, has_touch=True,
+        timezone_id='America/Los_Angeles', ignore_https_errors=False
+    )
+    # Production provider calls are intercepted at the HTTP fixture. Third-party assets
+    # from the legacy HTML are stalled locally using offline isolation via the browser.
+    context.route('https://**/*', lambda route: route.abort())
+    page = context.new_page()
+    page.set_default_timeout(9000)
+    page.set_default_navigation_timeout(22000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    if data:
+        page.add_init_script('''(() => {
+          if (sessionStorage.getItem('fixture-seeded')) return;
+          for (const [key,val] of Object.entries('''+json.dumps(data)+''')) {
+            localStorage.setItem(key, JSON.stringify(val));
+          }
+          sessionStorage.setItem('fixture-seeded','1');
+        })()''')
+    if blocked_storage:
+        page.add_init_script("""Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked fixture', 'SecurityError'); } });""")
+    clock(page, when)
+    page.goto(url, wait_until='domcontentloaded')
+    return page, errors
+
+
+def clock(page, value):
+    page.clock.set_fixed_time(datetime(*value, tzinfo=timezone.utc))
+
+
+def state(page, key):
+    return page.evaluate('key => JSON.parse(localStorage.getItem(key))', key)
+
+
+def click(page, id):
+    page.locator('#' + id).click()
+
+
+def change(page, id, value):
+    page.locator('#' + id).evaluate('''(input,value) => {
+      input.value=String(value);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }''', value)
+
+
+def run_safety_tests(browser, legacy_html, legacy_sw, mobile):
+    with serve(legacy_html, legacy_sw) as (url, fixtures):
+        icon = (PUBLIC / 'apple-touch-icon.png').read_bytes()
+        assert icon[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', icon[16:24]) == (180, 180)
+        assert CSS in (PUBLIC / 'index.html').read_text()
+
+        page, errors = boot(browser,url,{
+            K+'cfg_v1':{'fuelId':'g95','price':35,'eff':14,'manualPrice':True,'rentalOn':True,'rentalAmt':240},
+            K+'carcare_v1':{'taxDate':'2026-12-28'}
+        },mobile=mobile)
+        assert page.locator('meta[name="viewport"]').get_attribute('content').endswith('viewport-fit=cover')
+        assert page.locator('link[rel="apple-touch-icon"]').get_attribute('sizes') == '180x180'
+        assert page.locator('#inp-date').input_value() == '2026-12-11'
+        click(page,'btn-care-home-dismiss')
+        assert state(page,K+'care_home_dismiss_v1') == '2026-12-05'
+        click(page,'btn-timer-start')
+        click(page,'btn-toggle-tip')
+        change(page,'inp-tip',25.25)
+        click(page,'btn-tip-add-custom')
+        clock(page,(2026,12,11,19))
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        assert page.locator('#inp-date').input_value() == '2026-12-11'
+        assert page.locator('#care-home-banner').get_attribute('data-week-key') == '2026-12-12'
+        assert page.locator('#care-home-banner').is_visible()
+        click(page,'btn-timer-stop')
+        assert page.locator('#inp-hours').input_value() == '4'
+        assert state(page,K+'tip_draft_v1')['byDate']['2026-12-11'] == [25.25]
+        change(page,'inp-payout',650)
+        change(page,'inp-km',80)
+        page.reload(wait_until='domcontentloaded')
+        assert page.locator('#inp-date').input_value() == '2026-12-11'
+        assert page.locator('#inp-payout').input_value() == '650'
+        click(page,'btn-save-today')
+        row=state(page,K+'logs_v1')[0]
+        assert row['isoDate']=='2026-12-11' and row['hours']==4 and row['tip']==25.25, row
+        assert state(page,K+'daily_fixed_v1')=={'2026-12-11':240}
+        assert state(page,K+'tip_draft_v1')['byDate']=={}
+        assert page.locator('#inp-date').input_value() == '2026-12-11'
+        assert not errors,errors
+        page.context.close()
+        print('PASS Bangkok Friday 22:00 to Saturday 02:00, draft reload, 4h, tips, fixed cost and Saturday banner',flush=True)
+
+        probe = '<b data-vroomi-probe="text">กรุงเทพ & กะดึก</b>'
+        record = {'id':100,'isoDate':'2026-12-11','shortDate':'11 ธ.ค.','date':probe,
+                  'platform':probe,'payout':500,'km':30,'hours':4,'unitPrice':35,'effUsed':14,
+                  'extra':30,'extraItems':[{'label':probe,'amount':30}],'note':probe,
+                  'energyCost':75,'cashFlow':395,'net':395}
+        refuels = [{'id':200+i,'isoDate':'2026-12-11','fuelId':'g95','fuelKind':'main','unit':probe,
+                    'brand':probe,'odo':1000+i*100,'baht':120,'liters':8,'price':15,'fullTank':True} for i in range(2)]
+        page, errors=boot(browser,url,{K+'logs_v1':[record],K+'fuel_logs_v1':refuels},mobile=mobile)
+        click(page,'tab-btn-history')
+        assert page.locator('#history-list').text_content().count(probe)>=2
+        assert page.locator('[data-vroomi-probe]').count()==0
+        page.locator('[data-edit="100"]').click()
+        assert page.locator('#inp-note').input_value()==probe
+        assert page.locator('[data-exp-lbl]').first.input_value()==probe
+        click(page,'tab-btn-tools')
+        click(page,'sub-btn-fuellog')
+        assert probe in page.locator('#fl-history-list').text_content()
+        assert page.locator('[data-vroomi-probe]').count()==0
+        assert not errors,errors
+        page.context.close()
+        print('PASS untrusted note/platform/date/expense/brand/unit remain plain text in history, edit and fuel views',flush=True)
+
+
+def run_cloud_client(browser, legacy_html, legacy_sw, mobile):
+    with serve(legacy_html,legacy_sw) as (url, fixtures):
+        fixtures.update(cloud=True,cloud_revision=101,cloud_payload={'config':{'eff':14},'logs':[]},
+                        sync_requests=[],force_conflict=True)
+        page,errors=boot(browser,url,mobile=mobile)
+        for _ in range(60):
+            if (state(page,K+'meta_v1') or {}).get('lastBackupAt'):
+                break
+            page.wait_for_timeout(100)
+        assert (state(page,K+'meta_v1') or {}).get('lastBackupAt'), (errors, fixtures['sync_requests'])
+        assert [post['baseUpdatedAt'] for post in fixtures['sync_requests'][:2]]==[101,102]
+        change(page,'inp-payout',625.5)
+        change(page,'inp-km',35)
+        click(page,'btn-save-today')
+        page.wait_for_timeout(1200)
+        assert fixtures['cloud_payload']['logs'][0]['payout']==625.5
+        # A browser already bound to another Google account cannot post its local data.
+        count=len(fixtures['sync_requests'])
+        other,e=boot(browser,url,{K+'sync_settings_v2':{'owner':'different-account','edits':{}}},mobile=mobile)
+        expect(other.locator('#save-toast')).to_contain_text('Google อีกบัญชี')
+        assert len(fixtures['sync_requests'])==count
+        assert not errors and not e,(errors,e)
+        other.context.close()
+        page.context.close()
+        print('PASS V2.5 browser sends account/revision, retries 409, persists a shift, blocks account swaps',flush=True)
+
+
+def run_upgrade(browser, legacy_html, legacy_sw, mobile):
+    with serve(legacy_html,legacy_sw) as (url, fixtures):
+        fixtures['release']='24'
+        old, errors=boot(browser,url,mobile=mobile)
+        old.wait_for_function('navigator.serviceWorker.controller')
+        change(old,'inp-payout',555.25)
+        assert old.locator('#inp-payout').input_value()=='555.25'
+        old.evaluate("window.legacyDocumentIsAlive = true")
+
+        # A partial rollout cannot install a worker whose release shell is unavailable.
+        fixtures['release']='25'
+        fixtures['broken_shell']=True
+        old.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true, () => false)')
+        old.wait_for_function('navigator.serviceWorker.getRegistration().then(r => !r.installing && !r.waiting)')
+        assert old.evaluate('window.legacyDocumentIsAlive') is True
+        assert old.locator('#inp-payout').input_value()=='555.25'
+        fixtures['broken_shell']=False
+        old.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true, () => false)')
+        old.wait_for_function('navigator.serviceWorker.getRegistration().then(r => Boolean(r.waiting))')
+        assert old.locator('#inp-payout').input_value()=='555.25'
+
+        new=old.context.new_page()
+        new_errors=[]
+        new.on('pageerror',lambda error:new_errors.append(str(error)))
+        new.set_default_navigation_timeout(22000)
+        new.goto(url,wait_until='domcontentloaded')
+        new.wait_for_selector('#vroomi-update-now')
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.0'
+        change(new,'inp-payout',712.35)
+        change(new,'inp-km',70)
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.4.0", "vroomi-assets-v2.5.1", "unrelated-cache"].map(k => caches.open(k)))')
+        with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
+            click(new,'vroomi-update-now')
+        assert new.locator('#inp-payout').input_value()=='712.35'
+        assert new.locator('#inp-km').input_value()=='70'
+        assert old.evaluate('window.legacyDocumentIsAlive') is True
+        assert old.locator('#inp-payout').input_value()=='555.25'
+        names = set(new.evaluate('caches.keys()'))
+        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.0", "vroomi-assets-v2.4.0",
+                "vroomi-assets-v2.5.1", "unrelated-cache"}.issubset(names), names
+        assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
+        if mobile:
+            old.context.set_offline(True)
+        else:
+            # WebKit desktop's offline emulation can fail navigation internally before worker dispatch.
+            fixtures['disconnect'] = True
+        new.reload(wait_until='domcontentloaded')
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.0'
+        assert new.locator('#inp-payout').input_value()=='712.35'
+        assert new.evaluate('''Promise.all([fetch('/api/me'), fetch('/api/sync'), fetch('/auth/google')]
+          .map(promise=>promise.then(()=>false,()=>true))).then(flags=>flags.every(Boolean))''')
+        assert not errors and not new_errors,(errors,new_errors)
+        old.context.close()
+        print('PASS real V2.4 → V2.5 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+
+
+def run_shift_features(browser, legacy_html, legacy_sw, mobile, downloads):
+    with serve(legacy_html, legacy_sw) as (url, _):
+        page, errors = boot(browser, url, {
+            K+'cfg_v1': {'fuelId': 'g95', 'price': 35, 'eff': 14, 'manualPrice': True,
+                         'lastPlatform': 'Taxi', 'taxInsOn': True, 'taxPrbYr': 7300,
+                         'taxRegYr': 0, 'taxInsYr': 0, 'rentalOn': False, 'wearOn': False,
+                         'confirmBeforeSave': True},
+        }, mobile=mobile)
+        day = '2026-12-11'
+        ledger_key, trips_key = K+'logs_v1', K+'live_trips_v1'
+        poster = page.locator('#vroomi-poster-backdrop')
+        click(page, 'btn-share-card')
+        expect(poster).not_to_be_visible()
+        expect(page.locator('#save-toast')).to_contain_text('กรอกยอดหรือบันทึกกะวันนี้ก่อน')
+
+        def add_trip(platform, amount):
+            page.locator(f'[data-tplat="{platform}"]').click()
+            change(page, 'inp-trip-amt', amount)
+            click(page, 'btn-add-live-trip')
+
+        click(page, 'entry-kind-quick')
+        click(page, 'btn-midday-sub-exp')
+        change(page, 'inp-quick-amt', 20)
+        click(page, 'btn-save-quick-exp')
+        click(page, 'btn-midday-sub-trip')
+        for platform, amount in [('Grab', 100), ('Bolt', 100), ('LINE MAN', 200), ('Grab', 200)]:
+            add_trip(platform, amount)
+        click(page, 'btn-merge-trips-to-shift')
+        assert page.locator('#inp-payout').input_value() == '600'
+        assert page.locator('#platform-chips-wrap .active').count() == 0
+        expect(page.locator('#save-toast')).to_contain_text('ดึงยอดรวมหลายแอปแล้ว')
+
+        # A trip written after the pull remains open. Undo restores only the deleted trip.
+        click(page, 'entry-kind-quick')
+        add_trip('Bolt', 77)
+        newest = state(page, trips_key)[-1]['id']
+        page.locator(f'[data-del-trip="{newest}"]').click()
+        click(page, "btn-confirm-ok")
+        add_trip('Bolt', 88)
+        click(page, 'btn-vroomi-undo')
+        assert sorted(t['amount'] for t in state(page, trips_key)) == [77, 88, 100, 100, 200, 200]
+        click(page, 'entry-kind-shift')
+        click(page, 'mode-btn-bill')
+        change(page, 'inp-bill', 100)
+        change(page, 'inp-hours', 6)
+        click(page, 'btn-toggle-tip')
+        page.locator('[data-tip-add="10"]').click()
+        change(page, 'inp-tip', 10)
+        click(page, 'btn-tip-add-custom')
+        card = page.evaluate("__VROOMI_GET_POSTER_DATA__('shift')")
+        assert card['source'] == 'form' and card['platform'] == 'หลายแอป'
+        assert card['netProfit'] == 480 and card['tip'] == 20, card
+
+        # Reproduce a full local store at the ledger write and make sure the draft and trips survive.
+        page.evaluate('''() => {
+            window.realSetItem = Storage.prototype.setItem;
+            Storage.prototype.setItem = function(key, value) {
+              if (key === 'vroomi_logs_v1') throw new DOMException('local fixture', 'QuotaExceededError');
+              return window.realSetItem.call(this, key, value);
+            };
+        }''')
+        click(page, 'btn-save-today')
+        click(page, 'btn-confirm-ok')
+        expect(page.locator('#save-toast')).to_contain_text('ข้อมูลยังอยู่ในฟอร์ม')
+        assert page.locator('#inp-payout').input_value() == '600'
+        assert all(t['closedShiftId'] is None for t in state(page, trips_key))
+        assert not (state(page, K+'daily_tax_v1') or {}).get(day)
+        page.evaluate('() => { Storage.prototype.setItem = window.realSetItem; }')
+        click(page, 'btn-save-today')
+        click(page, 'btn-confirm-ok')
+        expect(page.locator('#hero-net-title')).to_have_text('กำไรสุทธิที่บันทึกในวันที่เลือก')
+        expect(page.locator('#hero-net')).to_have_text('฿480')
+        assert page.locator('#hero-net').bounding_box()['y'] < 650
+        assert page.locator('#inp-payout').input_value() == ''
+        assert page.locator('#inp-date').input_value() == day
+        row = next(r for r in state(page, ledger_key) if r['payout'] == 600)
+        assert row['hours'] == 6 and row['tipItems'] == [10, 10] and row['platform'] == '', row
+        assert sorted(t['amount'] for t in row['tripItems']) == [100, 100, 200, 200]
+        assert sorted(t['amount'] for t in state(page, trips_key) if t['closedShiftId'] is None) == [77, 88]
+        card = page.evaluate("__VROOMI_GET_POSTER_DATA__('shift')")
+        assert card['source'] == 'day' and card['netProfit'] == 480 and card['taxCost'] == 20, card
+
+        page.evaluate("""() => {
+          window.posterText = [];
+          const fillText = CanvasRenderingContext2D.prototype.fillText;
+          CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+            if (this.canvas.width === 1080) window.posterText.push(String(text));
+            return fillText.call(this, text, ...args);
+          };
+        }""")
+        click(page, 'btn-share-card')
+        expect(poster).to_be_visible()
+        themes = ['dark', 'light', 'special']
+        assert page.locator('[data-vps-theme]').count() == len(themes)
+        assert page.locator('[data-shift-style], #vps-quote-controls').count() == 0
+        previews = set()
+        for theme in themes:
+            page.evaluate('window.posterText.length = 0')
+            selector = page.locator(f'[data-vps-theme="{theme}"]')
+            selector.click()
+            expect(selector).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#vps-btn-download')).to_be_enabled()
+            previews.add(page.locator('#vps-preview-img').get_attribute('src'))
+            drawn = page.evaluate('window.posterText')
+            assert set(['+฿480', '฿620', '฿80', '-฿100', '-฿20']).issubset(drawn), drawn
+            if downloads:
+                with page.expect_download() as result:
+                    click(page, 'vps-btn-download')
+                assert result.value.suggested_filename == f'vroomi-shift-{theme}.png'
+                result.value.save_as(downloads / f'{theme}.png')
+        assert len(previews) == 3
+        page.evaluate('window.posterText.length = 0')
+        click(page, 'vps-tog-privacy')
+        expect(page.locator('#vps-btn-download')).to_be_enabled()
+        drawn = page.evaluate('window.posterText')
+        assert '••••' in drawn and not any('฿' in word for word in drawn), drawn
+        click(page, 'vps-tog-privacy')
+        click(page, 'vps-tog-ratio')
+        expect(page.locator('#vps-btn-download')).to_be_enabled()
+        assert page.locator('#vps-preview-img').evaluate('(img) => img.naturalHeight') == 1920
+        if downloads:
+            with page.expect_download() as result:
+                click(page, 'vps-btn-download')
+            result.value.save_as(downloads / 'special-story.png')
+        click(page, 'vps-close')
+
+        click(page, 'tab-btn-history')
+        click(page, 'viz-btn-time')
+        expect(page.locator('#time-day-bars')).to_contain_text('฿80/ชม.')
+        expect(page.locator('#time-rate-badge')).to_contain_text('฿80/ชม.')
+        assert page.locator('#time-plat-grid > div').count() == 0
+        if downloads:
+            with page.expect_download() as result:
+                click(page, 'btn-export-csv')
+            with open(result.value.path(), encoding='utf-8-sig', newline='') as csv_file:
+                selected = next(r for r in csv.DictReader(csv_file) if r['รายรับรวมทิป'] == '620.00')
+            assert selected['ทิป'] == '20.00', selected
+
+        click(page, 'btn-open-donate')
+        expect(page.locator('#modal-donate')).to_contain_text('0958122450')
+        expect(page.locator('#donate-qr-img')).to_have_attribute('src', '/donate-qr.png')
+        click(page, 'btn-close-donate')
+        click(page, 'tab-btn-today')
+        click(page, 'entry-kind-quick')
+        click(page, 'btn-midday-sub-trip')
+        click(page, 'btn-merge-trips-to-shift')
+        expect(page.locator('#platform-chips-wrap [data-plat="Bolt"]')).to_have_class(re.compile(r'\bactive\b'))
+        assert page.locator('#inp-payout').input_value() == '165'
+        assert not errors, errors
+        page.context.close()
+
+    print('PASS multi-app merge, selective trip close and Undo, quota-failure rollback, saved tally, three card themes, privacy, time and tip CSV', flush=True)
+
+
+def run_rating_milestone(browser, legacy_html, legacy_sw, mobile):
+    with serve(legacy_html, legacy_sw) as (url, _):
+        old_days = ['01', '02', '03', '04', '05', '05']
+        records = [dict(id=700 + i, isoDate=f'2026-12-{day}', payout=100, cashFlow=100, net=100, km=0)
+                   for i, day in enumerate(old_days)]
+        records.append(dict(id=799, isoDate='2026-12-06', entryType='expense', extra=20, net=-20, cashFlow=-20))
+        page, errors = boot(browser, url, {
+            K+'logs_v1': records, K+'cfg_v1': {'confirmBeforeSave': True},
+        }, mobile=mobile)
+        rating = page.locator('#modal-rate-7d')
+        rating_key = K+'7d_rated_v1'
+
+        def fill_shift(day, payout, bill):
+            change(page, 'inp-date', f'2026-12-{day}')
+            click(page, 'mode-btn-bill')
+            change(page, 'inp-payout', payout)
+            change(page, 'inp-bill', bill)
+            click(page, 'btn-save-today')
+
+        fill_shift('11', 500, 100)
+        click(page, 'btn-confirm-ok')
+        page.wait_for_timeout(800)
+        expect(rating).not_to_be_visible()  # Only six distinct driving days, despite the expense and repeated date.
+
+        fill_shift('12', 100, 180)
+        click(page, 'btn-confirm-ok')
+        page.wait_for_timeout(800)
+        expect(rating).not_to_be_visible()  # The seventh day was saved at a loss.
+        assert state(page, rating_key) is None
+
+        fill_shift('12', 500, 100)
+        click(page, 'btn-confirm-cancel')
+        expect(rating).not_to_be_visible()
+        fill_shift('12', 500, 100)
+        click(page, 'btn-confirm-ok')
+        expect(rating).to_be_visible()
+        page.locator('#vrate-stars-row [data-star="4"]').click()
+        expect(page.locator('#vrate-branch-happy')).to_be_visible()
+        click(page, 'btn-rate-happy-skip')
+        assert state(page, rating_key)['stars'] == 4
+        page.reload()
+        fill_shift('13', 500, 100)
+        click(page, 'btn-confirm-ok')
+        page.wait_for_timeout(800)
+        expect(rating).not_to_be_visible()
+        assert state(page, rating_key)['stars'] == 4
+        assert not errors, errors
+        page.context.close()
+
+    print('PASS seven distinct driving days, delayed on loss, no prompt on cancelled save, and four stars survive dismissal', flush=True)
+
+
+def run_staging_ui(browser, legacy_html, legacy_sw, mobile):
+    with serve(legacy_html, legacy_sw) as (url, _):
+        denied, errors = boot(browser, url, mobile=mobile, blocked_storage=True)
+        expect(denied.locator('body')).to_have_class(re.compile(r'\beye-shield-on\b'))
+        assert denied.evaluate("typeof window.__VROOMI_OPEN_7D_RATE__") == 'function'
+        change(denied, 'inp-payout', 111)
+        click(denied, 'btn-save-today')
+        expect(denied.locator('#save-toast')).to_contain_text('ข้อมูลยังอยู่ในฟอร์ม')
+        assert denied.locator('#inp-payout').input_value() == '111'
+        expect(denied.locator('#btn-save-today')).not_to_have_class(re.compile(r'\bmorph-success\b'))
+        assert not errors, errors
+        denied.context.close()
+
+        page, errors = boot(browser, url, {K+'cfg_v1':{'confirmBeforeSave': True}}, mobile=mobile)
+        button = page.locator('#btn-save-today')
+        change(page,'inp-payout',200)
+        click(page,'btn-save-today')
+        click(page,'btn-confirm-ok')
+        expect(button).to_have_class(re.compile(r'\bmorph-success\b'))
+        row = state(page,K+'logs_v1')[0]
+        click(page,'tab-btn-history')
+        page.locator(f'[data-edit="{row["id"]}"]').click()
+        expect(button).to_have_text('บันทึกการแก้ไข')
+        expect(button).not_to_have_class(re.compile(r'\bmorph-success\b'))
+        change(page,'inp-payout',250)
+        click(page,'btn-save-today')
+        click(page,'btn-confirm-ok')
+        expect(button).to_have_class(re.compile(r'\bmorph-success\b'))
+        expect(button).not_to_have_class(re.compile(r'\bmorph-success\b'))
+        expect(button).to_have_text('บันทึกกะวันนี้')
+        assert state(page,K+'logs_v1')[0]['payout']==250
+
+        page.evaluate("""() => {
+          const original = HTMLCanvasElement.prototype.toBlob;
+          let pending, paused = true;
+          HTMLCanvasElement.prototype.toBlob = function (...args) {
+            if (!paused) return original.apply(this, args);
+            pending = () => original.apply(this, args);
+          };
+          window.resumePoster = () => { paused = false; pending?.(); };
+          Object.defineProperty(navigator, 'canShare', { value: ({files}) => files[0].type === 'image/png' });
+          Object.defineProperty(navigator, 'share', { value: async ({files}) => { window.sharedName = files[0].name; } });
+        }""")
+        click(page, 'btn-share-card')
+        expect(page.locator('#vps-preview-status')).to_have_text('กำลังสร้างภาพการ์ด…')
+        expect(page.locator('#vps-preview-img')).not_to_be_visible()
+        expect(page.locator('#vps-btn-download')).to_be_disabled()
+        page.evaluate('window.resumePoster()')
+        expect(page.locator('#vps-preview-img')).to_be_visible()
+        expect(page.locator('#vps-btn-download')).to_be_enabled()
+        expect(page.locator('#vps-btn-share-file')).to_be_visible()
+        click(page, 'vps-btn-share-file')
+        assert re.fullmatch(r'vroomi-shift-(dark|light)\.png', page.evaluate('window.sharedName'))
+        click(page, 'vps-close')
+        expect(page.locator('#vps-preview-img')).not_to_be_visible()
+        page.locator('#inp-date + .vroomi-date-trigger').click()
+        sheet = page.locator('#vroomi-dp-sheet')
+        expect(sheet).to_be_visible()
+        assert not sheet.evaluate("(el) => getComputedStyle(el).backgroundColor.startsWith('rgba')")
+        assert not errors, errors
+        page.context.close()
+
+    print('PASS blocked storage, save and edit confirmation, PNG progress, file sharing and opaque date picker',flush=True)
+
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--legacy-index',type=Path,required=True)
+    parser.add_argument('--legacy-sw',type=Path,required=True)
+    parser.add_argument('--chromium',type=Path)
+    parser.add_argument('--webkit',action='store_true')
+    parser.add_argument('--downloads',type=Path)
+    parser.add_argument('--features-only',action='store_true')
+    args=parser.parse_args()
+    with sync_playwright() as pw:
+        if args.webkit:
+            browser=pw.webkit.launch()
+        else:
+            browser=pw.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
+        previous=(args.legacy_index.read_bytes(),args.legacy_sw.read_bytes())
+        if not args.features_only:
+            run_safety_tests(browser,*previous,mobile=not args.webkit)
+            run_cloud_client(browser,*previous,mobile=not args.webkit)
+            run_upgrade(browser,*previous,mobile=not args.webkit)
+        if args.downloads:
+            args.downloads.mkdir(parents=True, exist_ok=True)
+        run_shift_features(browser,*previous,mobile=not args.webkit,downloads=args.downloads)
+        run_rating_milestone(browser,*previous,mobile=not args.webkit)
+        run_staging_ui(browser,*previous,mobile=not args.webkit)
+        browser.close()

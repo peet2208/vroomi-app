@@ -1,98 +1,168 @@
-/**
- * Vroomi V2.4 — Offline-Ready PWA Service Worker
- * - Pre-caches app shell, pre-built CSS, manifest, and all 11 mascot/icon/QR images
- * - Network-First for HTML, CSS, and /api/oil-prices (falls back to cache when offline)
- * - Cache-First with background refresh for static images
- * - Never caches /api/me, /api/sync, or /auth/* (always live network)
- */
+const RELEASE = 'v2.5.0';
+const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
+const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
+const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
+const PREVIOUS_RELEASE = 'v2.4.0';
+const LEGACY_CACHE = 'vroomi-static-v2.4.0';
+const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
+const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
+const STATIC_PATHS = new Set([
+  '/styles.css', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
+  '/og-image.png', '/donate-qr.png', '/mascot-idle.jpg', '/mascot-goal.jpg', '/mascot-tough.jpg',
+  '/mascot-moto-idle.jpg', '/mascot-moto-goal.jpg', '/mascot-moto-tough.jpg',
+  '/illustrations/vroomi.20d6d2b368d1.webp',
+  '/illustrations/vroomi.29514bfc02d2.jpg',
+  '/illustrations/vroomi.36941e69e44c.webp',
+  '/illustrations/vroomi.45f951e31efc.jpg',
+  '/illustrations/vroomi.6a8b6525e933.jpg',
+  '/illustrations/vroomi.8a51cefb1696.jpg',
+  '/illustrations/vroomi.8a8227b15fa8.webp',
+  '/illustrations/vroomi.8be214771cf9.webp',
+  '/illustrations/vroomi.93deac0a898e.webp',
+  '/illustrations/vroomi.9eabf853ba5b.jpg',
+  '/illustrations/vroomi.a6cdc49b5959.webp',
+  '/illustrations/vroomi.a7db84f4a944.webp',
+  '/illustrations/vroomi.af62dbe1e7ef.webp',
+  '/illustrations/vroomi.e2a76114d679.webp',
+  '/illustrations/vroomi.f2531e7632e0.jpg',
+  '/illustrations/vroomi.fcde01131518.webp',
+  '/fonts/ibm-plex-sans-thai-400.2d66381c26d3.woff2',
+  '/fonts/ibm-plex-sans-thai-600.ea935955dc3b.woff2',
+  '/fonts/ibm-plex-sans-thai-700.0862e44c0076.woff2'
+]);
+const OIL_PATH = '/api/oil-prices';
+const IMMUTABLE_ASSET = /^\/(?:fonts|illustrations)\/[^/]+\.[a-f0-9]{12}\.(?:woff2|webp|jpg|png)$/;
+const offline = () => new Response('Vroomi is offline. Reconnect and reopen the app.', {
+  status: 503,
+  headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+});
 
-const CACHE_NAME = 'vroomi-static-v2.4.0';
-const PRECACHE_URLS = [
-  '/',
-  '/styles.css',
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/apple-touch-icon.png',
-  '/og-image.png',
-  '/donate-qr.png',
-  '/mascot-idle.jpg',
-  '/mascot-goal.jpg',
-  '/mascot-tough.jpg',
-  '/mascot-moto-idle.jpg',
-  '/mascot-moto-goal.jpg',
-  '/mascot-moto-tough.jpg'
-];
+async function isCurrentShell(response) {
+  return response.ok && !response.redirected
+    && response.headers.get('Content-Type')?.includes('text/html')
+    && (await response.clone().text()).includes(SHELL_MARKER);
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const response = await fetch('/', { cache: 'reload' });
+    if (!await isCurrentShell(response)) throw new Error('Vroomi shell release mismatch');
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.put('/', response);
+    const staticCache = await caches.open(STATIC_CACHE);
+    await Promise.allSettled(Array.from(STATIC_PATHS, async (path) => {
+      const previous = IMMUTABLE_ASSET.test(path) && await caches.match(path, { cacheName: PREVIOUS_STATIC_CACHE });
+      const asset = previous || await fetch(path, { cache: 'reload' });
+      if (asset.ok && !asset.redirected) await staticCache.put(path, asset);
+    }));
+  })());
 });
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'VROOMI_ACTIVATE_UPDATE' && event.source?.type === 'window') {
+    event.waitUntil(self.skipWaiting());
+  }
+});
+
+function olderVersionCache(name) {
+  const pattern = /^vroomi-(?:shell|assets)-v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$/;
+  if (name === PREVIOUS_SHELL_CACHE || name === PREVIOUS_STATIC_CACHE) return false;
+  const match = name.match(pattern);
+  if (!match) return false;
+  const current = ('vroomi-shell-' + RELEASE).match(pattern);
+  // Keep a cache written by a newer worker that may already be installing.
+  for (let i = 1; i <= 4; i++) {
+    const seen = Number(match[i] ?? Infinity);
+    const target = Number(current[i] ?? Infinity);
+    if (seen !== target) return seen < target;
+  }
+  return false;
+}
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.allSettled(keys.filter(olderVersionCache).map((key) => caches.delete(key)));
+    } finally {
+      await self.clients.claim();
+    }
+  })());
 });
 
+async function withTimeout(request, ms = 4500) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), ms);
+  try {
+    return await fetch(request, { signal: abort.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function getShell(request, event) {
+  const cache = await caches.open(SHELL_CACHE);
+  let response;
+  try {
+    response = await withTimeout(request);
+    if (response.ok || response.status < 500) {
+      if (response.ok && !response.redirected) {
+        const copy = response.clone();
+        event.waitUntil((async () => {
+          if (await isCurrentShell(copy)) await cache.put('/', copy);
+        })().catch(() => {}));
+      }
+      return response;
+    }
+  } catch {
+    // Use the last verified shell when offline or the network is only partly available.
+  }
+  return (await cache.match('/'))
+    || (await caches.match('/', { cacheName: PREVIOUS_SHELL_CACHE }))
+    || (await caches.match('/', { cacheName: LEGACY_CACHE }))
+    || response || offline();
+}
+
+async function getPublicResource(request, path, event) {
+  const cache = await caches.open(STATIC_CACHE);
+  if (path !== OIL_PATH) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  }
+  let response;
+  try {
+    response = await withTimeout(request);
+    if (response.ok && !response.redirected) {
+      event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+      return response;
+    }
+    if (response.status < 500) return response;
+  } catch {
+    // Allow older V2.4 documents to request their static assets while offline.
+  }
+  if (path === OIL_PATH) {
+    const cached = await cache.match(request);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      headers.set('X-Vroomi-Offline-Price', '1');
+      return new Response(cached.body, { status: cached.status, headers });
+    }
+  } else {
+    const previous = await caches.match(request, { cacheName: PREVIOUS_STATIC_CACHE })
+      || await caches.match(request, { cacheName: LEGACY_CACHE });
+    if (previous) return previous;
+  }
+  return response || offline();
+}
+
 self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Never intercept auth, private sync/feedback endpoints, or large video / Range streams
-  if (
-    url.pathname.startsWith('/auth/') ||
-    url.pathname === '/api/me' ||
-    url.pathname === '/api/sync' ||
-    url.pathname === '/api/feedback' ||
-    url.pathname.endsWith('.mp4') ||
-    req.headers.has('range')
-  ) {
-    return;
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('Range')) return;
+  const path = url.pathname;
+  if (request.mode === 'navigate' && (path === '/' || path === '/index.html')) {
+    event.respondWith(getShell(request, event).catch(() => offline()));
+  } else if (STATIC_PATHS.has(path) || path === OIL_PATH) {
+    event.respondWith(getPublicResource(request, path, event).catch(() => offline()));
   }
-
-  // Network-First for navigation HTML, styles.css, manifest.json, and /api/oil-prices
-  if (
-    req.mode === 'navigate' ||
-    url.pathname === '/' ||
-    url.pathname === '/styles.css' ||
-    url.pathname === '/manifest.json' ||
-    url.pathname === '/api/oil-prices'
-  ) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('/') : undefined)))
-    );
-    return;
-  }
-
-  // Cache-First with background update for static images/assets
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
 });
