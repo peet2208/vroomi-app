@@ -607,6 +607,12 @@
               <label class="block text-xs">ค่าธรรมเนียมแพลตฟอร์มที่ถูกหัก (บาท)<input id="plus-fee" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
               <label class="block text-xs">ภาษีหัก ณ ที่จ่าย (บาท)<input id="plus-wht" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ / 0 หากทราบว่าไม่มี" class="soft-input w-full rounded-xl p-2 mt-1"></label>
             </div>
+            <label class="block text-xs mt-3">ช่วงเวลาที่วิ่งหลัก (ไม่บังคับ)
+              <select id="plus-shift-period" class="soft-input w-full rounded-xl p-2 mt-1">
+                <option value="">ไม่ระบุ</option><option value="morning">เช้า 06:00–11:59</option><option value="afternoon">กลางวัน 12:00–17:59</option><option value="evening">เย็น 18:00–23:59</option><option value="night">ดึก 00:00–05:59</option><option value="mixed">หลายช่วง / ไม่ชัดเจน</option>
+              </select>
+            </label>
+            <p class="text-xs text-[#75685c]">เลือกตามช่วงที่วิ่งจริง ไม่ใช่เวลาที่กดบันทึก</p>
             <p id="plus-finance-status" role="status" class="text-xs mt-2"></p>
             <p class="text-xs mt-2 text-[#75685c]">ยอดไม่ตรงอาจมีโบนัสหรือรายการปรับปรุงอื่น ให้ตรวจสอบ Statement ข้อมูลนี้ไม่ใช่เอกสารรับรองหรือผลคำนวณภาษี</p>
           </details>
@@ -788,6 +794,27 @@
 
     <!-- ==================== VIEW 2: SUMMARY & HISTORY ==================== -->
     <section id="view-history" class="hidden flex-1 flex flex-col gap-3.5">
+
+      <section id="plus-coach" class="hidden cozy-card p-4 space-y-3">
+        <h2 class="font-bold text-[#276348]">Smart Profit Coach · Preview</h2>
+        <p class="text-xs text-[#75685c]">อ่านจากประวัติที่เลือกด้านล่าง ไม่เปลี่ยนยอดเดิม</p>
+        <div id="plus-coach-metrics" class="grid grid-cols-2 gap-2"></div>
+        <div id="plus-coach-insight" class="text-xs space-y-1"></div>
+        <h3 class="text-sm font-bold">เทียบแพลตฟอร์ม</h3>
+        <div id="plus-coach-platforms" class="space-y-2"></div>
+        <p class="text-xs text-[#75685c]">แบ่งค่าใช้จ่ายร่วมและต้นทุนคงที่ของวันเท่ากันต่อกะเพื่อเปรียบเทียบ (เป็นประมาณการ) ไม่รวมรายจ่ายในวันที่ไม่มีกะในยอดรายแพลตฟอร์ม</p>
+        <details class="border rounded-xl p-3 space-y-2">
+          <summary class="text-sm font-bold cursor-pointer">จำลองหักค่าใช้จ่ายภาษี</summary>
+          <p class="text-xs text-[#75685c]">เปรียบเทียบเฉพาะช่วงที่เลือก ไม่ใช่ยอดภาษีที่ต้องจ่าย</p>
+          <label class="block text-xs">อัตราหักเหมาเพื่อจำลอง
+            <select id="plus-tax-rate" class="soft-input w-full p-2 rounded-lg mt-1"><option value="">เลือกอัตรา</option><option value="50">50%</option><option value="60">60%</option><option value="custom">กรอกเอง</option></select>
+          </label>
+          <label id="plus-tax-custom-wrap" class="hidden block text-xs">อัตราที่ต้องการ (%)<input id="plus-tax-custom" type="text" inputmode="decimal" maxlength="6" placeholder="0–100" class="soft-input w-full p-2 rounded-lg mt-1"></label>
+          <div id="plus-tax-result" class="text-xs space-y-1" role="status"></div>
+          <p class="text-xs text-[#75685c]">เป็นการประมาณการเบื้องต้น ไม่ใช่คำแนะนำทางภาษีหรือการยืนยันสิทธิ์หักค่าใช้จ่ายจากกรมสรรพากร อัตราที่เลือกเป็นสมมติฐานเท่านั้น รายจ่ายที่บันทึกอาจหักไม่ได้ ต้องตรวจประเภทเงินได้ ปีภาษี และเอกสาร ไม่รวมค่าลดหย่อนหรือเครดิตภาษี</p>
+          <a class="text-xs underline" href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">หลักเกณฑ์กรมสรรพากร</a>
+        </details>
+      </section>
 
       <!-- Period Filter + Cozy Summary Card (Cash Flow vs Net Profit) — TOP PRIORITY -->
       <div class="cozy-card p-5">
@@ -1965,6 +1992,123 @@
       }
       // END PLUS001 FINANCE HELPERS
 
+      // BEGIN PLUS002 COACH HELPERS
+      const PLUS_SHIFT_PERIODS=Object.freeze({morning:'เช้า',afternoon:'กลางวัน',evening:'เย็น',night:'ดึก',mixed:'หลายช่วง'});
+      function coachPeriod(value){return typeof value==='string'&&Object.hasOwn(PLUS_SHIFT_PERIODS,value)?value:null;}
+      function coachPeriodForSave(previous,enabled,value){
+        if(!enabled)return previous&&Object.hasOwn(previous,'plusShiftPeriod')?{plusShiftPeriod:previous.plusShiftPeriod}:{};
+        const p=coachPeriod(value);return p?{plusShiftPeriod:p}:{};
+      }
+      function coachNumber(v,min=-Infinity){
+        if((typeof v!=='number'&&typeof v!=='string')||String(v).trim()==='')return null;
+        const n=Number(v);
+        return Number.isFinite(n)&&Math.abs(n)<=1e12&&n>=min?n:null;
+      }
+      function coachDate(v){
+        if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+        const d=new Date(v+'T00:00:00Z');
+        return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
+      }
+      function coachRatio(n,d){return d>0&&Number.isFinite(n)?n/d:null;}
+      function coachRate(v){
+        const s=String(v??'').trim();
+        if(!/^\d{1,3}(?:\.\d{1,2})?$/.test(s))return null;
+        const n=Number(s);return n>=0&&n<=100?n:null;
+      }
+      function coachAnalyze(records,fixed){
+        const days=new Map(),platforms=new Map(),periods=new Map();
+        let invalidDate=0,shiftCount=0;
+        const tax={gross:0,grossKnown:0,fees:0,feeKnown:0,wht:0,whtKnown:0,extras:0,bill:0,estimatedEnergy:0,fixed:0,wear:0,missingCost:0,ambiguousEnergy:0,reviewReceipts:0};
+        for(const r of records){
+          if(!r||typeof r!=='object'||!coachDate(r.isoDate)){invalidDate++;continue;}
+          if(!days.has(r.isoDate))days.set(r.isoDate,{date:r.isoDate,shifts:[],shared:0,valid:true});
+          const d=days.get(r.isoDate),quick=r.entryType==='expense';
+          const cash=coachNumber(r.cashFlow),wear=coachNumber(r.wearCost,0),extra=coachNumber(r.extra,0),energy=coachNumber(r.energyCost,0);
+          if(cash===null||wear===null)d.valid=false;
+          if(extra===null)tax.missingCost++;else tax.extras+=extra;
+          if(wear!==null)tax.wear+=wear;
+          if(quick){
+            if(cash!==null&&wear!==null)d.shared+=cash-wear;
+            continue;
+          }
+          shiftCount++;
+          const label=typeof r.platform==='string'&&r.platform.trim()?r.platform.trim():'ไม่ระบุแพลตฟอร์ม';
+          const payout=coachNumber(r.payout,0),hours=coachNumber(r.hours,0),km=coachNumber(r.km,0);
+          if(payout===null)d.valid=false;
+          d.shifts.push({label,payout,period:coachPeriod(r.plusShiftPeriod),hours:hours>0&&hours<=24?hours:null,km:km>0?km:null,net:cash===null||wear===null?null:cash-wear});
+          const f=readPlusFinance(r);
+          if(f?.grossSatang!=null){tax.gross+=f.grossSatang/100;tax.grossKnown++;}
+          if(f?.platformFeeSatang!=null){tax.fees+=f.platformFeeSatang/100;tax.feeKnown++;}
+          if(f?.withholdingSatang!=null){tax.wht+=f.withholdingSatang/100;tax.whtKnown++;}
+          if(plusReconciliation(r).status==='review')tax.reviewReceipts++;
+          if(energy===null)tax.missingCost++;
+          else if(r.mode==='bill')tax.bill+=energy;
+          else if(r.mode==='auto')tax.estimatedEnergy+=energy;
+          else if(energy!==0)tax.ambiguousEnergy+=energy;
+        }
+        let totalNet=0,validDays=0,drivingDays=0,quickOnlyNet=0,avgNet=0,avgDays=0;
+        const hourly={net:0,den:0,days:0},distance={net:0,den:0,days:0},weekdays=new Map(),rankDays=[];
+        for(const d of days.values()){
+          const n=d.shifts.length;
+          if(n){
+            drivingDays++;
+            const raw=Object.hasOwn(fixed||{},d.date)?coachNumber(fixed[d.date],0):0;
+            if(raw===null){d.valid=false;tax.missingCost++;}
+            else {d.shared-=raw;tax.fixed+=raw;}
+          }
+          const net=d.valid?d.shared+d.shifts.reduce((s,r)=>s+r.net,0):null;
+          if(net!==null){
+            totalNet+=net;validDays++;
+            if(n){avgNet+=net;avgDays++;rankDays.push({date:d.date,net});}
+            else quickOnlyNet+=net;
+            if(n&&d.shifts.every(r=>r.hours!==null)){
+              const den=d.shifts.reduce((s,r)=>s+r.hours,0);
+              hourly.net+=net;hourly.den+=den;hourly.days++;
+              const wd=new Date(d.date+'T00:00:00Z').getUTCDay();
+              const w=weekdays.get(wd)||{day:wd,net:0,hours:0,count:0};w.net+=net;w.hours+=den;w.count++;weekdays.set(wd,w);
+            }
+            if(n&&d.shifts.every(r=>r.km!==null)){
+              distance.net+=net;distance.den+=d.shifts.reduce((s,r)=>s+r.km,0);distance.days++;
+            }
+          }
+          for(const r of d.shifts){
+            const p=platforms.get(r.label)||{label:r.label,count:0,receiptKnown:0,receipts:0,profitKnown:0,profit:0,hourKnown:0,hourNet:0,hours:0};
+            p.count++;
+            if(r.payout!==null){p.receiptKnown++;p.receipts+=r.payout;}
+            if(d.valid){
+              const allocated=r.net+d.shared/n;p.profitKnown++;p.profit+=allocated;
+              if(r.hours!==null){
+                p.hourKnown++;p.hourNet+=allocated;p.hours+=r.hours;
+                if(r.period&&r.period!=='mixed'){
+                  const t=periods.get(r.period)||{period:r.period,dates:new Set(),count:0,net:0,hours:0};
+                  t.dates.add(d.date);t.count++;t.net+=allocated;t.hours+=r.hours;periods.set(r.period,t);
+                }
+              }
+            }
+            platforms.set(r.label,p);
+          }
+        }
+        const ps=[...platforms.values()].map(p=>({...p,avg:p.profitKnown===p.count?coachRatio(p.profit,p.count):null,perHour:p.hourKnown===p.count?coachRatio(p.hourNet,p.hours):null}));
+        const ranked=rankDays.sort((a,b)=>b.net-a.net||a.date.localeCompare(b.date));
+        const eligibleWeek=[...weekdays.values()].filter(w=>w.count>=2).map(w=>({...w,rate:coachRatio(w.net,w.hours)})).sort((a,b)=>b.rate-a.rate||a.day-b.day);
+        // Do not call one day or one weekday observation a winning pattern.
+        const bestDate=ranked.length>=2&&validDays===days.size&&invalidDate===0?ranked[0]:null;
+        const bestWeek=eligibleWeek.length>=2?eligibleWeek[0]:null;
+        const periodGroups=[...periods.values()].map(t=>({period:t.period,days:t.dates.size,count:t.count,rate:coachRatio(t.net,t.hours)}));
+        const eligiblePeriods=periodGroups.filter(t=>t.days>=2).sort((a,b)=>b.rate-a.rate||a.period.localeCompare(b.period));
+        return {shiftCount,drivingDays,validDays,dayCount:days.size,invalidDate,totalNet:validDays===days.size&&days.size>0&&!invalidDate?totalNet:null,quickOnlyNet,avgDay:coachRatio(avgNet,avgDays),avgDays,hourly:{...hourly,rate:coachRatio(hourly.net,hourly.den)},distance:{...distance,rate:coachRatio(distance.net,distance.den)},bestDate,bestWeek,bestPeriod:eligiblePeriods.length>=2?eligiblePeriods[0]:null,periodGroups,periodKnown:periodGroups.reduce((s,t)=>s+t.count,0),platforms:ps,tax};
+      }
+      function coachTax(analysis,rate){
+        const t=analysis.tax,n=analysis.shiftCount;
+        const recorded=t.extras+t.bill+t.fixed+t.fees;
+        // No assumed gross from net payouts, no automatic deduction eligibility.
+        // Compare only when same-period gross, fees, and recorded cost inputs are complete.
+        const ready=n>0&&t.grossKnown===n&&t.feeKnown===n&&!t.missingCost&&!t.ambiguousEnergy&&!analysis.invalidDate;
+        const r=coachRate(rate);
+        return {recorded,ready,rate:r,lump:ready&&r!==null?t.gross*r/100:null,afterLump:ready&&r!==null?t.gross*(1-r/100):null,afterRecorded:ready?t.gross-recorded:null};
+      }
+      // END PLUS002 COACH HELPERS
+
       function migrateExistingData() {
         let changed = false;
         logs = logs.map((r) => {
@@ -2050,6 +2194,7 @@
           inp.value=v==null?'':(v/100).toFixed(2);
           inp.disabled=Boolean(record?.plusFinance&&record.plusFinance.version!==1);
         }
+        document.getElementById('plus-shift-period').value=coachPeriod(record?.plusShiftPeriod)||'';
         plusPanel.open=false;showPlusStatus();
       }
       for(const input of Object.values(plusFields))input.addEventListener('input',showPlusStatus);
@@ -4196,9 +4341,73 @@
         });
       }
 
+      // BEGIN PLUS002 COACH UI
+      function renderPlusCoach(list){
+        if(!PLUS_PREVIEW)return;
+        const panel=document.getElementById('plus-coach');
+        if(!workspaceActive()){panel.classList.add('hidden');return;}
+        panel.classList.remove('hidden');
+        const a=coachAnalyze(list,dailyFixed);
+        const money=n=>n===null?'—':(n<0?'-':'')+'฿'+Math.abs(n).toLocaleString('th-TH',{maximumFractionDigits:2,minimumFractionDigits:2});
+        const add=(parent,msg,cls='text-xs')=>{const p=document.createElement('p');p.className=cls;p.textContent=msg;parent.appendChild(p);};
+        const metrics=document.getElementById('plus-coach-metrics');metrics.replaceChildren();
+        for(const [label,value,sub] of [
+          ['กำไร / ชม.',a.hourly.rate,'วันข้อมูลครบ '+a.hourly.days+'/'+a.drivingDays],
+          ['กำไร / กม.',a.distance.rate,'วันข้อมูลครบ '+a.distance.days+'/'+a.drivingDays],
+          ['กำไร / วันวิ่ง',a.avgDay,'เฉลี่ย '+a.avgDays+' วัน'],
+          ['กำไรรวม',a.totalNet,a.dayCount+' วันที่มีรายการ']
+        ]){
+          const card=document.createElement('div');card.className='border rounded-xl p-2';
+          add(card,label,'text-xs');add(card,money(value),'font-bold text-[#276348]');add(card,sub,'text-xs text-[#75685c]');metrics.appendChild(card);
+        }
+        const insight=document.getElementById('plus-coach-insight');insight.replaceChildren();
+        if(!a.shiftCount)add(insight,'ยังไม่มีกะในช่วงนี้ ลองจดยอดก่อนนะ');
+        else {
+          add(insight,a.bestDate?'วันที่กำไรสูงสุดในข้อมูล: '+a.bestDate.date+' · '+money(a.bestDate.net):'ยังมีวันข้อมูลครบไม่พอสำหรับเทียบวันที่คุ้มที่สุด');
+          add(insight,a.bestWeek?'วันในสัปดาห์ที่กำไร/ชม. สูงสุดในกลุ่มที่เทียบได้: '+['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'][a.bestWeek.day]+' · '+money(a.bestWeek.rate)+' / ชม. ('+a.bestWeek.count+' วัน)':'ยังมีข้อมูลชั่วโมงไม่พอเปรียบเทียบวันในสัปดาห์ (อย่างน้อย 2 วันต่อกลุ่ม และ 2 กลุ่ม)');
+          add(insight,a.bestPeriod?'ช่วงวิ่งหลักที่กำไร/ชม. สูงสุดในกลุ่มที่เทียบได้: '+PLUS_SHIFT_PERIODS[a.bestPeriod.period]+' · '+money(a.bestPeriod.rate)+' / ชม. ('+a.bestPeriod.days+' วัน)':'ยังมีข้อมูลช่วงวิ่งหลักไม่พอเปรียบเทียบ (อย่างน้อย 2 วันต่อกลุ่ม และ 2 กลุ่ม)');
+          add(insight,'ช่วงวิ่งหลักจากที่เลือกเอง '+a.periodKnown+'/'+a.shiftCount+' กะ ไม่ใช้เวลากดบันทึก ไม่ใช่เวลาเริ่ม–เลิกกะจริง');
+        }
+        if(a.invalidDate||a.validDays<a.dayCount)add(insight,'บางรายการไม่สมบูรณ์ ไม่ใช้จัดอันดับหรือแสดงเป็นศูนย์');
+        if(a.hourly.days<a.drivingDays||a.distance.days<a.drivingDays)add(insight,'อัตราต่อชั่วโมง/กม. ใช้เฉพาะวันวิ่งที่ทุกกะมีข้อมูลครบ และไม่รวมวันรายจ่ายอย่างเดียว');
+        const platforms=document.getElementById('plus-coach-platforms');platforms.replaceChildren();
+        if(!a.platforms.length)add(platforms,'ยังไม่มีข้อมูลแพลตฟอร์ม');
+        for(const p of a.platforms){
+          const row=document.createElement('div');row.className='border rounded-xl p-2 space-y-1';
+          add(row,p.label+' · '+p.count+' กะ','text-sm font-bold');
+          add(row,'รายรับสุทธิ '+money(p.receiptKnown===p.count?p.receipts:null));
+          add(row,'เฉลี่ย / กะ '+money(p.avg)+' · / ชม. '+money(p.perHour));
+          if(p.count<2)add(row,'มีเพียงกะเดียว ยังไม่พอสรุปความคุ้มค่า');
+          if(p.perHour===null)add(row,'ข้อมูลชั่วโมงหรือกำไรยังไม่ครบ');
+          platforms.appendChild(row);
+        }
+        if(a.quickOnlyNet!==0)add(platforms,'กำไร/ขาดทุนวันรายจ่ายอย่างเดียว (ไม่จัดแพลตฟอร์ม): '+money(a.quickOnlyNet));
+        const sel=document.getElementById('plus-tax-rate'),custom=document.getElementById('plus-tax-custom');
+        const result=document.getElementById('plus-tax-result');result.replaceChildren();
+        document.getElementById('plus-tax-custom-wrap').classList.toggle('hidden',sel.value!=='custom');
+        const t=a.tax,s=coachTax(a,sel.value==='custom'?custom.value:sel.value);
+        add(result,'ยอดก่อนหักที่ทราบ: '+(t.grossKnown?money(t.gross):'—')+' ('+t.grossKnown+'/'+a.shiftCount+' กะ)');
+        add(result,'ค่าธรรมเนียมที่ทราบ: '+(t.feeKnown?money(t.fees):'—')+' ('+t.feeKnown+'/'+a.shiftCount+' กะ)');
+        add(result,'ภาษีหัก ณ ที่จ่ายที่ทราบ: '+(t.whtKnown?money(t.wht):'—')+' ('+t.whtKnown+'/'+a.shiftCount+' กะ) · ไม่ใช่ค่าใช้จ่าย');
+        add(result,'รายจ่ายที่บันทึก (ยังไม่ตรวจสิทธิ์): '+(a.dayCount?money(s.recorded):'—'));
+        add(result,'รวมรายจ่ายอื่น '+money(t.extras)+' + บิลพลังงาน '+money(t.bill)+' + ต้นทุนคงที่ '+money(t.fixed)+' + ค่าธรรมเนียมที่ทราบ '+money(t.fees));
+        add(result,'แยกออกจากยอดเปรียบเทียบ: พลังงานประมาณ '+money(t.estimatedEnergy)+' / ค่าเสื่อมประมาณ '+money(t.wear)+' / พลังงานไม่ทราบประเภท '+money(t.ambiguousEnergy));
+        if(t.reviewReceipts)add(result,'มียอดรับไม่ตรงกับรายละเอียด '+t.reviewReceipts+' กะ โปรดตรวจ Statement');
+        if(!s.ready)add(result,'ยังเทียบไม่ได้: ต้องมีรายรับก่อนหัก ค่าธรรมเนียม และข้อมูลรายจ่ายครบในช่วงเดียวกัน');
+        else if(s.rate===null)add(result,'เลือกอัตราสมมติ 0–100% เพื่อเปรียบเทียบ');
+        else {
+          add(result,'หักเหมา '+s.rate+'%: '+money(s.lump),'font-bold text-xs');
+          add(result,'เหลือก่อนค่าลดหย่อน (สมมติหักเหมา): '+money(s.afterLump));
+          add(result,'เหลือก่อนค่าลดหย่อน (สมมติใช้รายจ่ายที่บันทึกทั้งหมด): '+money(s.afterRecorded));
+          add(result,'ยังไม่ใช่เงินได้สุทธิหรือภาษีที่ต้องจ่าย');
+        }
+      }
+      // END PLUS002 COACH UI
+
       function renderHistory() {
         renderBackupStatus();
         const list = getFilteredLogs();
+        renderPlusCoach(list);
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
 
@@ -4648,6 +4857,10 @@
         }
       }
 
+      if(PLUS_PREVIEW){
+        document.getElementById('plus-tax-rate').addEventListener('change',()=>renderPlusCoach(getFilteredLogs()));
+        document.getElementById('plus-tax-custom').addEventListener('input',()=>renderPlusCoach(getFilteredLogs()));
+      }
       el.tabBtnToday.addEventListener('click', () => switchTab('today'));
       el.tabBtnHistory.addEventListener('click', () => switchTab('history'));
 
@@ -4908,6 +5121,7 @@
         try{
           const previous=editingId?logs.find(r=>r.id===editingId):null;
           plusExtension=plusFinanceForSave(previous,PLUS_PREVIEW,plusFormValues());
+          Object.assign(plusExtension,coachPeriodForSave(previous,PLUS_PREVIEW,document.getElementById('plus-shift-period').value));
         }catch{
           plusPanel.open=true;showPlusStatus();showToast('ตรวจสอบรายละเอียดรายรับ หรือเว้นว่างก่อนบันทึก',true);return;
         }
