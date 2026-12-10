@@ -524,41 +524,20 @@ async function ensureFeedbackTable(db) {
   feedbackTableReady = true;
 }
 
-async function notifyTelegramFeedback(env, record) {
+// TRUST-001: notification accepts only server-generated case metadata, never a feedback record.
+async function notifyTelegramFeedback(env, id, category, createdAt) {
   if (!env || !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-  const catLabel = FEEDBACK_CATEGORIES[record.category] || record.category;
-  const timeStr = new Date(record.createdAt).toLocaleString('th-TH', {
-    timeZone: 'Asia/Bangkok',
-    dateStyle: 'medium',
-    timeStyle: 'short'
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(createdAt) ||
+      createdAt <= 0 || createdAt > 8640000000000000) return;
+  const catLabel = Object.hasOwn(FEEDBACK_CATEGORIES, category) ? FEEDBACK_CATEGORIES[category] : FEEDBACK_CATEGORIES.other;
+  const timeStr = new Date(createdAt).toLocaleString('th-TH', {
+    timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short'
   });
-
-  const metaBits = [];
-  if (record.metaObj.version) metaBits.push(record.metaObj.version);
-  if (record.metaObj.vehicleType) metaBits.push(record.metaObj.vehicleType === 'moto' ? 'มอเตอร์ไซค์' : 'รถยนต์');
-  if (record.metaObj.darkMode !== undefined) metaBits.push(record.metaObj.darkMode ? 'Dark' : 'Light');
-  if (record.metaObj.screen) metaBits.push(record.metaObj.screen);
-
-  const lines = [
-    `📣 Vroomi Feedback #${record.id || '-'}`,
-    `ประเภท: ${catLabel}`,
-    `เวลา: ${timeStr}`,
-    '',
-    record.message
-  ];
-  if (record.contact) lines.push('', `ช่องทางติดต่อ: ${record.contact}`);
-  if (record.userEmail) lines.push(`บัญชี Google: ${record.userEmail}`);
-  if (metaBits.length > 0) lines.push(`ข้อมูลเครื่อง: ${metaBits.join(' • ')}`);
-  if (record.metaObj.ua) lines.push(`UA: ${String(record.metaObj.ua).slice(0, 140)}`);
-
-  const tgUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const text = '📣 Vroomi Feedback #' + id + '\nประเภท: ' + catLabel + '\nเวลา: ' + timeStr;
+  const tgUrl = 'https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage';
   await fetchWithTimeout(tgUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text: lines.join('\n')
-    })
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text})
   });
 }
 
@@ -567,6 +546,8 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
   }
 
+  // Keep Guest feedback available. Reject explicit cross-origin submissions.
+  if (!requestOriginOK(request)) return jsonRes({ok:false,error:'origin_not_allowed'},403);
   const rawText = await request.text();
   if (rawText.length > 10000) {
     return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
@@ -579,7 +560,7 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: false, error: 'invalid_json' }, 400);
   }
 
-  if (!body || typeof body !== 'object') {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
   }
 
@@ -588,7 +569,7 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: true, id: 0 });
   }
 
-  const category = typeof body.category === 'string' && FEEDBACK_CATEGORIES[body.category]
+  const category = typeof body.category === 'string' && Object.hasOwn(FEEDBACK_CATEGORIES, body.category)
     ? body.category
     : 'other';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
@@ -615,50 +596,130 @@ async function handleFeedbackPost(request, env, ctx) {
   let userEmail = '';
   try {
     const session = await verifySession(request, env);
-    if (session && session.email) userEmail = String(session.email).slice(0, 160);
+    if (session && session.email && request.headers.get('X-Vroomi-Owner') === session.sub) userEmail = String(session.email).slice(0, 160);
   } catch { /* ignore session errors for guest feedback */ }
 
   const createdAt = Date.now();
-  const hasDB = Boolean(env && env.DB);
-  const hasTg = Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
-
-  if (!hasDB && !hasTg) {
-    return jsonRes({ ok: false, error: 'feedback_not_configured' }, 503);
+  // D1 is the source of truth. Never substitute Telegram for a failed durable write.
+  if (!env || !env.DB) return jsonRes({ok:false,error:'feedback_not_configured'},503);
+  let insertedId;
+  try {
+    await ensureFeedbackTable(env.DB);
+    const result = await env.DB.prepare(
+      `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(category,message,contact,metaJson,userEmail,createdAt).run();
+    insertedId = result?.meta?.last_row_id;
+    if (!result?.success || !Number.isSafeInteger(insertedId) || insertedId <= 0) throw Error('feedback_write_failed');
+  } catch {
+    feedbackTableReady = false;
+    return jsonRes({ok:false,error:'db_error'},503);
   }
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    const task = notifyTelegramFeedback(env,insertedId,category,createdAt).catch(()=>{});
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
+    else await task;
+  }
+  return jsonRes({ok:true,id:insertedId});
+}
 
-  let insertedId = 0;
-  if (hasDB) {
-    try {
-      await ensureFeedbackTable(env.DB);
-      const res = await env.DB.prepare(
-        `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).bind(category, message, contact, metaJson, userEmail, createdAt).run();
-      insertedId = (res && res.meta && res.meta.last_row_id) ? res.meta.last_row_id : 0;
-    } catch {
-      feedbackTableReady = false;
-      if (!hasTg) return jsonRes({ ok: false, error: 'db_error' }, 500);
+// TRUST-001 admin reader: explicit Google subject allowlist; never authorize by email.
+function feedbackAdminSubjects(env) {
+  return new Set(typeof env.ADMIN_GOOGLE_SUBS === 'string' ?
+    env.ADMIN_GOOGLE_SUBS.split(',').map(s=>s.trim()).filter(Boolean) : []);
+}
+const ADMIN_LIVE_SESSION = 'EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?)';
+function adminResponse(body,status=200) {
+  return jsonRes(body,status,{'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'});
+}
+function feedbackAdminPage(status=200, reason='') {
+  const nonce = randomSecret();
+  const denied = status !== 200;
+  const hint = status===401 ? 'เข้าสู่ระบบ Google ใน Vroomi ด้วยบัญชีแอดมิน แล้วกลับมาเปิดหน้านี้อีกครั้ง' :
+    status===403 ? 'บัญชีนี้ไม่มีสิทธิ์เข้าถึง Feedback' : 'ระบบแอดมินยังไม่พร้อมใช้งาน';
+  const shell = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Vroomi — Feedback Inbox</title><style nonce="NONCE">*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#faf7f2;color:#2e261f;margin:0;padding:20px}main{max-width:760px;margin:auto}h1{font-size:1.5rem}a{color:#276348}button{font:inherit;padding:12px;border:1px solid #ddd4c6;border-radius:12px;background:white;color:#2e261f;cursor:pointer}button:disabled{opacity:.5}input{font:inherit;width:min(160px,100%);padding:12px;border:1px solid #ddd4c6;border-radius:12px}section{background:white;border:1px solid #ece4d8;border-radius:20px;padding:16px;margin:12px 0}#cases{display:grid;gap:8px}#cases button{text-align:left;overflow-wrap:anywhere}#detail{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#75685c}nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#findCase{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}</style></head><body><main><a href="/">← กลับ Vroomi</a><h1>Feedback Inbox</h1><small>เฉพาะผู้ดูแลระบบ · ห้ามส่งต่อข้อมูลส่วนบุคคล</small>BODY</main></body></html>`;
+  const content = denied ? '<section><p>'+hint+'</p>'+(status===401?'<a href="/auth/google">เข้าสู่ระบบ Google</a>':'')+'</section>' :
+    `<section><nav><button id="refresh">รีเฟรชรายการ</button><button id="more" hidden>รายการก่อนหน้า</button><button id="closeDetail" hidden>ปิดรายละเอียด</button></nav><form id="findCase"><label for="caseId">เลขเคส</label> <input id="caseId" type="number" min="1" step="1" inputmode="numeric" required placeholder="เช่น 105"> <button type="submit">เปิดเคส</button></form><p id="status" role="status">กำลังโหลด…</p><div id="cases"></div></section><section id="detail" hidden></section><script nonce="NONCE">
+    (()=>{'use strict';
+      const el=id=>document.getElementById(id), list=el('cases'), detail=el('detail'), status=el('status'), more=el('more'), close=el('closeDetail');
+      let cursor=null,busy=false,generation=0,controller=null;
+      const categories={bug:'แจ้งปัญหา',feature:'เสนอฟีเจอร์',other:'ติชมทั่วไป'};
+      const date=t=>new Date(t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'});
+      function clearDetail(){detail.textContent='';detail.hidden=true;close.hidden=true;}
+      function clearAll(){generation++;if(controller)controller.abort();controller=null;busy=false;list.replaceChildren();clearDetail();el('caseId').value='';cursor=null;more.hidden=true;el('refresh').disabled=false;}
+      function expired(){clearAll();status.textContent='หมดสิทธิ์เข้าถึงหรือระบบไม่พร้อม กรุณาเข้าสู่ระบบและเปิดหน้านี้ใหม่';}
+      async function api(body,signal){
+        const res=await fetch('/api/admin/feedback',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json','X-Vroomi-Admin':'feedback-v1'},body:JSON.stringify(body)});
+        if(!res.ok){if([401,403,503].includes(res.status)){expired();throw Error('access');}throw Error('request');}
+        return res.json();
+      }
+      async function load(append=false){
+        if(busy)return;busy=true;el('refresh').disabled=true;more.disabled=true;const run=++generation;controller=new AbortController();
+        if(!append){list.replaceChildren();clearDetail();cursor=null;}status.textContent='กำลังโหลด…';
+        try{const data=await api(cursor?{action:'list',before:cursor}:{action:'list'},controller.signal);if(run!==generation)return;
+          for(const r of data.items){const button=document.createElement('button');button.type='button';button.textContent='#'+r.id+' · '+(categories[r.category]||categories.other)+' · '+date(r.created_at);button.addEventListener('click',()=>openCase(r.id));list.append(button);}
+          cursor=data.nextBefore;more.hidden=!cursor;status.textContent=list.childElementCount?'พบ '+list.childElementCount+' รายการ':'ยังไม่มี Feedback';
+        }catch(e){if(run===generation&&e.message!=='access')status.textContent='โหลดไม่สำเร็จ กรุณาลองใหม่';}
+        finally{if(run===generation){busy=false;el('refresh').disabled=false;more.disabled=false;}}
+      }
+      async function openCase(id){
+        if(busy)return;busy=true;const run=++generation;controller=new AbortController();clearDetail();status.textContent='กำลังเปิดเคส #'+id+'…';
+        try{const d=(await api({action:'detail',id},controller.signal)).item;if(run!==generation)return;
+          // Untrusted free text is never interpreted as HTML or links.
+          detail.textContent=['เคส #'+d.id,'ประเภท: '+(categories[d.category]||categories.other),'เวลา: '+date(d.created_at),'','ข้อความ:',d.message,'','ช่องทางติดต่อ: '+(d.contact||'-'),'อีเมลบัญชี: '+(d.user_email||'-'),'','ข้อมูลเทคนิค:',d.meta||'{}'].join('\\n');
+          detail.hidden=false;close.hidden=false;status.textContent='เปิดเคส #'+id+' แล้ว';detail.scrollIntoView({block:'start'});
+        }catch(e){if(run===generation&&e.message!=='access')status.textContent='เปิดรายละเอียดไม่สำเร็จ';}
+        finally{if(run===generation)busy=false;}
+      }
+      el('refresh').addEventListener('click',()=>load());more.addEventListener('click',()=>load(true));close.addEventListener('click',clearDetail);
+      el('findCase').addEventListener('submit',event=>{event.preventDefault();const id=Number(el('caseId').value);if(Number.isSafeInteger(id)&&id>0)openCase(id);else status.textContent='กรุณากรอกเลขเคสที่ถูกต้อง';});
+      // Prevent stale sensitive contents on back/forward cache, tab switch or screen lock.
+      window.addEventListener('pagehide',clearAll);window.addEventListener('pageshow',e=>{if(e.persisted){clearAll();load();}});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)clearAll();else load();});
+      load();
+    })();</script>`;
+  return new Response(shell.replace('BODY',content).replaceAll('NONCE',nonce),{status,headers:{
+    'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store, max-age=0',
+    'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+    'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'
+  }});
+}
+async function handleFeedbackAdmin(request, env, path) {
+  const page = path === '/admin/feedback';
+  const fail = (status,error)=>page?feedbackAdminPage(status,error):adminResponse({ok:false,error},status);
+  if (!isAllowedAuthOrigin(request,env)) return fail(403,'origin_not_allowed');
+  if (request.method !== (page?'GET':'POST')) return fail(405,'method_not_allowed');
+  // The HTML shell contains zero case data. All sensitive reads use POST to bypass even old service workers.
+  if (!page && (!requestOriginOK(request,true) || request.headers.get('X-Vroomi-Admin')!=='feedback-v1' ||
+      !(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json'))) return fail(403,'origin_not_allowed');
+  const allowed = feedbackAdminSubjects(env);
+  if (!isCloudConfigured(env) || allowed.size===0) return fail(503,'admin_not_configured');
+  try {
+    const session = await verifySession(request,env);
+    if (!session) return fail(401,'unauthorized');
+    if (!allowed.has(session.sub)) return fail(403,'forbidden');
+    if (page) return feedbackAdminPage();
+    const raw = await request.text();
+    if (raw.length>1024) return fail(413,'payload_too_large');
+    let body;try{body=JSON.parse(raw);}catch{return fail(400,'invalid_json');}
+    if (!body || typeof body!=='object' || Array.isArray(body)) return fail(400,'invalid_payload');
+    const live = [session.sessionKey,session.sub,session.origin,Date.now()];
+    if (body.action==='list') {
+      const before=body.before===undefined?Number.MAX_SAFE_INTEGER:body.before;
+      if(!Number.isSafeInteger(before)||before<=0)return fail(400,'invalid_cursor');
+      const result=await env.DB.prepare('SELECT id, category, created_at FROM feedback WHERE id < ? AND '+ADMIN_LIVE_SESSION+' ORDER BY id DESC LIMIT 26').bind(before,...live).all();
+      if(!result?.success||!Array.isArray(result.results))return fail(503,'db_error');
+      const items=result.results.slice(0,25);
+      return adminResponse({ok:true,items,nextBefore:result.results.length>25?items[items.length-1].id:null});
     }
-  }
-
-  if (hasTg) {
-    const tgTask = notifyTelegramFeedback(env, {
-      id: insertedId,
-      category,
-      message,
-      contact,
-      userEmail,
-      metaObj,
-      createdAt
-    }).catch(() => {});
-    if (ctx && typeof ctx.waitUntil === 'function') {
-      ctx.waitUntil(tgTask);
-    } else {
-      await tgTask;
+    if (body.action==='detail') {
+      if(!Number.isSafeInteger(body.id)||body.id<=0)return fail(400,'invalid_case_id');
+      const row=await env.DB.prepare('SELECT id, category, message, contact, meta, user_email, created_at FROM feedback WHERE id = ? AND '+ADMIN_LIVE_SESSION).bind(body.id,...live).first();
+      if(!row)return fail(404,'not_found');
+      return adminResponse({ok:true,item:row});
     }
-  }
-
-  return jsonRes({ ok: true, id: insertedId });
+    return fail(400,'invalid_action');
+  } catch {return fail(503,'admin_service_unavailable');}
 }
 
 // ==========================================
@@ -674,6 +735,9 @@ export default {
 
     if (url.pathname === '/api/feedback') {
       return handleFeedbackPost(request, env, ctx);
+    }
+    if (url.pathname === '/admin/feedback' || url.pathname === '/admin/feedback/' || url.pathname === '/api/admin/feedback') {
+      return handleFeedbackAdmin(request, env, url.pathname === '/admin/feedback/' ? '/admin/feedback' : url.pathname);
     }
 
     if (['/auth/google','/auth/callback','/auth/logout','/api/me','/api/sync'].includes(url.pathname)) {

@@ -1558,7 +1558,7 @@
           <div id="fb-error" class="hidden px-3 py-2 rounded-xl bg-[#fdf0ee] border border-[#f5c8c1] text-[11px] font-semibold text-[#b8493b]"></div>
 
           <p class="text-[10.5px] text-[#75685c] leading-relaxed px-1">
-            ระบบจะแนบข้อมูลเทคนิคเบื้องต้น (รุ่นเบราว์เซอร์, โหมดรถ, เวอร์ชันแอป) เพื่อช่วยเช็กปัญหาได้ไวขึ้น โดย<strong>ไม่แนบข้อมูลยอดเงิน</strong>ของคุณครับ
+            ระบบเก็บข้อความ ช่องทางติดต่อ (ถ้ากรอก) อีเมลบัญชีที่ยืนยันแล้ว และข้อมูลเทคนิคเบื้องต้นในระบบช่วยเหลือสำหรับผู้ดูแลที่ได้รับสิทธิ์ โดยไม่แนบยอดเงินอัตโนมัติ กรุณาไม่ใส่รหัสผ่านหรือข้อมูลที่ไม่จำเป็น <a href="/privacy.html" class="underline">นโยบายความเป็นส่วนตัว</a>
           </p>
         </form>
 
@@ -6637,9 +6637,10 @@
 
           try {
             const ua = navigator.userAgent || '';
+            const feedbackOwner = currentCloudOwner();
             const res = await fetch('/api/feedback', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', ...(feedbackOwner ? {'X-Vroomi-Owner':feedbackOwner} : {}) },
               body: JSON.stringify({
                 category: fbCategory,
                 message,

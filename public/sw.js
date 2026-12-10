@@ -66,6 +66,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache admin HTML or API responses, even during offline navigation.
+  if (url.pathname.startsWith('/admin/') || url.pathname.startsWith('/api/admin/')) return;
   if (((url.pathname === '/api/sync' || url.pathname === '/auth/logout') && !req.headers.has('X-Vroomi-Owner')) ||
       (url.pathname === '/api/me' && !req.headers.has('X-Vroomi-Client'))) {
     const network = fetch(req);
