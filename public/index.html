@@ -1418,7 +1418,7 @@
       </div>
       <h3 id="sync-modal-title" class="text-base font-bold text-[#2e261f]">สำรองข้อมูลบนคลาวด์ด้วย Google</h3>
       <p id="sync-modal-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed">
-        ผูกบัญชี Google เพื่อซิงก์ข้อมูลของบัญชีนี้ ข้อมูล Guest และข้อมูลเดิมที่ยังไม่ระบุเจ้าของจะไม่รวมอัตโนมัติ คุณสามารถสำรองไฟล์ของตัวเองและเลือกกู้คืนได้
+        ผูกบัญชี Google เพื่อซิงก์ข้อมูลของบัญชีนี้ ข้อมูล Guest และข้อมูลเดิมที่ยังไม่ระบุเจ้าของจะไม่รวมอัตโนมัติ คุณสามารถยืนยันนำเข้าข้อมูลของตัวเองได้ในคลิกเดียว
       </p>
 
       <div id="sync-inapp-note" class="hidden mt-3 p-2.5 rounded-xl bg-[#fdf4e3] border border-[#f2d69b] text-[11px] text-[#8a5a10]">
@@ -1455,9 +1455,9 @@
         </div>
       </div>
       <div id="trust-recovery" class="hidden mt-3 text-xs text-[#75685c] space-y-2">
-        <p>ข้อมูลเดิมยังเก็บอยู่ในเครื่อง ไม่ถูกนำเข้าบัญชีอัตโนมัติ สำรองเฉพาะข้อมูลที่เป็นของคุณก่อนกู้คืน (การกู้คืนอาจเขียนทับข้อมูลปัจจุบัน)</p>
-        <button id="trust-recover-legacy" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">สำรองข้อมูลเดิมก่อนอัปเดต</button>
-        <button id="trust-recover-guest" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">สำรองข้อมูล Guest</button>
+        <p>ข้อมูลเดิมยังอยู่ในเครื่อง เลือกนำเข้าเมื่อพร้อม</p>
+        <button id="trust-recover-legacy" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">นำเข้าข้อมูลเดิม</button>
+        <button id="trust-recover-guest" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">นำเข้าข้อมูล Guest</button>
       </div>
     </div>
   </div>
@@ -1591,6 +1591,21 @@
         </button>
       </div>
     </div>
+  </div>
+  <div id="trust-import-modal" class="fixed inset-0 z-[100] hidden bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="trust-import-title">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl text-[#2e261f]">
+      <h2 id="trust-import-title" class="text-lg font-bold">พบข้อมูลที่จดไว้ในเครื่อง</h2>
+      <p id="trust-import-summary" class="text-sm mt-2"></p>
+      <p id="trust-import-account" class="text-xs mt-2 break-all"></p>
+      <p class="text-xs mt-3">กดนำเข้าเพื่อยืนยันว่าข้อมูลนี้เป็นของคุณ ข้อมูลเดิมจะยังอยู่ และจะไม่เขียนทับรายการหรือการตั้งค่าที่มีอยู่ในบัญชีนี้</p>
+      <p id="trust-import-status" role="status" class="text-xs mt-2 text-[#9a6714]"></p>
+      <button id="trust-import-accept" type="button" class="btn-sage w-full mt-4 py-3 rounded-2xl font-bold">นำเข้าบัญชีนี้</button>
+      <button id="trust-import-defer" type="button" class="w-full mt-2 py-3 rounded-2xl border border-[#e7ded0]">ยังไม่นำเข้า</button>
+    </div>
+  </div>
+  <div id="trust-update-banner" class="hidden fixed bottom-4 left-4 right-4 z-[110] rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] p-3 text-[#8a5a10] text-sm shadow-lg" role="alert">
+    <p>Vroomi มีอัปเดตเพื่อความปลอดภัย ข้อมูลที่บันทึกในเครื่องยังอยู่ กรุณาบันทึกรายการที่กำลังกรอกก่อนอัปเดต</p>
+    <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
   </div>
   <script>
     (async () => {
@@ -5389,8 +5404,10 @@
           _origWriteJSON(META_KEY, appMeta);
           renderCloudSyncUI();
           if (!silent) showToast('ซิงก์ข้อมูลขึ้นคลาวด์เรียบร้อยแล้ว!');
+          return true;
         } catch {
           if (!silent && !controller.signal.aborted) showToast('ไม่สามารถซิงก์ได้ในขณะนี้', true);
+          return false;
         } finally {
           if (syncController === controller) syncController = null;
         }
@@ -5497,12 +5514,14 @@
                 return;
               }
               syncReady = true;
+              accountHadData = accountHadData || Object.keys(remotePayload).length > 0;
               renderCloudSyncUI();
               // Only push back when merged state actually differs from remote
               if (JSON.stringify(getFullSyncPayload()) !== remoteSig) {
                 await pushCloudSync(true);
               }
             }
+            if (syncReady) maybeOfferLegacyImport();
             if (syncReady && params.get('synced') === '1') {
               showToast('เชื่อมต่อ Google Cloud Sync สำเร็จแล้ว!');
               window.history.replaceState({}, '', '/');
@@ -5566,36 +5585,147 @@
         return saved;
       };
 
-      // Explicit recovery: export only. Never silently merge an unknown owner's data.
-      // Existing backup/restore remains available; the original keys remain untouched.
-      function hasRecoveryData(source) {
-        return source !== scope && [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(source, key)) !== null);
+      // BEGIN TRUST003 IMPORT HELPERS
+      function legacyClaimAllows(claim, ownerScope) {
+        return !claim || (claim.owner === ownerScope && claim.state === 'pending');
       }
-      function recoverWorkspace(source) {
-        if (!['legacy', 'guest'].includes(source) || !workspaceActive() || !hasRecoveryData(source)) return;
-        if (!window.confirm('ยืนยันว่าข้อมูลชุดนี้เป็นของคุณเท่านั้นหรือคุณมีสิทธิ์เข้าถึง การสำรองจะไม่รวมข้อมูลเข้าบัญชีโดยอัตโนมัติ')) return;
-        try {
-          const fields = { config: CFG_KEY, logs: LOG_KEY, dailyFixed: DAILY_FIXED_KEY, carCare: CARE_KEY, sosData: SOS_KEY, meta: META_KEY, darkMode: DARK_KEY };
-          const backup = { app: 'Vroomi', schemaVersion: 2, exportedAt: new Date().toISOString(), logs: [] };
-          for (const [field, key] of Object.entries(fields)) {
-            const raw = safeGet(workspaceKey(source, key));
-            if (raw !== null) backup[field] = JSON.parse(raw);
+      function buildLegacyImport(current, source, keepAccountSettings) {
+        if (!Array.isArray(current.logs) || !Array.isArray(source.logs)) throw Error('invalid_legacy_logs');
+        const byId = new Map(current.logs.map(r => [String(r.id), r]));
+        let added = 0, conflicts = 0;
+        const tombstones = current.deletedIds || {};
+        const sourceDeleted = source.deletedIds || {};
+        for (const r of source.logs) {
+          if (!r || r.id == null || !Number.isFinite(Number(r.id))) throw Error('invalid_legacy_record');
+          const key = String(r.id), ts = Number(r.updatedAt) || Number(r.id) || 0;
+          if ((Number(tombstones[key]) || 0) >= ts || (Number(sourceDeleted[key]) || 0) >= ts) continue;
+          if (byId.has(key)) {
+            if (JSON.stringify(byId.get(key)) !== JSON.stringify(r)) conflicts++;
+            continue;
           }
-          if (!Array.isArray(backup.logs)) throw new Error('invalid_backup');
-          downloadFile('vroomi-recovery-' + source + '.json', JSON.stringify(backup, null, 2), 'application/json');
-          showToast('สำรองข้อมูลแล้ว ตรวจสอบไฟล์ก่อนเลือกกู้คืน');
-        } catch { showToast('สำรองข้อมูลเดิมไม่สำเร็จ ข้อมูลต้นฉบับยังอยู่ในเครื่อง', true); }
-      }
-      const recoveryPanel = document.getElementById('trust-recovery');
-      for (const source of ['legacy', 'guest']) {
-        const btn = document.getElementById('trust-recover-' + source);
-        if (hasRecoveryData(source)) {
-          recoveryPanel.classList.remove('hidden');
-          btn.classList.remove('hidden');
-          btn.addEventListener('click', () => recoverWorkspace(source));
+          byId.set(key, r); added++;
         }
+        const mergedLogs = [...byId.values()].sort((a,b)=>(b.isoDate||'').localeCompare(a.isoDate||'')||Number(b.id)-Number(a.id));
+        // Do not silently truncate an import. Existing global retention behavior is a separate backlog item.
+        if (mergedLogs.length > 2000) throw Error('existing_history_limit');
+        const dailyFixed = {...(source.dailyFixed || {}), ...(current.dailyFixed || {})};
+        for (const k of Object.keys(source.dailyFixed || {})) {
+          if (Object.hasOwn(current.dailyFixed || {},k) && source.dailyFixed[k] !== current.dailyFixed[k]) conflicts++;
+        }
+        return { added, conflicts, payload: {
+          ...current, logs: mergedLogs, dailyFixed,
+          config: keepAccountSettings ? current.config : {...current.config,...source.config},
+          carCare: keepAccountSettings ? current.carCare : {...current.carCare,...source.carCare},
+          sosData: keepAccountSettings ? current.sosData : {...current.sosData,...source.sosData},
+          darkMode: !keepAccountSettings && typeof source.darkMode === 'boolean' ? source.darkMode : current.darkMode
+        }};
       }
-
+      // END TRUST003 IMPORT HELPERS
+      const legacySources = ['legacy','guest'];
+      const importModal = document.getElementById('trust-import-modal');
+      const importAccept = document.getElementById('trust-import-accept');
+      const importDefer = document.getElementById('trust-import-defer');
+      const importStatus = document.getElementById('trust-import-status');
+      let importSource = null;
+      let importBusy = false;
+      let accountHadData = [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(scope,key)) !== null);
+      function claimKey(source) { return 'vroomi_trust_import_claim_v2:' + source; }
+      function readClaim(source) {
+        const raw = safeGet(claimKey(source));
+        if (!raw) return null;
+        try { return JSON.parse(raw) || {state:'invalid'}; } catch { return {state:'invalid'}; }
+      }
+      function readLegacySource(source) {
+        const fields = {config:CFG_KEY,logs:LOG_KEY,dailyFixed:DAILY_FIXED_KEY,carCare:CARE_KEY,sosData:SOS_KEY,meta:META_KEY,darkMode:DARK_KEY};
+        const data = {logs:[]};
+        for (const [field,key] of Object.entries(fields)) {
+          const raw = safeGet(workspaceKey(source,key));
+          if (raw !== null) data[field] = JSON.parse(raw);
+        }
+        if (!Array.isArray(data.logs)) throw Error('invalid_legacy_logs');
+        for (const k of ['config','dailyFixed','carCare','sosData','meta']) {
+          if (data[k] !== undefined && (!data[k] || typeof data[k] !== 'object' || Array.isArray(data[k]))) throw Error('invalid_legacy_data');
+        }
+        data.deletedIds = data.meta && data.meta.deletedIds || {};
+        return data;
+      }
+      function eligibleSource(source) {
+        return legacySources.includes(source) && scope.startsWith('account:') && source !== scope &&
+          Boolean(currentCloudOwner()) && syncReady && legacyClaimAllows(readClaim(source),scope) &&
+          [...TRUST_PERSONAL_KEYS].some(key=>safeGet(workspaceKey(source,key))!==null);
+      }
+      function refreshImportButtons() {
+        const panel=document.getElementById('trust-recovery');
+        let any=false;
+        for(const source of legacySources){
+          const visible=eligibleSource(source);
+          document.getElementById('trust-recover-'+source).classList.toggle('hidden',!visible);
+          any ||= visible;
+        }
+        panel.classList.toggle('hidden',!any);
+      }
+      function offerLegacyImport(source) {
+        if (!eligibleSource(source) || importBusy) return;
+        try {
+          const data=readLegacySource(source);
+          importSource=source;
+          document.getElementById('trust-import-summary').textContent='พบ '+data.logs.length.toLocaleString('th-TH')+' รายการ'+(source==='guest'?'จาก Guest':'จากข้อมูลเดิม')+' ในเครื่องนี้';
+          document.getElementById('trust-import-account').textContent='บัญชีปลายทาง: '+(cloudUser.email||cloudUser.name||'บัญชี Google ปัจจุบัน');
+          importStatus.textContent='';
+          importModal.classList.remove('hidden');
+        } catch {showToast('อ่านข้อมูลเดิมไม่สำเร็จ ข้อมูลต้นฉบับยังอยู่',true);}
+      }
+      function maybeOfferLegacyImport() {
+        refreshImportButtons();
+        if(importBusy || importSource) return;
+        const source=legacySources.find(s=>eligibleSource(s)&&safeGet('vroomi_trust_import_defer_v2:'+scope+':'+s)!=='1');
+        if(source) offerLegacyImport(source);
+      }
+      for(const source of legacySources) document.getElementById('trust-recover-'+source).addEventListener('click',()=>offerLegacyImport(source));
+      importDefer.addEventListener('click',()=>{
+        if(importBusy)return;
+        if(importSource)safeSet('vroomi_trust_import_defer_v2:'+scope+':'+importSource,'1');
+        importModal.classList.add('hidden');importSource=null;refreshImportButtons();
+      });
+      importAccept.addEventListener('click',async()=>{
+        if(importBusy || !importSource) return;
+        const source=importSource;
+        importBusy=true;importAccept.disabled=true;importDefer.disabled=true;
+        importStatus.textContent='กำลังตรวจสอบบัญชีและนำเข้าข้อมูล…';
+        try {
+          if(!navigator.locks || !navigator.locks.request) throw Error('lock_unavailable');
+          await navigator.locks.request('vroomi-trust-import-'+source,async()=>{
+            if(!eligibleSource(source) || storageWriteFailed) throw Error('account_changed');
+            const owner=currentCloudOwner(), fresh=await loadIdentity();
+            if(!ownerMatches(fresh,scope)||currentCloudOwner()!==owner||!syncReady) throw Error('account_changed');
+            const data=readLegacySource(source);
+            const plan=buildLegacyImport(getFullSyncPayload(),data,accountHadData);
+            if(!safeSet(claimKey(source),JSON.stringify({owner:scope,state:'pending'}))) throw Error('storage_failed');
+            syncReady=false;syncEpoch++;
+            if(syncTimer)clearTimeout(syncTimer);
+            if(syncController)syncController.abort();
+            isMergingCloud=true;
+            try{
+              const p=plan.payload;
+              logs=p.logs;dailyFixed=p.dailyFixed;config=p.config;carCare=p.carCare;sosData=p.sosData;isDarkMode=p.darkMode;
+              migrateExistingData();
+              const writes=[[LOG_KEY,logs],[DAILY_FIXED_KEY,dailyFixed],[CFG_KEY,config],[CARE_KEY,carCare],[SOS_KEY,sosData],[DARK_KEY,isDarkMode],[META_KEY,appMeta]];
+              for(const [key,value] of writes) if(!_origWriteJSON(key,value))throw Error('storage_failed');
+              if(storageWriteFailed||!workspaceActive())throw Error('storage_failed');
+              if(!safeSet(claimKey(source),JSON.stringify({owner:scope,state:'complete'})))throw Error('storage_failed');
+              accountHadData=true;syncReady=true;
+            } finally {isMergingCloud=false;}
+            applyDarkMode(isDarkMode);renderVehiclePill();updateTodayCalc();renderHistory();renderCarCare();renderSosInputs();
+            const uploaded=await pushCloudSync(false);
+            importModal.classList.add('hidden');importSource=null;refreshImportButtons();
+            showToast('นำเข้า '+plan.added+' รายการแล้ว'+(plan.conflicts?' (คงข้อมูลบัญชีเดิม '+plan.conflicts+' จุด)':'')+(uploaded?'':' — เก็บในเครื่องแล้ว รอซิงก์'),!uploaded);
+          });
+        } catch(e) {
+          importStatus.textContent=e.message==='lock_unavailable'?'เบราว์เซอร์นี้ยังไม่รองรับการนำเข้าที่ปลอดภัย กรุณาเปิดด้วย Chrome/Safari รุ่นล่าสุด':
+            e.message==='existing_history_limit'?'จำนวนรายการเกินขีดจำกัดปัจจุบัน จึงยังไม่นำเข้า ข้อมูลเดิมยังอยู่':
+            'ยังนำเข้าไม่สำเร็จ ข้อมูลเดิมยังอยู่ กรุณาตรวจสอบบัญชีและพื้นที่จัดเก็บแล้วลองใหม่';
+        } finally {importBusy=false;importAccept.disabled=false;importDefer.disabled=false;}
+      });
 
       // ==========================================
       // 17. Vroomi Time Insight + PWA Install + Goal Confetti
@@ -6510,9 +6640,6 @@
       renderHistory();
       checkInAppBrowser();
       fetchLiveOilPrices();
-      if (scope.startsWith('account:') && !legacyWasQuarantined && hasRecoveryData('legacy')) {
-        showToast('ข้อมูลเดิมยังอยู่ในเครื่อง หากต้องการใช้กับบัญชีนี้ กรุณาเปิด Google Sync แล้วสำรองข้อมูลเดิมก่อนกู้คืน', true);
-      }
       initCloudSync();
     })();
   </script>
