@@ -6,12 +6,11 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { mapProductToKey } from '../src/worker.js';
 
 const origin = 'https://vroomi.invalid';
-const secret = 'local synthetic test secret';
+const secret = 'local synthetic test secret for Vroomi';
 const sub = 'test-driver';
-const account = { sub, email: 'driver@example.invalid', name: 'Test Driver', exp: Date.now() + 3_600_000 };
-const compact = Buffer.from(JSON.stringify(account)).toString('base64url');
-const hmac = createHmac('sha256', secret).update(compact).digest('base64url');
-const cookie = 'vroomi_session=' + compact + '.' + hmac;
+const token = 'v2.' + Buffer.alloc(32, 7).toString('base64url');
+const sessionKey = createHmac('sha256', secret).update('vroomi/session/v2:' + token).digest('base64url');
+const cookie = '__Host-vroomi_session=' + token;
 const t = Date.now() - 600_000;
 const day = '2026-12-11';
 const slot = (value) => ({ present: true, value });
@@ -23,34 +22,53 @@ const ledger = (id, extra = {}) => ({
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE user_sync(
-    google_sub TEXT PRIMARY KEY, email TEXT, name TEXT, picture TEXT,
-    payload TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL
-  )`);
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  db.prepare('INSERT INTO user_sync (google_sub, updated_at) VALUES (?, ?)').run(sub, 0);
+  db.prepare('INSERT INTO auth_sessions VALUES (?, ?, ?, ?, ?)').run(sessionKey, sub, origin, t, Date.now() + 3_600_000);
   let holdReads;
-  const env = { GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-only', SESSION_SECRET: secret, DB: {
+  let afterRevisionRead;
+  const env = { GOOGLE_CLIENT_ID: 'test-id', GOOGLE_CLIENT_SECRET: 'test-only', SESSION_SECRET: secret, AUTH_ALLOWED_ORIGINS: origin, DB: {
     prepare(sql) {
       return { bind(...args) {
         return {
           async first() {
             const row = db.prepare(sql).get(...args);
-            if (holdReads && sql.startsWith('SELECT payload')) await holdReads.pause();
+            if (sql.startsWith('SELECT u.payload')) {
+              if (holdReads) await holdReads.pause();
+              if (afterRevisionRead) {
+                const action = afterRevisionRead;
+                afterRevisionRead = null;
+                action();
+              }
+            }
             return row;
           },
-          async run() { return { meta: { changes: db.prepare(sql).run(...args).changes } }; }
+          run() { return { success: true, meta: { changes: db.prepare(sql).run(...args).changes } }; }
         };
       } };
+    },
+    async batch(statements) {
+      db.exec('BEGIN');
+      try {
+        const results = statements.map(statement => statement.run());
+        db.exec('COMMIT');
+        return results;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     }
   } };
   async function sync(method = 'GET', body, overrides = {}) {
     const response = await worker.fetch(new Request(origin + '/api/sync', {
-      method, headers: { Cookie: cookie, 'Content-Type': 'application/json', ...overrides },
+      method, headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: origin, 'X-Vroomi-Owner': sub, ...overrides },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     }), env, {});
     return { status: response.status, cache: response.headers.get('Cache-Control'), ...await response.json() };
   }
   return {
     db, sync, env,
+    afterRead(action) { afterRevisionRead = action; },
     raceTwoReads() {
       let count = 0;
       let release;
@@ -118,6 +136,19 @@ test('V2.4/V2.5 alternate for five rounds using the actual Worker API and SQLite
   // Even an old request with a later edit timestamp cannot resurrect an explicit deletion.
   assert.equal((await sync('POST', v24({ logs: [ledger(101, { updatedAt: t + 5000 })] }))).status, 200);
   assert.equal((await sync()).payload.logs.length, 11);
+});
+
+test('SQLite CAS cannot write after the authenticated session is revoked between read and write', async () => {
+  const { db, sync, afterRead } = fixture();
+  await sync('POST', v24({ logs: [ledger(191)] }));
+  const before = await sync();
+  afterRead(() => db.prepare('DELETE FROM auth_sessions WHERE session_key = ?').run(sessionKey));
+  const response = await sync('POST', v25(before.updatedAt, { logs: [ledger(192)] }));
+  assert.equal(response.status, 401);
+  assert.equal('payload' in response, false);
+  const row = db.prepare('SELECT payload, updated_at FROM user_sync WHERE google_sub = ?').get(sub);
+  assert.equal(row.updated_at, before.updatedAt);
+  assert.deepEqual(JSON.parse(row.payload), before.payload);
 });
 
 test('real SQLite serializes concurrent same-revision writes and permits a safe rebase', async () => {
@@ -298,7 +329,8 @@ test('HTTP hardening keeps session redirects and isolates the staging crawler po
   assert.equal(sync.headers.get('Cache-Control'), 'no-store');
   assert.equal(sync.headers.get('X-Content-Type-Options'), 'nosniff');
   assert.equal(sync.headers.get('X-Frame-Options'), 'DENY');
-  assert.equal(sync.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+  assert.equal(prodRobots.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+  assert.equal(sync.headers.get('Referrer-Policy'), 'no-referrer');
   assert.equal(sync.headers.get('Strict-Transport-Security'), 'max-age=31536000');
 });
 

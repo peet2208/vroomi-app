@@ -17,8 +17,11 @@ const BANGCHAK_API_URL = 'https://oil-price.bangchak.co.th/ApiOilPrice2/th';
 const CACHE_TTL_PEAK_SECONDS = 60 * 15; // 15 min during 16:30-20:30 (announcement) & 04:55-06:15 (05:00 switch)
 const CACHE_TTL_NORMAL_SECONDS = 60 * 60; // 1 hour during off-peak hours
 const FETCH_TIMEOUT_MS = 4500;
-const SESSION_COOKIE = 'vroomi_session';
-const STATE_COOKIE = 'vroomi_oauth_state';
+const SESSION_COOKIE = '__Host-vroomi_session';
+const STATE_COOKIE = '__Host-vroomi_oauth_state';
+const OLD_SESSION_COOKIE = 'vroomi_session';
+const OLD_STATE_COOKIE = 'vroomi_oauth_state';
+const AUTH_DEFAULT_ORIGINS = ['https://vroomi.app', 'https://vroomi-app.peet2208.workers.dev'];
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 const GOOGLE_CALLBACK_PATH = '/auth/callback';
 const PUBLIC_GUIDE_URL = 'https://vroomi.app/guide';
@@ -263,191 +266,276 @@ async function handleOilPrices(request, ctx) {
 }
 
 // ==========================================
-// 2. Web Crypto Signed Session Cookies + Google OAuth
+// 2. Revocable D1 Sessions + Google OAuth with PKCE
 // ==========================================
-function isCloudConfigured(env) {
-  return Boolean(env && env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-}
-
+// TRUST-004: opaque, revocable server-side session. Cookie contains no profile or sub.
 function getSigningSecret(env) {
-  return (env && (env.SESSION_SECRET || env.GOOGLE_CLIENT_SECRET)) || '';
+  const secret = env && env.SESSION_SECRET;
+  return typeof secret === 'string' && secret.length >= 32 &&
+    secret !== env.GOOGLE_CLIENT_SECRET ? secret : '';
 }
-
+function isCloudConfigured(env) {
+  return Boolean(env && env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && getSigningSecret(env));
+}
+function isAllowedAuthOrigin(request, env) {
+  const url = new URL(request.url);
+  if (url.protocol !== 'https:') return false;
+  const extra = typeof env.AUTH_ALLOWED_ORIGINS === 'string' ? env.AUTH_ALLOWED_ORIGINS.split(',').map(x=>x.trim()) : [];
+  return [...AUTH_DEFAULT_ORIGINS, ...extra].includes(url.origin);
+}
+function requestOriginOK(request, write = false) {
+  const origin = request.headers.get('Origin');
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site && !['same-origin','none'].includes(site)) return false;
+  const expected = new URL(request.url).origin;
+  return write ? origin === expected : !origin || origin === expected;
+}
 function parseCookies(request) {
-  const header = request.headers.get('Cookie') || '';
-  const map = {};
-  for (const part of header.split(';')) {
+  const map = Object.create(null), seen = new Set();
+  for (const part of (request.headers.get('Cookie') || '').split(';')) {
     const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const k = part.slice(0, idx).trim();
-    const v = part.slice(idx + 1).trim();
-    if (k) {
-      try { map[k] = decodeURIComponent(v); } catch { /* Ignore malformed cookies. */ }
-    }
+    if (idx < 1) continue;
+    const key = part.slice(0,idx).trim();
+    if (seen.has(key)) { delete map[key]; continue; }
+    seen.add(key);
+    try { map[key] = decodeURIComponent(part.slice(idx+1).trim()); } catch { /* malformed cookie is not trusted */ }
   }
   return map;
 }
-
 function toBase64Url(bytes) {
   let str = '';
   for (const b of bytes) str += String.fromCharCode(b);
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-
-function fromBase64Url(b64) {
-  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+function randomSecret() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return toBase64Url(bytes);
 }
-
 async function hmacSign(message, secret) {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-  return toBase64Url(new Uint8Array(sig));
+  const key = await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(message))));
 }
-
-async function createSessionToken(userObj, env) {
-  const data = { ...userObj, exp: Date.now() + SESSION_MAX_AGE * 1000 };
-  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(data)));
-  const sig = await hmacSign(payloadB64, getSigningSecret(env));
-  return `${payloadB64}.${sig}`;
-}
-
-async function verifySession(request, env) {
+async function sessionDigest(token, env) {
   const secret = getSigningSecret(env);
-  if (!secret) return null;
-  const cookies = parseCookies(request);
-  const token = cookies[SESSION_COOKIE];
-  if (!token || !token.includes('.')) return null;
-
-  const [payloadB64, sig] = token.split('.');
-  const expectedSig = await hmacSign(payloadB64, secret);
-  if (sig !== expectedSig) return null;
-
-  try {
-    const decoded = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
-    if (!decoded || !decoded.sub || Date.now() > decoded.exp) return null;
-    return decoded;
-  } catch {
-    return null;
-  }
+  if (!secret || typeof token !== 'string' || !/^v2\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return hmacSign('vroomi/session/v2:' + token, secret);
 }
-
+// TRUST-002: stable pseudonymous guard survives account deletion and secret rotation.
+async function deletionSubjectDigest(sub) {
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('vroomi/deletion/v1:'+sub))));
+}
+async function accountDeletionGeneration(sub,env) {
+  const digest=await deletionSubjectDigest(sub);
+  const row=await env.DB.prepare('SELECT generation, deleted_at FROM account_deletion_guard WHERE subject_digest = ?').bind(digest).first();
+  return row ? row.generation : null;
+}
+async function createSessionToken(sub, request, env, issuedAt=Date.now()) {
+  const token = 'v2.' + randomSecret();
+  const sessionKey = await sessionDigest(token,env);
+  if (!sessionKey) throw Error('session_not_configured');
+  const origin = new URL(request.url).origin, now = Date.now();
+  const oldKey = await sessionDigest(parseCookies(request)[SESSION_COOKIE],env);
+  const statements = [];
+  if (oldKey) statements.push(env.DB.prepare('DELETE FROM auth_sessions WHERE session_key = ? AND origin = ?').bind(oldKey,origin));
+  const subjectDigest=await deletionSubjectDigest(sub);
+  statements.push(env.DB.prepare('INSERT INTO auth_sessions (session_key, google_sub, origin, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM account_deletion_guard WHERE subject_digest = ? AND deleted_at >= ?)').bind(sessionKey,sub,origin,now,now+SESSION_MAX_AGE*1000,subjectDigest,issuedAt));
+  const results = await env.DB.batch(statements);
+  if (!results.every(r=>r.success) || results.at(-1)?.meta?.changes !== 1) throw Error('session_create_failed');
+  return token;
+}
+async function verifySession(request, env) {
+  if (!isCloudConfigured(env) || !isAllowedAuthOrigin(request,env)) return null;
+  const token = parseCookies(request)[SESSION_COOKIE];
+  const sessionKey = await sessionDigest(token,env);
+  if (!sessionKey) return null;
+  const origin = new URL(request.url).origin;
+  const row = await env.DB.prepare(
+    'SELECT s.google_sub AS sub, u.email, u.name, u.picture FROM auth_sessions s JOIN user_sync u ON u.google_sub = s.google_sub WHERE s.session_key = ? AND s.origin = ? AND s.expires_at > ?'
+  ).bind(sessionKey,origin,Date.now()).first();
+  return row ? {...row,sessionKey,origin} : null;
+}
+async function revokeSession(session, env) {
+  const r = await env.DB.prepare('DELETE FROM auth_sessions WHERE session_key = ? AND origin = ?').bind(session.sessionKey,session.origin).run();
+  if (!r.success) throw Error('session_revoke_failed');
+}
 function jsonRes(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders }
+    headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',...extraHeaders}
   });
 }
-
-function cookieFlags(request) {
-  const isHttps = new URL(request.url).protocol === 'https:';
-  return `HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+function cookieFlags() { return 'HttpOnly; Path=/; SameSite=Lax; Secure'; }
+function clearCookie(name) { return name+'=; Max-Age=0; '+cookieFlags(); }
+function authRedirect(request, path, cookies = []) {
+  const headers = new Headers({'Location':new URL(path,request.url).toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+  for (const cookie of cookies) headers.append('Set-Cookie',cookie);
+  return new Response(null,{status:302,headers});
 }
-
+async function pkceChallenge(verifier) {
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+}
 async function handleAuthGoogle(request, env) {
-  if (!isCloudConfigured(env)) {
-    return new Response('Google Cloud Sync is not configured yet. Please bind D1 (DB) and set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.', { status: 503 });
-  }
+  if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
   const url = new URL(request.url);
-  const redirectUri = new URL(GOOGLE_CALLBACK_PATH, url).href;
-  const stateBytes = new Uint8Array(16);
-  crypto.getRandomValues(stateBytes);
-  const state = toBase64Url(stateBytes);
-
+  const state = randomSecret(), verifier = randomSecret();
+  const issuedAt=Date.now(), stateData=state+'.'+verifier+'.'+issuedAt;
+  const stateSignature=await hmacSign('vroomi/oauth-state/v2:'+url.origin+':'+stateData,getSigningSecret(env));
   const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
-  authUrl.searchParams.set('redirect_uri', redirectUri);
-  authUrl.searchParams.set('response_type', 'code');
-  authUrl.searchParams.set('scope', 'openid email profile');
-  authUrl.searchParams.set('state', state);
-  authUrl.searchParams.set('prompt', 'select_account');
-
-  return new Response(null, {
-    status: 302,
-    headers: {
-      'Location': authUrl.toString(),
-      'Cache-Control': 'no-store',
-      'Set-Cookie': `${STATE_COOKIE}=${state}; Max-Age=600; ${cookieFlags(request)}`
-    }
-  });
+  authUrl.searchParams.set('client_id',env.GOOGLE_CLIENT_ID);
+  authUrl.searchParams.set('redirect_uri',new URL(GOOGLE_CALLBACK_PATH, url).href);
+  authUrl.searchParams.set('response_type','code');
+  authUrl.searchParams.set('scope','openid email profile');
+  authUrl.searchParams.set('state',state);
+  authUrl.searchParams.set('code_challenge',await pkceChallenge(verifier));
+  authUrl.searchParams.set('code_challenge_method','S256');
+  authUrl.searchParams.set('prompt','select_account');
+  return authRedirect(request,authUrl.toString(),[STATE_COOKIE+'='+stateData+'.'+stateSignature+'; Max-Age=600; '+cookieFlags(),clearCookie(OLD_STATE_COOKIE)]);
 }
-
 async function handleAuthCallback(request, env) {
-  if (!isCloudConfigured(env)) {
-    return Response.redirect(new URL('/?sync_error=not_configured', request.url).toString(), 302);
-  }
+  const fail = code => authRedirect(request,'/?sync_error='+code,[clearCookie(STATE_COOKIE),clearCookie(OLD_STATE_COOKIE)]);
+  if (!isCloudConfigured(env)) return fail('not_configured');
   const url = new URL(request.url);
-  const code = url.searchParams.get('code');
-  const state = url.searchParams.get('state');
-  const cookies = parseCookies(request);
-
-  if (!code || !state || state !== cookies[STATE_COOKIE]) {
-    return Response.redirect(new URL('/?sync_error=invalid_state', request.url).toString(), 302);
-  }
-
+  const code = url.searchParams.get('code'), state = url.searchParams.get('state');
+  const stored = parseCookies(request)[STATE_COOKIE] || '';
+  const [expected,verifier,issuedRaw,signature,...rest] = stored.split('.');
+  const issuedAt=Number(issuedRaw), now=Date.now();
+  if (!code || !state || state !== expected || rest.length ||
+    !/^[A-Za-z0-9_-]{43}$/.test(expected || '') || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '') ||
+    !Number.isSafeInteger(issuedAt)||issuedAt>now||now-issuedAt>600000 ||
+    signature!==await hmacSign('vroomi/oauth-state/v2:'+url.origin+':'+expected+'.'+verifier+'.'+issuedRaw,getSigningSecret(env))) return fail('invalid_state');
   try {
-    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code,
-        client_id: env.GOOGLE_CLIENT_ID,
-        client_secret: env.GOOGLE_CLIENT_SECRET,
-        redirect_uri: new URL(GOOGLE_CALLBACK_PATH, url).href,
-        grant_type: 'authorization_code'
-      })
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token',{
+      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,
+        redirect_uri:new URL(GOOGLE_CALLBACK_PATH, url).href,grant_type:'authorization_code',code_verifier:verifier})
     });
-    if (!tokenRes.ok) throw new Error('token_exchange_failed');
+    if (!tokenRes.ok) throw Error('token_exchange_failed');
     const tokenData = await tokenRes.json();
-
-    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-      headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
-    });
-    if (!userRes.ok) throw new Error('userinfo_failed');
+    if (typeof tokenData.access_token !== 'string' || !tokenData.access_token) throw Error('invalid_token');
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+tokenData.access_token}});
+    if (!userRes.ok) throw Error('userinfo_failed');
     const profile = await userRes.json();
-
-    // Ensure user record exists in D1
-    await env.DB.prepare(
-      `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
-       VALUES (?, ?, ?, ?, '{}', ?)
-       ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture`
-    ).bind(profile.sub, profile.email || '', profile.name || '', profile.picture || '', Date.now()).run();
-
-    const sessionToken = await createSessionToken({
-      sub: profile.sub,
-      email: profile.email || '',
-      name: profile.name || '',
-      picture: profile.picture || ''
-    }, env);
-
-    const headers = new Headers();
-    headers.set('Location', `${url.origin}/?synced=1`);
-    headers.set('Cache-Control', 'no-store');
-    headers.append('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; Max-Age=${SESSION_MAX_AGE}; ${cookieFlags(request)}`);
-    headers.append('Set-Cookie', `${STATE_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`);
-    return new Response(null, { status: 302, headers });
-  } catch {
-    return Response.redirect(new URL('/?sync_error=oauth_failed', request.url).toString(), 302);
-  }
+    if (typeof profile.sub !== 'string' || !profile.sub) throw Error('invalid_subject');
+    // Preserve existing account payload; only refresh identity columns.
+    const upsert = await env.DB.prepare(
+      "INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at) SELECT ?, ?, ?, ?, '{}', ? WHERE NOT EXISTS (SELECT 1 FROM account_deletion_guard WHERE subject_digest = ? AND deleted_at >= ?) ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture"
+    ).bind(profile.sub,profile.email||'',profile.name||'',profile.picture||'',Date.now(),await deletionSubjectDigest(profile.sub),issuedAt).run();
+    if (!upsert.success || upsert.meta?.changes !== 1) throw Error('profile_write_failed');
+    const sessionToken = await createSessionToken(profile.sub,request,env,issuedAt);
+    return authRedirect(request,'/?synced=1',[SESSION_COOKIE+'='+sessionToken+'; Max-Age='+SESSION_MAX_AGE+'; '+cookieFlags(),clearCookie(STATE_COOKIE),clearCookie(OLD_SESSION_COOKIE),clearCookie(OLD_STATE_COOKIE)]);
+  } catch { return fail('oauth_failed'); }
 }
 
-async function readStoredSync(env, sub) {
-  const row = await env.DB.prepare('SELECT payload, updated_at FROM user_sync WHERE google_sub = ?').bind(sub).first();
-  const payload = row ? JSON.parse(row.payload) : {};
+// TRUST-003: bind each request to the account selected by the client.
+function checkExpectedOwner(request, session) {
+  const expected = request.headers.get('X-Vroomi-Owner');
+  // Even a pre-TRUST-004 expired legacy client needs the upgrade signal.
+  if (!expected) return 428;
+  if (!session) return 401;
+  return expected === session.sub ? 0 : 409;
+}
+
+function ownerError(status) {
+  if (status === 428) return jsonRes({
+    ok: false, error: 'owner_required', updateRequired: true,
+    minimumClient: 'trust003-v2', message: 'กรุณาอัปเดต Vroomi ก่อนซิงก์ ข้อมูลที่จดในเครื่องยังอยู่'
+  }, 428, { 'X-Vroomi-Update-Required': 'trust003-v2' });
+  return jsonRes({ ok: false, error: status === 401 ? 'unauthorized' : 'account_changed' }, status);
+}
+
+async function checkAccountGeneration(request,session,env) {
+  const generation=await accountDeletionGeneration(session.sub,env);
+  return generation===null ? !request.headers.get('X-Vroomi-Generation') : request.headers.get('X-Vroomi-Generation')===generation;
+}
+// BEGIN TRUST006 CONSENT
+const MARKETING_VERSION='marketing-email-v1';
+const MARKETING_WORDING="ฉันยินยอมให้ Vroomi ใช้อีเมลบัญชี Google ของฉันเพื่อส่งข่าวสาร เคล็ดลับ สิทธิประโยชน์ และข้อเสนอผลิตภัณฑ์หรือบริการเสริมสำหรับคนขับ (เช่น บริการดูแลรถและประกันภัย) จาก Vroomi ทางอีเมล ฉันถอนความยินยอมได้ทุกเมื่อ การไม่ยินยอมไม่มีผลต่อการใช้ Vroomi ฟรี";
+function marketingState(row) {
+  return {granted:Boolean(row && row.granted===1 && row.wording_version===MARKETING_VERSION),
+    lastEventId:row&&row.id||0,updatedAt:row&&row.created_at||null,version:MARKETING_VERSION,wording:MARKETING_WORDING};
+}
+async function handlePrivacy(request,env) {
+  const session=await verifySession(request,env);
+  const ownerStatus=checkExpectedOwner(request,session);
+  if(ownerStatus)return ownerError(ownerStatus);
+  if(!await checkAccountGeneration(request,session,env))return ownerError(409);
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return jsonRes({ok:false,error:'invalid_content_type'},415);
+  const raw=await request.text();
+  if(raw.length>2048)return jsonRes({ok:false,error:'payload_too_large'},413);
+  let body;try{body=JSON.parse(raw)}catch{return jsonRes({ok:false,error:'invalid_json'},400)}
+  if(!body||typeof body!=='object'||Array.isArray(body))return jsonRes({ok:false,error:'invalid_payload'},400);
+  const live=[session.sessionKey,session.sub,session.origin,Date.now()];
+  if(body.action==='set'){
+    if(typeof body.granted!=='boolean'||!Number.isSafeInteger(body.expectedEventId)||body.expectedEventId<0||
+      (body.granted&&body.version!==MARKETING_VERSION))return jsonRes({ok:false,error:'invalid_consent'},400);
+    // Compare-and-append: delayed stale grants cannot overwrite a withdrawal.
+    const result=await env.DB.prepare(
+      "INSERT INTO marketing_consent_events (google_sub,granted,wording_version,wording,source,created_at) SELECT ?,?,?,?,'privacy_center',? WHERE EXISTS (SELECT 1 FROM auth_sessions WHERE session_key=? AND google_sub=? AND origin=? AND expires_at>?) AND COALESCE((SELECT MAX(id) FROM marketing_consent_events WHERE google_sub=?),0)=?"
+    ).bind(session.sub,body.granted?1:0,MARKETING_VERSION,MARKETING_WORDING,live[3],...live,session.sub,body.expectedEventId).run();
+    if(!result.success)return jsonRes({ok:false,error:'consent_write_failed'},503);
+    if(result.meta?.changes!==1)return jsonRes({ok:false,error:'consent_changed'},409);
+    if(!Number.isSafeInteger(result.meta.last_row_id)||result.meta.last_row_id<=0)return jsonRes({ok:false,error:'consent_write_unconfirmed'},503);
+    return jsonRes({ok:true,owner:session.sub,consent:marketingState({id:result.meta.last_row_id,granted:body.granted?1:0,wording_version:MARKETING_VERSION,created_at:live[3]})});
+  }
+  if(body.action==='read'||body.action==='history'){
+    const before=body.action==='history'?body.before:Number.MAX_SAFE_INTEGER;
+    if(!Number.isSafeInteger(before)||before<=0)return jsonRes({ok:false,error:'invalid_cursor'},400);
+    const result=await env.DB.prepare(
+      "SELECT e.id,e.granted,e.wording_version,e.wording,e.source,e.created_at FROM auth_sessions s LEFT JOIN marketing_consent_events e ON e.google_sub=s.google_sub AND e.id<? WHERE s.session_key=? AND s.google_sub=? AND s.origin=? AND s.expires_at>? ORDER BY e.id DESC LIMIT 26"
+    ).bind(before,...live).all();
+    if(!result.success)return jsonRes({ok:false,error:'consent_read_failed'},503);
+    if(!result.results?.length)return ownerError(401);
+    const rows=result.results.filter(row=>row.id!==null&&row.id!==undefined);
+    const events=rows.slice(0,25);
+    return jsonRes({ok:true,owner:session.sub,consent:body.action==='read'?marketingState(events[0]):undefined,events,nextBefore:rows.length>25?events.at(-1).id:null});
+  }
+  return jsonRes({ok:false,error:'invalid_action'},400);
+}
+// END TRUST006 CONSENT
+
+async function handleAccountDelete(request,env) {
+  const session=await verifySession(request,env);
+  const ownerStatus=checkExpectedOwner(request,session);
+  if(ownerStatus)return ownerError(ownerStatus);
+  if(!await checkAccountGeneration(request,session,env))return ownerError(409);
+  const raw=await request.text();
+  if(raw.length>1024)return jsonRes({ok:false,error:'payload_too_large'},413);
+  let body;try{body=JSON.parse(raw)}catch{return jsonRes({ok:false,error:'invalid_json'},400)}
+  if(!body||typeof body!=='object'||Array.isArray(body)||body.confirm!=='DELETE_VROOMI_ACCOUNT')return jsonRes({ok:false,error:'confirmation_required'},400);
+  const digest=await deletionSubjectDigest(session.sub), generation=randomSecret(), now=Date.now();
+  const live=[session.sessionKey,session.sub,session.origin,now];
+  // Both writes run atomically. Foreign key CASCADE revokes all devices/origins.
+  const result=await env.DB.batch([
+    env.DB.prepare('INSERT INTO account_deletion_guard (subject_digest, generation, deleted_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?) ON CONFLICT(subject_digest) DO UPDATE SET generation=excluded.generation, deleted_at=excluded.deleted_at').bind(digest,generation,now,...live),
+    env.DB.prepare('DELETE FROM user_sync WHERE google_sub = ? AND EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?)').bind(session.sub,...live)
+  ]);
+  if(!result.every(r=>r.success))return jsonRes({ok:false,error:'delete_failed'},503);
+  if(result.some(r=>r.meta?.changes!==1))return ownerError(401);
+  // Do not clear cookies here: a concurrently completed login of another account
+  // must not be logged out by a late response. All deleted-account credentials are invalid in D1.
+  return jsonRes({ok:true,deleted:true,owner:session.sub});
+}
+async function readStoredSync(env, session) {
+  const row = await env.DB.prepare(
+    'SELECT u.payload, u.updated_at FROM user_sync u JOIN auth_sessions s ON s.google_sub = u.google_sub WHERE u.google_sub = ? AND s.session_key = ? AND s.origin = ? AND s.expires_at > ?'
+  ).bind(session.sub, session.sessionKey, session.origin, Date.now()).first();
+  if (!row) return null;
+  const payload = JSON.parse(row.payload);
   if (!isObject(payload)) throw new Error('invalid_stored_payload');
-  return { payload, updatedAt: row ? Number(row.updated_at) : 0 };
+  return { payload, updatedAt: Number(row.updated_at) };
 }
 
 async function handleSyncGet(request, env) {
-  if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
   const session = await verifySession(request, env);
-  if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
+  const ownerStatus = checkExpectedOwner(request, session);
+  if (ownerStatus) return ownerError(ownerStatus);
+  if (!await checkAccountGeneration(request, session, env)) return ownerError(409);
   try {
-    return jsonRes({ ok: true, accountId: session.sub, ...await readStoredSync(env, session.sub) });
+    const stored = await readStoredSync(env, session);
+    if (!stored) return ownerError(401);
+    return jsonRes({ ok: true, owner: session.sub, accountId: session.sub, ...stored });
   } catch {
     return jsonRes({ ok: false, error: 'sync_storage_unavailable' }, 503);
   }
@@ -479,12 +567,11 @@ async function readSyncBody(request) {
 }
 
 async function handleSyncPost(request, env) {
-  if (!isCloudConfigured(env)) return jsonRes({ ok: false, error: 'not_configured' }, 503);
   const session = await verifySession(request, env);
-  if (!session) return jsonRes({ ok: false, error: 'unauthorized' }, 401);
+  const ownerStatus = checkExpectedOwner(request, session);
+  if (ownerStatus) return ownerError(ownerStatus);
+  if (!await checkAccountGeneration(request, session, env)) return ownerError(409);
 
-  const origin = request.headers.get('Origin');
-  if (origin && origin !== new URL(request.url).origin) return jsonRes({ ok: false, error: 'origin_mismatch' }, 403);
   if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return jsonRes({ ok: false, error: 'unsupported_media_type' }, 415);
   }
@@ -500,30 +587,31 @@ async function handleSyncPost(request, env) {
 
   try {
     for (let attempt = 0; attempt < SYNC_WRITE_ATTEMPTS; attempt++) {
-      const stored = await readStoredSync(env, session.sub);
+      const stored = await readStoredSync(env, session);
+      if (!stored) return ownerError(401);
       if (input.modern && stored.updatedAt !== input.baseUpdatedAt) {
-        return jsonRes({ ok: false, error: 'stale_revision', ...stored }, 409);
+        return jsonRes({ ok: false, error: 'stale_revision', owner: session.sub, ...stored }, 409);
       }
       const merged = mergeSyncPayload(stored.payload, input, now);
       if (!merged.changed) {
         const reply = input.modern ? { ...stored, conflicts: merged.conflicts } : { updatedAt: stored.updatedAt };
-        return jsonRes({ ok: true, ...reply });
+        return jsonRes({ ok: true, owner: session.sub, ...reply });
       }
       const output = JSON.stringify(merged.payload);
       if (utf8.encode(output).byteLength > SYNC_MAX_ROW_BYTES) {
         return jsonRes({ ok: false, error: 'sync_storage_limit' }, 413);
       }
       const updatedAt = Math.max(Date.now(), stored.updatedAt + 1);
+      // Compare the revision and recheck the session in the same statement.
+      // OAuth creates the account row. Sync must never recreate a deleted row.
       const result = await env.DB.prepare(
-        `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(google_sub) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
-         WHERE user_sync.updated_at = ?`
-      ).bind(session.sub, session.email || "", session.name || "", session.picture || "", output, updatedAt, stored.updatedAt).run();
+        'UPDATE user_sync SET payload = ?, updated_at = ? WHERE google_sub = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?)'
+      ).bind(output, updatedAt, session.sub, stored.updatedAt, session.sessionKey, session.sub, session.origin, Date.now()).run();
+      if (!result.success) return jsonRes({ ok: false, error: 'sync_storage_unavailable' }, 503);
       if (result.meta?.changes === 1) {
         return jsonRes(input.modern
-          ? { ok: true, updatedAt, payload: merged.payload, conflicts: merged.conflicts }
-          : { ok: true, updatedAt });
+          ? { ok: true, owner: session.sub, updatedAt, payload: merged.payload, conflicts: merged.conflicts }
+          : { ok: true, owner: session.sub, updatedAt });
       }
     }
     return jsonRes({ ok: false, error: 'sync_busy' }, 409);
@@ -554,47 +642,27 @@ async function ensureFeedbackTable(db) {
       contact TEXT NOT NULL DEFAULT '',
       meta TEXT NOT NULL DEFAULT '{}',
       user_email TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      owner_sub TEXT REFERENCES user_sync(google_sub) ON DELETE CASCADE
     )`
   ).run();
   feedbackTableReady = true;
 }
 
-async function notifyTelegramFeedback(env, record) {
+// TRUST-001: notification accepts only server-generated case metadata, never a feedback record.
+async function notifyTelegramFeedback(env, id, category, createdAt) {
   if (!env || !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-  const catLabel = FEEDBACK_CATEGORIES[record.category] || record.category;
-  const timeStr = new Date(record.createdAt).toLocaleString('th-TH', {
-    timeZone: 'Asia/Bangkok',
-    dateStyle: 'medium',
-    timeStyle: 'short'
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(createdAt) ||
+      createdAt <= 0 || createdAt > 8640000000000000) return;
+  const catLabel = Object.hasOwn(FEEDBACK_CATEGORIES, category) ? FEEDBACK_CATEGORIES[category] : FEEDBACK_CATEGORIES.other;
+  const timeStr = new Date(createdAt).toLocaleString('th-TH', {
+    timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short'
   });
-
-  const metaBits = [];
-  if (record.metaObj.version) metaBits.push(record.metaObj.version);
-  if (record.metaObj.vehicleType) metaBits.push(record.metaObj.vehicleType === 'moto' ? 'มอเตอร์ไซค์' : 'รถยนต์');
-  if (record.metaObj.darkMode !== undefined) metaBits.push(record.metaObj.darkMode ? 'Dark' : 'Light');
-  if (record.metaObj.screen) metaBits.push(record.metaObj.screen);
-
-  const lines = [
-    `📣 Vroomi Feedback #${record.id || '-'}`,
-    `ประเภท: ${catLabel}`,
-    `เวลา: ${timeStr}`,
-    '',
-    record.message
-  ];
-  if (record.contact) lines.push('', `ช่องทางติดต่อ: ${record.contact}`);
-  if (record.userEmail) lines.push(`บัญชี Google: ${record.userEmail}`);
-  if (metaBits.length > 0) lines.push(`ข้อมูลเครื่อง: ${metaBits.join(' • ')}`);
-  if (record.metaObj.ua) lines.push(`UA: ${String(record.metaObj.ua).slice(0, 140)}`);
-
-  const tgUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const text = '📣 Vroomi Feedback #' + id + '\nประเภท: ' + catLabel + '\nเวลา: ' + timeStr;
+  const tgUrl = 'https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage';
   await fetchWithTimeout(tgUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text: lines.join('\n')
-    })
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text})
   });
 }
 
@@ -603,6 +671,8 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
   }
 
+  // Keep Guest feedback available. Reject explicit cross-origin submissions.
+  if (!requestOriginOK(request)) return jsonRes({ok:false,error:'origin_not_allowed'},403);
   const rawText = await request.text();
   if (rawText.length > 10000) {
     return jsonRes({ ok: false, error: 'payload_too_large' }, 413);
@@ -615,7 +685,7 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: false, error: 'invalid_json' }, 400);
   }
 
-  if (!body || typeof body !== 'object') {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
   }
 
@@ -624,7 +694,7 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: true, id: 0 });
   }
 
-  const category = typeof body.category === 'string' && FEEDBACK_CATEGORIES[body.category]
+  const category = typeof body.category === 'string' && Object.hasOwn(FEEDBACK_CATEGORIES, body.category)
     ? body.category
     : 'other';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
@@ -648,54 +718,171 @@ async function handleFeedbackPost(request, env, ctx) {
   };
   const metaJson = JSON.stringify(metaObj);
 
-  let userEmail = '';
+  let feedbackSession = null;
   try {
     const session = await verifySession(request, env);
-    if (session && session.email) userEmail = String(session.email).slice(0, 160);
+    if (session && request.headers.get('X-Vroomi-Owner') === session.sub) feedbackSession=session;
   } catch { /* ignore session errors for guest feedback */ }
 
   const createdAt = Date.now();
-  const hasDB = Boolean(env && env.DB);
-  const hasTg = Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
-
-  if (!hasDB && !hasTg) {
-    return jsonRes({ ok: false, error: 'feedback_not_configured' }, 503);
+  // D1 is the source of truth. Never substitute Telegram for a failed durable write.
+  if (!env || !env.DB) return jsonRes({ok:false,error:'feedback_not_configured'},503);
+  let insertedId;
+  try {
+    await ensureFeedbackTable(env.DB);
+    // Link only a live, verified owner. A concurrently revoked/deleted account
+    // cannot acquire an attributable support record after deletion.
+    const live=feedbackSession?[feedbackSession.sessionKey,feedbackSession.sub,feedbackSession.origin,createdAt]:['','','',createdAt];
+    const result = await env.DB.prepare(
+      `INSERT INTO feedback (category, message, contact, meta, user_email, created_at, owner_sub)
+       VALUES (?, ?, ?, ?, COALESCE((SELECT substr(u.email,1,160) FROM user_sync u JOIN auth_sessions s ON s.google_sub=u.google_sub WHERE s.session_key=? AND s.google_sub=? AND s.origin=? AND s.expires_at>?),''), ?, (SELECT google_sub FROM auth_sessions WHERE session_key=? AND google_sub=? AND origin=? AND expires_at>?))`
+    ).bind(category,message,contact,metaJson,...live,createdAt,...live).run();
+    insertedId = result?.meta?.last_row_id;
+    if (!result?.success || !Number.isSafeInteger(insertedId) || insertedId <= 0) throw Error('feedback_write_failed');
+  } catch {
+    feedbackTableReady = false;
+    return jsonRes({ok:false,error:'db_error'},503);
   }
-
-  let insertedId = 0;
-  if (hasDB) {
-    try {
-      await ensureFeedbackTable(env.DB);
-      const res = await env.DB.prepare(
-        `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).bind(category, message, contact, metaJson, userEmail, createdAt).run();
-      insertedId = (res && res.meta && res.meta.last_row_id) ? res.meta.last_row_id : 0;
-    } catch {
-      feedbackTableReady = false;
-      if (!hasTg) return jsonRes({ ok: false, error: 'db_error' }, 500);
-    }
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    const task = notifyTelegramFeedback(env,insertedId,category,createdAt).catch(()=>{});
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
+    else await task;
   }
-
-  if (hasTg) {
-    const tgTask = notifyTelegramFeedback(env, {
-      id: insertedId,
-      category,
-      message,
-      contact,
-      userEmail,
-      metaObj,
-      createdAt
-    }).catch(() => {});
-    if (ctx && typeof ctx.waitUntil === 'function') {
-      ctx.waitUntil(tgTask);
-    } else {
-      await tgTask;
-    }
-  }
-
-  return jsonRes({ ok: true, id: insertedId });
+  return jsonRes({ok:true,id:insertedId});
 }
+
+// TRUST-001 admin reader: explicit Google subject allowlist; never authorize by email.
+function feedbackAdminSubjects(env) {
+  return new Set(typeof env.ADMIN_GOOGLE_SUBS === 'string' ?
+    env.ADMIN_GOOGLE_SUBS.split(',').map(s=>s.trim()).filter(Boolean) : []);
+}
+const ADMIN_LIVE_SESSION = 'EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?)';
+function adminResponse(body,status=200) {
+  return jsonRes(body,status,{'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'});
+}
+function feedbackAdminPage(status=200, reason='') {
+  const nonce = randomSecret();
+  const denied = status !== 200;
+  const hint = status===401 ? 'เข้าสู่ระบบ Google ใน Vroomi ด้วยบัญชีแอดมิน แล้วกลับมาเปิดหน้านี้อีกครั้ง' :
+    status===403 ? 'บัญชีนี้ไม่มีสิทธิ์เข้าถึง Feedback' : 'ระบบแอดมินยังไม่พร้อมใช้งาน';
+  const shell = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Vroomi — Feedback Inbox</title><style nonce="NONCE">*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#faf7f2;color:#2e261f;margin:0;padding:20px}main{max-width:760px;margin:auto}h1{font-size:1.5rem}a{color:#276348}button{font:inherit;padding:12px;border:1px solid #ddd4c6;border-radius:12px;background:white;color:#2e261f;cursor:pointer}button:disabled{opacity:.5}input{font:inherit;width:min(160px,100%);padding:12px;border:1px solid #ddd4c6;border-radius:12px}section{background:white;border:1px solid #ece4d8;border-radius:20px;padding:16px;margin:12px 0}#cases{display:grid;gap:8px}#cases button{text-align:left;overflow-wrap:anywhere}#detail{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#75685c}nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#findCase{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}</style></head><body><main><a href="/">← กลับ Vroomi</a><h1>Feedback Inbox</h1><small>เฉพาะผู้ดูแลระบบ · ห้ามส่งต่อข้อมูลส่วนบุคคล</small>BODY</main></body></html>`;
+  const content = denied ? '<section><p>'+hint+'</p>'+(status===401?'<a href="/auth/google">เข้าสู่ระบบ Google</a>':'')+'</section>' :
+    `<section><nav><button id="refresh">รีเฟรชรายการ</button><button id="more" hidden>รายการก่อนหน้า</button><button id="closeDetail" hidden>ปิดรายละเอียด</button></nav><form id="findCase"><label for="caseId">เลขเคส</label> <input id="caseId" type="number" min="1" step="1" inputmode="numeric" required placeholder="เช่น 105"> <button type="submit">เปิดเคส</button></form><p id="status" role="status">กำลังโหลด…</p><div id="cases"></div></section><section id="detail" hidden></section><script nonce="NONCE">
+    (()=>{'use strict';
+      const el=id=>document.getElementById(id), list=el('cases'), detail=el('detail'), status=el('status'), more=el('more'), close=el('closeDetail');
+      let cursor=null,busy=false,generation=0,controller=null;
+      const categories={bug:'แจ้งปัญหา',feature:'เสนอฟีเจอร์',other:'ติชมทั่วไป'};
+      const date=t=>new Date(t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'});
+      function clearDetail(){detail.textContent='';detail.hidden=true;close.hidden=true;}
+      function clearAll(){generation++;if(controller)controller.abort();controller=null;busy=false;list.replaceChildren();clearDetail();el('caseId').value='';cursor=null;more.hidden=true;el('refresh').disabled=false;}
+      function expired(){clearAll();status.textContent='หมดสิทธิ์เข้าถึงหรือระบบไม่พร้อม กรุณาเข้าสู่ระบบและเปิดหน้านี้ใหม่';}
+      async function api(body,signal){
+        const res=await fetch('/api/admin/feedback',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json','X-Vroomi-Admin':'feedback-v1'},body:JSON.stringify(body)});
+        if(!res.ok){if([401,403,503].includes(res.status)){expired();throw Error('access');}throw Error('request');}
+        return res.json();
+      }
+      async function load(append=false){
+        if(busy)return;busy=true;el('refresh').disabled=true;more.disabled=true;const run=++generation;controller=new AbortController();
+        if(!append){list.replaceChildren();clearDetail();cursor=null;}status.textContent='กำลังโหลด…';
+        try{const data=await api(cursor?{action:'list',before:cursor}:{action:'list'},controller.signal);if(run!==generation)return;
+          for(const r of data.items){const button=document.createElement('button');button.type='button';button.textContent='#'+r.id+' · '+(categories[r.category]||categories.other)+' · '+date(r.created_at);button.addEventListener('click',()=>openCase(r.id));list.append(button);}
+          cursor=data.nextBefore;more.hidden=!cursor;status.textContent=list.childElementCount?'พบ '+list.childElementCount+' รายการ':'ยังไม่มี Feedback';
+        }catch(e){if(run===generation&&e.message!=='access')status.textContent='โหลดไม่สำเร็จ กรุณาลองใหม่';}
+        finally{if(run===generation){busy=false;el('refresh').disabled=false;more.disabled=false;}}
+      }
+      async function openCase(id){
+        if(busy)return;busy=true;const run=++generation;controller=new AbortController();clearDetail();status.textContent='กำลังเปิดเคส #'+id+'…';
+        try{const d=(await api({action:'detail',id},controller.signal)).item;if(run!==generation)return;
+          // Untrusted free text is never interpreted as HTML or links.
+          detail.textContent=['เคส #'+d.id,'ประเภท: '+(categories[d.category]||categories.other),'เวลา: '+date(d.created_at),'','ข้อความ:',d.message,'','ช่องทางติดต่อ: '+(d.contact||'-'),'อีเมลบัญชี: '+(d.user_email||'-'),'','ข้อมูลเทคนิค:',d.meta||'{}'].join('\\n');
+          detail.hidden=false;close.hidden=false;status.textContent='เปิดเคส #'+id+' แล้ว';detail.scrollIntoView({block:'start'});
+        }catch(e){if(run===generation&&e.message!=='access')status.textContent='เปิดรายละเอียดไม่สำเร็จ';}
+        finally{if(run===generation)busy=false;}
+      }
+      el('refresh').addEventListener('click',()=>load());more.addEventListener('click',()=>load(true));close.addEventListener('click',clearDetail);
+      el('findCase').addEventListener('submit',event=>{event.preventDefault();const id=Number(el('caseId').value);if(Number.isSafeInteger(id)&&id>0)openCase(id);else status.textContent='กรุณากรอกเลขเคสที่ถูกต้อง';});
+      // Prevent stale sensitive contents on back/forward cache, tab switch or screen lock.
+      window.addEventListener('pagehide',clearAll);window.addEventListener('pageshow',e=>{if(e.persisted){clearAll();load();}});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)clearAll();else load();});
+      load();
+    })();</script>`;
+  return new Response(shell.replace('BODY',content).replaceAll('NONCE',nonce),{status,headers:{
+    'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store, max-age=0',
+    'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+    'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'
+  }});
+}
+async function handleFeedbackAdmin(request, env, path) {
+  const page = path === '/admin/feedback';
+  const fail = (status,error)=>page?feedbackAdminPage(status,error):adminResponse({ok:false,error},status);
+  if (!isAllowedAuthOrigin(request,env)) return fail(403,'origin_not_allowed');
+  if (request.method !== (page?'GET':'POST')) return fail(405,'method_not_allowed');
+  // The HTML shell contains zero case data. All sensitive reads use POST to bypass even old service workers.
+  if (!page && (!requestOriginOK(request,true) || request.headers.get('X-Vroomi-Admin')!=='feedback-v1' ||
+      !(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json'))) return fail(403,'origin_not_allowed');
+  const allowed = feedbackAdminSubjects(env);
+  if (!isCloudConfigured(env) || allowed.size===0) return fail(503,'admin_not_configured');
+  try {
+    const session = await verifySession(request,env);
+    if (!session) return fail(401,'unauthorized');
+    if (!allowed.has(session.sub)) return fail(403,'forbidden');
+    if (page) return feedbackAdminPage();
+    const raw = await request.text();
+    if (raw.length>1024) return fail(413,'payload_too_large');
+    let body;try{body=JSON.parse(raw);}catch{return fail(400,'invalid_json');}
+    if (!body || typeof body!=='object' || Array.isArray(body)) return fail(400,'invalid_payload');
+    const live = [session.sessionKey,session.sub,session.origin,Date.now()];
+    if (body.action==='list') {
+      const before=body.before===undefined?Number.MAX_SAFE_INTEGER:body.before;
+      if(!Number.isSafeInteger(before)||before<=0)return fail(400,'invalid_cursor');
+      const result=await env.DB.prepare('SELECT id, category, created_at FROM feedback WHERE id < ? AND '+ADMIN_LIVE_SESSION+' ORDER BY id DESC LIMIT 26').bind(before,...live).all();
+      if(!result?.success||!Array.isArray(result.results))return fail(503,'db_error');
+      const items=result.results.slice(0,25);
+      return adminResponse({ok:true,items,nextBefore:result.results.length>25?items[items.length-1].id:null});
+    }
+    if (body.action==='detail') {
+      if(!Number.isSafeInteger(body.id)||body.id<=0)return fail(400,'invalid_case_id');
+      const row=await env.DB.prepare('SELECT id, category, message, contact, meta, user_email, created_at FROM feedback WHERE id = ? AND '+ADMIN_LIVE_SESSION).bind(body.id,...live).first();
+      if(!row)return fail(404,'not_found');
+      return adminResponse({ok:true,item:row});
+    }
+    return fail(400,'invalid_action');
+  } catch {return fail(503,'admin_service_unavailable');}
+}
+
+// ==========================================
+// BEGIN TRUST005 RETENTION
+// No public endpoint, no cron configured. Explicit environment approval required.
+// Fixed allowlist only; never deletes or rewrites user_sync, consent events or deletion guards.
+const RETENTION_BATCH=100;
+const RETENTION_DAY=86400000;
+async function runRetention(env,now=Date.now()){
+  const mode=env.RETENTION_MODE;
+  if(!['dry-run','apply'].includes(mode)||env.RETENTION_APPROVED!=='yes'||env.RETENTION_HOLD!=='off')return {mode:'disabled'};
+  if(!Number.isSafeInteger(now)||now<=365*RETENTION_DAY||!env.DB)throw Error('retention_config_invalid');
+  const cutoff=now-365*RETENTION_DAY;
+  // Feedback is eligible only when explicitly reviewed closed and hold cleared.
+  // Unreviewed, open rights requests, disputes and legal holds are retained.
+  const sessionSelect='SELECT session_key FROM auth_sessions WHERE expires_at<=? ORDER BY expires_at,session_key LIMIT ?';
+  const feedbackSelect='SELECT r.feedback_id FROM feedback_retention_review r JOIN feedback f ON f.id=r.feedback_id WHERE r.hold=0 AND r.closed_at<=? AND r.reviewed_at<=? AND f.created_at<=r.closed_at ORDER BY r.closed_at,r.feedback_id LIMIT ?';
+  if(mode==='dry-run'){
+    const rows=await env.DB.batch([
+      env.DB.prepare('SELECT COUNT(*) AS n FROM ('+sessionSelect+')').bind(now,RETENTION_BATCH),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM ('+feedbackSelect+')').bind(cutoff,now,RETENTION_BATCH)
+    ]);
+    if(!rows.every(r=>r.success))throw Error('retention_read_failed');
+    return {mode,expiredSessions:rows[0].results[0].n,closedFeedback:rows[1].results[0].n,limit:RETENTION_BATCH};
+  }
+  // Atomic batch. Predicate applied at deletion, not to stale IDs from a previous dry run.
+  const rows=await env.DB.batch([
+    env.DB.prepare('DELETE FROM auth_sessions WHERE session_key IN ('+sessionSelect+') AND expires_at<=?').bind(now,RETENTION_BATCH,now),
+    env.DB.prepare('DELETE FROM feedback WHERE id IN ('+feedbackSelect+')').bind(cutoff,now,RETENTION_BATCH)
+  ]);
+  if(!rows.every(r=>r.success))throw Error('retention_write_failed');
+  return {mode,expiredSessions:rows[0].meta.changes,closedFeedback:rows[1].meta.changes,limit:RETENTION_BATCH};
+}
+// END TRUST005 RETENTION
+
 
 function handleCampaignLink(request, env, ctx, pathname) {
   const match = pathname.match(/^\/go\/([a-z0-9][a-z0-9_-]{0,63})\/?$/i);
@@ -748,47 +935,65 @@ async function routeRequest(request, env, ctx, url) {
     return handleCampaignLink(request, env, ctx, url.pathname);
   }
 
-  if (url.pathname === '/auth/google') {
-    return handleAuthGoogle(request, env);
+  if (url.pathname === '/admin/feedback' || url.pathname === '/admin/feedback/' || url.pathname === '/api/admin/feedback') {
+    return handleFeedbackAdmin(request, env, url.pathname === '/admin/feedback/' ? '/admin/feedback' : url.pathname);
   }
 
-  if (url.pathname === GOOGLE_CALLBACK_PATH) {
-    return handleAuthCallback(request, env);
-  }
-
-  if (url.pathname === '/auth/logout' && request.method === 'POST') {
-    return jsonRes({ ok: true }, 200, {
-      'Set-Cookie': `${SESSION_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`
-    });
-  }
-
-  if (url.pathname === '/api/me') {
-    const configured = isCloudConfigured(env);
-    const session = configured ? await verifySession(request, env) : null;
-    return jsonRes({
-      configured,
-      loggedIn: Boolean(session),
-      user: session ? { id: session.sub, name: session.name, email: session.email, picture: session.picture } : null
-    });
-  }
-
-  if (url.pathname === '/api/sync') {
-    if (request.method === 'GET') return handleSyncGet(request, env);
-    if (request.method === 'POST') return handleSyncPost(request, env);
-    return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+  if (['/auth/google',GOOGLE_CALLBACK_PATH,'/auth/logout','/api/me','/api/sync','/api/account/delete','/api/account/privacy'].includes(url.pathname)) {
+    if (!isAllowedAuthOrigin(request,env)) return jsonRes({ok:false,error:'origin_not_allowed'},403);
+    const path = url.pathname, method = request.method;
+    const allowed = path === '/api/sync' ? ['GET','POST'] : ['/auth/logout','/api/account/delete','/api/account/privacy'].includes(path) ? ['POST'] : ['GET'];
+    if (!allowed.includes(method)) return jsonRes({ok:false,error:'method_not_allowed'},405);
+    // OAuth callback is intentionally cross-site; it requires state + PKCE.
+    if (path !== GOOGLE_CALLBACK_PATH && !requestOriginOK(request,method==='POST')) return jsonRes({ok:false,error:'origin_not_allowed'},403);
+    try {
+      if (path === '/auth/google') return await handleAuthGoogle(request,env);
+      if (path === GOOGLE_CALLBACK_PATH) return await handleAuthCallback(request,env);
+      if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
+      if (path === '/api/account/privacy') return await handlePrivacy(request,env);
+      if (path === '/api/account/delete') return await handleAccountDelete(request,env);
+      if (path === '/auth/logout') {
+        const session = await verifySession(request,env);
+        const ownerStatus = checkExpectedOwner(request,session);
+        if (ownerStatus) return ownerError(ownerStatus);
+        if (!await checkAccountGeneration(request,session,env)) return ownerError(409);
+        await revokeSession(session,env);
+        return new Response(JSON.stringify({ok:true}),{status:200,headers:[
+          ['Content-Type','application/json; charset=utf-8'],['Cache-Control','no-store'],
+          ['Set-Cookie',clearCookie(SESSION_COOKIE)],['Set-Cookie',clearCookie(OLD_SESSION_COOKIE)]
+        ]});
+      }
+      if (path === '/api/me') {
+        const cookies = parseCookies(request);
+        if ((cookies[SESSION_COOKIE] || cookies[OLD_SESSION_COOKIE]) &&
+            request.headers.get('X-Vroomi-Client') !== 'trust003-v2') return ownerError(428);
+        const session = await verifySession(request,env);
+        const generation=session?await accountDeletionGeneration(session.sub,env):null;
+        if(generation && request.headers.get('X-Vroomi-Account-Epoch')!=='1')return ownerError(428);
+        return jsonRes({configured:true,loggedIn:Boolean(session),
+          reauthRequired:!session&&Boolean(cookies[SESSION_COOKIE]||cookies[OLD_SESSION_COOKIE]),
+          user:session?{id:session.sub,sub:session.sub,name:session.name,email:session.email,picture:session.picture,generation}:null});
+      }
+      return method==='GET' ? await handleSyncGet(request,env) : await handleSyncPost(request,env);
+    } catch { return jsonRes({ok:false,error:'session_service_unavailable'},503); }
   }
 
   return env.ASSETS.fetch(request);
 }
 
 export default {
+  async scheduled(controller,env,ctx){
+    // Only scheduled invocation can run cleanup. Log counts only, no IDs/PII.
+    try { const result=await runRetention(env); console.log('vroomi_retention',JSON.stringify(result)); }
+    catch { console.error('vroomi_retention_failed'); throw Error('retention_failed'); }
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const routed = await routeRequest(request, env, ctx, url);
     const response = new Response(routed.body, routed);
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('X-Frame-Options', 'DENY');
-    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (!response.headers.has('Referrer-Policy')) response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (url.protocol === 'https:') response.headers.set('Strict-Transport-Security', 'max-age=31536000');
     if (env.APP_ENV === 'staging') response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return response;
