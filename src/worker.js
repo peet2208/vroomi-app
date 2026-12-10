@@ -15,8 +15,11 @@ const BANGCHAK_API_URL = 'https://oil-price.bangchak.co.th/ApiOilPrice2/th';
 const CACHE_TTL_PEAK_SECONDS = 60 * 15; // 15 min during 16:30-20:30 (announcement) & 04:55-06:15 (05:00 switch)
 const CACHE_TTL_NORMAL_SECONDS = 60 * 60; // 1 hour during off-peak hours
 const FETCH_TIMEOUT_MS = 4500;
-const SESSION_COOKIE = 'vroomi_session';
-const STATE_COOKIE = 'vroomi_oauth_state';
+const SESSION_COOKIE = '__Host-vroomi_session';
+const STATE_COOKIE = '__Host-vroomi_oauth_state';
+const OLD_SESSION_COOKIE = 'vroomi_session';
+const OLD_STATE_COOKIE = 'vroomi_oauth_state';
+const AUTH_DEFAULT_ORIGINS = ['https://vroomi.app', 'https://vroomi-app.peet2208.workers.dev'];
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const FALLBACK_PRICES = {
@@ -289,177 +292,157 @@ async function handleOilPrices(request, ctx) {
 // ==========================================
 // 2. Web Crypto Signed Session Cookies + Google OAuth
 // ==========================================
-function isCloudConfigured(env) {
-  return Boolean(env && env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-}
-
+// TRUST-004: opaque, revocable server-side session. Cookie contains no profile or sub.
 function getSigningSecret(env) {
-  return (env && (env.SESSION_SECRET || env.GOOGLE_CLIENT_SECRET)) || '';
+  const secret = env && env.SESSION_SECRET;
+  return typeof secret === 'string' && secret.length >= 32 &&
+    secret !== env.GOOGLE_CLIENT_SECRET ? secret : '';
 }
-
+function isCloudConfigured(env) {
+  return Boolean(env && env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && getSigningSecret(env));
+}
+function isAllowedAuthOrigin(request, env) {
+  const url = new URL(request.url);
+  if (url.protocol !== 'https:') return false;
+  const extra = typeof env.AUTH_ALLOWED_ORIGINS === 'string' ? env.AUTH_ALLOWED_ORIGINS.split(',').map(x=>x.trim()) : [];
+  return [...AUTH_DEFAULT_ORIGINS, ...extra].includes(url.origin);
+}
+function requestOriginOK(request, write = false) {
+  const origin = request.headers.get('Origin');
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site && !['same-origin','none'].includes(site)) return false;
+  const expected = new URL(request.url).origin;
+  return write ? origin === expected : !origin || origin === expected;
+}
 function parseCookies(request) {
-  const header = request.headers.get('Cookie') || '';
-  const map = {};
-  for (const part of header.split(';')) {
+  const map = Object.create(null), seen = new Set();
+  for (const part of (request.headers.get('Cookie') || '').split(';')) {
     const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const k = part.slice(0, idx).trim();
-    const v = part.slice(idx + 1).trim();
-    if (k) map[k] = decodeURIComponent(v);
+    if (idx < 1) continue;
+    const key = part.slice(0,idx).trim();
+    if (seen.has(key)) { delete map[key]; continue; }
+    seen.add(key);
+    try { map[key] = decodeURIComponent(part.slice(idx+1).trim()); } catch { /* malformed cookie is not trusted */ }
   }
   return map;
 }
-
 function toBase64Url(bytes) {
   let str = '';
   for (const b of bytes) str += String.fromCharCode(b);
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-
-function fromBase64Url(b64) {
-  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+function randomSecret() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return toBase64Url(bytes);
 }
-
 async function hmacSign(message, secret) {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-  return toBase64Url(new Uint8Array(sig));
+  const key = await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(message))));
 }
-
-async function createSessionToken(userObj, env) {
-  const data = { ...userObj, exp: Date.now() + SESSION_MAX_AGE * 1000 };
-  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(data)));
-  const sig = await hmacSign(payloadB64, getSigningSecret(env));
-  return `${payloadB64}.${sig}`;
-}
-
-async function verifySession(request, env) {
+async function sessionDigest(token, env) {
   const secret = getSigningSecret(env);
-  if (!secret) return null;
-  const cookies = parseCookies(request);
-  const token = cookies[SESSION_COOKIE];
-  if (!token || !token.includes('.')) return null;
-
-  const [payloadB64, sig] = token.split('.');
-  const expectedSig = await hmacSign(payloadB64, secret);
-  if (sig !== expectedSig) return null;
-
-  try {
-    const decoded = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
-    if (!decoded || !decoded.sub || Date.now() > decoded.exp) return null;
-    return decoded;
-  } catch {
-    return null;
-  }
+  if (!secret || typeof token !== 'string' || !/^v2\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return hmacSign('vroomi/session/v2:' + token, secret);
 }
-
+async function createSessionToken(sub, request, env) {
+  const token = 'v2.' + randomSecret();
+  const sessionKey = await sessionDigest(token,env);
+  if (!sessionKey) throw Error('session_not_configured');
+  const origin = new URL(request.url).origin, now = Date.now();
+  const oldKey = await sessionDigest(parseCookies(request)[SESSION_COOKIE],env);
+  const statements = [];
+  if (oldKey) statements.push(env.DB.prepare('DELETE FROM auth_sessions WHERE session_key = ? AND origin = ?').bind(oldKey,origin));
+  statements.push(env.DB.prepare('INSERT INTO auth_sessions (session_key, google_sub, origin, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').bind(sessionKey,sub,origin,now,now+SESSION_MAX_AGE*1000));
+  const results = await env.DB.batch(statements);
+  if (!results.every(r=>r.success)) throw Error('session_create_failed');
+  return token;
+}
+async function verifySession(request, env) {
+  if (!isCloudConfigured(env) || !isAllowedAuthOrigin(request,env)) return null;
+  const token = parseCookies(request)[SESSION_COOKIE];
+  const sessionKey = await sessionDigest(token,env);
+  if (!sessionKey) return null;
+  const origin = new URL(request.url).origin;
+  const row = await env.DB.prepare(
+    'SELECT s.google_sub AS sub, u.email, u.name, u.picture FROM auth_sessions s JOIN user_sync u ON u.google_sub = s.google_sub WHERE s.session_key = ? AND s.origin = ? AND s.expires_at > ?'
+  ).bind(sessionKey,origin,Date.now()).first();
+  return row ? {...row,sessionKey,origin} : null;
+}
+async function revokeSession(session, env) {
+  const r = await env.DB.prepare('DELETE FROM auth_sessions WHERE session_key = ? AND origin = ?').bind(session.sessionKey,session.origin).run();
+  if (!r.success) throw Error('session_revoke_failed');
+}
 function jsonRes(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders }
+    headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',...extraHeaders}
   });
 }
-
-function cookieFlags(request) {
-  const isHttps = new URL(request.url).protocol === 'https:';
-  return `HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+function cookieFlags() { return 'HttpOnly; Path=/; SameSite=Lax; Secure'; }
+function clearCookie(name) { return name+'=; Max-Age=0; '+cookieFlags(); }
+function authRedirect(request, path, cookies = []) {
+  const headers = new Headers({'Location':new URL(path,request.url).toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+  for (const cookie of cookies) headers.append('Set-Cookie',cookie);
+  return new Response(null,{status:302,headers});
 }
-
+async function pkceChallenge(verifier) {
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+}
 async function handleAuthGoogle(request, env) {
-  if (!isCloudConfigured(env)) {
-    return new Response('Google Cloud Sync is not configured yet. Please bind D1 (DB) and set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.', { status: 503 });
-  }
+  if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
   const url = new URL(request.url);
-  const redirectUri = `${url.origin}/auth/callback`;
-  const stateBytes = new Uint8Array(16);
-  crypto.getRandomValues(stateBytes);
-  const state = toBase64Url(stateBytes);
-
+  const state = randomSecret(), verifier = randomSecret();
   const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
-  authUrl.searchParams.set('redirect_uri', redirectUri);
-  authUrl.searchParams.set('response_type', 'code');
-  authUrl.searchParams.set('scope', 'openid email profile');
-  authUrl.searchParams.set('state', state);
-  authUrl.searchParams.set('prompt', 'select_account');
-
-  return new Response(null, {
-    status: 302,
-    headers: {
-      'Location': authUrl.toString(),
-      'Set-Cookie': `${STATE_COOKIE}=${state}; Max-Age=600; ${cookieFlags(request)}`
-    }
-  });
+  authUrl.searchParams.set('client_id',env.GOOGLE_CLIENT_ID);
+  authUrl.searchParams.set('redirect_uri',url.origin+'/auth/callback');
+  authUrl.searchParams.set('response_type','code');
+  authUrl.searchParams.set('scope','openid email profile');
+  authUrl.searchParams.set('state',state);
+  authUrl.searchParams.set('code_challenge',await pkceChallenge(verifier));
+  authUrl.searchParams.set('code_challenge_method','S256');
+  authUrl.searchParams.set('prompt','select_account');
+  return authRedirect(request,authUrl.toString(),[STATE_COOKIE+'='+state+'.'+verifier+'; Max-Age=600; '+cookieFlags(),clearCookie(OLD_STATE_COOKIE)]);
 }
-
 async function handleAuthCallback(request, env) {
-  if (!isCloudConfigured(env)) {
-    return Response.redirect(new URL('/?sync_error=not_configured', request.url).toString(), 302);
-  }
+  const fail = code => authRedirect(request,'/?sync_error='+code,[clearCookie(STATE_COOKIE),clearCookie(OLD_STATE_COOKIE)]);
+  if (!isCloudConfigured(env)) return fail('not_configured');
   const url = new URL(request.url);
-  const code = url.searchParams.get('code');
-  const state = url.searchParams.get('state');
-  const cookies = parseCookies(request);
-
-  if (!code || !state || state !== cookies[STATE_COOKIE]) {
-    return Response.redirect(new URL('/?sync_error=invalid_state', request.url).toString(), 302);
-  }
-
+  const code = url.searchParams.get('code'), state = url.searchParams.get('state');
+  const stored = parseCookies(request)[STATE_COOKIE] || '';
+  const [expected,verifier,...rest] = stored.split('.');
+  if (!code || !state || state !== expected || rest.length ||
+    !/^[A-Za-z0-9_-]{43}$/.test(expected || '') || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '')) return fail('invalid_state');
   try {
-    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code,
-        client_id: env.GOOGLE_CLIENT_ID,
-        client_secret: env.GOOGLE_CLIENT_SECRET,
-        redirect_uri: `${url.origin}/auth/callback`,
-        grant_type: 'authorization_code'
-      })
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token',{
+      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,
+        redirect_uri:url.origin+'/auth/callback',grant_type:'authorization_code',code_verifier:verifier})
     });
-    if (!tokenRes.ok) throw new Error('token_exchange_failed');
+    if (!tokenRes.ok) throw Error('token_exchange_failed');
     const tokenData = await tokenRes.json();
-
-    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-      headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
-    });
-    if (!userRes.ok) throw new Error('userinfo_failed');
+    if (typeof tokenData.access_token !== 'string' || !tokenData.access_token) throw Error('invalid_token');
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+tokenData.access_token}});
+    if (!userRes.ok) throw Error('userinfo_failed');
     const profile = await userRes.json();
-
-    // Ensure user record exists in D1
-    await env.DB.prepare(
-      `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
-       VALUES (?, ?, ?, ?, '{}', ?)
-       ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture`
-    ).bind(profile.sub, profile.email || '', profile.name || '', profile.picture || '', Date.now()).run();
-
-    const sessionToken = await createSessionToken({
-      sub: profile.sub,
-      email: profile.email || '',
-      name: profile.name || '',
-      picture: profile.picture || ''
-    }, env);
-
-    const headers = new Headers();
-    headers.set('Location', `${url.origin}/?synced=1`);
-    headers.append('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; Max-Age=${SESSION_MAX_AGE}; ${cookieFlags(request)}`);
-    headers.append('Set-Cookie', `${STATE_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`);
-    return new Response(null, { status: 302, headers });
-  } catch {
-    return Response.redirect(new URL('/?sync_error=oauth_failed', request.url).toString(), 302);
-  }
+    if (typeof profile.sub !== 'string' || !profile.sub) throw Error('invalid_subject');
+    // Preserve existing account payload; only refresh identity columns.
+    const upsert = await env.DB.prepare(
+      "INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at) VALUES (?, ?, ?, ?, '{}', ?) ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture"
+    ).bind(profile.sub,profile.email||'',profile.name||'',profile.picture||'',Date.now()).run();
+    if (!upsert.success) throw Error('profile_write_failed');
+    const sessionToken = await createSessionToken(profile.sub,request,env);
+    return authRedirect(request,'/?synced=1',[SESSION_COOKIE+'='+sessionToken+'; Max-Age='+SESSION_MAX_AGE+'; '+cookieFlags(),clearCookie(STATE_COOKIE),clearCookie(OLD_SESSION_COOKIE),clearCookie(OLD_STATE_COOKIE)]);
+  } catch { return fail('oauth_failed'); }
 }
 
 // TRUST-003: bind each request to the account selected by the client.
 function checkExpectedOwner(request, session) {
-  if (!session) return 401;
   const expected = request.headers.get('X-Vroomi-Owner');
+  // Even a pre-TRUST-004 expired legacy client needs the upgrade signal.
   if (!expected) return 428;
+  if (!session) return 401;
   return expected === session.sub ? 0 : 409;
 }
 
@@ -478,8 +461,9 @@ async function handleSyncGet(request, env) {
   if (ownerStatus) return ownerError(ownerStatus);
 
   const row = await env.DB.prepare(
-    'SELECT payload, updated_at FROM user_sync WHERE google_sub = ?'
-  ).bind(session.sub).first();
+    'SELECT u.payload, u.updated_at FROM user_sync u JOIN auth_sessions s ON s.google_sub = u.google_sub WHERE u.google_sub = ? AND s.session_key = ? AND s.origin = ? AND s.expires_at > ?'
+  ).bind(session.sub,session.sessionKey,session.origin,Date.now()).first();
+  if (!row) return ownerError(401);
 
   let parsed = {};
   if (row && row.payload) {
@@ -503,11 +487,12 @@ async function handleSyncPost(request, env) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonRes({ ok: false, error: 'invalid_payload' }, 400);
 
   const now = Date.now();
-  await env.DB.prepare(
-    `INSERT INTO user_sync (google_sub, email, name, picture, payload, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(google_sub) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
-  ).bind(session.sub, session.email, session.name, session.picture, JSON.stringify(body), now).run();
+  // Recheck session in the same SQL statement to close the revoke/write race.
+  const result = await env.DB.prepare(
+    'UPDATE user_sync SET payload = ?, updated_at = ? WHERE google_sub = ? AND EXISTS (SELECT 1 FROM auth_sessions WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?)'
+  ).bind(JSON.stringify(body),now,session.sub,session.sessionKey,session.sub,session.origin,now).run();
+  if (!result.success) return jsonRes({ok:false,error:'db_error'},503);
+  if (result.meta?.changes !== 1) return ownerError(401);
 
   return jsonRes({ ok: true, owner: session.sub, updatedAt: now });
 }
@@ -691,37 +676,38 @@ export default {
       return handleFeedbackPost(request, env, ctx);
     }
 
-    if (url.pathname === '/auth/google') {
-      return handleAuthGoogle(request, env);
-    }
-
-    if (url.pathname === '/auth/callback') {
-      return handleAuthCallback(request, env);
-    }
-
-    if (url.pathname === '/auth/logout' && request.method === 'POST') {
-      const session = await verifySession(request, env);
-      const ownerStatus = checkExpectedOwner(request, session);
-      if (ownerStatus) return ownerError(ownerStatus);
-      return jsonRes({ ok: true }, 200, {
-        'Set-Cookie': `${SESSION_COOKIE}=; Max-Age=0; ${cookieFlags(request)}`
-      });
-    }
-
-    if (url.pathname === '/api/me') {
-      const configured = isCloudConfigured(env);
-      const session = configured ? await verifySession(request, env) : null;
-      return jsonRes({
-        configured,
-        loggedIn: Boolean(session),
-        user: session ? { sub: session.sub, name: session.name, email: session.email, picture: session.picture } : null
-      });
-    }
-
-    if (url.pathname === '/api/sync') {
-      if (request.method === 'GET') return handleSyncGet(request, env);
-      if (request.method === 'POST') return handleSyncPost(request, env);
-      return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+    if (['/auth/google','/auth/callback','/auth/logout','/api/me','/api/sync'].includes(url.pathname)) {
+      if (!isAllowedAuthOrigin(request,env)) return jsonRes({ok:false,error:'origin_not_allowed'},403);
+      const path = url.pathname, method = request.method;
+      const allowed = path === '/api/sync' ? ['GET','POST'] : path === '/auth/logout' ? ['POST'] : ['GET'];
+      if (!allowed.includes(method)) return jsonRes({ok:false,error:'method_not_allowed'},405);
+      // OAuth callback is intentionally cross-site; it requires state + PKCE.
+      if (path !== '/auth/callback' && !requestOriginOK(request,method==='POST')) return jsonRes({ok:false,error:'origin_not_allowed'},403);
+      try {
+        if (path === '/auth/google') return await handleAuthGoogle(request,env);
+        if (path === '/auth/callback') return await handleAuthCallback(request,env);
+        if (!isCloudConfigured(env)) return jsonRes({ok:false,error:'not_configured'},503);
+        if (path === '/auth/logout') {
+          const session = await verifySession(request,env);
+          const ownerStatus = checkExpectedOwner(request,session);
+          if (ownerStatus) return ownerError(ownerStatus);
+          await revokeSession(session,env);
+          return new Response(JSON.stringify({ok:true}),{status:200,headers:[
+            ['Content-Type','application/json; charset=utf-8'],['Cache-Control','no-store'],
+            ['Set-Cookie',clearCookie(SESSION_COOKIE)],['Set-Cookie',clearCookie(OLD_SESSION_COOKIE)]
+          ]});
+        }
+        if (path === '/api/me') {
+          const cookies = parseCookies(request);
+          if ((cookies[SESSION_COOKIE] || cookies[OLD_SESSION_COOKIE]) &&
+              request.headers.get('X-Vroomi-Client') !== 'trust003-v2') return ownerError(428);
+          const session = await verifySession(request,env);
+          return jsonRes({configured:true,loggedIn:Boolean(session),
+            reauthRequired:!session&&Boolean(cookies[SESSION_COOKIE]||cookies[OLD_SESSION_COOKIE]),
+            user:session?{sub:session.sub,name:session.name,email:session.email,picture:session.picture}:null});
+        }
+        return method==='GET' ? await handleSyncGet(request,env) : await handleSyncPost(request,env);
+      } catch { return jsonRes({ok:false,error:'session_service_unavailable'},503); }
     }
 
     return env.ASSETS.fetch(request);

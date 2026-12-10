@@ -25,13 +25,13 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   await test('legacy key unchanged',()=>h.workspaceKey('legacy','vroomi_logs_v1')==='vroomi_logs_v1');
   await test('public oil cache remains shared',()=>h.workspaceKey('account:A','vroomi_oil_cache_v2')==='vroomi_oil_cache_v2');
   await test('synthetic storage A/B isolation and legacy preservation',()=>{const m=new Map();for(const [s,v] of [['legacy',11],['account:A',85],['account:B',21],['guest',7]])m.set(h.workspaceKey(s,'vroomi_logs_v1'),v);return m.size===4&&m.get(h.workspaceKey('account:A','vroomi_logs_v1'))===85&&m.get(h.workspaceKey('account:B','vroomi_logs_v1'))===21&&m.get('vroomi_logs_v1')===11});
-  const router=new Function('URL',worker.replace('export default {','const router = {')+
-    ';verifySession=async r=>r.session;jsonRes=(body,status=200,headers={})=>({body,status,headers});return router;'
-  )(class {constructor(u){this.pathname=u.split('https://test.example')[1];this.protocol='https:';}});
+  const router=new Function('URL','Response',worker.replace('export default {','const router = {')+
+    ';verifySession=async r=>r.session?{...r.session,sessionKey:"mock-session",origin:"https://test.example"}:null;revokeSession=async()=>{};jsonRes=(body,status=200,headers={})=>({body,status,headers});return router;'
+  )(class {constructor(u){this.origin='https://test.example';this.pathname=u.split(this.origin)[1];this.protocol='https:';}},class {constructor(body,opts){this.body=JSON.parse(body);this.status=opts.status;this.headers={};for(const [k,v] of opts.headers)if(!this.headers[k])this.headers[k]=v;}});
   const db=new Map([['A',{payload:'{"logs":[{"id":1,"payout":85}]}',updated_at:1}],['B',{payload:'{"logs":[{"id":2,"payout":21}]}',updated_at:2}]]);
   let reads=0,writes=0,bodyReads=0;
-  const env={GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',DB:{prepare(sql){return{bind(...args){return{async first(){reads++;return db.get(args[0]);},async run(){writes++;db.set(args[0],{payload:args[4],updated_at:args[5]});return {success:true};}}}}}}};
-  const request=(path,method,session,header,body={logs:[{id:3,payout:123}]})=>({url:'https://test.example'+path,method,session,headers:{get:k=>k.toLowerCase()==='x-vroomi-owner'?header:null},async text(){bodyReads++;return JSON.stringify(body);}});
+  const env={GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',SESSION_SECRET:'synthetic-secret-for-tests-only-123456',AUTH_ALLOWED_ORIGINS:'https://test.example',DB:{prepare(sql){return{bind(...args){return{async first(){reads++;return db.get(args[0]);},async run(){writes++;db.set(args[2],{payload:args[0],updated_at:args[1]});return {success:true,meta:{changes:1}};}}}}}}};
+  const request=(path,method,session,header,body={logs:[{id:3,payout:123}]})=>({url:'https://test.example'+path,method,session,headers:{get:k=>k.toLowerCase()==='x-vroomi-owner'?header:k.toLowerCase()==='origin'?'https://test.example':null},async text(){bodyReads++;return JSON.stringify(body);}});
   const call=(...args)=>router.fetch(request(...args),env,{});
   const a={sub:'A',email:'a@example.test'},b={sub:'B',email:'b@example.test'};
   await test('unauthenticated GET returns 401 before DB access',async()=>{const n=reads;return (await call('/api/sync','GET',null,'A')).status===401&&reads===n});
@@ -103,7 +103,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   await test('confirmed snapshot ignores later Guest writes',()=>{const m=new Map([['vroomi_trust_import_claim_v2:guest',JSON.stringify({owner:'account:A',state:'complete'})],['vroomi_trust_import_snapshot_v2:account:A:guest',JSON.stringify({logs:[rec(100,50)]})],[h.workspaceKey('guest','vroomi_logs_v1'),JSON.stringify([rec(200,99)])]]);return readSource({scope:'account:A',map:m}).readLegacySource('guest').logs[0].payout===50});
   await test('other account cannot read claimed legacy source through importer',()=>{const m=new Map([['vroomi_trust_import_claim_v2:legacy',JSON.stringify({owner:'account:A',state:'complete'})],['vroomi_logs_v1',JSON.stringify([rec(100,50)])]]);try{readSource({scope:'account:B',map:m}).readLegacySource('legacy');return false}catch(e){return e.message==='account_changed'}});
   await test('pending claim is detected for owner only',()=>{const m=new Map([['vroomi_trust_import_claim_v2:legacy',JSON.stringify({owner:'account:A',state:'pending'})]]);return readSource({scope:'account:A',map:m}).pendingLegacyImport()&&!readSource({scope:'account:B',map:m}).pendingLegacyImport()});
-  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes('vroomi-static-trust003-v2')&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
+  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes('vroomi-static-trust004-v1')&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
   const swUpgrade=extract(serviceWorker,'async function upgradeLegacyClient','self.addEventListener(\'fetch\'');
   const mockUpgrade=new Function('self','fetch','URL',`const UPGRADE_HEADER='X-Vroomi-Update-Required',upgradedClients=new Set();`+swUpgrade+';return upgradeLegacyClient');
   class FakeURL {

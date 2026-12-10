@@ -1650,7 +1650,7 @@
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 3500);
         try {
-          const r = await fetch('/api/me', { cache: 'no-store', signal: controller.signal });
+          const r = await fetch('/api/me', { cache: 'no-store', signal: controller.signal, headers: { 'X-Vroomi-Client': 'trust003-v2' } });
           if (!r.ok) return null;
           const value = await r.json();
           return value && typeof value.loggedIn === 'boolean' ? value : null;
@@ -5484,6 +5484,7 @@
           cloudConfigured = Boolean(info && info.configured);
           cloudUser = ownerMatches(info, scope) && workspaceActive() ? info.user : null;
           renderCloudSyncUI();
+          if (info && info.reauthRequired) showToast('เพื่อความปลอดภัย กรุณาเข้าสู่ระบบ Google อีกครั้ง ข้อมูลที่บันทึกไว้ยังอยู่',true);
           if (!info && scope.startsWith('account:')) {
             showToast('ออฟไลน์: แสดงข้อมูลในเครื่องของบัญชีล่าสุด ยังไม่ได้ยืนยันตัวตนหรือซิงก์', true);
           }

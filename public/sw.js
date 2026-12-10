@@ -6,7 +6,8 @@
  * - Never caches /api/me, /api/sync, or /auth/* (always live network)
  */
 
-const CACHE_NAME = 'vroomi-static-trust003-v2';
+const CACHE_NAME = 'vroomi-static-trust004-v1';
+// Keep trust003-v2 protocol marker; the owner/session protocol is still compatible.
 const UPGRADE_HEADER = 'X-Vroomi-Update-Required';
 const upgradedClients = new Set();
 const PRECACHE_URLS = [
@@ -65,7 +66,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if ((url.pathname === '/api/sync' || url.pathname === '/auth/logout') && !req.headers.has('X-Vroomi-Owner')) {
+  if (((url.pathname === '/api/sync' || url.pathname === '/auth/logout') && !req.headers.has('X-Vroomi-Owner')) ||
+      (url.pathname === '/api/me' && !req.headers.has('X-Vroomi-Client'))) {
     const network = fetch(req);
     event.respondWith(network);
     event.waitUntil(network.then(res=>upgradeLegacyClient(event.clientId,res)).catch(()=>{}));
