@@ -29,7 +29,12 @@ function runPlus003Tests(html){
  test('unknown version',()=>build([shift(d,{plusFinance:{...finance,version:2}})],{},'all').gross.value===null);
  test('no dynamic html',()=>!cut(html,'// BEGIN PLUS003 PRINT UI','// END PLUS003 PRINT UI').includes('innerHTML'));
  test('script syntax',()=>{new Function(html.match(/<script>\s*\(async \(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/,'').replace(/<\/script>$/,''));return true});
- test('button nested preview',()=>html.indexOf('id="plus-print-button"')>html.indexOf('id="plus-coach"')&&html.indexOf('id="plus-print-button"')<html.indexOf('<!-- Period Filter + Cozy Summary Card'));
+ test('button nested in the history preview with the V2.5.2 summary first',()=>{
+   const summary=html.indexOf('<!-- Period Filter + Cozy Summary Card');
+   const coach=html.indexOf('id="plus-coach"');
+   const button=html.indexOf('id="plus-print-button"');
+   return summary>=0&&summary<coach&&coach<button&&button<html.indexOf('</section>',coach);
+ });
  function fixture(enabled=true,active=true,throwPrint=false,period='all',month='',year='',records=[s()]){
   const nodes=new Map(),classes=new Set();let prints=0;
   const node=()=>({textContent:'',value:'',children:[],classList:{toggle(k,v){this.hidden=v}},appendChild(n){this.children.push(n)},replaceChildren(){this.children=[]}});

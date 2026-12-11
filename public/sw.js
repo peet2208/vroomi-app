@@ -1,8 +1,8 @@
-const RELEASE = 'v2.5.2';
+const RELEASE = 'v3.0.0';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v2.5.1';
+const PREVIOUS_RELEASE = 'v2.5.2';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
@@ -155,11 +155,40 @@ async function getPublicResource(request, path, event) {
   return response || offline();
 }
 
+const UPGRADE_HEADER = 'X-Vroomi-Update-Required';
+const upgradedClients = new Set();
+
+// Upgrade an already-open unguarded client only after a genuine server rejection,
+// and only after confirming the current network shell is available. Never replay a POST.
+// Persisted legacy records remain untouched; an unsaved form may need re-entry.
+async function upgradeLegacyClient(clientId, response) {
+  if (!clientId || response.status !== 428 || response.headers.get(UPGRADE_HEADER) !== 'trust003-v2' || upgradedClients.has(clientId)) return;
+  upgradedClients.add(clientId);
+  try {
+    const client = await self.clients.get(clientId);
+    if (!client) return;
+    const url = new URL(client.url);
+    if (url.origin !== self.location.origin || !['/','/index.html'].includes(url.pathname) || url.searchParams.has('vroomi_updated')) return;
+    client.postMessage({type:'VROOMI_UPDATE_REQUIRED'});
+    const shell = await fetch(new URL('/?vroomi_upgrade_probe=trust003-v2',self.location.origin).toString(),{cache:'no-store',credentials:'same-origin'});
+    if (!shell.ok || !(await shell.text()).includes('VROOMI_CLIENT: trust003-v2')) return;
+    url.searchParams.set('vroomi_updated','1');
+    await client.navigate(url.toString());
+  } catch { /* no unsafe sync, no repeated navigation */ }
+}
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('Range')) return;
+  if (url.origin !== self.location.origin || request.headers.has('Range')) return;
   const path = url.pathname;
+  if (((url.pathname === '/api/sync' || url.pathname === '/auth/logout') && !request.headers.has('X-Vroomi-Owner')) ||
+      (url.pathname === '/api/me' && !request.headers.has('X-Vroomi-Client'))) {
+    const network = fetch(request);
+    event.respondWith(network);
+    event.waitUntil(network.then(res=>upgradeLegacyClient(event.clientId,res)).catch(()=>{}));
+    return;
+  }
+  if (request.method !== 'GET') return;
   if (request.mode === 'navigate' && (path === '/' || path === '/index.html')) {
     event.respondWith(getShell(request, event).catch(() => offline()));
   } else if (STATIC_PATHS.has(path) || path === OIL_PATH) {

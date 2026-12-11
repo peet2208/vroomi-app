@@ -43,7 +43,7 @@ async function runTrust005Tests(worker,html,schema,policy,config){
   const prune=new Function(fn+';return pruneDeletedIds')();
   await test('valid tombstones older than 90 days survive',()=>{const x=prune({'1':1,'2':now,'3':0,'4':'invalid'});return x['1']===1&&x['2']===now&&!('3'in x)&&!('4'in x)});
   await test('tombstone copy is independent and keeps numeric-string dates',()=>{const a={'12':'12345'},b=prune(a);return b['12']===12345&&a['12']==='12345'&&a!==b});
-  await test('no silent 2000-item cap in log write or merge',()=>!html.includes('logs = logs.slice(0, 2000)')&&!html.includes('.slice(0, 2000);')&&html.includes("throw Error('existing_history_limit')"));
+  await test('no silent 2000-item cap in log write or merge, with an explicit import size error',()=>!html.includes('logs = logs.slice(0, 2000)')&&!html.includes('.slice(0, 2000);')&&html.includes("byteLength > 1_850_000) throw Error('existing_history_limit')"));
   await test('notice explicitly describes no automatic history age/count deletion',()=>policy.includes('ประวัติรายรับรายจ่ายไม่มีกำหนดลบอัตโนมัติตามอายุหรือจำนวนรายการ')&&policy.includes('365 วันหลังปิดเรื่อง'));
   return results;
 }

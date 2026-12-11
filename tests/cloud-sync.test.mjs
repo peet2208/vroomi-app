@@ -151,6 +151,23 @@ test('SQLite CAS cannot write after the authenticated session is revoked between
   assert.deepEqual(JSON.parse(row.payload), before.payload);
 });
 
+test('Plus fields survive older saves and explicitly cleared fields do not return after sync', async () => {
+  const { sync } = fixture();
+  const original = ledger(195, {plusFinance:{version:1,grossSatang:50000},plusShiftPeriod:'morning'});
+  const before = await sync();
+  assert.equal((await sync('POST', v25(before.updatedAt, {logs:[original]}))).status,200);
+  assert.equal((await sync('POST', v24({logs:[ledger(195, {updatedAt:t+1})]}))).status,200);
+  let current = await sync();
+  assert.deepEqual(current.payload.logs[0].plusFinance,original.plusFinance);
+  assert.equal(current.payload.logs[0].plusShiftPeriod,'morning');
+  const cleared = ledger(195, {updatedAt:t+2,plusFinance:null,plusShiftPeriod:null});
+  assert.equal((await sync('POST', v25(current.updatedAt, {logs:[cleared]}))).status,200);
+  current = await sync();
+  assert.equal((await sync('POST', v25(current.updatedAt, {logs:[original]}))).status,200);
+  assert.equal((await sync()).payload.logs[0].plusFinance,null);
+  assert.equal((await sync()).payload.logs[0].plusShiftPeriod,null);
+});
+
 test('real SQLite serializes concurrent same-revision writes and permits a safe rebase', async () => {
   const f = fixture();
   await f.sync('POST', v24({ logs: [ledger(111)] }));

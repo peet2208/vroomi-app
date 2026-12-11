@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v2.5.2">
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-tPk95O6Wnq6xE4pRLFxPb3Ut7oT0knhJYSZrRrpKheo=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta name="vroomi-release" content="v3.0.0">
+  <!-- VROOMI_CLIENT: trust003-v2 -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Lwvl82SqQZGhH8V2+jPQpU26q79c5WArkvhps7x8m7Y=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1335,6 +1336,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
   unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
 }
   </style>
+<style>
+#plus-print-sheet{display:none}
+@media print{
+ @page vroomiReport{size:A4 portrait;margin:12mm}
+ body.vroomi-plus-print{display:block!important;background:#fff!important;color:#111!important;overflow:visible!important;width:auto!important;min-height:0!important}
+ body.vroomi-plus-print > :not(#plus-print-sheet){display:none!important}
+ body.vroomi-plus-print #plus-print-sheet{page:vroomiReport;display:block!important;font:11pt/1.45 "IBM Plex Sans Thai",Tahoma,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}
+ #plus-print-sheet h1{font-size:18pt;margin:0 0 5mm;color:#111}
+ #plus-print-sheet h2{font-size:13pt;margin:4mm 0 2mm;break-after:avoid}
+ #plus-print-sheet p{margin:2mm 0}
+ #plus-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
+ #plus-print-sheet th,#plus-print-sheet td{border:1px solid #999;padding:2mm;text-align:left;vertical-align:top}
+ #plus-print-sheet th{background:#eee;color:#111}
+ #plus-print-sheet tr{break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet thead{display:table-header-group}
+}
+</style>
 </head>
 
 <body class="flex flex-col items-center">
@@ -1832,6 +1850,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
 
+          <details id="plus-finance-panel" class="hidden rounded-2xl border border-[#e7ded0] p-3">
+            <summary class="cursor-pointer text-xs font-bold text-[#75685c]">รายละเอียดรายรับสำหรับรายงาน (ไม่บังคับ) · Preview</summary>
+            <p class="text-xs mt-2 text-[#75685c]">กรอกตามสรุปยอดจากแพลตฟอร์ม ไม่ทราบให้เว้นว่าง ยอดเงินสุทธิด้านบนยังใช้คำนวณกำไรเหมือนเดิม</p>
+            <div class="space-y-2 mt-3">
+              <label class="block text-xs">ยอดรับก่อนหักค่าธรรมเนียม (บาท)<input id="plus-gross" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ค่าธรรมเนียมแพลตฟอร์มที่ถูกหัก (บาท)<input id="plus-fee" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ภาษีหัก ณ ที่จ่าย (บาท)<input id="plus-wht" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ / 0 หากทราบว่าไม่มี" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+            </div>
+            <label class="block text-xs mt-3">ช่วงเวลาที่วิ่งหลัก (ไม่บังคับ)
+              <select id="plus-shift-period" class="soft-input w-full rounded-xl p-2 mt-1">
+                <option value="">ไม่ระบุ</option><option value="morning">เช้า 06:00–11:59</option><option value="afternoon">กลางวัน 12:00–17:59</option><option value="evening">เย็น 18:00–23:59</option><option value="night">ดึก 00:00–05:59</option><option value="mixed">หลายช่วง / ไม่ชัดเจน</option>
+              </select>
+            </label>
+            <p class="text-xs text-[#75685c]">เลือกตามช่วงที่วิ่งจริง ไม่ใช่เวลาที่กดบันทึก</p>
+            <p id="plus-finance-status" role="status" class="text-xs mt-2"></p>
+            <p class="text-xs mt-2 text-[#75685c]">ยอดไม่ตรงอาจมีโบนัสหรือรายการปรับปรุงอื่น ให้ตรวจสอบ Statement ข้อมูลนี้ไม่ใช่เอกสารรับรองหรือผลคำนวณภาษี</p>
+          </details>
+
           <!-- Compact 1-Line Auto-Linked Mid-Day Quick Expenses Banner -->
           <div id="today-quick-link-banner" class="hidden px-3 py-2 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] flex items-center justify-between gap-2 text-[11px]">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -1996,7 +2032,46 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
         </div>
 
-        <!-- V2.5 Two-Layer Monthly Fixed Cost & Break-Even Reality Card -->
+        <section id="plus-coach" class="hidden cozy-card p-4 space-y-3">
+        <h2 class="font-bold text-[#276348]">Smart Profit Coach · Preview</h2>
+        <p class="text-xs text-[#75685c]">สรุปตามช่วงที่เลือกในประวัติ</p>
+        <div id="plus-coach-metrics" class="grid grid-cols-2 gap-2"></div>
+        <div id="plus-coach-insight" class="text-xs space-y-1"></div>
+        <h3 class="text-sm font-bold">เทียบแพลตฟอร์ม</h3>
+        <div id="plus-coach-platforms" class="space-y-2"></div>
+        <p class="text-xs text-[#75685c]">แบ่งค่าใช้จ่ายร่วมและต้นทุนคงที่ของวันเท่ากันต่อกะเพื่อเปรียบเทียบ (เป็นประมาณการ) ไม่รวมรายจ่ายในวันที่ไม่มีกะในยอดรายแพลตฟอร์ม</p>
+        <details class="border rounded-xl p-3 space-y-2">
+          <summary class="text-sm font-bold cursor-pointer">จำลองหักค่าใช้จ่ายภาษี</summary>
+          <p class="text-xs text-[#75685c]">เปรียบเทียบเฉพาะช่วงที่เลือก ไม่ใช่ยอดภาษีที่ต้องจ่าย</p>
+          <label class="block text-xs">อัตราหักเหมาเพื่อจำลอง
+            <select id="plus-tax-rate" class="soft-input w-full p-2 rounded-lg mt-1"><option value="">เลือกอัตรา</option><option value="50">50%</option><option value="60">60%</option><option value="custom">กรอกเอง</option></select>
+          </label>
+          <label id="plus-tax-custom-wrap" class="hidden block text-xs">อัตราที่ต้องการ (%)<input id="plus-tax-custom" type="text" inputmode="decimal" maxlength="6" placeholder="0–100" class="soft-input w-full p-2 rounded-lg mt-1"></label>
+          <div id="plus-tax-result" class="text-xs space-y-1" role="status"></div>
+          <p class="text-xs text-[#75685c]">เป็นการประมาณการเบื้องต้น ไม่ใช่คำแนะนำทางภาษีหรือการยืนยันสิทธิ์หักค่าใช้จ่ายจากกรมสรรพากร อัตราที่เลือกเป็นสมมติฐานเท่านั้น รายจ่ายที่บันทึกอาจหักไม่ได้ ต้องตรวจประเภทเงินได้ ปีภาษี และเอกสาร ไม่รวมค่าลดหย่อนหรือเครดิตภาษี</p>
+          <a class="text-xs underline" href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">หลักเกณฑ์กรมสรรพากร</a>
+        </details>
+        <details class="border rounded-xl p-3 space-y-2">
+          <summary class="text-sm font-bold cursor-pointer">รายงานรายได้และค่าใช้จ่าย PDF · Preview</summary>
+          <label class="block text-xs">ช่วงเวลารายงาน (แยกจากตัวกรองประวัติ)
+            <select id="plus-print-period" class="soft-input w-full p-2 rounded-lg mt-1">
+              <option value="7d">7 วันล่าสุด</option><option value="month" selected>รายเดือน</option>
+              <option value="6m">6 เดือนย้อนหลัง (รวมเดือนนี้)</option><option value="12m">12 เดือนย้อนหลัง (รวมเดือนนี้)</option>
+              <option value="year">รายปีปฏิทิน (ม.ค.–ธ.ค.)</option><option value="all">ทั้งหมด</option>
+            </select>
+          </label>
+          <label id="plus-print-month-wrap" class="block text-xs">เดือน (ว่าง = เดือนนี้)
+            <input id="plus-print-month" type="month" class="soft-input w-full p-2 rounded-lg mt-1">
+          </label>
+          <label id="plus-print-year-wrap" class="hidden text-xs">ปี ค.ศ. (ว่าง = ปีนี้)
+            <input id="plus-print-year" type="text" inputmode="numeric" maxlength="4" placeholder="เช่น 2026" class="soft-input w-full p-2 rounded-lg mt-1">
+          </label>
+          <p class="text-xs">ช่วงย้อนหลังรวมเดือนปัจจุบันถึงวันนี้ ตามเวลาไทย รายปีปัจจุบันนับถึงวันนี้ ไม่ใช่เอกสารรับรองรายได้หรือภาษี</p>
+          <button id="plus-print-button" type="button" class="w-full rounded-xl border p-3 font-bold text-sm">พิมพ์รายงาน A4 / บันทึก PDF</button>
+          <p id="plus-print-status" role="status" class="text-xs">สร้างบนอุปกรณ์ ไม่อัปโหลดไฟล์ เลือกบันทึก PDF ในหน้าต่างพิมพ์</p>
+        </details>
+      </section>
+      <!-- V2.5 Two-Layer Monthly Fixed Cost & Break-Even Reality Card -->
         <div id="monthly-installment-card" class="hidden mt-4 inst-flip-scene">
           <div id="inst-flip-inner" class="inst-flip-inner">
             <!-- FRONT SIDE -->
@@ -2632,9 +2707,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <span>💚</span><span>LINE Official</span>
       </a>
       <span aria-hidden="true">•</span>
+      <button id="privacy-center-open" type="button" class="font-semibold text-[#489b75] hover:underline">🔒 ความเป็นส่วนตัว</button>
+      <span aria-hidden="true">·</span>
       <a href="https://vroomi.app/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span class="tabular">V2.5</span>
+      <span class="tabular">V3.0</span>
     </footer>
   </div>
 
@@ -3073,6 +3150,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
             ปิดหน้าต่าง
           </button>
         </div>
+        <button id="trust-delete-open" type="button" class="w-full py-2 text-xs text-[#b8493b] underline">ลบบัญชีและข้อมูลบน Cloud</button>
+      </div>
+      <button id="privacy-center-sync" type="button" class="w-full py-2 text-xs font-semibold text-[#489b75] underline">ศูนย์ความเป็นส่วนตัว</button>
+      <div id="trust-recovery" class="hidden mt-3 text-xs text-[#75685c] space-y-2">
+        <p>ข้อมูลเดิมยังอยู่ในเครื่อง เลือกนำเข้าเมื่อพร้อม</p>
+        <button id="trust-recover-legacy" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">นำเข้าข้อมูลเดิม</button>
+        <button id="trust-recover-guest" type="button" class="hidden w-full py-2 rounded-xl border border-[#e7ded0]">นำเข้าข้อมูล Guest</button>
       </div>
     </div>
   </div>
@@ -3218,8 +3302,170 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </div>
     </div>
   </div>
+  <div id="privacy-center" style="z-index:115" class="fixed inset-0 hidden bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="privacy-center-title">
+    <section style="max-height:90dvh;overflow-y:auto" class="w-full max-w-sm bg-white rounded-3xl p-5 text-[#2e261f] shadow-xl">
+      <div class="flex items-center justify-between gap-2"><h2 id="privacy-center-title" class="text-lg font-bold">🔒 ความเป็นส่วนตัวของฉัน</h2><button id="privacy-center-close" type="button" aria-label="ปิด">✕</button></div>
+      <p id="privacy-account" class="mt-2 text-xs break-all"></p>
+      <a href="/privacy" class="block mt-3 text-sm text-[#489b75] underline">อ่านนโยบายความเป็นส่วนตัว</a>
+      <div class="mt-4 p-3 border rounded-xl">
+        <h3 class="font-bold text-sm">ข่าวสารและข้อเสนอจาก Vroomi</h3>
+        <p id="privacy-wording" class="text-xs mt-2">ฉันยินยอมให้ Vroomi ใช้อีเมลบัญชี Google ของฉันเพื่อส่งข่าวสาร เคล็ดลับ สิทธิประโยชน์ และข้อเสนอผลิตภัณฑ์หรือบริการเสริมสำหรับคนขับ (เช่น บริการดูแลรถและประกันภัย) จาก Vroomi ทางอีเมล ฉันถอนความยินยอมได้ทุกเมื่อ การไม่ยินยอมไม่มีผลต่อการใช้ Vroomi ฟรี</p>
+        <label class="flex items-center gap-3 mt-3 text-sm"><input id="privacy-marketing" type="checkbox" disabled style="width:24px;height:24px;accent-color:#489b75"> ยินยอมรับทางอีเมล</label>
+        <p id="privacy-status" class="text-xs mt-2" role="status">กำลังตรวจสอบสถานะ…</p>
+        <p id="privacy-date" class="text-xs mt-1"></p>
+        <button id="privacy-refresh" type="button" class="text-xs underline mt-2">ตรวจสอบสถานะล่าสุด</button>
+        <div id="privacy-history" class="text-xs mt-3 space-y-1"></div>
+        <button id="privacy-more" type="button" class="hidden text-xs underline mt-2">ดูประวัติก่อนหน้า</button>
+      </div>
+      <button id="privacy-local-export" type="button" class="w-full mt-3 py-2 border rounded-xl text-sm">ดาวน์โหลดข้อมูลในเครื่อง (JSON)</button>
+      <button id="privacy-cloud-export" type="button" class="w-full mt-2 py-2 border rounded-xl text-sm">ดาวน์โหลดข้อมูล Cloud (JSON)</button>
+      <button id="privacy-rights" type="button" class="w-full mt-2 py-2 border rounded-xl text-sm">ขอเข้าถึง แก้ไข หรือลบข้อมูลเพิ่มเติม / ร้องเรียน</button>
+      <p class="text-xs mt-2">การดาวน์โหลดข้างต้นเป็นข้อมูลที่จดไว้ ไม่ใช่สำเนาข้อมูลส่วนบุคคลทั้งหมด หากต้องการสำเนาประวัติความยินยอม ข้อมูลช่วยเหลือ หรือใช้สิทธิอื่น โปรดส่งคำขอผ่านช่องทางด้านบน</p>
+      <button id="privacy-delete" type="button" class="w-full mt-3 py-2 border rounded-xl text-sm text-[#b8493b] font-bold">ลบบัญชีและข้อมูล Cloud</button>
+      <p id="privacy-action-status" role="status" class="text-xs mt-2"></p>
+    </section>
+  </div>
+  <div id="trust-delete-modal" style="z-index:120" class="fixed inset-0 hidden bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="trust-delete-title">
+    <section style="max-height:90dvh;overflow-y:auto" class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl text-[#2e261f]">
+      <h2 id="trust-delete-title" class="text-lg font-bold text-[#b8493b]">ลบบัญชี Vroomi ถาวร</h2>
+      <p id="trust-delete-account" class="text-sm break-all mt-2"></p>
+      <p class="text-sm mt-3">ระบบจะลบประวัติและการตั้งค่าที่ซิงก์บน Cloud พร้อมออกจากระบบทุกอุปกรณ์ของบัญชีนี้ ไม่สามารถกู้คืนจากระบบที่ใช้งานอยู่ได้</p>
+      <p class="text-xs mt-2">ข้อมูลบัญชีนี้ในเบราว์เซอร์ปัจจุบันจะถูกลบเมื่อได้รับผลยืนยัน ข้อมูล Guest/ต้นฉบับที่แยกไว้ ไฟล์สำรอง และข้อมูลในเครื่องอื่นไม่ถูกลบจากระยะไกล หลักฐานความยินยอมและ Feedback ที่ระบบผูกเจ้าของบัญชีได้จะถูกลบด้วย ส่วน Feedback เก่าหรือ Guest และสำเนาสำรองระบบอาจยังอยู่ตามกระบวนการรักษาข้อมูลและคำขอสิทธิ ไม่ใช่การลบบัญชี Google ของคุณ</p>
+      <p class="text-xs mt-2">หากมีข้อมูลที่ยังไม่ซิงก์ ให้ยกเลิกและสำรองไฟล์จากเมนูเดิมก่อนลบ หากต้องการใช้สิทธิข้อมูลเพิ่มเติมเกี่ยวกับ Feedback ที่ไม่ผูกบัญชี กรุณาติดต่อผ่านเมนูแจ้งปัญหา โดยไม่ส่งรหัสผ่าน</p>
+      <button id="trust-delete-export" type="button" class="w-full mt-3 py-2 rounded-xl border border-[#e7ded0]">ดาวน์โหลดข้อมูล Cloud ก่อนลบ (ไม่บังคับ)</button>
+      <label class="block text-xs mt-4" for="trust-delete-confirm">พิมพ์คำว่า ลบบัญชี เพื่อยืนยัน</label>
+      <input id="trust-delete-confirm" class="w-full mt-1 p-3 border rounded-xl" autocomplete="off" spellcheck="false" placeholder="ลบบัญชี">
+      <p id="trust-delete-status" class="text-xs mt-2" role="status"></p>
+      <button id="trust-delete-submit" type="button" disabled style="background:#b8493b" class="w-full mt-3 py-3 rounded-xl font-bold text-white disabled:opacity-50">ลบบัญชีถาวร</button>
+      <button id="trust-delete-cancel" type="button" class="w-full mt-2 py-3 rounded-xl border">ยกเลิก</button>
+    </section>
+  </div>
+  <div id="trust-import-modal" class="fixed inset-0 z-[100] hidden bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="trust-import-title">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl text-[#2e261f]">
+      <h2 id="trust-import-title" class="text-lg font-bold">พบข้อมูลที่จดไว้ในเครื่อง</h2>
+      <p id="trust-import-summary" class="text-sm mt-2"></p>
+      <p id="trust-import-account" class="text-xs mt-2 break-all"></p>
+      <p class="text-xs mt-3">กดนำเข้าเพื่อยืนยันว่าข้อมูลนี้เป็นของคุณ ข้อมูลเดิมจะยังอยู่ และจะไม่เขียนทับรายการหรือการตั้งค่าที่มีอยู่ในบัญชีนี้</p>
+      <p id="trust-import-status" role="status" class="text-xs mt-2 text-[#9a6714]"></p>
+      <button id="trust-import-accept" type="button" class="btn-sage w-full mt-4 py-3 rounded-2xl font-bold">นำเข้าบัญชีนี้</button>
+      <button id="trust-import-defer" type="button" class="w-full mt-2 py-3 rounded-2xl border border-[#e7ded0]">ยังไม่นำเข้า</button>
+    </div>
+  </div>
+  <!-- VROOMI_CLIENT: trust003-v2 -->
+  <div id="trust-update-banner" class="hidden fixed bottom-4 left-4 right-4 z-[110] rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] p-3 text-[#8a5a10] text-sm shadow-lg" role="alert">
+    <p>Vroomi มีอัปเดตเพื่อความปลอดภัย ข้อมูลที่บันทึกในเครื่องยังอยู่ กรุณาบันทึกรายการที่กำลังกรอกก่อนอัปเดต</p>
+    <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
+  </div>
+<section id="plus-print-sheet"></section>
   <script>
-    (() => {
+    (async () => {
+      // ==========================================
+      // TRUST-003 — local workspace selection before any personal data is loaded
+      // ==========================================
+      // BEGIN TRUST003 STORAGE HELPERS (also exercised by isolated tests)
+      const TRUST_ACTIVE = 'vroomi_trust_active_v1';
+      const TRUST_QUARANTINE = 'vroomi_trust_legacy_quarantined_v1';
+      const TRUST_PERSONAL_KEYS = new Set([
+        'vroomi_cfg_v1', 'vroomi_logs_v1', 'vroomi_daily_fixed_v1',
+        'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1',
+        'vroomi_daily_tax_v1', 'vroomi_live_trips_v1', 'vroomi_fuel_logs_v1',
+        'vroomi_midday_sub_v1', 'vroomi_shift_timer_v1', 'vroomi_tip_draft_v1',
+        'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2'
+      ]);
+      function accountScope(sub,generation=null) {
+        if(typeof sub!=='string'||!sub.length)return null;
+        if(generation!==null && generation!==undefined && !/^[A-Za-z0-9_-]{43}$/.test(generation))return null;
+        return 'account:'+encodeURIComponent(sub)+(generation?':generation:'+generation:'');
+      }
+      function workspaceKey(scope, key) {
+        return TRUST_PERSONAL_KEYS.has(key) && scope !== 'legacy'
+          ? 'vroomi_trust_scope_v1:' + scope + ':' + key : key;
+      }
+      function selectWorkspace(info, cached, quarantined) {
+        if (info && info.loggedIn === true) {
+          const owner = accountScope(info.user && info.user.sub,info.user && info.user.generation);
+          // Missing subject is incompatible with this version: never open unowned records.
+          return owner || 'guest';
+        }
+        if (!info && typeof cached === 'string' && cached.startsWith('account:')) return cached;
+        return quarantined || (cached && cached !== 'legacy') ? 'guest' : 'legacy';
+      }
+      function ownerMatches(info, scope) {
+        return Boolean(info && info.loggedIn === true && accountScope(info.user && info.user.sub,info.user && info.user.generation) === scope);
+      }
+      // END TRUST003 STORAGE HELPERS
+      function safeGet(key) {
+        try { return localStorage.getItem(key); } catch { return null; }
+      }
+      function safeSet(key, value) {
+        try { localStorage.setItem(key, value); return true; } catch { return false; }
+      }
+      async function loadIdentity() {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        try {
+          const r = await fetch('/api/me', { cache: 'no-store', signal: controller.signal, headers: { 'X-Vroomi-Client': 'trust003-v2', 'X-Vroomi-Account-Epoch':'1' } });
+          if (r.status === 428) return { updateRequired: true };
+          if (r.status === 503) {
+            const status = await r.json().catch(() => null);
+            if (status?.error === 'not_configured') return { configured: false, loggedIn: false };
+          }
+          if (!r.ok) return null;
+          const value = await r.json();
+          return value && typeof value.loggedIn === 'boolean' ? value : null;
+        } catch { return null; }
+        finally { clearTimeout(timeout); }
+      }
+      const startScope = safeGet(TRUST_ACTIVE);
+      const identity = await loadIdentity();
+      const bootIdentity = identity?.updateRequired ? null : identity;
+      const cachedScope = safeGet(TRUST_ACTIVE);
+      // A different tab may have changed accounts while identity was in flight.
+      if (cachedScope !== startScope) {
+        document.body.style.visibility = 'hidden';
+        window.location.reload();
+        return;
+      }
+      const legacyWasQuarantined = safeGet(TRUST_QUARANTINE) === '1';
+      const scope = selectWorkspace(bootIdentity, cachedScope, legacyWasQuarantined);
+      // Once an authenticated transition occurs, unowned legacy keys stay quarantined.
+      // They are not deleted, moved or attached to an account automatically.
+      const quarantineOK = !scope.startsWith('account:') || safeSet(TRUST_QUARANTINE, '1');
+      const workspaceOK = quarantineOK && safeSet(TRUST_ACTIVE, scope);
+      const accountHadDataAtBoot = [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(scope,key)) !== null);
+      let workspaceInvalid = false;
+      let syncReady = false;
+      let syncEpoch = 0;
+      let syncController = null;
+      function workspaceActive() {
+        return workspaceOK && !workspaceInvalid && safeGet(TRUST_ACTIVE) === scope;
+      }
+      function invalidateWorkspace() {
+        if (workspaceInvalid) return;
+        workspaceInvalid = true;
+        syncReady = false;
+        syncEpoch++;
+        if (syncController) syncController.abort();
+        document.body.style.visibility = 'hidden';
+        window.location.reload();
+      }
+      window.addEventListener('storage', (event) => {
+        if (event.key === TRUST_ACTIVE || event.key === null) {
+          if (!workspaceActive()) invalidateWorkspace();
+        }
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) invalidateWorkspace();
+      });
+      window.addEventListener('online', () => {
+        if (!bootIdentity) invalidateWorkspace();
+      });
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible' || workspaceInvalid) return;
+        const fresh = await loadIdentity();
+        if (fresh?.updateRequired) requestClientUpgrade();
+        else if (fresh && selectWorkspace(fresh, scope, safeGet(TRUST_QUARANTINE) === '1') !== scope) invalidateWorkspace();
+      });
       // ==========================================
       // 1. Grounded Dec 5, 2026 Thailand Fuel Prices
       // ==========================================
@@ -3253,22 +3499,50 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function readJSON(key, fallback) {
         try {
-          const raw = localStorage.getItem(key);
+          const raw = safeGet(workspaceKey(scope, key));
           return raw ? JSON.parse(raw) : fallback;
         } catch {
           return fallback;
         }
       }
 
+      let storageWarningShown = false;
+      let storageWriteFailed = false;
       function writeJSON(key, val) {
         try {
-          localStorage.setItem(key, JSON.stringify(val));
+          if (TRUST_PERSONAL_KEYS.has(key) && !workspaceActive()) throw new Error('workspace_changed');
+          if (!safeSet(workspaceKey(scope, key), JSON.stringify(val))) throw new Error('storage_failed');
           return true;
         } catch {
-          const status = document.getElementById('save-toast');
-          if (status) {
-            status.textContent = 'เครื่องบันทึกข้อมูลไม่ได้ • สำรองไฟล์ก่อนปิดแอป';
-            status.classList.remove('hidden');
+          storageWriteFailed = true;
+          if (!storageWarningShown) {
+            storageWarningShown = true;
+            window.alert('บันทึกข้อมูลลงเครื่องไม่สำเร็จ กรุณาอย่าปิดแอปจนกว่าจะสำรองข้อมูลได้ และตรวจสอบพื้นที่จัดเก็บหรือบัญชีที่ใช้งาน');
+          }
+          return false;
+        }
+      }
+
+      // Persist a scoped shift or import together, rolling back partial writes.
+      function writeWorkspaceBatch(writes) {
+        if (!workspaceActive()) return false;
+        const undo = [];
+        try {
+          for (const [key, value] of writes) {
+            const scoped = workspaceKey(scope, key);
+            const previous = localStorage.getItem(scoped);
+            localStorage.setItem(scoped, JSON.stringify(value));
+            undo.push([scoped, previous]);
+          }
+          if (!workspaceActive()) throw Error('workspace_changed');
+          return true;
+        } catch {
+          storageWriteFailed = true;
+          for (const [key, previous] of undo.reverse()) {
+            try {
+              if (previous === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, previous);
+            } catch { /* The caller keeps the draft or the frozen source for recovery. */ }
           }
           return false;
         }
@@ -3449,6 +3723,326 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return '📝';
       }
 
+      // BEGIN PLUS001 FINANCE HELPERS
+      function plusPreviewEnabled(search) {
+        return new URLSearchParams(search).get('plus')==='preview';
+      }
+      function parseOptionalSatang(value) {
+        const s=String(value??'').trim();
+        if(!s)return null;
+        if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(s))throw Error('invalid_plus_amount');
+        const [whole,frac='']=s.split('.');
+        return Number(whole)*100+Number(frac.padEnd(2,'0'));
+      }
+      function buildPlusFinance(values) {
+        const grossSatang=parseOptionalSatang(values.gross);
+        const platformFeeSatang=parseOptionalSatang(values.fee);
+        const withholdingSatang=parseOptionalSatang(values.wht);
+        if([grossSatang,platformFeeSatang,withholdingSatang].every(v=>v===null))return null;
+        return {version:1,grossSatang,platformFeeSatang,withholdingSatang};
+      }
+      function readPlusFinance(record) {
+        const f=record?.plusFinance;
+        if(!f||f.version!==1)return null;
+        const out={version:1};
+        for(const k of ['grossSatang','platformFeeSatang','withholdingSatang']){
+          const v=f[k];
+          out[k]=Number.isSafeInteger(v)&&v>=0&&v<=999999999999?v:null;
+        }
+        return out;
+      }
+      function plusReconciliation(record) {
+        const f=readPlusFinance(record);
+        if(!f||[f.grossSatang,f.platformFeeSatang,f.withholdingSatang].some(v=>v===null))return {status:'incomplete',differenceSatang:null};
+        if(typeof record.payout!=='number'||!Number.isFinite(record.payout)||record.payout<0)return {status:'incomplete',differenceSatang:null};
+        const received=Math.round(record.payout*100);
+        if(!Number.isSafeInteger(received))return {status:'incomplete',differenceSatang:null};
+        const differenceSatang=f.grossSatang-f.platformFeeSatang-f.withholdingSatang-received;
+        return {status:differenceSatang===0?'matched':'review',differenceSatang};
+      }
+      const PLUS_EXPENSE_CATEGORIES=Object.freeze({
+        toll:'ค่าทางด่วน',parking:'ค่าจอดรถ',vehicle_cleaning:'ล้างรถ',maintenance:'ซ่อม/บำรุง',
+        vehicle_rent:'ค่าเช่ารถ',vehicle_installment:'ค่างวดรถ',vehicle_insurance:'ประกันรถ',
+        vehicle_registration:'พ.ร.บ./ภาษีรถ',energy:'พลังงาน',communications:'โทรศัพท์/อินเทอร์เน็ต',
+        personal_or_mixed:'ส่วนตัว/ใช้ร่วมกัน',uncategorized:'ยังไม่จัดหมวด'
+      });
+      function plusExpenseCategory(label,explicit) {
+        if(typeof explicit==='string'&&Object.hasOwn(PLUS_EXPENSE_CATEGORIES,explicit))return explicit;
+        const known={
+          'ทางด่วน':'toll','ค่าทางด่วน':'toll','ค่าจอด':'parking','ค่าจอดรถ':'parking',
+          'ล้างรถ':'vehicle_cleaning','ล้าง/อัดฉีด':'vehicle_cleaning',
+          'ซ่อม':'maintenance','ค่าซ่อม':'maintenance','ซ่อมรถ':'maintenance','ค่าซ่อมรถ':'maintenance','บำรุง':'maintenance','ค่าบำรุงรักษา':'maintenance','บำรุงรักษา':'maintenance',
+          'ค่าเช่ารถ':'vehicle_rent','ค่าผ่อนรถ':'vehicle_installment','ค่างวด':'vehicle_installment',
+          'ประกันรถ':'vehicle_insurance','ค่าประกันรถ':'vehicle_insurance','พ.ร.บ.':'vehicle_registration','ภาษีรถ':'vehicle_registration',
+          'น้ำมัน':'energy','ค่าน้ำมัน':'energy','ค่าแก๊ส':'energy','ค่าชาร์จ':'energy',
+          'ค่าเน็ต':'communications','อาหาร':'personal_or_mixed','กาแฟ/น้ำ':'personal_or_mixed'
+        };
+        const key=String(label??'').trim();
+        return Object.hasOwn(known,key)?known[key]:'uncategorized';
+      }
+      function plusExpenseBreakdown(record) {
+        const total=record?.extra;
+        if(total==null||total===''||!Number.isFinite(Number(total))||Number(total)<0||!Number.isSafeInteger(Math.round(Number(total)*100)))return {status:'unknown',items:[]};
+        const cents=Math.round(Number(total)*100),items=[];
+        let allocated=0;
+        for(const item of Array.isArray(record.extraItems)?record.extraItems:[]){
+          const amount=Number(item?.amount),n=Math.round(amount*100);
+          if(!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(n)||n<=0)continue;
+          items.push({category:plusExpenseCategory(item.label,item.categoryCode),amountSatang:n});
+          allocated+=n;
+        }
+        if(allocated>cents)return {status:'review',items:cents?[{category:'uncategorized',amountSatang:cents}]:[]};
+        if(allocated<cents)items.push({category:'uncategorized',amountSatang:cents-allocated});
+        return {status:allocated===cents?'complete':'partial',items};
+      }
+      function plusExpenseItem(item) {
+        const result={label:(item.label||'อื่นๆ').trim(),amount:parseFloat(item.amount)||0};
+        if(typeof item.categoryCode==='string'&&item.categoryCode)result.categoryCode=item.categoryCode;
+        return result;
+      }
+      function plusFinanceForSave(previous,enabled,values) {
+        if(!enabled)return previous&&Object.hasOwn(previous,'plusFinance')?{plusFinance:previous.plusFinance}:{};
+        if(previous?.plusFinance&&previous.plusFinance.version!==1)return {plusFinance:previous.plusFinance};
+        const detail=buildPlusFinance(values);
+        return detail?{plusFinance:detail}:{};
+      }
+      // END PLUS001 FINANCE HELPERS
+
+      // BEGIN PLUS002 COACH HELPERS
+      const PLUS_SHIFT_PERIODS=Object.freeze({morning:'เช้า',afternoon:'กลางวัน',evening:'เย็น',night:'ดึก',mixed:'หลายช่วง'});
+      function coachPeriod(value){return typeof value==='string'&&Object.hasOwn(PLUS_SHIFT_PERIODS,value)?value:null;}
+      function coachPeriodForSave(previous,enabled,value){
+        if(!enabled)return previous&&Object.hasOwn(previous,'plusShiftPeriod')?{plusShiftPeriod:previous.plusShiftPeriod}:{};
+        const p=coachPeriod(value);return p?{plusShiftPeriod:p}:{};
+      }
+      function coachNumber(v,min=-Infinity){
+        if((typeof v!=='number'&&typeof v!=='string')||String(v).trim()==='')return null;
+        const n=Number(v);
+        return Number.isFinite(n)&&Math.abs(n)<=1e12&&n>=min?n:null;
+      }
+      function coachDate(v){
+        if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+        const d=new Date(v+'T00:00:00Z');
+        return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
+      }
+      function coachRatio(n,d){return d>0&&Number.isFinite(n)?n/d:null;}
+      function coachRate(v){
+        const s=String(v??'').trim();
+        if(!/^\d{1,3}(?:\.\d{1,2})?$/.test(s))return null;
+        const n=Number(s);return n>=0&&n<=100?n:null;
+      }
+      function coachAnalyze(records,fixed){
+        const days=new Map(),platforms=new Map(),periods=new Map();
+        let invalidDate=0,shiftCount=0;
+        const tax={gross:0,grossKnown:0,fees:0,feeKnown:0,wht:0,whtKnown:0,extras:0,bill:0,estimatedEnergy:0,fixed:0,wear:0,missingCost:0,ambiguousEnergy:0,reviewReceipts:0};
+        for(const r of records){
+          if(!r||typeof r!=='object'||!coachDate(r.isoDate)){invalidDate++;continue;}
+          if(!days.has(r.isoDate))days.set(r.isoDate,{date:r.isoDate,shifts:[],shared:0,valid:true});
+          const d=days.get(r.isoDate),quick=r.entryType==='expense';
+          const cash=coachNumber(r.cashFlow),wear=coachNumber(r.wearCost,0),extra=coachNumber(r.extra,0),energy=coachNumber(r.energyCost,0);
+          if(cash===null||wear===null)d.valid=false;
+          if(extra===null)tax.missingCost++;else tax.extras+=extra;
+          if(wear!==null)tax.wear+=wear;
+          if(quick){
+            if(cash!==null&&wear!==null)d.shared+=cash-wear;
+            continue;
+          }
+          shiftCount++;
+          const label=typeof r.platform==='string'&&r.platform.trim()?r.platform.trim():'ไม่ระบุแพลตฟอร์ม';
+          const payout=coachNumber(r.payout,0),hours=coachNumber(r.hours,0),km=coachNumber(r.km,0);
+          if(payout===null)d.valid=false;
+          d.shifts.push({label,payout,period:coachPeriod(r.plusShiftPeriod),hours:hours>0&&hours<=24?hours:null,km:km>0?km:null,net:cash===null||wear===null?null:cash-wear});
+          const f=readPlusFinance(r);
+          if(f?.grossSatang!=null){tax.gross+=f.grossSatang/100;tax.grossKnown++;}
+          if(f?.platformFeeSatang!=null){tax.fees+=f.platformFeeSatang/100;tax.feeKnown++;}
+          if(f?.withholdingSatang!=null){tax.wht+=f.withholdingSatang/100;tax.whtKnown++;}
+          if(plusReconciliation(r).status==='review')tax.reviewReceipts++;
+          if(energy===null)tax.missingCost++;
+          else if(r.mode==='bill')tax.bill+=energy;
+          else if(r.mode==='auto')tax.estimatedEnergy+=energy;
+          else if(energy!==0)tax.ambiguousEnergy+=energy;
+        }
+        let totalNet=0,validDays=0,drivingDays=0,quickOnlyNet=0,avgNet=0,avgDays=0;
+        const hourly={net:0,den:0,days:0},distance={net:0,den:0,days:0},weekdays=new Map(),rankDays=[];
+        for(const d of days.values()){
+          const n=d.shifts.length;
+          if(n){
+            drivingDays++;
+            const raw=Object.hasOwn(fixed||{},d.date)?coachNumber(fixed[d.date],0):0;
+            if(raw===null){d.valid=false;tax.missingCost++;}
+            else {d.shared-=raw;tax.fixed+=raw;}
+          }
+          const net=d.valid?d.shared+d.shifts.reduce((s,r)=>s+r.net,0):null;
+          if(net!==null){
+            totalNet+=net;validDays++;
+            if(n){avgNet+=net;avgDays++;rankDays.push({date:d.date,net});}
+            else quickOnlyNet+=net;
+            if(n&&d.shifts.every(r=>r.hours!==null)){
+              const den=d.shifts.reduce((s,r)=>s+r.hours,0);
+              hourly.net+=net;hourly.den+=den;hourly.days++;
+              const wd=new Date(d.date+'T00:00:00Z').getUTCDay();
+              const w=weekdays.get(wd)||{day:wd,net:0,hours:0,count:0};w.net+=net;w.hours+=den;w.count++;weekdays.set(wd,w);
+            }
+            if(n&&d.shifts.every(r=>r.km!==null)){
+              distance.net+=net;distance.den+=d.shifts.reduce((s,r)=>s+r.km,0);distance.days++;
+            }
+          }
+          for(const r of d.shifts){
+            const p=platforms.get(r.label)||{label:r.label,count:0,receiptKnown:0,receipts:0,profitKnown:0,profit:0,hourKnown:0,hourNet:0,hours:0};
+            p.count++;
+            if(r.payout!==null){p.receiptKnown++;p.receipts+=r.payout;}
+            if(d.valid){
+              const allocated=r.net+d.shared/n;p.profitKnown++;p.profit+=allocated;
+              if(r.hours!==null){
+                p.hourKnown++;p.hourNet+=allocated;p.hours+=r.hours;
+                if(r.period&&r.period!=='mixed'){
+                  const t=periods.get(r.period)||{period:r.period,dates:new Set(),count:0,net:0,hours:0};
+                  t.dates.add(d.date);t.count++;t.net+=allocated;t.hours+=r.hours;periods.set(r.period,t);
+                }
+              }
+            }
+            platforms.set(r.label,p);
+          }
+        }
+        const ps=[...platforms.values()].map(p=>({...p,avg:p.profitKnown===p.count?coachRatio(p.profit,p.count):null,perHour:p.hourKnown===p.count?coachRatio(p.hourNet,p.hours):null}));
+        const ranked=rankDays.sort((a,b)=>b.net-a.net||a.date.localeCompare(b.date));
+        const eligibleWeek=[...weekdays.values()].filter(w=>w.count>=2).map(w=>({...w,rate:coachRatio(w.net,w.hours)})).sort((a,b)=>b.rate-a.rate||a.day-b.day);
+        // Do not call one day or one weekday observation a winning pattern.
+        const bestDate=ranked.length>=2&&validDays===days.size&&invalidDate===0?ranked[0]:null;
+        const bestWeek=eligibleWeek.length>=2?eligibleWeek[0]:null;
+        const periodGroups=[...periods.values()].map(t=>({period:t.period,days:t.dates.size,count:t.count,rate:coachRatio(t.net,t.hours)}));
+        const eligiblePeriods=periodGroups.filter(t=>t.days>=2).sort((a,b)=>b.rate-a.rate||a.period.localeCompare(b.period));
+        return {shiftCount,drivingDays,validDays,dayCount:days.size,invalidDate,totalNet:validDays===days.size&&days.size>0&&!invalidDate?totalNet:null,quickOnlyNet,avgDay:coachRatio(avgNet,avgDays),avgDays,hourly:{...hourly,rate:coachRatio(hourly.net,hourly.den)},distance:{...distance,rate:coachRatio(distance.net,distance.den)},bestDate,bestWeek,bestPeriod:eligiblePeriods.length>=2?eligiblePeriods[0]:null,periodGroups,periodKnown:periodGroups.reduce((s,t)=>s+t.count,0),platforms:ps,tax};
+      }
+      function coachTax(analysis,rate){
+        const t=analysis.tax,n=analysis.shiftCount;
+        const recorded=t.extras+t.bill+t.fixed+t.fees;
+        // No assumed gross from net payouts, no automatic deduction eligibility.
+        // Compare only when same-period gross, fees, and recorded cost inputs are complete.
+        const ready=n>0&&t.grossKnown===n&&t.feeKnown===n&&!t.missingCost&&!t.ambiguousEnergy&&!analysis.invalidDate;
+        const r=coachRate(rate);
+        return {recorded,ready,rate:r,lump:ready&&r!==null?t.gross*r/100:null,afterLump:ready&&r!==null?t.gross*(1-r/100):null,afterRecorded:ready?t.gross-recorded:null};
+      }
+      // END PLUS002 COACH HELPERS
+
+      // BEGIN PLUS003 REPORT HELPERS
+      function plusReportToday(now=new Date()){
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+        const get=k=>parts.find(p=>p.type===k).value;
+        return get('year')+'-'+get('month')+'-'+get('day');
+      }
+      function plusReportRange(period,today,month='',year=''){
+        if(!coachDate(today))return null;
+        const y=Number(today.slice(0,4)),m=Number(today.slice(5,7));
+        const iso=d=>d.toISOString().slice(0,10);
+        const startMonth=(yy,mm)=>iso(new Date(Date.UTC(yy,mm-1,1)));
+        const endMonth=(yy,mm)=>iso(new Date(Date.UTC(yy,mm,0)));
+        if(period==='all')return {label:'ทั้งหมด',start:null,end:null};
+        if(period==='7d')return {label:'7 วันล่าสุด',start:iso(new Date(Date.parse(today+'T00:00:00Z')-6*86400000)),end:today};
+        if(period==='6m'||period==='12m'){
+          const n=period==='6m'?6:12;
+          return {label:n+' เดือนย้อนหลัง (รวมเดือนนี้)',start:startMonth(y,m-n+1),end:today};
+        }
+        if(period==='month'){
+          const value=month||today.slice(0,7);
+          if(!/^\d{4}-\d{2}$/.test(value)||!coachDate(value+'-01')||value<'1900-01'||value>today.slice(0,7))return null;
+          const yy=Number(value.slice(0,4)),mm=Number(value.slice(5,7)),end=endMonth(yy,mm);
+          return {label:'รายเดือน '+value,start:value+'-01',end:end>today?today:end};
+        }
+        if(period==='year'){
+          const value=year||today.slice(0,4);
+          if(!/^\d{4}$/.test(value)||Number(value)<1900||Number(value)>y)return null;
+          return {label:'รายปีปฏิทิน ค.ศ. '+value,start:value+'-01-01',end:Number(value)===y?today:value+'-12-31'};
+        }
+        return null;
+      }
+      function plusReportSelection(records,range){
+        const invalid=records.filter(r=>!r||!coachDate(r.isoDate)).length;
+        return {records:range.start===null?records.slice():records.filter(r=>r&&coachDate(r.isoDate)&&r.isoDate>=range.start&&r.isoDate<=range.end),unassigned:range.start===null?0:invalid};
+      }
+      function buildPlusReport(records,fixed,filter){
+        const a=coachAnalyze(records,fixed),valid=records.filter(r=>r&&coachDate(r.isoDate));
+        const shifts=valid.filter(r=>r.entryType!=='expense'),dates=valid.map(r=>r.isoDate).sort();
+        const amount=(items,get)=>{let sum=0,known=0;for(const r of items){const n=get(r);if(n!==null){sum+=n;known++;}}return {value:known?sum:null,known,total:items.length};};
+        const num=(r,key,min=0)=>coachNumber(r[key],min);
+        const fin=key=>amount(shifts,r=>{const n=readPlusFinance(r)?.[key];return n==null?null:n/100;});
+        const days=[...new Set(shifts.map(r=>r.isoDate))];
+        const drivingFixed=amount(days,d=>Object.hasOwn(fixed||{},d)?coachNumber(fixed[d],0):0);
+        const categories=new Map();let categoryReview=0,categoryKnown=0;
+        for(const r of valid){
+          const b=plusExpenseBreakdown(r);
+          if(b.status==='unknown')continue;
+          categoryKnown++;if(b.status==='review'||b.status==='partial')categoryReview++;
+          for(const i of b.items)categories.set(i.category,(categories.get(i.category)||0)+i.amountSatang);
+        }
+        const energy=(mode)=>amount(shifts.filter(r=>r.mode===mode),r=>num(r,'energyCost'));
+        const otherEnergy=amount(shifts.filter(r=>r.mode!=='auto'&&r.mode!=='bill'),r=>num(r,'energyCost'));
+        return {filter,first:dates[0]||null,last:dates.at(-1)||null,records:records.length,invalid:a.invalidDate,shifts:shifts.length,quick:valid.length-shifts.length,days:a.dayCount,
+          payout:amount(shifts,r=>num(r,'payout')),gross:fin('grossSatang'),fees:fin('platformFeeSatang'),wht:fin('withholdingSatang'),
+          extras:amount(valid,r=>num(r,'extra')),bill:energy('bill'),estimate:energy('auto'),otherEnergy,
+          wear:amount(valid,r=>num(r,'wearCost')),fixed:drivingFixed,net:a.totalNet,
+          review:a.tax.reviewReceipts,categoryKnown,categoryReview,categories:[...categories].map(([key,cents])=>[PLUS_EXPENSE_CATEGORIES[key],cents/100])};
+      }
+      // END PLUS003 REPORT HELPERS
+
+      // BEGIN PLUS003 PRINT UI
+      function printPlusReport(){
+        if(!PLUS_PREVIEW||!workspaceActive())return;
+        const sheet=document.getElementById('plus-print-sheet'),status=document.getElementById('plus-print-status');
+        const clear=()=>{document.body.classList.remove('vroomi-plus-print');sheet.replaceChildren();};
+        clear();
+        try{
+          if(typeof window.print!=='function')throw Error('print_unavailable');
+          const today=plusReportToday();
+          const range=plusReportRange(document.getElementById('plus-print-period').value,today,document.getElementById('plus-print-month').value,document.getElementById('plus-print-year').value.trim());
+          if(!range){status.textContent='กรุณาเลือกเดือนหรือปีที่ถูกต้องและไม่อยู่ในอนาคต';return;}
+          const selection=plusReportSelection(logs,range);
+          const r=buildPlusReport(selection.records,dailyFixed,range.label);
+          const add=(tag,msg,parent=sheet)=>{const n=document.createElement(tag);n.textContent=msg;parent.appendChild(n);return n;};
+          const money=n=>n===null?'—':n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+          const coverage=v=>v.known+'/'+v.total;
+          const table=(rows)=>{
+            const t=add('table',''),h=add('thead','',t),hr=add('tr','',h);
+            for(const x of ['รายการ','บาท (ยอดที่ทราบ)','ข้อมูลครบ'])add('th',x,hr);
+            const b=add('tbody','',t);
+            for(const row of rows){const tr=add('tr','',b);for(const x of row)add('td',String(x),tr);}
+          };
+          add('h1','Vroomi | สรุปรายได้และค่าใช้จ่าย');
+          add('p','Preview · ข้อมูลที่ผู้ใช้บันทึกเอง ไม่ใช่เอกสารรับรองภาษี รายได้ หรือเครดิต');
+          add('p','ช่วงที่เลือก: '+r.filter+' | '+(range.start?range.start+' ถึง '+range.end:'ทุกวันที่บันทึก')+' | วันที่สร้าง (ค.ศ.): '+today);
+          add('p','วันที่มีรายการจริง: '+(r.first?r.first+' ถึง '+r.last:'ไม่มีข้อมูล'));
+          add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ไม่ถูกต้อง '+r.invalid+' รายการ');
+          if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่วันที่ไม่ถูกต้อง จึงจัดเข้าช่วงนี้ไม่ได้ โปรดตรวจสอบก่อนนำรายงานไปใช้');
+          add('h2','1. รายได้และยอดหักที่บันทึก');
+          table([['ยอดรับสุทธิ',r.payout],['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมแพลตฟอร์ม',r.fees],['ภาษีหัก ณ ที่จ่าย (ไม่ใช่รายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
+          add('p','— = ไม่มีข้อมูลที่ทราบ; 0 = บันทึกศูนย์หรือไม่มีต้นทุนคงที่ในวันนั้นตามระบบเดิม ยอดที่ทราบบางส่วนไม่ใช่ยอดรวมครบถ้วน ตรวจยอดรับกับ Statement: '+r.review+' กะที่ไม่ตรง');
+          add('h2','2. ค่าใช้จ่ายและกำไรจากสมุด');
+          table([['รายจ่ายอื่น (รวมรายการด่วนครั้งเดียว)',r.extras],['พลังงานตามบิลที่กรอก',r.bill],['พลังงานประมาณการ',r.estimate],['พลังงานไม่ระบุประเภท',r.otherEnergy],['ต้นทุนคงที่ (หนึ่งครั้งต่อวันวิ่ง)',r.fixed],['ค่าเสื่อมประมาณการ',r.wear]].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([['กำไรสุทธิจากสมุด (ไม่หักค่าธรรมเนียม/ภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด']]));
+          add('p','รายการค่าใช้จ่ายไม่เท่ากับสิทธิ์หักภาษี ค่าเสื่อมเป็นประมาณการ ไม่ใช่ค่าเสื่อมภาษี และค่าเช่า/ค่างวดต้องตรวจหลักฐานแยกกัน');
+          add('h2','3. หมวดรายจ่ายอื่น');
+          if(r.categories.length)table(r.categories.map(([k,v])=>[k,money(v),'ยอดที่ทราบ']));
+          else add('p','ยังไม่มีรายจ่ายอื่นที่จัดหมวดได้');
+          add('p','ข้อมูลรายจ่ายอื่น '+r.categoryKnown+'/'+(r.records-r.invalid)+' รายการ; ตรวจการจัดหมวด '+r.categoryReview+' รายการ หมวดพลังงานในรายจ่ายอื่นไม่ใช่บิลพลังงานแยก ห้ามนำมารวมซ้ำ');
+          add('h2','4. เอกสารที่ควรตรวจประกอบ (รายการแนะนำ ไม่ใช่สถานะยืนยัน)');
+          for(const x of ['Statement รายรับ/ค่าธรรมเนียมจากแพลตฟอร์ม และหลักฐานรายรับเงินสด','หนังสือรับรองภาษีหัก ณ ที่จ่าย (ถ้ามี)','บิลพลังงาน ใบเสร็จทางด่วน/จอดรถ/ซ่อมบำรุง','สัญญาเช่าหรือเอกสารค่างวดรถ และหลักฐานแยกต้นทุนส่วนตัว/ใช้ร่วมกัน'])add('p','□ '+x);
+          add('p','ตรวจประเภทเงินได้ ปีภาษี และสิทธิ์หักค่าใช้จ่ายกับกรมสรรพากรหรือผู้เชี่ยวชาญ ไม่ใช่คำแนะนำภาษีหรือการรับประกันการยอมรับจากธนาคาร ไม่มีการคำนวณภาษีที่ต้องจ่าย เก็บไฟล์อย่างปลอดภัย');
+          if(!workspaceActive()){clear();return;}
+          document.body.classList.add('vroomi-plus-print');
+          status.textContent='เลือก A4 และบันทึกเป็น PDF ในหน้าต่างพิมพ์ (หากอุปกรณ์รองรับ)';
+          window.print();
+        }catch(e){clear();status.textContent='เปิดหน้าต่างพิมพ์ไม่ได้ กรุณาลองผ่านเบราว์เซอร์ที่รองรับ';}
+      }
+      function clearPlusReport(){
+        document.body.classList.remove('vroomi-plus-print');
+        document.getElementById('plus-print-sheet').replaceChildren();
+      }
+      function renderPlusReportPeriod(){
+        const value=document.getElementById('plus-print-period').value;
+        document.getElementById('plus-print-month-wrap').classList.toggle('hidden',value!=='month');
+        document.getElementById('plus-print-year-wrap').classList.toggle('hidden',value!=='year');
+      }
+      // END PLUS003 PRINT UI
+
       function migrateExistingData() {
         let changed = false;
         logs = logs.map((r) => {
@@ -3503,6 +4097,38 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let historyHasAutoExpanded = false;
       let costExtraSublistOpen = false;
       let isMergingCloud = false;
+      const PLUS_PREVIEW=plusPreviewEnabled(window.location.search);
+      const plusPanel=document.getElementById('plus-finance-panel');
+      const plusFields={gross:document.getElementById('plus-gross'),fee:document.getElementById('plus-fee'),wht:document.getElementById('plus-wht')};
+      const plusStatus=document.getElementById('plus-finance-status');
+      let plusPrevious=null;
+      plusPanel.classList.toggle('hidden',!PLUS_PREVIEW);
+      function plusFormValues(){return Object.fromEntries(Object.entries(plusFields).map(([k,v])=>[k,v.value]));}
+      function showPlusStatus(){
+        if(!PLUS_PREVIEW)return;
+        if(plusPrevious?.plusFinance&&plusPrevious.plusFinance.version!==1){plusStatus.textContent='รายละเอียดจากเวอร์ชันใหม่กว่า จะเก็บไว้โดยไม่แก้ไข';return;}
+        try{
+          const f=buildPlusFinance(plusFormValues());
+          const payout=Number(document.getElementById('inp-payout').value||0);
+          const r=plusReconciliation({plusFinance:f,payout});
+          plusStatus.textContent=!f?'ไม่จำเป็นต้องกรอก':r.status==='incomplete'?'ข้อมูลบางส่วนยังไม่ระบุ':r.status==='matched'?'ยอดก่อนหัก − ค่าธรรมเนียม − ภาษี ตรงกับยอดสุทธิ':'ยอดไม่ตรงกับยอดสุทธิ กรุณาตรวจ Statement (ระบบไม่เปลี่ยนกำไร)';
+        }catch{plusStatus.textContent='กรอกตัวเลขตั้งแต่ 0 และทศนิยมไม่เกิน 2 ตำแหน่ง หรือเว้นว่าง';}
+      }
+      function resetPlusForm(record=null){
+        plusPrevious=record;
+        const f=readPlusFinance(record);
+        const mapping={gross:'grossSatang',fee:'platformFeeSatang',wht:'withholdingSatang'};
+        for(const [key,inp] of Object.entries(plusFields)){
+          const v=f?.[mapping[key]];
+          inp.value=v==null?'':(v/100).toFixed(2);
+          inp.disabled=Boolean(record?.plusFinance&&record.plusFinance.version!==1);
+        }
+        document.getElementById('plus-shift-period').value=coachPeriod(record?.plusShiftPeriod)||'';
+        plusPanel.open=false;showPlusStatus();
+      }
+      for(const input of Object.values(plusFields))input.addEventListener('input',showPlusStatus);
+      document.getElementById('inp-payout').addEventListener('input',showPlusStatus);
+
       let selectedPlatform = config.lastPlatform || '';
       let extraExpenses = [];
       let pendingConfirmFn = null;
@@ -4062,50 +4688,66 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderExpenseRows(focusId = null) {
-        el.expenseRows.innerHTML = '';
-        extraExpenses.forEach((item) => {
+        el.expenseRows.replaceChildren();
+        for (const item of extraExpenses) {
+          if (!isRecord(item)) continue;
           const row = document.createElement('div');
           row.className = 'flex items-center gap-2';
-          row.innerHTML = `
-            <input type="number" inputmode="decimal" min="0" placeholder="บาท" value="${escapeHtml(item.amount)}"
-              data-exp-amt="${escapeHtml(item.id)}" class="soft-input w-24 rounded-xl px-2.5 py-2 text-sm font-bold tabular" />
-            <input type="text" placeholder="รายการ เช่น กาแฟ" value="${escapeHtml(item.label)}"
-              data-exp-lbl="${escapeHtml(item.id)}" class="soft-input flex-1 min-w-0 rounded-xl px-2.5 py-2 text-xs sm:text-sm" />
-            <button type="button" data-exp-del="${escapeHtml(item.id)}" aria-label="ลบรายการ"
-              class="w-7 h-7 rounded-xl bg-[#faf7f2] hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold shrink-0 cursor-pointer">✕</button>
-          `;
-          el.expenseRows.appendChild(row);
-        });
 
-        el.expenseRows.querySelectorAll('[data-exp-amt]').forEach((inp) => {
-          inp.addEventListener('input', (e) => {
-            const id = e.target.getAttribute('data-exp-amt');
-            const found = extraExpenses.find((x) => x.id === id);
-            if (found) found.amount = e.target.value;
+          const amount = document.createElement('input');
+          amount.type = 'number';
+          amount.inputMode = 'decimal';
+          amount.min = '0';
+          amount.placeholder = 'บาท';
+          amount.value = typeof item.amount === 'number' || typeof item.amount === 'string' ? item.amount : '';
+          amount.dataset.expAmt = item.id;
+          amount.className = 'soft-input w-24 rounded-xl px-2.5 py-2 text-sm font-bold tabular';
+          amount.addEventListener('input', () => {
+            item.amount = amount.value;
             updateTodayCalc();
           });
-        });
 
-        el.expenseRows.querySelectorAll('[data-exp-lbl]').forEach((inp) => {
-          inp.addEventListener('input', (e) => {
-            const id = e.target.getAttribute('data-exp-lbl');
-            const found = extraExpenses.find((x) => x.id === id);
-            if (found) found.label = e.target.value;
-          });
-        });
+          const label = document.createElement('input');
+          label.type = 'text';
+          label.placeholder = 'รายการ เช่น กาแฟ';
+          label.value = typeof item.label === 'string' ? item.label : '';
+          label.dataset.expLbl = item.id;
+          label.className = 'soft-input flex-1 min-w-0 rounded-xl px-2.5 py-2 text-xs sm:text-sm';
+          label.addEventListener('input', () => { item.label = label.value; });
 
-        el.expenseRows.querySelectorAll('[data-exp-del]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            const id = e.target.getAttribute('data-exp-del');
-            extraExpenses = extraExpenses.filter((x) => x.id !== id);
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.dataset.expDel = item.id;
+          remove.setAttribute('aria-label', 'ลบรายการ');
+          remove.className = 'w-7 h-7 rounded-xl bg-[#faf7f2] hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold shrink-0 cursor-pointer';
+          remove.textContent = '✕';
+          remove.addEventListener('click', () => {
+            extraExpenses = extraExpenses.filter((entry) => entry !== item);
             renderExpenseRows();
             updateTodayCalc();
           });
-        });
 
-        if (focusId) {
-          const target = el.expenseRows.querySelector(`[data-exp-amt="${focusId}"]`);
-          if (target) target.focus();
+          row.append(amount, label, remove);
+          if (PLUS_PREVIEW) {
+            const select = document.createElement('select');
+            select.className = 'soft-input rounded-xl px-2 py-2 text-xs w-full';
+            select.setAttribute('aria-label', 'หมวดค่าใช้จ่าย (ไม่บังคับ)');
+            select.append(new Option('เลือกหมวด (ไม่บังคับ)', ''));
+            for (const [code, name] of Object.entries(PLUS_EXPENSE_CATEGORIES)) select.append(new Option(name, code));
+            select.value = typeof item.categoryCode === 'string' && Object.hasOwn(PLUS_EXPENSE_CATEGORIES, item.categoryCode)
+              ? item.categoryCode : '';
+            select.addEventListener('change', () => {
+              if (select.value) item.categoryCode = select.value;
+              else delete item.categoryCode;
+            });
+            const group = document.createElement('div');
+            group.className = 'space-y-1';
+            group.append(row, select);
+            el.expenseRows.append(group);
+          } else {
+            el.expenseRows.append(row);
+          }
+          if (item.id === focusId) amount.focus();
         }
       }
 
@@ -5379,6 +6021,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.inpHours.value = '';
         if (el.inpMins) el.inpMins.value = '';
         el.inpNote.value = '';
+        resetPlusForm();
         extraExpenses = [];
         renderExpenseRows();
         const odoBox = document.getElementById('odo-drawer');
@@ -5469,12 +6112,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.fieldEffOverrideWrap.classList.toggle('hidden', !rec.effOverride);
         }
         el.inpNote.value = rec.note || '';
+        resetPlusForm(rec);
 
         if (Array.isArray(rec.extraItems) && rec.extraItems.length > 0) {
           extraExpenses = rec.extraItems.map((x, idx) => ({
             id: 'edit_' + idx + '_' + Date.now(),
             label: x.label || '',
-            amount: x.amount || ''
+            amount: x.amount ?? '',
+            ...(Object.hasOwn(x, 'categoryCode') ? {categoryCode:x.categoryCode} : {})
           }));
           el.extraWrap.classList.remove('hidden');
           el.extraArrow.textContent = '−';
@@ -7181,9 +7826,73 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
+      // BEGIN PLUS002 COACH UI
+      function renderPlusCoach(list){
+        if(!PLUS_PREVIEW)return;
+        const panel=document.getElementById('plus-coach');
+        if(!workspaceActive()){panel.classList.add('hidden');return;}
+        panel.classList.remove('hidden');
+        const a=coachAnalyze(list,dailyFixed);
+        const money=n=>n===null?'—':(n<0?'-':'')+'฿'+Math.abs(n).toLocaleString('th-TH',{maximumFractionDigits:2,minimumFractionDigits:2});
+        const add=(parent,msg,cls='text-xs')=>{const p=document.createElement('p');p.className=cls;p.textContent=msg;parent.appendChild(p);};
+        const metrics=document.getElementById('plus-coach-metrics');metrics.replaceChildren();
+        for(const [label,value,sub] of [
+          ['กำไร / ชม.',a.hourly.rate,'วันข้อมูลครบ '+a.hourly.days+'/'+a.drivingDays],
+          ['กำไร / กม.',a.distance.rate,'วันข้อมูลครบ '+a.distance.days+'/'+a.drivingDays],
+          ['กำไร / วันวิ่ง',a.avgDay,'เฉลี่ย '+a.avgDays+' วัน'],
+          ['กำไรรวม',a.totalNet,a.dayCount+' วันที่มีรายการ']
+        ]){
+          const card=document.createElement('div');card.className='border rounded-xl p-2';
+          add(card,label,'text-xs');add(card,money(value),'font-bold text-[#276348]');add(card,sub,'text-xs text-[#75685c]');metrics.appendChild(card);
+        }
+        const insight=document.getElementById('plus-coach-insight');insight.replaceChildren();
+        if(!a.shiftCount)add(insight,'ยังไม่มีกะในช่วงนี้ ลองจดยอดก่อนนะ');
+        else {
+          add(insight,a.bestDate?'วันที่กำไรสูงสุดในข้อมูล: '+a.bestDate.date+' · '+money(a.bestDate.net):'ยังมีวันข้อมูลครบไม่พอสำหรับเทียบวันที่คุ้มที่สุด');
+          add(insight,a.bestWeek?'วันในสัปดาห์ที่กำไร/ชม. สูงสุดในกลุ่มที่เทียบได้: '+['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'][a.bestWeek.day]+' · '+money(a.bestWeek.rate)+' / ชม. ('+a.bestWeek.count+' วัน)':'ยังมีข้อมูลชั่วโมงไม่พอเปรียบเทียบวันในสัปดาห์ (อย่างน้อย 2 วันต่อกลุ่ม และ 2 กลุ่ม)');
+          add(insight,a.bestPeriod?'ช่วงวิ่งหลักที่กำไร/ชม. สูงสุดในกลุ่มที่เทียบได้: '+PLUS_SHIFT_PERIODS[a.bestPeriod.period]+' · '+money(a.bestPeriod.rate)+' / ชม. ('+a.bestPeriod.days+' วัน)':'ยังมีข้อมูลช่วงวิ่งหลักไม่พอเปรียบเทียบ (อย่างน้อย 2 วันต่อกลุ่ม และ 2 กลุ่ม)');
+          add(insight,'ช่วงวิ่งหลักจากที่เลือกเอง '+a.periodKnown+'/'+a.shiftCount+' กะ ไม่ใช้เวลากดบันทึก ไม่ใช่เวลาเริ่ม–เลิกกะจริง');
+        }
+        if(a.invalidDate||a.validDays<a.dayCount)add(insight,'บางรายการไม่สมบูรณ์ ไม่ใช้จัดอันดับหรือแสดงเป็นศูนย์');
+        if(a.hourly.days<a.drivingDays||a.distance.days<a.drivingDays)add(insight,'อัตราต่อชั่วโมง/กม. ใช้เฉพาะวันวิ่งที่ทุกกะมีข้อมูลครบ และไม่รวมวันรายจ่ายอย่างเดียว');
+        const platforms=document.getElementById('plus-coach-platforms');platforms.replaceChildren();
+        if(!a.platforms.length)add(platforms,'ยังไม่มีข้อมูลแพลตฟอร์ม');
+        for(const p of a.platforms){
+          const row=document.createElement('div');row.className='border rounded-xl p-2 space-y-1';
+          add(row,p.label+' · '+p.count+' กะ','text-sm font-bold');
+          add(row,'รายรับสุทธิ '+money(p.receiptKnown===p.count?p.receipts:null));
+          add(row,'เฉลี่ย / กะ '+money(p.avg)+' · / ชม. '+money(p.perHour));
+          if(p.count<2)add(row,'มีเพียงกะเดียว ยังไม่พอสรุปความคุ้มค่า');
+          if(p.perHour===null)add(row,'ข้อมูลชั่วโมงหรือกำไรยังไม่ครบ');
+          platforms.appendChild(row);
+        }
+        if(a.quickOnlyNet!==0)add(platforms,'กำไร/ขาดทุนวันรายจ่ายอย่างเดียว (ไม่จัดแพลตฟอร์ม): '+money(a.quickOnlyNet));
+        const sel=document.getElementById('plus-tax-rate'),custom=document.getElementById('plus-tax-custom');
+        const result=document.getElementById('plus-tax-result');result.replaceChildren();
+        document.getElementById('plus-tax-custom-wrap').classList.toggle('hidden',sel.value!=='custom');
+        const t=a.tax,s=coachTax(a,sel.value==='custom'?custom.value:sel.value);
+        add(result,'ยอดก่อนหักที่ทราบ: '+(t.grossKnown?money(t.gross):'—')+' ('+t.grossKnown+'/'+a.shiftCount+' กะ)');
+        add(result,'ค่าธรรมเนียมที่ทราบ: '+(t.feeKnown?money(t.fees):'—')+' ('+t.feeKnown+'/'+a.shiftCount+' กะ)');
+        add(result,'ภาษีหัก ณ ที่จ่ายที่ทราบ: '+(t.whtKnown?money(t.wht):'—')+' ('+t.whtKnown+'/'+a.shiftCount+' กะ) · ไม่ใช่ค่าใช้จ่าย');
+        add(result,'รายจ่ายที่บันทึก (ยังไม่ตรวจสิทธิ์): '+(a.dayCount?money(s.recorded):'—'));
+        add(result,'รวมรายจ่ายอื่น '+money(t.extras)+' + บิลพลังงาน '+money(t.bill)+' + ต้นทุนคงที่ '+money(t.fixed)+' + ค่าธรรมเนียมที่ทราบ '+money(t.fees));
+        add(result,'แยกออกจากยอดเปรียบเทียบ: พลังงานประมาณ '+money(t.estimatedEnergy)+' / ค่าเสื่อมประมาณ '+money(t.wear)+' / พลังงานไม่ทราบประเภท '+money(t.ambiguousEnergy));
+        if(t.reviewReceipts)add(result,'มียอดรับไม่ตรงกับรายละเอียด '+t.reviewReceipts+' กะ โปรดตรวจ Statement');
+        if(!s.ready)add(result,'ยังเทียบไม่ได้: ต้องมีรายรับก่อนหัก ค่าธรรมเนียม และข้อมูลรายจ่ายครบในช่วงเดียวกัน');
+        else if(s.rate===null)add(result,'เลือกอัตราสมมติ 0–100% เพื่อเปรียบเทียบ');
+        else {
+          add(result,'หักเหมา '+s.rate+'%: '+money(s.lump),'font-bold text-xs');
+          add(result,'เหลือก่อนค่าลดหย่อน (สมมติหักเหมา): '+money(s.afterLump));
+          add(result,'เหลือก่อนค่าลดหย่อน (สมมติใช้รายจ่ายที่บันทึกทั้งหมด): '+money(s.afterRecorded));
+          add(result,'ยังไม่ใช่เงินได้สุทธิหรือภาษีที่ต้องจ่าย');
+        }
+      }
+      // END PLUS002 COACH UI
+
       function renderHistory() {
         renderBackupStatus();
         const list = getFilteredLogs();
+        renderPlusCoach(list);
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
 
@@ -7659,6 +8368,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function restoreBackup(backup) {
+        if (!workspaceActive()) return;
         const localDays = new Set(logs.filter((r) => !isQuickExpenseRec(r)).map((r) => r.isoDate));
         if (logs.length === 0 && liveTrips.length === 0 && fuelLogs.length === 0) {
           config = { ...config, ...backup.config };
@@ -7716,6 +8426,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!file) return;
         try {
           const backup = JSON.parse(await file.text());
+          if (!workspaceActive()) return;
           if (!validBackup(backup)) throw new Error('invalid_backup');
           openConfirm(
             'เพิ่มข้อมูลจากไฟล์สำรอง?',
@@ -8247,9 +8958,30 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const nowTime = bangkokClock();
         const cleanedExtras = extraExpenses
           .filter((x) => (parseFloat(x.amount) || 0) > 0)
-          .map((x) => ({ label: (x.label || 'อื่นๆ').trim(), amount: parseFloat(x.amount) || 0 }));
+          .map(plusExpenseItem);
 
         const prevRec = editingId ? logs.find((r) => r.id === editingId) : null;
+        let plusExtension;
+        try {
+          plusExtension = plusFinanceForSave(prevRec, PLUS_PREVIEW, plusFormValues());
+          Object.assign(plusExtension, coachPeriodForSave(prevRec, PLUS_PREVIEW, document.getElementById('plus-shift-period').value));
+        } catch {
+          plusPanel.open = true;
+          showPlusStatus();
+          showToast('ตรวจสอบรายละเอียดรายรับ หรือเว้นว่างก่อนบันทึก', true);
+          return;
+        }
+        const previousRecord = { ...prevRec };
+        if (PLUS_PREVIEW) {
+          delete previousRecord.plusFinance;
+          delete previousRecord.plusShiftPeriod;
+          // Revision sync keeps omitted fields for older clients. An explicit
+          // null keeps a cleared optional value from returning on another device.
+          for (const key of ['plusFinance', 'plusShiftPeriod']) {
+            if (Object.hasOwn(prevRec || {}, key) && !Object.hasOwn(plusExtension, key)) plusExtension[key] = null;
+          }
+        }
+
         const recId = editingId || createRecordId();
         const openTrips = pendingTripIds.length
           ? getOpenLiveTrips(isoDate).filter((trip) => pendingTripIds.includes(String(trip.id)))
@@ -8268,7 +9000,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         const record = {
-          ...prevRec,
+          ...previousRecord,
+          ...plusExtension,
           id: recId,
           updatedAt: Date.now(),
           isoDate,
@@ -8314,20 +9047,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (nextTax !== dailyTax) writes.push([DAILY_TAX_KEY, nextTax]);
         if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
         writes.push([LOG_KEY, nextLogs]);
-        const written = [];
-        try {
-          for (const [key, value] of writes) {
-            const previous = localStorage.getItem(key);
-            localStorage.setItem(key, JSON.stringify(value));
-            written.push([key, previous]);
-          }
-        } catch {
-          for (const [key, previous] of written.reverse()) {
-            try {
-              if (previous === null) localStorage.removeItem(key);
-              else localStorage.setItem(key, previous);
-            } catch { /* Keep the form open so the driver can recover the draft. */ }
-          }
+        if (!writeWorkspaceBatch(writes)) {
           showToast('บันทึกกะไม่ได้ ข้อมูลยังอยู่ในฟอร์ม', true);
           return;
         }
@@ -9855,17 +10575,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let syncRequested = false;
       let syncStatus = '';
       let syncRevision = null;
-      let syncEpoch = 0;
       let canonicalSettings = {};
       const SYNC_SETTINGS = 'vroomi_sync_settings_v2';
       const FIELD_KEYS = { [CFG_KEY]: 'config', [CARE_KEY]: 'carCare', [SOS_KEY]: 'sosData', [DARK_KEY]: 'darkMode' };
       let syncSettings = readJSON(SYNC_SETTINGS, { owner: '', edits: {} });
       if (!isRecord(syncSettings) || !isRecord(syncSettings.edits)) syncSettings = { owner: '', edits: {} };
 
+      function pruneDeletedIds(map) {
+        const out = {};
+        // Do not expire deletion markers while stale/offline clients can replay records.
+        if (!map || typeof map !== 'object') return out;
+        for (const [k, ts] of Object.entries(map)) {
+          const numTs = Number(ts);
+          if (Number.isFinite(numTs) && numTs > 0) Object.defineProperty(out,String(k),{value:numTs,enumerable:true,writable:true,configurable:true});
+        }
+        return out;
+      }
+
       function getFullSyncPayload() {
         return {
           schemaVersion: 3, config, dailyFixed, dailyTax, logs, liveTrips, fuelLogs,
-          deletedIds: appMeta.deletedIds, restoredIds: appMeta.restoredIds || {},
+          deletedIds: pruneDeletedIds(appMeta.deletedIds), restoredIds: appMeta.restoredIds || {},
           carCare, sosData, darkMode: isDarkMode
         };
       }
@@ -9959,7 +10689,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           for (const [id, time] of Object.entries(mergedRestores)) {
             if (Number(mergedDeleted[id]) <= time) delete mergedDeleted[id];
           }
-          appMeta.deletedIds = mergedDeleted;
+          appMeta.deletedIds = pruneDeletedIds(mergedDeleted);
           appMeta.restoredIds = mergedRestores;
           logs = mergeClientLedger(logs, remote.logs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
           liveTrips = mergeClientLedger(liveTrips, remote.liveTrips, 'trip_');
@@ -10004,30 +10734,69 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      async function syncOnce(epoch) {
-        if (!cloudUser?.id || syncEpoch !== epoch) return;
-        if (syncRevision === null) {
-          const response = await fetch('/api/sync', { cache: 'no-store' });
-          if (!response.ok) throw new Error('sync_read_failed');
-          const data = await response.json();
-          if (syncEpoch !== epoch) return;
-          if (data.accountId !== cloudUser.id) throw new Error('account_changed');
-          mergeCanonical(data);
+      function currentCloudOwner() {
+        return cloudUser && ownerMatches({ loggedIn: true, user: cloudUser }, scope) &&
+          workspaceActive() ? cloudUser.sub : null;
+      }
+
+      function cloudOwnerHeaders(owner) {
+        return { 'X-Vroomi-Owner': owner, ...(cloudUser?.generation ? { 'X-Vroomi-Generation': cloudUser.generation } : {}) };
+      }
+
+      function syncContextCurrent(context) {
+        return context.epoch === syncEpoch && currentCloudOwner() === context.owner && !context.signal.aborted;
+      }
+
+      async function readSyncReply(response, context, reading = false) {
+        if (!syncContextCurrent(context)) return null;
+        if (response.status === 428) { requestClientUpgrade(); return null; }
+        if (response.status === 401) { invalidateWorkspace(); return null; }
+        const data = await response.json().catch(() => ({}));
+        if (!syncContextCurrent(context)) return null;
+        if (response.status === 409 && data.error !== 'stale_revision' && data.error !== 'trip_conflict' && data.error !== 'sync_busy') {
+          invalidateWorkspace();
+          return null;
         }
-        for (let attempt = 0; attempt < 3 && syncEpoch === epoch; attempt++) {
+        if (!response.ok && data.error !== 'stale_revision') throw Error(data.error || 'sync_failed');
+        if (data.owner !== context.owner || (reading && data.accountId !== context.owner)) {
+          invalidateWorkspace();
+          return null;
+        }
+        return data;
+      }
+
+      async function readCloudState(context) {
+        const response = await fetch('/api/sync', {
+          cache: 'no-store', headers: cloudOwnerHeaders(context.owner), signal: context.signal
+        });
+        const data = await readSyncReply(response, context, true);
+        if (!data) return false;
+        if (!response.ok || !data.ok) throw Error('sync_read_failed');
+        mergeCanonical(data);
+        if (storageWriteFailed) return false;
+        accountHadData ||= Object.keys(data.payload).length > 0;
+        syncReady = true;
+        maybeOfferLegacyImport();
+        return true;
+      }
+
+      async function syncOnce(context) {
+        for (let attempt = 0; attempt < 3 && syncContextCurrent(context) && !storageWriteFailed; attempt++) {
           const sent = Object.values(syncSettings.edits).filter((edit) => !edit.conflict);
-          const result = await fetch('/api/sync', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ syncVersion: 2, accountId: cloudUser.id, baseUpdatedAt: syncRevision,
+          const response = await fetch('/api/sync', {
+            method: 'POST', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', ...cloudOwnerHeaders(context.owner) },
+            signal: context.signal,
+            body: JSON.stringify({ syncVersion: 2, accountId: context.owner, baseUpdatedAt: syncRevision,
               edits: sent, payload: getFullSyncPayload() })
           });
-          const data = await result.json();
-          if (syncEpoch !== epoch) return;
-          if (result.status === 409 && data.error === 'stale_revision') {
+          const data = await readSyncReply(response, context);
+          if (!data) return false;
+          if (response.status === 409 && data.error === 'stale_revision') {
             mergeCanonical(data);
             continue;
           }
-          if (!result.ok || !data.ok) throw new Error(data.error || 'sync_failed');
+          if (!response.ok || !data.ok) throw Error(data.error || 'sync_failed');
           const conflicts = new Set((data.conflicts || []).map(({ path }) => JSON.stringify(path)));
           for (const edit of sent) {
             const key = JSON.stringify(edit.path);
@@ -10047,33 +10816,42 @@ body:not(.dark-mode) #vroomi-preview-bar {
           syncStatus = Object.values(syncSettings.edits).some((edit) => edit.conflict)
             ? 'ค่าบางรายการต่างกันระหว่างเครื่อง • ทวนและแก้ค่านั้นอีกครั้งเพื่อเลือกใช้ค่าจากเครื่องนี้'
             : '';
-          return;
+          return !storageWriteFailed;
         }
-        throw new Error('sync_busy');
+        throw Error('sync_busy');
       }
 
       async function pushCloudSync(silent = true) {
-        if (!cloudUser?.id || syncSettings.owner !== cloudUser.id) return;
+        const owner = currentCloudOwner();
+        if (!owner || !syncReady || syncRevision === null || storageWriteFailed || pendingLegacyImport()) {
+          if (!silent) showToast('ยังไม่ได้ตรวจสอบข้อมูลคลาวด์ของบัญชีนี้ กรุณาเชื่อมต่อใหม่', true);
+          return false;
+        }
         if (syncInProgress) {
           syncRequested = true;
           return syncInProgress;
         }
-        const epoch = syncEpoch;
+        const controller = new AbortController();
+        syncController = controller;
+        const context = { owner, epoch: syncEpoch, signal: controller.signal };
         syncInProgress = (async () => {
           try {
-            await syncOnce(epoch);
-            if (!silent && !syncStatus) showToast('ซิงก์ข้อมูลเรียบร้อยแล้ว');
+            const saved = await syncOnce(context);
+            if (saved && !silent && !syncStatus) showToast('ซิงก์ข้อมูลเรียบร้อยแล้ว');
+            return saved;
           } catch (error) {
-            if (syncEpoch !== epoch) return;
+            if (!syncContextCurrent(context)) return false;
             syncStatus = error.message === 'sync_storage_limit' || error.message === 'payload_too_large'
               ? 'ข้อมูลบนคลาวด์ถึงขนาดที่รองรับ • รายการยังอยู่บนเครื่อง กรุณาสำรองเป็นไฟล์'
               : (error.message === 'trip_conflict'
                 ? 'รอบวิ่งเดียวกันอยู่ในคนละกะ • ตรวจในประวัติและซิงก์อีกครั้ง'
                 : 'ซิงก์ยังไม่สำเร็จ • เก็บรายการบนเครื่องไว้แล้ว');
             if (!silent) showToast(syncStatus, true);
+            return false;
           } finally {
+            if (syncController === controller) syncController = null;
             syncInProgress = null;
-            renderCloudSyncUI();
+            if (workspaceActive()) renderCloudSyncUI();
             if (syncRequested) {
               syncRequested = false;
               scheduleCloudSync();
@@ -10084,7 +10862,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function scheduleCloudSync() {
-        if (!cloudUser?.id || isMergingCloud) return;
+        if (!currentCloudOwner() || !syncReady || isMergingCloud || storageWriteFailed || pendingLegacyImport()) return;
         clearTimeout(syncTimer);
         syncTimer = setTimeout(() => pushCloudSync(true), 800);
       }
@@ -10133,7 +10911,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       async function initCloudSync() {
-        // Handle OAuth error redirects from Worker cleanly
         const params = new URLSearchParams(window.location.search);
         const syncErr = params.get('sync_error');
         if (syncErr) {
@@ -10143,30 +10920,35 @@ body:not(.dark-mode) #vroomi-preview-bar {
             oauth_failed: 'ไม่สามารถเชื่อมต่อ Google ได้ กรุณาลองใหม่อีกครั้งใน Chrome หรือ Safari'
           };
           showToast(errMap[syncErr] || 'ไม่สามารถเชื่อมต่อ Google Sync ได้ กรุณาลองใหม่', true);
-          window.history.replaceState({}, '', '/');
         }
-
+        if (syncErr || params.has('synced')) {
+          params.delete('sync_error');
+          params.delete('synced');
+          window.history.replaceState({}, '', window.location.pathname + (params.size ? '?' + params : ''));
+        }
+        if (!bootIdentity || !workspaceActive()) return;
+        cloudConfigured = Boolean(bootIdentity.configured);
+        if (bootIdentity.reauthRequired) showToast('กรุณาเข้าสู่ระบบ Google อีกครั้งหลังอัปเดต ข้อมูลในเครื่องยังอยู่', true);
+        cloudUser = ownerMatches(bootIdentity, scope) ? bootIdentity.user : null;
+        renderCloudSyncUI();
+        if (!currentCloudOwner() || syncReady || syncController) return;
+        const controller = new AbortController();
+        syncController = controller;
+        const context = { owner: currentCloudOwner(), epoch: syncEpoch, signal: controller.signal };
         try {
-          const res = await fetch('/api/me', { cache: 'no-store' });
-          if (!res.ok) return;
-          const info = await res.json();
-          cloudConfigured = Boolean(info.configured);
-          cloudUser = info.loggedIn ? info.user : null;
-          if (cloudUser?.id) {
-            if (syncSettings.owner && syncSettings.owner !== cloudUser.id) {
-              syncStatus = 'เครื่องนี้มีข้อมูลที่ผูกกับ Google อีกบัญชี • สำรองเป็นไฟล์ก่อนสลับบัญชี';
-              showToast(syncStatus, true);
-            } else {
-              syncSettings.owner = cloudUser.id;
-              _origWriteJSON(SYNC_SETTINGS, syncSettings);
-              await pushCloudSync(true);
-            }
+          if (syncSettings.owner !== context.owner) {
+            syncSettings = { owner: context.owner, edits: {} };
+            if (!_origWriteJSON(SYNC_SETTINGS, syncSettings)) return;
           }
-          renderCloudSyncUI();
-          if (params.has('synced')) window.history.replaceState({}, '', '/');
+          if (await readCloudState(context)) {
+            syncStatus = '';
+            if (accountHadDataAtBoot && !importSource) scheduleCloudSync();
+          }
         } catch {
-          syncStatus = 'กำลังใช้งานแบบออฟไลน์';
-          renderCloudSyncUI();
+          if (syncContextCurrent(context)) syncStatus = 'ยังอ่านข้อมูลคลาวด์ไม่ได้ • เก็บรายการใหม่ไว้ในเครื่อง';
+        } finally {
+          if (syncController === controller) syncController = null;
+          if (workspaceActive()) renderCloudSyncUI();
         }
       }
 
@@ -10177,6 +10959,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
           btnSyncNow.textContent = 'กำลังซิงก์...';
+          if (!syncReady) await initCloudSync();
           await pushCloudSync(false);
           btnSyncNow.textContent = 'ซิงก์ข้อมูลตอนนี้เลย';
           el.modalSync.classList.add('hidden');
@@ -10184,20 +10967,210 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       const btnGoogleLogout = document.getElementById('btn-google-logout');
-      if (btnGoogleLogout) {
-        btnGoogleLogout.addEventListener('click', async () => {
-          try { await fetch('/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
-          cloudUser = null;
-          syncEpoch++;
-          syncRevision = null;
-          syncStatus = '';
-          clearTimeout(syncTimer);
-          renderCloudSyncUI();
-          renderBackupStatus();
-          el.modalSync.classList.add('hidden');
-          showToast('ออกจากระบบคลาวด์แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)');
-        });
+      btnGoogleLogout.addEventListener('click', async () => {
+        const owner = currentCloudOwner();
+        if (!owner || deleteBusy || importBusy) return;
+        writeShiftDraft();
+        const wasReady = syncReady;
+        syncReady = false;
+        syncEpoch++;
+        clearTimeout(syncTimer);
+        syncController?.abort();
+        btnGoogleLogout.disabled = true;
+        try {
+          const response = await fetch('/auth/logout', { method: 'POST', cache: 'no-store', headers: cloudOwnerHeaders(owner) });
+          if (!workspaceActive() || currentCloudOwner() !== owner) return;
+          if (response.status === 428) { requestClientUpgrade(); return; }
+          if (response.status === 401 || response.status === 409) { invalidateWorkspace(); return; }
+          if (!response.ok || !(await response.json()).ok) throw Error('logout_unconfirmed');
+          if (!workspaceActive() || currentCloudOwner() !== owner) return;
+          safeSet(TRUST_ACTIVE, 'guest');
+          invalidateWorkspace();
+        } catch {
+          syncReady = wasReady && Boolean(currentCloudOwner());
+          showToast('ออกจากระบบไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่', true);
+        } finally {
+          btnGoogleLogout.disabled = false;
+        }
+      });
+
+      // BEGIN TRUST002 DELETE HELPERS
+      function deletionConfirmed(value){return value==='ลบบัญชี';}
+      function accountDeletionKeys(ownerScope,personalKeys) {
+        if(typeof ownerScope!=='string'||!ownerScope.startsWith('account:'))throw Error('invalid_scope');
+        return [...personalKeys].map(k=>workspaceKey(ownerScope,k)).concat(
+          ['legacy','guest'].flatMap(source=>[
+            'vroomi_trust_import_snapshot_v2:'+ownerScope+':'+source,
+            'vroomi_trust_import_defer_v2:'+ownerScope+':'+source
+          ]));
       }
+      // END TRUST002 DELETE HELPERS
+      const deleteModal=document.getElementById('trust-delete-modal'), deleteConfirm=document.getElementById('trust-delete-confirm');
+      const deleteSubmit=document.getElementById('trust-delete-submit'), deleteCancel=document.getElementById('trust-delete-cancel');
+      const deleteExport=document.getElementById('trust-delete-export'), deleteStatus=document.getElementById('trust-delete-status');
+      let deleteBusy=false;
+      document.getElementById('trust-delete-open').addEventListener('click',()=>{
+        if(!currentCloudOwner()||importBusy||deleteBusy)return;
+        deleteConfirm.value='';deleteSubmit.disabled=true;deleteStatus.textContent='';
+        document.getElementById('trust-delete-account').textContent='บัญชี: '+(cloudUser.email||cloudUser.name||'Google');
+        deleteModal.classList.remove('hidden');
+      });
+      deleteConfirm.addEventListener('input',()=>{deleteSubmit.disabled=deleteBusy||!deletionConfirmed(deleteConfirm.value);});
+      deleteCancel.addEventListener('click',()=>{if(!deleteBusy)deleteModal.classList.add('hidden');});
+      function deleteControls(busy){
+        deleteBusy=busy;deleteConfirm.disabled=busy;deleteCancel.disabled=busy;deleteExport.disabled=busy;
+        deleteSubmit.disabled=busy||!deletionConfirmed(deleteConfirm.value);
+      }
+      deleteExport.addEventListener('click',async()=>{
+        const owner=currentCloudOwner();if(!owner||deleteBusy)return;
+        deleteControls(true);deleteStatus.textContent='กำลังดาวน์โหลดข้อมูล Cloud…';
+        try{
+          const r=await fetch('/api/sync',{cache:'no-store',headers:cloudOwnerHeaders(owner)});
+          const d=await r.json();
+          if(!r.ok||d.owner!==owner||currentCloudOwner()!==owner||!d.payload||typeof d.payload!=='object')throw Error('export_failed');
+          downloadFile('vroomi-cloud-backup.json',JSON.stringify({app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString(),...d.payload},null,2),'application/json');
+          deleteStatus.textContent='ดาวน์โหลดข้อมูลแล้ว กรุณาเก็บไฟล์ไว้ในที่ปลอดภัย';
+        }catch{deleteStatus.textContent='ดาวน์โหลดไม่สำเร็จ กรุณาลองอีกครั้ง';}
+        finally{deleteControls(false);}
+      });
+      deleteSubmit.addEventListener('click',async()=>{
+        const owner=currentCloudOwner();
+        if(!owner||deleteBusy||importBusy||!deletionConfirmed(deleteConfirm.value))return;
+        const ownerScope=scope;
+        const confirmedOwner=await loadIdentity();
+        if (!ownerMatches(confirmedOwner, scope) || currentCloudOwner() !== owner || deleteBusy || importBusy || !deletionConfirmed(deleteConfirm.value)) return;
+        deleteControls(true);syncReady=false;syncEpoch++;
+        if(syncTimer)clearTimeout(syncTimer);if(syncController)syncController.abort();
+        deleteStatus.textContent='กำลังลบบัญชีและข้อมูลบน Cloud…';
+        try{
+          const r=await fetch('/api/account/delete',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',...cloudOwnerHeaders(owner)},body:JSON.stringify({confirm:'DELETE_VROOMI_ACCOUNT'})});
+          const d=await r.json();
+          if(!r.ok||d.deleted!==true||d.owner!==owner)throw Error('delete_not_confirmed');
+          // Server has confirmed. Invalidate same-owner tabs before touching scoped storage.
+          let cleanupOK=true;
+          if(safeGet(TRUST_ACTIVE)===ownerScope && !safeSet(TRUST_ACTIVE,'guest'))cleanupOK=false;
+          workspaceInvalid=true;syncReady=false;cloudUser=null;
+          try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
+          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
+            try{localStorage.removeItem(key);}catch{cleanupOK=false;}
+          }
+          deleteStatus.textContent=cleanupOK?'ลบบัญชีบน Cloud เรียบร้อยแล้ว':'ลบบัญชีบน Cloud แล้ว แต่ล้างข้อมูลในเครื่องไม่ครบ กรุณาตรวจสอบพื้นที่จัดเก็บเบราว์เซอร์';
+          // Shared legacy/guest sources and their claims stay quarantined; never clear unrelated storage.
+          window.alert(deleteStatus.textContent);
+          window.location.reload();
+        }catch{
+          // Ambiguous network result: no local deletion, no automatic upload, reload to recheck identity.
+          deleteStatus.textContent='ยังยืนยันผลการลบไม่ได้ ระบบพักการซิงก์ไว้ กรุณาเปิดแอปใหม่เพื่อตรวจสอบสถานะบัญชี';
+          deleteConfirm.value='';deleteControls(false);
+          renderCloudSyncUI();
+        }
+      });
+
+      // BEGIN TRUST006 PRIVACY CENTER
+      const privacyCenter=document.getElementById('privacy-center'), privacyCheck=document.getElementById('privacy-marketing');
+      const privacyStatus=document.getElementById('privacy-status'), privacyDate=document.getElementById('privacy-date');
+      const privacyActionStatus=document.getElementById('privacy-action-status'), privacyHistory=document.getElementById('privacy-history');
+      const privacyMore=document.getElementById('privacy-more'), privacyRefresh=document.getElementById('privacy-refresh');
+      let privacyState=null,privacyCursor=null,privacyEpoch=0,privacyBusy=false,privacyOpened=false;
+      function clearPrivacyCenter(){
+        privacyEpoch++;privacyState=null;privacyCursor=null;privacyBusy=false;
+        privacyCheck.checked=false;privacyCheck.disabled=true;privacyDate.textContent='';
+        privacyHistory.replaceChildren();privacyMore.classList.add('hidden');privacyMore.disabled=false;privacyRefresh.disabled=false;
+      }
+      function closePrivacyCenter(){privacyOpened=false;clearPrivacyCenter();privacyCenter.classList.add('hidden');}
+      function privacyCurrent(owner,epoch){return privacyOpened&&privacyEpoch===epoch&&currentCloudOwner()===owner&&!deleteBusy;}
+      function renderPrivacyState(state){
+        privacyState=state;privacyCheck.checked=state.granted===true;privacyCheck.disabled=privacyBusy;
+        privacyStatus.textContent=state.granted?'ยินยอมรับข่าวสารทางอีเมล':'ไม่ยินยอมรับข่าวสาร';
+        privacyDate.textContent=state.updatedAt?'เปลี่ยนแปลงล่าสุด: '+new Date(state.updatedAt).toLocaleString('th-TH')+' · '+state.version:'ค่าเริ่มต้น: ไม่ยินยอม';
+        document.getElementById('privacy-wording').textContent=state.wording;
+      }
+      function renderPrivacyHistory(data,append){
+        if(!append)privacyHistory.replaceChildren();
+        for(const event of data.events||[]){
+          const item=document.createElement('p');
+          item.textContent=(event.granted===1?'ยินยอม':'ถอน / ไม่ยินยอม')+' · '+new Date(event.created_at).toLocaleString('th-TH')+' · '+event.wording_version;
+          privacyHistory.append(item);
+        }
+        privacyCursor=data.nextBefore||null;privacyMore.classList.toggle('hidden',!privacyCursor);
+      }
+      async function privacyRequest(owner,body){
+        const r=await fetch('/api/account/privacy',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',...cloudOwnerHeaders(owner)},body:JSON.stringify(body)});
+        const d=await r.json();if(!r.ok||!d.ok||d.owner!==owner)throw Error('privacy_unconfirmed');
+        return d;
+      }
+      async function refreshPrivacy(append=false){
+        if(privacyBusy)return;
+        const owner=currentCloudOwner(),epoch=privacyEpoch;
+        if(!owner){clearPrivacyCenter();privacyStatus.textContent=scope.startsWith('account:')?'ยังไม่ยืนยันบัญชี — ตรวจสอบหรือเปลี่ยนความยินยอมเมื่อออนไลน์':'Guest: ไม่ได้ยินยอมรับข่าวสาร เข้าสู่ระบบ Google เมื่อต้องการเลือก';return;}
+        privacyBusy=true;privacyCheck.disabled=true;privacyRefresh.disabled=true;privacyMore.disabled=true;
+        try{
+          const d=await privacyRequest(owner,append?{action:'history',before:privacyCursor}:{action:'read'});
+          if(!privacyCurrent(owner,epoch))return;
+          if(!append)renderPrivacyState(d.consent);
+          renderPrivacyHistory(d,append);
+        }catch{
+          if(privacyCurrent(owner,epoch)){clearPrivacyCenter();privacyStatus.textContent='ยังตรวจสอบสถานะไม่ได้ กรุณาลองใหม่เมื่อเชื่อมต่ออินเทอร์เน็ต';}
+        }finally{
+          if(privacyCurrent(owner,epoch)){privacyBusy=false;privacyCheck.disabled=!privacyState;privacyRefresh.disabled=false;privacyMore.disabled=false;}
+        }
+      }
+      function openPrivacyCenter(){
+        clearPrivacyCenter();privacyOpened=true;privacyActionStatus.textContent='';
+        const owner=currentCloudOwner();
+        document.getElementById('privacy-account').textContent=owner?'บัญชี: '+(cloudUser.email||cloudUser.name||'Google'):'ใช้งานแบบ Guest / ยังไม่ได้ยืนยันบัญชี';
+        document.getElementById('privacy-delete').disabled=!owner;document.getElementById('privacy-cloud-export').disabled=!owner;
+        document.getElementById('privacy-local-export').disabled=!workspaceActive()||(scope.startsWith('account:')&&!owner);
+        privacyStatus.textContent='กำลังตรวจสอบสถานะ…';privacyCenter.classList.remove('hidden');refreshPrivacy();
+      }
+      for(const id of ['privacy-center-open','privacy-center-sync'])document.getElementById(id).addEventListener('click',openPrivacyCenter);
+      document.getElementById('privacy-center-close').addEventListener('click',closePrivacyCenter);
+      privacyRefresh.addEventListener('click',()=>refreshPrivacy());
+      privacyMore.addEventListener('click',()=>{if(privacyCursor)refreshPrivacy(true);});
+      privacyCheck.addEventListener('change',async()=>{
+        const requested=privacyCheck.checked,owner=currentCloudOwner(),epoch=privacyEpoch,previous=privacyState;
+        privacyCheck.checked=Boolean(previous&&previous.granted);
+        if(!owner||!previous||privacyBusy||!privacyCurrent(owner,epoch))return;
+        privacyBusy=true;privacyCheck.disabled=true;privacyRefresh.disabled=true;privacyMore.disabled=true;privacyStatus.textContent='กำลังบันทึก…';
+        try{
+          const d=await privacyRequest(owner,{action:'set',granted:requested,version:previous.version,expectedEventId:previous.lastEventId});
+          if(!privacyCurrent(owner,epoch))return;
+          renderPrivacyState(d.consent);privacyBusy=false;await refreshPrivacy();
+        }catch{
+          if(privacyCurrent(owner,epoch)){clearPrivacyCenter();privacyStatus.textContent='ยังยืนยันผลไม่ได้ กรุณาตรวจสอบสถานะล่าสุดก่อนเปลี่ยนอีกครั้ง';}
+        }finally{
+          if(privacyCurrent(owner,epoch)){privacyBusy=false;privacyCheck.disabled=!privacyState;privacyRefresh.disabled=false;privacyMore.disabled=false;}
+        }
+      });
+      document.getElementById('privacy-local-export').addEventListener('click',()=>{
+        if(!workspaceActive()||(scope.startsWith('account:')&&!currentCloudOwner()))return;
+        try{
+          // Download only; unlike the existing backup button, do not change metadata or sync.
+          downloadFile('vroomi-backup.json',JSON.stringify({...getFullSyncPayload(),app:'Vroomi',exportedAt:new Date().toISOString()},null,2),'application/json');
+          privacyActionStatus.textContent='จัดทำไฟล์ข้อมูลในเครื่องแล้ว กรุณาเก็บในที่ปลอดภัย';
+        }catch{privacyActionStatus.textContent='ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่';}
+      });
+      document.getElementById('privacy-cloud-export').addEventListener('click',async()=>{
+        const owner=currentCloudOwner(),epoch=privacyEpoch;if(!owner||!privacyCurrent(owner,epoch))return;
+        privacyActionStatus.textContent='กำลังดาวน์โหลด…';
+        try{
+          const r=await fetch('/api/sync',{cache:'no-store',headers:cloudOwnerHeaders(owner)}),d=await r.json();
+          if(!r.ok||d.owner!==owner||!d.payload||typeof d.payload!=='object'||Array.isArray(d.payload)||!privacyCurrent(owner,epoch))throw Error('export_failed');
+          downloadFile('vroomi-cloud-backup.json',JSON.stringify({app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString(),...d.payload},null,2),'application/json');
+          privacyActionStatus.textContent='ดาวน์โหลดข้อมูล Cloud แล้ว';
+        }catch{if(privacyCurrent(owner,epoch))privacyActionStatus.textContent='ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่';}
+      });
+      document.getElementById('privacy-rights').addEventListener('click',()=>{
+        closePrivacyCenter();el.modalSync.classList.add('hidden');document.getElementById('btn-open-feedback').click();
+        showToast('แจ้งประเภทสิทธิที่ต้องการใช้ในข้อความ โดยไม่ส่งรหัสผ่านหรือเอกสารส่วนตัวเกินจำเป็น');
+      });
+      document.getElementById('privacy-delete').addEventListener('click',()=>{
+        if(!currentCloudOwner()||privacyBusy||deleteBusy||importBusy)return;
+        closePrivacyCenter();document.getElementById('trust-delete-open').click();
+      });
+      window.addEventListener('pagehide',closePrivacyCenter);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden&&privacyOpened)closePrivacyCenter();});
+      // END TRUST006 PRIVACY CENTER
 
       const _origWriteJSON = writeJSON;
       writeJSON = function(key, value) {
@@ -10212,7 +11185,217 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         return true;
       };
-      window.addEventListener('online', () => cloudUser ? scheduleCloudSync() : initCloudSync());
+      window.addEventListener('online', () => cloudUser ? (syncReady ? scheduleCloudSync() : initCloudSync()) : undefined);
+
+      // BEGIN TRUST003 IMPORT HELPERS
+      function legacyClaimAllows(claim, ownerScope) {
+        return !claim || (claim.owner === ownerScope && claim.state === 'pending');
+      }
+      function buildLegacyImport(current, source, keepAccountSettings) {
+        if (!Array.isArray(current.logs) || !Array.isArray(source.logs)) throw Error('invalid_legacy_logs');
+        let added = 0, conflicts = 0;
+        const claimedShifts = new Set();
+        const mergeLedger = (name, prefix) => {
+          const records = new Map((current[name] || []).map(record => [String(Number(record.id)), record]));
+          for (const record of source[name] || []) {
+            if (!record || !Number.isSafeInteger(Number(record.id)) || Number(record.id) <= 0) throw Error('invalid_legacy_record');
+            const id = String(Number(record.id));
+            if (current.deletedIds?.[prefix + id] || source.deletedIds?.[prefix + id]) continue;
+            if (name === 'liveTrips' && record.closedShiftId && !claimedShifts.has(String(Number(record.closedShiftId)))) {
+              conflicts++;
+              continue;
+            }
+            if (records.has(id)) {
+              if (JSON.stringify(records.get(id)) !== JSON.stringify(record)) conflicts++;
+              else if (name === 'logs') claimedShifts.add(id);
+              continue;
+            }
+            records.set(id, record);
+            if (name === 'logs') claimedShifts.add(id);
+            added++;
+          }
+          return [...records.values()];
+        };
+        const logs = mergeLedger('logs', '').sort((a,b) => (b.isoDate || '').localeCompare(a.isoDate || '') || Number(b.id) - Number(a.id));
+        const liveTrips = mergeLedger('liveTrips', 'trip_');
+        const fuelLogs = mergeLedger('fuelLogs', 'fuel_');
+        const mergeDay = name => {
+          const own = current[name] || {};
+          for (const key of Object.keys(source[name] || {})) {
+            if (Object.hasOwn(own, key) && own[key] !== source[name][key]) conflicts++;
+          }
+          return { ...source[name], ...own };
+        };
+        const dailyFixed = mergeDay('dailyFixed');
+        const dailyTax = mergeDay('dailyTax');
+        return { added, conflicts, payload: {
+          ...current, logs, liveTrips, fuelLogs, dailyFixed, dailyTax,
+          config: keepAccountSettings ? current.config : {...current.config,...source.config},
+          carCare: keepAccountSettings ? current.carCare : {...current.carCare,...source.carCare},
+          sosData: keepAccountSettings ? current.sosData : {...current.sosData,...source.sosData},
+          darkMode: !keepAccountSettings && typeof source.darkMode === 'boolean' ? source.darkMode : current.darkMode
+        }};
+      }
+      // END TRUST003 IMPORT HELPERS
+
+      const legacySources = ['legacy','guest'];
+      const importModal = document.getElementById('trust-import-modal');
+      const importAccept = document.getElementById('trust-import-accept');
+      const importDefer = document.getElementById('trust-import-defer');
+      const importStatus = document.getElementById('trust-import-status');
+      let importSource = null;
+      let importBusy = false;
+      let accountHadData = accountHadDataAtBoot;
+      function claimKey(source) { return 'vroomi_trust_import_claim_v2:' + source; }
+      function readClaim(source) {
+        const raw = safeGet(claimKey(source));
+        if (!raw) return null;
+        try { return JSON.parse(raw) || {state:'invalid'}; } catch { return {state:'invalid'}; }
+      }
+      function pendingLegacyImport() {
+        return legacySources.some(source=>{const c=readClaim(source);return c && c.owner===scope && c.state==='pending';});
+      }
+      function importSnapshotKey(source) {return 'vroomi_trust_import_snapshot_v2:'+scope+':'+source;}
+      function readLegacySource(source) {
+        const claim=readClaim(source);
+        if(claim && claim.owner!==scope)throw Error('account_changed');
+        if(claim && claim.owner===scope){
+          const frozen=safeGet(importSnapshotKey(source));
+          if(!frozen)throw Error('missing_import_snapshot');
+          const parsed=JSON.parse(frozen);
+          if(!Array.isArray(parsed.logs))throw Error('invalid_legacy_logs');
+          return parsed;
+        }
+        if (!legacyOwnerAllows(source)) throw Error('account_changed');
+        const fields = {config:CFG_KEY,logs:LOG_KEY,dailyFixed:DAILY_FIXED_KEY,dailyTax:DAILY_TAX_KEY,liveTrips:LIVE_TRIPS_KEY,fuelLogs:FUEL_LOG_KEY,carCare:CARE_KEY,sosData:SOS_KEY,meta:META_KEY,darkMode:DARK_KEY};
+        const data = {logs:[]};
+        for (const [field,key] of Object.entries(fields)) {
+          const raw = safeGet(workspaceKey(source,key));
+          if (raw !== null) data[field] = JSON.parse(raw);
+        }
+        if (!validBackup({...data,app:'Vroomi'})) throw Error('invalid_legacy_data');
+        for (const k of ['config','dailyFixed','carCare','sosData','meta']) {
+          if (data[k] !== undefined && (!data[k] || typeof data[k] !== 'object' || Array.isArray(data[k]))) throw Error('invalid_legacy_data');
+        }
+        data.deletedIds = data.meta && data.meta.deletedIds || {};
+        return data;
+      }
+      function legacyOwnerAllows(source) {
+        if (source !== 'legacy') return true;
+        const binding = safeGet(SYNC_SETTINGS);
+        if (!binding) return true;
+        try {
+          const { owner } = JSON.parse(binding);
+          return !owner || owner === currentCloudOwner();
+        } catch { return false; }
+      }
+
+      function eligibleSource(source) {
+        // After account deletion a fresh generation must not import unowned pre-deletion sources.
+        if(cloudUser && cloudUser.generation)return false;
+        return legacySources.includes(source) && scope.startsWith('account:') && source !== scope &&
+          Boolean(currentCloudOwner()) && syncReady && legacyOwnerAllows(source) && legacyClaimAllows(readClaim(source),scope) &&
+          [...TRUST_PERSONAL_KEYS].some(key=>safeGet(workspaceKey(source,key))!==null);
+      }
+      function refreshImportButtons() {
+        const panel=document.getElementById('trust-recovery');
+        let any=false;
+        for(const source of legacySources){
+          const claim=readClaim(source);
+          const ownCompleted=Boolean(currentCloudOwner() && claim && claim.owner===scope && claim.state==='complete');
+          const visible=eligibleSource(source)||ownCompleted;
+          const btn=document.getElementById('trust-recover-'+source);
+          btn.textContent=ownCompleted?'สำรองต้นฉบับ'+(source==='guest'?' Guest':'ก่อนอัปเดต'):(source==='guest'?'นำเข้าข้อมูล Guest':'นำเข้าข้อมูลเดิม');
+          btn.classList.toggle('hidden',!visible);
+          any ||= visible;
+        }
+        panel.classList.toggle('hidden',!any);
+      }
+      function exportOwnImportedSource(source) {
+        const claim=readClaim(source);
+        if(!currentCloudOwner()||!claim||claim.owner!==scope||claim.state!=='complete')return;
+        try{
+          const data=readLegacySource(source);
+          downloadFile('vroomi-original-'+source+'.json',JSON.stringify({...data,app:'Vroomi',schemaVersion:2,exportedAt:new Date().toISOString()},null,2),'application/json');
+        }catch{showToast('สำรองต้นฉบับไม่สำเร็จ ข้อมูลเดิมยังอยู่ในเครื่อง',true);}
+      }
+      function offerLegacyImport(source) {
+        if (!eligibleSource(source) || importBusy) return;
+        try {
+          const data=readLegacySource(source);
+          const count = data.logs.length + (data.liveTrips?.length || 0) + (data.fuelLogs?.length || 0);
+          importSource=source;
+          document.getElementById('trust-import-summary').textContent='พบ '+count.toLocaleString('th-TH')+' รายการ'+(source==='guest'?'จาก Guest':'จากข้อมูลเดิม')+' ในเครื่องนี้';
+          document.getElementById('trust-import-account').textContent='บัญชีปลายทาง: '+(cloudUser.email||cloudUser.name||'บัญชี Google ปัจจุบัน');
+          importStatus.textContent='';
+          importModal.classList.remove('hidden');
+        } catch {showToast('อ่านข้อมูลเดิมไม่สำเร็จ ข้อมูลต้นฉบับยังอยู่',true);}
+      }
+      function maybeOfferLegacyImport() {
+        refreshImportButtons();
+        if(importBusy || importSource) return;
+        const source=legacySources.find(s=>eligibleSource(s)&&((readClaim(s)||{}).state==='pending'||safeGet('vroomi_trust_import_defer_v2:'+scope+':'+s)!=='1'));
+        if(source) offerLegacyImport(source);
+      }
+      for(const source of legacySources) document.getElementById('trust-recover-'+source).addEventListener('click',()=>{
+        const claim=readClaim(source);
+        if(claim&&claim.owner===scope&&claim.state==='complete')exportOwnImportedSource(source);
+        else offerLegacyImport(source);
+      });
+      importDefer.addEventListener('click',()=>{
+        if(importBusy)return;
+        if(importSource)safeSet('vroomi_trust_import_defer_v2:'+scope+':'+importSource,'1');
+        importModal.classList.add('hidden');importSource=null;refreshImportButtons();
+      });
+      importAccept.addEventListener('click',async()=>{
+        if(importBusy || !importSource) return;
+        const source=importSource;
+        importBusy=true;importAccept.disabled=true;importDefer.disabled=true;
+        importStatus.textContent='กำลังตรวจสอบบัญชีและนำเข้าข้อมูล…';
+        try {
+          if(!navigator.locks || !navigator.locks.request) throw Error('lock_unavailable');
+          await navigator.locks.request('vroomi-trust-import-'+source,async()=>{
+            if(!eligibleSource(source) || storageWriteFailed) throw Error('account_changed');
+            const owner=currentCloudOwner(), fresh=await loadIdentity();
+            if(!ownerMatches(fresh,scope)||currentCloudOwner()!==owner||!syncReady) throw Error('account_changed');
+            const data=readLegacySource(source);
+            const plan=buildLegacyImport(getFullSyncPayload(),data,accountHadData);
+            const request = {syncVersion:2, accountId:owner, baseUpdatedAt:syncRevision,
+              edits:Object.values(syncSettings.edits).filter(edit=>!edit.conflict), payload:plan.payload};
+            if (new TextEncoder().encode(JSON.stringify(request)).byteLength > 1_850_000) throw Error('existing_history_limit');
+            // Freeze the exact confirmed source; later Guest/old-tab writes must never enter this claim.
+            if(!readClaim(source) && !safeSet(importSnapshotKey(source),JSON.stringify(data))) throw Error('storage_failed');
+            if(!safeSet(claimKey(source),JSON.stringify({owner:scope,state:'pending'}))) throw Error('storage_failed');
+            syncReady=false;syncEpoch++;
+            if(syncTimer)clearTimeout(syncTimer);
+            if(syncController)syncController.abort();
+            isMergingCloud=true;
+            try{
+              const p = plan.payload;
+              const writes = [[LOG_KEY,p.logs],[DAILY_FIXED_KEY,p.dailyFixed],[DAILY_TAX_KEY,p.dailyTax],
+                [LIVE_TRIPS_KEY,p.liveTrips],[FUEL_LOG_KEY,p.fuelLogs],[CFG_KEY,p.config],[CARE_KEY,p.carCare],
+                [SOS_KEY,p.sosData],[DARK_KEY,p.darkMode]];
+              if (!writeWorkspaceBatch(writes)) throw Error('storage_failed');
+              ({ logs, dailyFixed, dailyTax, liveTrips, fuelLogs, config, carCare, sosData, darkMode:isDarkMode } = p);
+
+
+              if(storageWriteFailed||!workspaceActive())throw Error('storage_failed');
+              if(!safeSet(claimKey(source),JSON.stringify({owner:scope,state:'complete'})))throw Error('storage_failed');
+              accountHadData=true;syncReady=true;
+            } finally {isMergingCloud=false;}
+            applyDarkMode(isDarkMode);renderVehiclePill();updateTodayCalc();renderHistory();renderCarCare();renderSosInputs();renderFuelLogbook();
+            const uploaded=await pushCloudSync(true);
+            importModal.classList.add('hidden');importSource=null;refreshImportButtons();
+            showToast('นำเข้า '+plan.added+' รายการแล้ว'+(plan.conflicts?' (คงข้อมูลบัญชีเดิม '+plan.conflicts+' จุด)':'')+(uploaded?'':' — เก็บในเครื่องแล้ว รอซิงก์'),!uploaded);
+          });
+        } catch(e) {
+          importStatus.textContent=e.message==='lock_unavailable'?'เบราว์เซอร์นี้ยังไม่รองรับการนำเข้าที่ปลอดภัย กรุณาเปิดด้วย Chrome/Safari รุ่นล่าสุด':
+            e.message==='existing_history_limit'?'จำนวนรายการเกินขีดจำกัดปัจจุบัน จึงยังไม่นำเข้า ข้อมูลเดิมยังอยู่':
+            'ยังนำเข้าไม่สำเร็จ ข้อมูลเดิมยังอยู่ กรุณาตรวจสอบบัญชีและพื้นที่จัดเก็บ หากยังไม่สำเร็จให้เปิดแอปใหม่เพื่อทำรายการต่อ';
+        } finally {importBusy=false;importAccept.disabled=false;importDefer.disabled=false;}
+      });
+
+
 
       // ==========================================
       // 17. Vroomi Time Insight + PWA Install + Goal Confetti
@@ -11472,16 +12655,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           try {
             const ua = navigator.userAgent || '';
+            const feedbackOwner = currentCloudOwner();
             const res = await fetch('/api/feedback', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', ...(feedbackOwner ? cloudOwnerHeaders(feedbackOwner) : {}) },
               body: JSON.stringify({
                 category: fbCategory,
                 message,
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: 'V2.5',
+                  version: 'V3.0',
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,
@@ -11631,7 +12815,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const SHIFT_DRAFT_KEY = 'vroomi_shift_form_v2';
       const SHIFT_INPUTS = ['inp-payout', 'inp-km', 'inp-bill', 'inp-bill-km', 'inp-bill-gas',
         'inp-bill-petrol', 'inp-note', 'inp-tip', 'inp-eff-override', 'inp-hours', 'inp-mins',
-        'inp-odo-start', 'inp-odo-end', 'inp-trip-amt', 'inp-quick-amt', 'inp-quick-custom-lbl'];
+        'inp-odo-start', 'inp-odo-end', 'inp-trip-amt', 'inp-quick-amt', 'inp-quick-custom-lbl',
+        ...(PLUS_PREVIEW ? ['plus-gross', 'plus-fee', 'plus-wht', 'plus-shift-period'] : [])];
       let draftWorkDate = '';
       let refreshingDate = false;
 
@@ -11643,16 +12828,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function readShiftDraft() {
         try {
-          const draft = JSON.parse(sessionStorage.getItem(SHIFT_DRAFT_KEY));
+          const draft = JSON.parse(sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)));
           return isRecord(draft) && isBackupDate(draft.date) ? draft : null;
         } catch { return null; }
       }
 
       function writeShiftDraft() {
-        if (editingId) return false;
+        if (editingId || !workspaceActive()) return false;
         try {
           if (!shiftHasInput()) {
-            sessionStorage.removeItem(SHIFT_DRAFT_KEY);
+            sessionStorage.removeItem(workspaceKey(scope, SHIFT_DRAFT_KEY));
             return true;
           }
           const values = {};
@@ -11663,8 +12848,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const draft = JSON.stringify({ date: el.inpDate.value || todayISO(), values,
             extraExpenses, selectedPlatform, entryMode, entryKind, middaySubMode, pendingTripIds,
             dualShiftOverride, tipItems: getTipJarItems() });
-          sessionStorage.setItem(SHIFT_DRAFT_KEY, draft);
-          return sessionStorage.getItem(SHIFT_DRAFT_KEY) === draft;
+          sessionStorage.setItem(workspaceKey(scope, SHIFT_DRAFT_KEY), draft);
+          return sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)) === draft;
         } catch { return false; }
       }
 
@@ -11724,12 +12909,25 @@ body:not(.dark-mode) #vroomi-preview-bar {
         refreshingDate = false;
       }
 
+      function requestClientUpgrade() {
+        syncReady = false;
+        syncEpoch++;
+        clearTimeout(syncTimer);
+        syncController?.abort();
+        showToast('กรุณาอัปเดต Vroomi เพื่อซิงก์ต่อ ข้อมูลในเครื่องยังอยู่', true);
+        navigator.serviceWorker?.getRegistration()
+          .then((registration) => registration?.update()).catch(() => {});
+      }
+
       function startAppUpgrade() {
         if (!('serviceWorker' in navigator)) return;
         const banner = document.getElementById('vroomi-update-banner');
         const button = document.getElementById('vroomi-update-now');
         let requested = false;
         let lastCheck = 0;
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (event.data?.type === 'VROOMI_UPDATE_REQUIRED') requestClientUpgrade();
+        });
         navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
           const prompt = () => { banner.hidden = !registration.waiting || !navigator.serviceWorker.controller; };
           const watch = (worker) => worker?.addEventListener('statechange', prompt);
@@ -11744,7 +12942,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           });
           button.addEventListener('click', () => {
             if (!registration.waiting) return;
-            if (editingId || syncInProgress || pendingConfirmFn || !writeShiftDraft()) {
+            if (editingId || syncInProgress || importBusy || deleteBusy || pendingConfirmFn || !writeShiftDraft()) {
               showToast('บันทึกหรือปิดรายการที่กำลังทำก่อน แล้วกดอัปเดตอีกครั้ง', true);
               return;
             }
@@ -11766,6 +12964,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }).catch(() => {});
       }
 
+      if(PLUS_PREVIEW){
+        document.getElementById('plus-print-period').addEventListener('change',renderPlusReportPeriod);
+        document.getElementById('plus-print-button').addEventListener('click',printPlusReport);
+        window.addEventListener('beforeprint',()=>{if(!workspaceActive())clearPlusReport();});
+        window.addEventListener('afterprint',clearPlusReport);
+      }
+      if (PLUS_PREVIEW) {
+        document.getElementById('plus-tax-rate').addEventListener('change', () => renderPlusCoach(getFilteredLogs()));
+        document.getElementById('plus-tax-custom').addEventListener('input', () => renderPlusCoach(getFilteredLogs()));
+      }
       // Init
       restoreShiftDraft();
       ['input', 'change', 'click'].forEach((event) => document.getElementById('view-today')
@@ -11777,6 +12985,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       });
       setInterval(refreshBangkokDay, 30_000);
       startAppUpgrade();
+      if (identity?.updateRequired) requestClientUpgrade();
       renderVehiclePill();
       updateTodayCalc();
       renderHistory();

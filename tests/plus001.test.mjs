@@ -32,15 +32,28 @@ async function runPlus001Tests(html,baseline){
   await test('JSON serialization roundtrips mixed legacy/new records and optional code',()=>{const r={...rec,...api.plusFinanceForSave(null,true,full),extraItems:[{label:'x',amount:100,categoryCode:'maintenance'}]};const logs=JSON.parse(JSON.stringify({logs:[rec,r],dailyFixed:{'2026-12-10':500}}));return logs.logs[0].plusFinance===undefined&&logs.logs[1].plusFinance.grossSatang===150000&&logs.logs[1].extraItems[0].categoryCode==='maintenance'&&logs.dailyFixed['2026-12-10']===500});
   await test('migration and profit formula unchanged from baseline',()=>extract(html,'      function migrateExistingData() {','      migrateExistingData();')===extract(baseline,'      function migrateExistingData() {','      migrateExistingData();')&&extract(html,'      function updateTodayCalc() {','      // 9. Reset / Edit Form')===extract(baseline,'      function updateTodayCalc() {','      // 9. Reset / Edit Form'));
   await test('legacy CSV exact contract unchanged',()=>extract(html,"      document.getElementById('btn-export-csv').addEventListener", "      document.getElementById('btn-backup-json').addEventListener")===extract(baseline,"      document.getElementById('btn-export-csv').addEventListener", "      document.getElementById('btn-backup-json').addEventListener"));
-  await test('existing quick save, JSON restore and sync implementation unchanged',()=>extract(html,'      function saveQuickExpense() {','      // 7. Vehicle & Settings UI')===extract(baseline,'      function saveQuickExpense() {','      // 7. Vehicle & Settings UI')&&extract(html,"      document.getElementById('inp-restore-json').addEventListener","      // 13. Event Wiring")===extract(baseline,"      document.getElementById('inp-restore-json').addEventListener","      // 13. Event Wiring")&&extract(html,'      function getFullSyncPayload() {','      function currentCloudOwner()')===extract(baseline,'      function getFullSyncPayload() {','      function currentCloudOwner()'));
-  await test('collapsed optional details and save validation integrated before daily fixed snapshot',()=>html.includes('<details id="plus-finance-panel" class="hidden')&&!html.includes('<details id="plus-finance-panel" open')&&html.includes("plusPanel.classList.toggle('hidden',!PLUS_PREVIEW)")&&html.indexOf('plusExtension=plusFinanceForSave(previous,PLUS_PREVIEW,plusFormValues())')<html.indexOf('// Snapshot day-level fixed rental ONCE per day')&&html.includes('...plusExtension')&&html.includes('resetPlusForm(rec);')&&html.includes('resetPlusForm();'));
-  await test('category selection optional, edit preserves code and normal save uses helper',()=>html.includes("if(PLUS_PREVIEW){\n            const select=document.createElement('select')")&&html.includes("aria-label','หมวดค่าใช้จ่าย (ไม่บังคับ)")&&html.includes("{categoryCode:x.categoryCode}")&&html.includes('.map(plusExpenseItem);'));
+  await test('V2.5.2 quick save, backup merge and sync data contract are preserved',()=>{
+    const prior=extract(baseline,'      function restoreBackup(backup) {',"      document.getElementById('inp-restore-json').addEventListener");
+    const restore=extract(html,'      function restoreBackup(backup) {',"      document.getElementById('inp-restore-json').addEventListener");
+    const payload=extract(html,'      function getFullSyncPayload() {','      const jsonCopy');
+    return extract(html,'      function saveQuickExpense() {','      // 7. Vehicle & Settings UI')===extract(baseline,'      function saveQuickExpense() {','      // 7. Vehicle & Settings UI')
+      && restore.replace('        if (!workspaceActive()) return;\n','')===prior
+      && payload.replace('pruneDeletedIds(appMeta.deletedIds)','appMeta.deletedIds')===extract(baseline,'      function getFullSyncPayload() {','      const jsonCopy');
+  });
+  await test('collapsed optional details and save validation integrated before daily fixed snapshot',()=>{
+    const save=extract(html,'      function executeSaveTodayShift() {','        dailyFixed = nextFixed;');
+    const validation=save.indexOf('plusExtension = plusFinanceForSave(prevRec, PLUS_PREVIEW, plusFormValues());');
+    return html.includes('<details id="plus-finance-panel" class="hidden')&&!html.includes('<details id="plus-finance-panel" open')
+      &&html.includes("plusPanel.classList.toggle('hidden',!PLUS_PREVIEW)")&&validation>=0&&validation<save.indexOf('const nextFixed')
+      &&save.includes('...plusExtension')&&html.includes('resetPlusForm(rec);')&&html.includes('resetPlusForm();');
+  });
+  await test('category selection optional, edit preserves code and normal save uses helper',()=>html.includes("if (PLUS_PREVIEW) {\n            const select = document.createElement('select')")&&html.includes("setAttribute('aria-label', 'หมวดค่าใช้จ่าย (ไม่บังคับ)')")&&html.includes("{categoryCode:x.categoryCode}")&&html.includes('.map(plusExpenseItem);'));
   return results;
 }
 const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-// Baseline is obtained locally from frozen Sprint 01 (no network, no production).
+// Compare the free functionality against the V2.5.2 Stage 1 parent.
 import {execFileSync} from 'node:child_process';
-const baseline=execFileSync('git',['show','94183e1ff1078d8d2093cb97de72e194c8fccbb2:public/index.html'],{encoding:'utf8',maxBuffer:4*1024*1024});
+const baseline=execFileSync('git',['show','d78f1c61a85a349673fb118d2101caf91c58b5fd:public/index.html'],{encoding:'utf8',maxBuffer:4*1024*1024});
 const results=await runPlus001Tests(html,baseline);
 for(const r of results)console.log((r.pass?'PASS ':'FAIL ')+r.name+(r.error?' — '+r.error:''));
 console.log(results.filter(r=>r.pass).length+'/'+results.length+' passed');

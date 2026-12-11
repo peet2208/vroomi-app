@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import test, { after } from 'node:test';
+
+const modulePath = process.env.VROOMI_PLAYWRIGHT;
+const { chromium } = await import(modulePath ? pathToFileURL(modulePath).href : 'playwright');
+const browser = await chromium.launch({ executablePath: process.env.VROOMI_CHROME });
+after(() => browser.close());
+const origin = 'https://vroomi.fixture.invalid';
+const publicRoot = new URL('../public/', import.meta.url);
+const types = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'application/javascript',
+  '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2' };
+const day = '2026-12-11';
+const record = (id, fields = {}) => ({
+  id, isoDate:day, date:'11 ธ.ค. 22:00', platform:'Grab', mode:'auto',
+  payout:500, km:30, hours:2, unitPrice:35, effUsed:14,
+  energyCost:75, extra:30, wearCost:0, cashFlow:395, net:395, ...fields
+});
+
+async function openFixture(t, { query = '', storage = {}, api } = {}) {
+  const context = await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block' });
+  t.after(() => context.close());
+  await context.addInitScript(data => {
+    if (sessionStorage.getItem('fixture-initialized')) return;
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    sessionStorage.setItem('fixture-initialized', '1');
+  }, storage);
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
+      const reply = await api?.(route.request(), url);
+      if (reply) return route.fulfill(reply);
+      if (url.pathname === '/api/me') return route.fulfill({json:{configured:false,loggedIn:false}});
+      return route.fulfill({status:503,json:{ok:false,error:'fixture_only'}});
+    }
+    const path = {'/':'/index.html','/privacy':'/privacy.html','/guide':'/guide.html'}[url.pathname] || url.pathname;
+    try {
+      const body = await readFile(new URL(path.slice(1), publicRoot));
+      return route.fulfill({body,contentType:types[extname(path)] || 'application/octet-stream'});
+    } catch {
+      return route.fulfill({status:404});
+    }
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.clock.setFixedTime(new Date('2026-12-11T15:00:00Z'));
+  await page.goto(origin + '/' + query, {waitUntil:'domcontentloaded'});
+  try {
+    await page.waitForFunction(() => document.querySelector('#inp-date')?.value, null, {timeout:5000});
+  } catch (error) {
+    throw Error('App did not finish booting: ' + errors.join('; '), {cause:error});
+  }
+  return { page, errors };
+}
+
+for (const preview of [false, true]) {
+  test('JSON expense edit treats markup as text with Preview ' + (preview ? 'on' : 'off'), async t => {
+    const { page, errors } = await openFixture(t, {query:preview ? '?plus=preview' : ''});
+    const label = 'ทางด่วน" data-restore-probe="attribute"><span id="restore-probe">fixture</span>';
+    const plusFinance = {version:1,grossSatang:60000,platformFeeSatang:10000,withholdingSatang:0};
+    const extraItems = [{label,amount:30,categoryCode:'toll'}];
+    const backup = {app:'Vroomi',logs:[record(815, {extraItems,plusFinance,plusShiftPeriod:'morning'})]};
+    const finance = page.locator('#plus-finance-panel');
+    assert.equal(await finance.isVisible(), preview);
+    assert.equal(await finance.evaluate(panel => panel.open), false);
+    await page.locator('#inp-restore-json').setInputFiles({
+      name:'untrusted-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))
+    });
+    await page.locator('#btn-confirm-ok').click();
+    await page.locator('#tab-btn-history').click();
+    await page.locator('[data-edit="815"]').click();
+    assert.equal(await page.locator('[data-exp-lbl]').inputValue(), label);
+    assert.equal(await page.locator('[data-exp-amt]').inputValue(), '30');
+    assert.equal(await page.locator('#restore-probe, [data-restore-probe]').count(), 0);
+    if (preview) {
+      assert.equal(await page.getByLabel('หมวดค่าใช้จ่าย (ไม่บังคับ)').inputValue(), 'toll');
+      await finance.locator('summary').click();
+      assert.equal(await page.locator('#plus-gross').inputValue(), '600.00');
+      assert.equal(await page.locator('#plus-shift-period').inputValue(), 'morning');
+    }
+    await page.locator('#inp-note').fill('แก้รายการจากไฟล์');
+    await page.locator('#btn-save-today').click();
+    if (await page.locator('#btn-confirm-ok').isVisible()) await page.locator('#btn-confirm-ok').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('vroomi_logs_v1'))?.[0]?.note === 'แก้รายการจากไฟล์');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_logs_v1'))[0]);
+    assert.deepEqual(saved.extraItems, extraItems);
+    assert.deepEqual(saved.plusFinance, plusFinance);
+    assert.equal(saved.plusShiftPeriod, 'morning');
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('Preview renders the Coach, produces an A4 PDF and clears the print DOM', async t => {
+  const {page,errors} = await openFixture(t, {query:'?plus=preview',storage:{vroomi_logs_v1:[record(815)]}});
+  await page.locator('#tab-btn-history').click();
+  assert.equal(await page.locator('#plus-coach').isVisible(), true);
+  await page.locator('#plus-coach summary').filter({hasText:'รายงานรายได้และค่าใช้จ่าย'}).click();
+  await page.evaluate(() => { window.print = () => { window.reportReady = document.body.classList.contains('vroomi-plus-print'); }; });
+  await page.locator('#plus-print-button').click();
+  assert.equal(await page.evaluate(() => window.reportReady), true);
+  assert.match(await page.locator('#plus-print-sheet h1').textContent(), /Vroomi/);
+  const pdf = await page.pdf({preferCSSPageSize:true});
+  assert.ok(pdf.length > 5000 && pdf.subarray(0,5).toString() === '%PDF-');
+  const mediaBox = pdf.toString('latin1').match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+  assert.ok(mediaBox, 'A4 page dimensions are present');
+  assert.ok(Math.abs(Number(mediaBox[1]) - 595.28)<2 && Math.abs(Number(mediaBox[2]) - 841.89)<2);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await page.locator('#plus-print-sheet').innerHTML(), '');
+  assert.deepEqual(errors, []);
+});
+
+test('V2.5.2 tools, three Poster themes, multi-app trips, Undo, timer, tips and illustrations survive', async t => {
+  const {page,errors} = await openFixture(t, {storage:{vroomi_cfg_v1:{confirmBeforeSave:true}}});
+  const click = id => page.locator('#'+id).click();
+  await click('btn-timer-start');
+  await page.clock.setFixedTime(new Date('2026-12-11T16:00:00Z'));
+  await click('btn-timer-pause');
+  await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  await click('btn-timer-stop');
+  assert.equal(await page.locator('#inp-hours').inputValue(),'1');
+  await click('btn-toggle-tip');
+  await page.locator('[data-tip-add="10"]').click();
+  await click('entry-kind-quick');
+  for (const [app,amount] of [['Grab','100'],['Bolt','150']]) {
+    await page.locator('[data-tplat="'+app+'"]').click();
+    await page.locator('#inp-trip-amt').fill(amount);
+    await click('btn-add-live-trip');
+  }
+  const original = await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_live_trips_v1')));
+  await page.locator('[data-del-trip="'+original[0].id+'"]').click();
+  await click('btn-confirm-ok');
+  await click('btn-vroomi-undo');
+  const meta = await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_meta_v1')));
+  assert.ok(meta.restoredIds['trip_'+original[0].id]);
+  await click('btn-merge-trips-to-shift');
+  assert.equal(await page.locator('#inp-payout').inputValue(),'250');
+  assert.equal(await page.locator('#platform-chips-wrap .active').count(),0);
+  await click('btn-share-card');
+  const images = new Set();
+  for (const theme of ['dark','light','special']) {
+    const option = page.locator('[data-vps-theme="'+theme+'"]');
+    await option.click();
+    assert.equal(await option.getAttribute('aria-pressed'),'true');
+    await page.waitForFunction(() => !document.querySelector('#vps-btn-download').disabled);
+    images.add(await page.locator('#vps-preview-img').getAttribute('src'));
+  }
+  assert.equal(images.size,3);
+  await click('vps-close');
+  await click('tab-btn-tools');
+  await click('sub-btn-care');
+  assert.equal(await page.locator('#sub-btn-care').evaluate(el => el.classList.contains('active')),true);
+  assert.equal(await page.locator('#cfg-eye-shield-on').count(),1);
+  const names = await readdir(new URL('illustrations/',publicRoot));
+  assert.equal(names.length,16);
+  const loaded = await page.evaluate(files => Promise.all(files.map(name => new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 0);
+    img.onerror = () => resolve(false);
+    img.src = '/illustrations/'+name;
+  }))),names);
+  assert.equal(loaded.filter(Boolean).length,16);
+  assert.deepEqual(errors,[]);
+});
+
+test('An account must read its own revision before explicitly importing; a second account stays isolated', async t => {
+  let owner = 'A';
+  let revision = 101;
+  let upload;
+  const calls = [];
+  const generationHeaders = [];
+  const {page,errors} = await openFixture(t, {storage:{vroomi_logs_v1:[record(815)],vroomi_fuel_logs_v1:[
+    {id:816,isoDate:day,fuelId:'g95',liters:10,baht:350}
+  ]},api:(request,url) => {
+    if (url.pathname === '/api/me') return {json:{configured:true,loggedIn:true,user:{id:owner,sub:owner,email:owner+'@example.invalid'}}};
+    if (url.pathname !== '/api/sync') return;
+    calls.push([request.method(),request.headers()['x-vroomi-owner']]);
+    generationHeaders.push(request.headers()['x-vroomi-generation']);
+    if (request.headers()['x-vroomi-owner'] !== owner) return {status:409,json:{ok:false,error:'account_changed'}};
+    if (request.method() === 'GET') return {json:{ok:true,accountId:owner,owner,updatedAt:revision,payload:{}}};
+    upload = request.postDataJSON();
+    if (revision === 101) {
+      revision++;
+      return {status:409,json:{ok:false,error:'stale_revision',owner,updatedAt:revision,payload:{}}};
+    }
+    return {json:{ok:true,owner,updatedAt:++revision,payload:upload.payload,conflicts:[]}};
+  }});
+  await page.locator('#trust-import-modal').waitFor({state:'visible'});
+  assert.deepEqual(calls, [['GET','A']]);
+  assert.match(await page.locator('#trust-import-summary').textContent(), /2/);
+  await page.locator('#trust-import-accept').click();
+  await page.locator('#trust-import-modal').waitFor({state:'hidden'});
+  assert.equal(upload.baseUpdatedAt,102);
+  assert.equal(upload.payload.logs[0].id,815);
+  assert.equal(upload.payload.fuelLogs[0].id,816);
+  assert.deepEqual(calls,[['GET','A'],['POST','A'],['POST','A']]);
+  owner = 'B';
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => localStorage.getItem('vroomi_trust_active_v1') === 'account:B');
+  await page.locator('#tab-btn-history').click();
+  assert.equal(await page.locator('[data-edit="815"]').count(),0);
+  assert.equal(await page.locator('#trust-import-modal').isVisible(),false);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_logs_v1'))[0].id),815);
+  assert.ok(generationHeaders.every(value => value === undefined));
+  assert.deepEqual(errors, []);
+});
+
+test('Privacy Center starts consent off and uses typed deletion after offering a cloud backup', async t => {
+  let loggedIn = true;
+  let lastEventId = 0;
+  let granted = false;
+  let deleted = false;
+  const ledger = [record(815)];
+  const {page,errors} = await openFixture(t,{api:(request,url) => {
+    if (url.pathname === '/api/me') return {json:{configured:true,loggedIn,user:loggedIn?{id:'A',sub:'A'}:null}};
+    if (url.pathname === '/api/oil-prices') return;
+    if (request.headers()['x-vroomi-owner'] !== 'A') return {status:409,json:{ok:false,error:'account_changed'}};
+    if (url.pathname === '/api/sync') return {json:{ok:true,accountId:'A',owner:'A',updatedAt:123,payload:{logs:ledger}}};
+    if (url.pathname === '/api/account/privacy') {
+      const body = request.postDataJSON();
+      if (body.action === 'set') {
+        assert.equal(body.expectedEventId,lastEventId);
+        assert.equal(body.version,'marketing-email-v1');
+        granted = body.granted;
+        lastEventId++;
+      }
+      return {json:{ok:true,owner:'A',consent:{granted,lastEventId,version:'marketing-email-v1',
+        wording:'ข้อความทดสอบ',updatedAt:lastEventId?Date.now():null},events:[]}};
+    }
+    if (url.pathname === '/api/account/delete') {
+      assert.deepEqual(request.postDataJSON(),{confirm:'DELETE_VROOMI_ACCOUNT'});
+      deleted = true;
+      loggedIn = false;
+      return {json:{ok:true,owner:'A',deleted:true}};
+    }
+  }});
+  await page.locator('#privacy-center-open').click();
+  await page.waitForFunction(() => !document.querySelector('#privacy-marketing').disabled);
+  const consent = page.locator('#privacy-marketing');
+  assert.equal(await consent.isChecked(),false);
+  assert.equal(lastEventId,0);
+  await consent.click();
+  await page.waitForFunction(() => document.querySelector('#privacy-marketing').checked && !document.querySelector('#privacy-marketing').disabled);
+  await consent.click();
+  await page.waitForFunction(() => !document.querySelector('#privacy-marketing').checked && !document.querySelector('#privacy-marketing').disabled);
+  assert.equal(lastEventId,2);
+  await page.locator('#privacy-delete').click();
+  const submit = page.locator('#trust-delete-submit');
+  const field = page.locator('#trust-delete-confirm');
+  await field.fill('ลบบัญชี ');
+  assert.equal(await submit.isEnabled(),false);
+  const backup = page.waitForEvent('download');
+  await page.locator('#trust-delete-export').click();
+  const backupFile = await backup;
+  assert.equal(backupFile.suggestedFilename(),'vroomi-cloud-backup.json');
+  assert.equal(JSON.parse(await readFile(await backupFile.path(),'utf8')).logs[0].id,815);
+  assert.equal(deleted,false);
+  await field.fill('ลบบัญชี');
+  const reloaded = page.waitForEvent('framenavigated', frame => frame === page.mainFrame());
+  await submit.click();
+  await reloaded;
+  await page.waitForFunction(() => document.querySelector('#inp-date')?.value && localStorage.getItem('vroomi_trust_active_v1') === 'guest');
+  assert.equal(deleted,true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_trust_scope_v1:account:A:vroomi_logs_v1')),null);
+  assert.deepEqual(errors,[]);
+});

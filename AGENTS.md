@@ -3,7 +3,7 @@
 Status: CEO-approved direction, not a release authorization.
 Date: 2026-12-10 (Asia/Bangkok).
 Repository: peet2208/vroomi-app
-Active integration branch: feature/vroomi-v3-on-v252 (V3 Stage 1 on V2.5.2).
+Active integration branch: feature/vroomi-v3-on-v252 (V3 on V2.5.2).
 Frozen Sprint 02 source: feature/vroomi-sprint02-plus-engine at 6bdaa7e (do not edit).
 Frozen Sprint 01 branch: feature/vroomi-trust-sprint01 (8/8 CEO accepted, Pending Batch UAT; do not edit)
 
@@ -57,3 +57,7 @@ CEO response to Brief #017 / #018: PLUS-003 authorized on Sprint 02 only, code g
 ## CEO Brief #021 — V3 Stage 1 backend integration
 
 Only `feature/vroomi-v3-on-v252` is in scope. Use V2.5.2 `ecfc4d4` as the base, and preserve `restoredIds` / Undo, campaign links, fuel prices, guide, illustration assets, and security headers. Stage 1 keeps the V2.5.2 frontend and imports the Trust backend, tests, and SQL. Client integration and end-to-end acceptance are Stage 2. The earlier branch directives above apply to their frozen sprints. See `docs/VROOMI_V3_STAGE1.md` for the integration handoff.
+
+## CEO Brief #022 - V3 Stage 2 frontend integration
+
+Keep Auto Shift Timer, Tip Jar, multi-app trips, the three Poster themes, Undo, Car Care, Eye Shield, and the 16 V2.5.2 illustrations. Use account-scoped storage and the guarded Stage 1 revision protocol. Keep Plus opt-in via `?plus=preview`. Treat imported expense labels as text. See `docs/VROOMI_V3_STAGE2.md` for test commands and the remaining release checks.

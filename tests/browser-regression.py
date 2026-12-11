@@ -51,19 +51,29 @@ def serve(legacy_html, legacy_sw):
                 data, mime = (legacy_sw if state['release'] == '24' else current_sw), 'application/javascript'
             elif path == '/api/me':
                 state['private_requests'].append(path)
-                user = {'id':'fixture-account','email':'driver@example.invalid'} if state.get('cloud') else None
+                owner = state.get('owner', 'fixture-account')
+                user = {'id':owner,'sub':owner,'email':owner+'@example.invalid'} if state.get('cloud') else None
                 data, mime = json.dumps({'configured': True, 'loggedIn': bool(user), 'user': user}).encode(), 'application/json'
             elif path == '/api/sync' and state.get('cloud'):
                 state['private_requests'].append(path)
-                data, mime = json.dumps({'ok': True,'accountId':'fixture-account',
-                    'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}).encode(), 'application/json'
+                owner = state.get('owner', 'fixture-account')
+                if self.headers.get('X-Vroomi-Owner') != owner:
+                    status = 409 if self.headers.get('X-Vroomi-Owner') else 428
+                    data = b'{"ok":false}'
+                    if status == 428:
+                        headers['X-Vroomi-Update-Required'] = 'trust003-v2'
+                else:
+                    data = json.dumps({'ok': True,'accountId':owner,'owner':owner,
+                        'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}).encode()
+                mime = 'application/json'
             elif path == '/api/oil-prices':
                 status = state.get('oil_status', 200)
                 data, mime = json.dumps(state.get('oil_prices', SAMPLES)).encode(), 'application/json'
             elif path == '/manifest.json':
                 data, mime = manifest, 'application/manifest+json'
             elif path == '/styles.css':
-                data, mime = b'/* fixture stylesheet for V2.4 */', 'text/css'
+                data, mime = ((PUBLIC / 'styles.css').read_bytes() if state['release'] != '24'
+                    else b'/* fixture stylesheet for V2.4 */'), 'text/css'
             elif path.startswith(('/illustrations/', '/fonts/')) and (PUBLIC / path.lstrip('/')).is_file():
                 asset = PUBLIC / path.lstrip('/')
                 data, mime = asset.read_bytes(), {'.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png'}[asset.suffix]
@@ -88,11 +98,13 @@ def serve(legacy_html, legacy_sw):
                 return
             request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             state['sync_requests'].append(request)
-            assert request['syncVersion']==2 and request['accountId']=='fixture-account'
+            owner = state.get('owner', 'fixture-account')
+            assert self.headers.get('X-Vroomi-Owner') == owner
+            assert request['syncVersion']==2 and request['accountId']==owner
             if state.get('force_conflict'):
                 state['force_conflict']=False
                 state['cloud_revision']+=1
-            result = {'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}
+            result = {'owner':owner,'updatedAt':state['cloud_revision'],'payload':state['cloud_payload']}
             if request['baseUpdatedAt'] != state['cloud_revision']:
                 status=409
                 result.update(ok=False,error='stale_revision')
@@ -145,6 +157,7 @@ def boot(browser, url, data=None, when=(2026, 12, 11, 15), mobile=False, blocked
         page.add_init_script("""Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked fixture', 'SecurityError'); } });""")
     clock(page, when)
     page.goto(url, wait_until='domcontentloaded')
+    page.wait_for_function("document.querySelector('#inp-date')?.value")
     return page, errors
 
 
@@ -233,31 +246,91 @@ def run_safety_tests(browser, legacy_html, legacy_sw, mobile):
         print('PASS untrusted note/platform/date/expense/brand/unit remain plain text in history, edit and fuel views',flush=True)
 
 
+def run_stage2_preview(browser, legacy_html, legacy_sw, mobile):
+    with serve(legacy_html, legacy_sw) as (url, _):
+        # Inert sentinels make attribute or element injection observable even
+        # when the app's CSP blocks script execution.
+        label = 'ทางด่วน" data-restore-probe="attribute"><span id="restore-probe">fixture</span>'
+        backup = {'app':'Vroomi','logs':[{
+            'id':815,'isoDate':'2026-12-11','date':'11 ธ.ค.','platform':'Grab','payout':500,
+            'km':30,'hours':2,'unitPrice':35,'effUsed':14,'mode':'auto','energyCost':75,
+            'extra':30,'cashFlow':395,'net':395,
+            'extraItems':[{'label':label,'amount':30,'categoryCode':'toll'}],
+            'plusFinance':{'version':1,'grossSatang':60000,'platformFeeSatang':10000,'withholdingSatang':0},
+            'plusShiftPeriod':'morning'
+        }]}
+        for query in ['', '?plus=preview']:
+            page, errors = boot(browser,url+query,mobile=mobile)
+            finance = page.locator('#plus-finance-panel')
+            assert finance.is_visible() == bool(query)
+            assert not finance.evaluate('(panel) => panel.open')
+            page.locator('#inp-restore-json').set_input_files({
+                'name':'untrusted-fixture.json','mimeType':'application/json',
+                'buffer':json.dumps(backup).encode()
+            })
+            click(page,'btn-confirm-ok')
+            click(page,'tab-btn-history')
+            page.locator('[data-edit="815"]').click()
+            expect(page.locator('[data-exp-lbl]').first).to_have_value(label)
+            expect(page.locator('[data-exp-amt]').first).to_have_value('30')
+            assert page.locator('#restore-probe, [data-restore-probe]').count()==0
+            if query:
+                expect(page.get_by_label('หมวดค่าใช้จ่าย (ไม่บังคับ)')).to_have_value('toll')
+                finance.locator('summary').click()
+                expect(page.locator('#plus-gross')).to_have_value('600.00')
+                expect(page.locator('#plus-shift-period')).to_have_value('morning')
+            change(page,'inp-note','ทดสอบบันทึกหลังเปิดแก้ไข')
+            click(page,'btn-save-today')
+            if page.locator('#btn-confirm-ok').is_visible():
+                click(page,'btn-confirm-ok')
+            page.wait_for_function("JSON.parse(localStorage.getItem('vroomi_logs_v1'))?.[0]?.note === 'ทดสอบบันทึกหลังเปิดแก้ไข'")
+            row=state(page,K+'logs_v1')[0]
+            assert row['extraItems'][0]=={'label':label,'amount':30,'categoryCode':'toll'}
+            assert row['plusFinance']['withholdingSatang']==0 and row['plusShiftPeriod']=='morning'
+            click(page,'tab-btn-history')
+            assert page.locator('#plus-coach').is_visible()==bool(query)
+            if query:
+                page.evaluate("window.print = () => { window.printed = document.body.classList.contains('vroomi-plus-print'); }")
+                page.locator('#plus-coach summary').filter(has_text='รายงานรายได้และค่าใช้จ่าย').click()
+                click(page,'plus-print-button')
+                assert page.evaluate('window.printed') is True
+                expect(page.locator('#plus-print-sheet h1')).to_have_text('Vroomi | สรุปรายได้และค่าใช้จ่าย')
+                pdf = page.pdf(prefer_css_page_size=True)
+                assert pdf.startswith(b'%PDF-') and len(pdf)>5000
+                assert re.search(rb'/MediaBox\s*\[0 0 59[456]\.[0-9]+ 84[012]\.[0-9]+\]',pdf)
+                page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+                assert page.locator('#plus-print-sheet').inner_html()==''
+            assert not errors, errors
+            page.context.close()
+    print('PASS JSON restore edit stays plain text with Preview OFF and ON, Plus fields persist, and Chrome generates A4 PDF',flush=True)
+
+
 def run_cloud_client(browser, legacy_html, legacy_sw, mobile):
     with serve(legacy_html,legacy_sw) as (url, fixtures):
         fixtures.update(cloud=True,cloud_revision=101,cloud_payload={'config':{'eff':14},'logs':[]},
                         sync_requests=[],force_conflict=True)
         page,errors=boot(browser,url,mobile=mobile)
-        for _ in range(60):
-            if (state(page,K+'meta_v1') or {}).get('lastBackupAt'):
-                break
-            page.wait_for_timeout(100)
-        assert (state(page,K+'meta_v1') or {}).get('lastBackupAt'), (errors, fixtures['sync_requests'])
-        assert [post['baseUpdatedAt'] for post in fixtures['sync_requests'][:2]]==[101,102]
+        expect(page.locator('#header-sync-dot')).to_be_visible()
+        assert fixtures['sync_requests']==[]
         change(page,'inp-payout',625.5)
         change(page,'inp-km',35)
         click(page,'btn-save-today')
-        page.wait_for_timeout(1200)
+        key = 'vroomi_trust_scope_v1:account:fixture-account:'+K+'meta_v1'
+        page.wait_for_function("key => JSON.parse(localStorage.getItem(key))?.lastBackupAt", arg=key)
+        assert [post['baseUpdatedAt'] for post in fixtures['sync_requests'][:2]]==[101,102]
         assert fixtures['cloud_payload']['logs'][0]['payout']==625.5
         # A browser already bound to another Google account cannot post its local data.
         count=len(fixtures['sync_requests'])
-        other,e=boot(browser,url,{K+'sync_settings_v2':{'owner':'different-account','edits':{}}},mobile=mobile)
-        expect(other.locator('#save-toast')).to_contain_text('Google อีกบัญชี')
-        assert len(fixtures['sync_requests'])==count
+        other,e=boot(browser,url,{K+'sync_settings_v2':{'owner':'different-account','edits':{}},
+            K+'logs_v1':[{'id':9001,'isoDate':'2026-12-11','payout':999}]},mobile=mobile)
+        expect(other.locator('#header-sync-dot')).to_be_visible()
+        click(other,'btn-header-sync')
+        expect(other.locator('#trust-recover-legacy')).to_be_hidden()
+        assert len(fixtures['sync_requests'])==count and state(other,K+'logs_v1')[0]['payout']==999
         assert not errors and not e,(errors,e)
         other.context.close()
         page.context.close()
-        print('PASS V2.5 browser sends account/revision, retries 409, persists a shift, blocks account swaps',flush=True)
+        print('PASS guarded revision sync retries 409 and rejects import of legacy data bound to another account',flush=True)
 
 
 def run_upgrade(browser, legacy_html, legacy_sw, mobile):
@@ -287,19 +360,20 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.2'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.3", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.2", "vroomi-assets-v3.0.1", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
+        new.wait_for_function("document.querySelector('#inp-date')?.value")
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.locator('#inp-km').input_value()=='70'
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.2", "vroomi-assets-v2.5.1",
-                "vroomi-assets-v2.5.3", "unrelated-cache"}.issubset(names), names
+        assert {"vroomi-static-v2.4.0", "vroomi-shell-v3.0.0", "vroomi-assets-v2.5.2",
+                "vroomi-assets-v3.0.1", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
         if mobile:
             old.context.set_offline(True)
@@ -307,13 +381,14 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
             # WebKit desktop's offline emulation can fail navigation internally before worker dispatch.
             fixtures['disconnect'] = True
         new.reload(wait_until='domcontentloaded')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.2'
+        new.wait_for_function("document.querySelector('#inp-date')?.value")
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.evaluate('''Promise.all([fetch('/api/me'), fetch('/api/sync'), fetch('/auth/google')]
           .map(promise=>promise.then(()=>false,()=>true))).then(flags=>flags.every(Boolean))''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print('PASS real V2.4 → V2.5 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print('PASS real V2.4 to V3 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
 
 
 def run_shift_features(browser, legacy_html, legacy_sw, mobile, downloads):
@@ -693,6 +768,8 @@ if __name__ == '__main__':
             run_safety_tests(browser,*previous,mobile=not args.webkit)
             run_cloud_client(browser,*previous,mobile=not args.webkit)
             run_upgrade(browser,*previous,mobile=not args.webkit)
+            if not args.webkit:
+                run_stage2_preview(browser,*previous,mobile=True)
         if args.downloads:
             args.downloads.mkdir(parents=True, exist_ok=True)
         run_shift_features(browser,*previous,mobile=not args.webkit,downloads=args.downloads)

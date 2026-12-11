@@ -67,31 +67,32 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   const make=new Function('o',helpers+
     `const scope=o.scope||'account:A',bootIdentity=o.info===undefined?{loggedIn:true,configured:true,user:{sub:'A'}}:o.info;
     let cloudUser=o.user===undefined?{sub:'A'}:o.user, cloudConfigured=false,syncReady=!!o.ready,syncEpoch=0,syncController=null,syncTimer=null,isMergingCloud=false,storageWriteFailed=!!o.failed;
+    let syncRevision=o.ready?9:null,syncInProgress=null,syncRequested=false,syncStatus='',syncSettings={owner:'A',edits:{}};
     const workspaceActive=()=>o.active!==false, invalidateWorkspace=()=>{o.invalidated=true;syncReady=false;syncEpoch++;};
+    const accountHadDataAtBoot=false,importSource=null;
     let accountHadData=false; const pendingLegacyImport=()=>!!o.pending, maybeOfferLegacyImport=()=>{o.offered=true}, requestClientUpgrade=()=>{o.upgrade=true;syncReady=false};
-    const appMeta={}, META_KEY='meta', _origWriteJSON=()=>{o.saved=(o.saved||0)+1;return true;};
+    const appMeta={}, META_KEY='meta', SYNC_SETTINGS='tracker', _origWriteJSON=key=>{if(key===META_KEY)o.saved=(o.saved||0)+1;return true;};
     const fetch=(url,opts)=>{o.calls.push({url,opts});return o.fetch(url,opts)};
     class AbortController {constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
-    class URLSearchParams {get(){return null}}
     const window={location:{search:''},history:{replaceState(){}}};
-    const getFullSyncPayload=()=>({logs:[{id:1}]}),mergeCloudPayload=p=>{o.merged=p};
+    const getFullSyncPayload=()=>({logs:[{id:1}]}),mergeCanonical=d=>{o.merged=d.payload;syncRevision=d.updatedAt};
     const renderVehiclePill=()=>{},updateTodayCalc=()=>{},renderHistory=()=>{},renderCarCare=()=>{},renderSosInputs=()=>{},renderCloudSyncUI=()=>{},showToast=()=>{};
     `+sync+init+`;return {pushCloudSync,initCloudSync,currentCloudOwner,ready:()=>syncReady};`);
-  const fixture=(opts={})=>({calls:[],fetch:async()=>({status:200,ok:true,json:async()=>({owner:'A',payload:{logs:[{id:1}]}})}),...opts});
+  const fixture=(opts={})=>({calls:[],fetch:async()=>({status:200,ok:true,json:async()=>({ok:true,owner:'A',accountId:'A',updatedAt:10,payload:{logs:[{id:1}]}})}),...opts});
   await test('client refuses upload before initial remote read',async()=>{const o=fixture();await make(o).pushCloudSync();return o.calls.length===0});
   await test('client refuses upload if local storage failed',async()=>{const o=fixture({ready:true,failed:true});await make(o).pushCloudSync();return o.calls.length===0});
   await test('client refuses mismatched scope/user',async()=>{const o=fixture({ready:true,user:{sub:'B'}});await make(o).pushCloudSync();return o.calls.length===0});
   await test('client refuses stale tab',async()=>{const o=fixture({ready:true,active:false});await make(o).pushCloudSync();return o.calls.length===0});
-  await test('client sends owner binding and accepts matching reply',async()=>{const o=fixture({ready:true});await make(o).pushCloudSync();return o.calls.length===1&&o.calls[0].opts.headers['X-Vroomi-Owner']==='A'&&o.saved===1});
+  await test('client sends owner and revision, and accepts a matching reply',async()=>{const o=fixture({ready:true});await make(o).pushCloudSync();return o.calls.length===1&&o.calls[0].opts.headers['X-Vroomi-Owner']==='A'&&JSON.parse(o.calls[0].opts.body).baseUpdatedAt===9&&o.saved===1});
   await test('client ignores stale asynchronous POST result',async()=>{const o=fixture({ready:true,fetch:async()=>{o.active=false;return{status:200,ok:true,json:async()=>({owner:'A'})}}});await make(o).pushCloudSync();return !o.saved});
-  await test('client invalidates on server mismatch',async()=>{const o=fixture({ready:true,fetch:async()=>({status:409,ok:false})});await make(o).pushCloudSync();return o.invalidated===true&&!o.saved});
+  await test('client invalidates on server mismatch',async()=>{const o=fixture({ready:true,fetch:async()=>({status:409,ok:false,json:async()=>({ok:false,error:'account_changed'})})});await make(o).pushCloudSync();return o.invalidated===true&&!o.saved});
   await test('client invalidates on mismatched POST reply',async()=>{const o=fixture({ready:true,fetch:async()=>({status:200,ok:true,json:async()=>({owner:'B'})})});await make(o).pushCloudSync();return o.invalidated===true&&!o.saved});
   await test('failed initial GET never permits upload',async()=>{const o=fixture({fetch:async()=>({status:503,ok:false})});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&o.calls.length===1&&!o.merged});
   await test('matching initial GET enables same-owner sync',async()=>{const o=fixture();const m=make(o);await m.initCloudSync();return m.ready()&&o.calls[0].opts.headers['X-Vroomi-Owner']==='A'&&o.merged.logs[0].id===1});
   await test('mismatched initial GET never merges or uploads',async()=>{const o=fixture({fetch:async()=>({status:200,ok:true,json:async()=>({owner:'B',payload:{logs:[{id:2}]}})})});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&!o.merged&&o.calls.length===1});
   await test('stale async GET never merges',async()=>{const o=fixture({fetch:async()=>{o.active=false;return{status:200,ok:true,json:async()=>({owner:'A',payload:{logs:[{id:2}]}})}}});const m=make(o);await m.initCloudSync();return !m.ready()&&!o.merged});
   await test('offline boot does not call sync',async()=>{const o=fixture({info:null,user:null});const m=make(o);await m.initCloudSync();await m.pushCloudSync();return !m.ready()&&o.calls.length===0});
-  await test('old API provides explicit update signal',async()=>{const r=await call('/api/sync','GET',a,null);return r.status===428&&r.body.updateRequired===true&&r.headers['X-Vroomi-Update-Required']==='trust003-v2'});
+  await test('old API provides explicit update signal',async()=>{const r=await call('/api/sync','GET',a,null);return r.status===428&&r.body.updateRequired===true&&r.headers['x-vroomi-update-required']==='trust003-v2'});
   await test('client 428 stops sync and signals update',async()=>{const o=fixture({ready:true,fetch:async()=>({status:428,ok:false})});const m=make(o);await m.pushCloudSync();return o.upgrade===true&&!m.ready()&&!o.saved});
   await test('pending import cannot upload partial state',async()=>{const o=fixture({ready:true,pending:true});await make(o).pushCloudSync();return o.calls.length===0});
   const importCode=extract(html,'// BEGIN TRUST003 IMPORT HELPERS','// END TRUST003 IMPORT HELPERS');
@@ -105,7 +106,12 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   await test('conflicting record and daily snapshot retain account value',()=>{const p=imp.buildLegacyImport(current,{...source,logs:[rec(100,99)],dailyFixed:{'2026-12-10':999}},true);return p.added===0&&p.conflicts===2&&p.payload.logs[0].payout===50&&p.payload.dailyFixed['2026-12-10']===200});
   await test('deleted records are not resurrected',()=>{const p=imp.buildLegacyImport({...current,deletedIds:{200:200}},{...source,logs:[rec(200,70),rec(300,80)],deletedIds:{300:300}},true);return p.added===0&&p.payload.logs.length===1});
   await test('claim prevents another account or repeat completed import',()=>imp.legacyClaimAllows(null,'account:A')&&imp.legacyClaimAllows({owner:'account:A',state:'pending'},'account:A')&&!imp.legacyClaimAllows({owner:'account:A',state:'pending'},'account:B')&&!imp.legacyClaimAllows({owner:'account:A',state:'complete'},'account:A'));
-  await test('oversized import refuses truncation and preserves source',()=>{const large={...source,logs:Array.from({length:2001},(_,i)=>rec(i+1000,1))};try{imp.buildLegacyImport(current,large,true);return false}catch(e){return e.message==='existing_history_limit'&&large.logs.length===2001}});
+  await test('import preserves all 2001 records that fit, with a byte guard before the claim',()=>{
+    const large={...source,logs:Array.from({length:2001},(_,i)=>rec(i+1000,1))};
+    const p=imp.buildLegacyImport(current,large,true);
+    const guard=html.indexOf('byteLength > 1_850_000');
+    return p.added===2001&&p.payload.logs.length===2002&&large.logs.length===2001&&guard>=0&&guard<html.indexOf("state:'pending'");
+  });
   const sourceCode=extract(html,'      function claimKey(source)','      function eligibleSource(source)');
   const readSource=new Function('o',helpers+`const scope=o.scope,legacySources=['legacy','guest'],safeGet=k=>o.map.get(k)??null;
     const CFG_KEY='vroomi_cfg_v1',LOG_KEY='vroomi_logs_v1',DAILY_FIXED_KEY='vroomi_daily_fixed_v1',CARE_KEY='vroomi_carcare_v1',SOS_KEY='vroomi_sos_v1',META_KEY='vroomi_meta_v1',DARK_KEY='vroomi_dark_mode_v1';
@@ -113,7 +119,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   await test('confirmed snapshot ignores later Guest writes',()=>{const m=new Map([['vroomi_trust_import_claim_v2:guest',JSON.stringify({owner:'account:A',state:'complete'})],['vroomi_trust_import_snapshot_v2:account:A:guest',JSON.stringify({logs:[rec(100,50)]})],[h.workspaceKey('guest','vroomi_logs_v1'),JSON.stringify([rec(200,99)])]]);return readSource({scope:'account:A',map:m}).readLegacySource('guest').logs[0].payout===50});
   await test('other account cannot read claimed legacy source through importer',()=>{const m=new Map([['vroomi_trust_import_claim_v2:legacy',JSON.stringify({owner:'account:A',state:'complete'})],['vroomi_logs_v1',JSON.stringify([rec(100,50)])]]);try{readSource({scope:'account:B',map:m}).readLegacySource('legacy');return false}catch(e){return e.message==='account_changed'}});
   await test('pending claim is detected for owner only',()=>{const m=new Map([['vroomi_trust_import_claim_v2:legacy',JSON.stringify({owner:'account:A',state:'pending'})]]);return readSource({scope:'account:A',map:m}).pendingLegacyImport()&&!readSource({scope:'account:B',map:m}).pendingLegacyImport()});
-  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes('vroomi-static-trust004-v1')&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
+  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes("RELEASE = 'v3.0.0'")&&serviceWorker.includes("PREVIOUS_RELEASE = 'v2.5.2'")&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
   const swUpgrade=extract(serviceWorker,'async function upgradeLegacyClient','self.addEventListener(\'fetch\'');
   const mockUpgrade=new Function('self','fetch','URL',`const UPGRADE_HEADER='X-Vroomi-Update-Required',upgradedClients=new Set();`+swUpgrade+';return upgradeLegacyClient');
   class FakeURL {
