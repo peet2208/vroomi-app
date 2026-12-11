@@ -108,10 +108,28 @@ test('Preview renders the Coach, produces an A4 PDF and clears the print DOM', a
   await page.keyboard.press('Escape');
   await page.locator('#plus-print-open').click();
   assert.equal(await page.locator('#plus-print-dialog').isVisible(), true);
+  const reportMonth = page.locator('#plus-print-month-name');
+  const reportYear = page.locator('#plus-print-month-year');
+  assert.deepEqual(await reportMonth.locator('option').allTextContents(), [
+    'มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+    'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'
+  ]);
+  assert.equal(await reportYear.locator('option:checked').textContent(), '2569');
+  await reportYear.selectOption({label:'2568'});
+  await reportMonth.selectOption({label:'พฤศจิกายน'});
+  assert.equal(await page.locator('#plus-print-month').inputValue(), '2025-11');
+  await reportYear.selectOption({label:'2569'});
+  await reportMonth.selectOption({label:'ธันวาคม'});
+  assert.equal(await page.locator('#plus-print-month').inputValue(), '2026-12');
   await page.evaluate(() => { window.print = () => { window.reportReady = document.body.classList.contains('vroomi-plus-print'); }; });
   await page.locator('#plus-print-button').click();
   assert.equal(await page.evaluate(() => window.reportReady), true);
   assert.match(await page.locator('#plus-print-sheet h1').textContent(), /Vroomi/);
+  const reportText = await page.locator('#plus-print-sheet').textContent();
+  assert.match(reportText, /ธันวาคม 2569 \| 1 ธ\.ค\. 2569 – 11 ธ\.ค\. 2569/);
+  assert.match(reportText, /วันที่สร้างรายงาน: 11 ธ\.ค\. 2569/);
+  assert.match(reportText, /วันที่คุณจดไว้: 11 ธ\.ค\. 2569 – 11 ธ\.ค\. 2569/);
+  assert.doesNotMatch(reportText, /\b2026-12-\d{2}\b/);
   const pdf = await page.pdf({preferCSSPageSize:true});
   assert.ok(pdf.length > 5000 && pdf.subarray(0,5).toString() === '%PDF-');
   const mediaBox = pdf.toString('latin1').match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);

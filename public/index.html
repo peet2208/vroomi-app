@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SmZBvE8jcGsYw0lxEkRmgkTdZyFLDhhg66PebS4OCXk=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-bg3A23e9eEgoY4FiJeXJBPX2+LnJDs4I7QaeG66WoOA=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1362,6 +1362,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 .plus-dialog-body label { display:block; font-weight:650; }
 .plus-dialog-body label.hidden { display:none; }
 .plus-dialog-body .soft-input { width:100%; min-height:44px; border-radius:10px; padding:.35rem .5rem; font-size:1rem; }
+.plus-month-picker { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:.5rem; }
+.plus-month-picker select { margin-top:.25rem; background:#f3f8f4; color:#194a35; border:1px solid #b6c8b9; }
+.dark-mode .plus-month-picker select { background:#294538; color:#f1fff5; border-color:#688575; }
 .plus-dialog-body h3, .plus-tax-box summary { font-size:1rem; font-weight:750; }
 .plus-muted { color:#5a4e43; font-size:.9rem; }
 .plus-metrics { display:grid; gap:.4rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -3411,9 +3414,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <option value="6m">6 เดือนล่าสุด (รวมเดือนนี้)</option><option value="12m">12 เดือนล่าสุด (รวมเดือนนี้)</option>
         <option value="year">เลือกปี (ม.ค.–ธ.ค.)</option><option value="all">ทั้งหมด</option>
       </select>
-      <label id="plus-print-month-wrap">เดือน (เว้นไว้ใช้เดือนนี้)
-        <input id="plus-print-month" type="month" class="soft-input">
-      </label>
+      <div id="plus-print-month-wrap" class="plus-month-picker">
+        <label for="plus-print-month-name">เดือน
+          <select id="plus-print-month-name" class="soft-input"></select>
+        </label>
+        <label for="plus-print-month-year">ปี พ.ศ.
+          <select id="plus-print-month-year" class="soft-input"></select>
+        </label>
+        <input id="plus-print-month" type="hidden">
+      </div>
       <label id="plus-print-year-wrap" class="hidden">ปี ค.ศ. (เว้นไว้ใช้ปีนี้)
         <input id="plus-print-year" type="text" inputmode="numeric" maxlength="4" placeholder="เช่น 2026" class="soft-input">
       </label>
@@ -4053,6 +4062,39 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // END PLUS003 REPORT HELPERS
 
       // BEGIN PLUS003 PRINT UI
+      function formatPlusReportDate(iso, part = 'date') {
+        const options = {year:'numeric',timeZone:'UTC'};
+        if (part === 'month') options.month = 'long';
+        if (part === 'date') Object.assign(options,{month:'short',day:'numeric'});
+        return new Intl.DateTimeFormat('th-TH-u-ca-buddhist',options).format(new Date(iso+'T00:00:00Z'));
+      }
+
+      function syncPlusReportMonth(today) {
+        const month = document.getElementById('plus-print-month-name');
+        const year = document.getElementById('plus-print-month-year');
+        const value = document.getElementById('plus-print-month');
+        const [currentYear,currentMonth] = today.split('-');
+        if (!month.options.length) {
+          for (let number = 1; number <= 12; number++) {
+            const code = String(number).padStart(2,'0');
+            const name = new Intl.DateTimeFormat('th-TH',{month:'long',timeZone:'UTC'}).format(new Date('2000-'+code+'-01T00:00:00Z'));
+            month.add(new Option(name,code));
+          }
+          month.value = currentMonth;
+        }
+        if (year.options[0]?.value !== currentYear) {
+          const selected = year.value || currentYear;
+          year.replaceChildren();
+          for (let number = Number(currentYear); number >= 1900; number--) {
+            year.add(new Option(String(number+543),String(number)));
+          }
+          year.value = selected;
+        }
+        for (const option of month.options) option.disabled = year.value === currentYear && option.value > currentMonth;
+        if (month.selectedOptions[0]?.disabled) month.value = currentMonth;
+        value.value = year.value+'-'+month.value;
+      }
+
       function printPlusReport(){
         if(!PLUS_PREVIEW||!workspaceActive())return;
         const sheet=document.getElementById('plus-print-sheet'),status=document.getElementById('plus-print-status');
@@ -4061,7 +4103,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         try{
           if(typeof window.print!=='function')throw Error('print_unavailable');
           const today=plusReportToday();
-          const range=plusReportRange(document.getElementById('plus-print-period').value,today,document.getElementById('plus-print-month').value,document.getElementById('plus-print-year').value.trim());
+          const period=document.getElementById('plus-print-period').value;
+          const range=plusReportRange(period,today,document.getElementById('plus-print-month').value,document.getElementById('plus-print-year').value.trim());
           if(!range){status.textContent='เลือกเดือนหรือปีให้ถูกต้อง ใช้เดือนหรือปีในอนาคตไม่ได้';return;}
           const selection=plusReportSelection(logs,range);
           const r=buildPlusReport(selection.records,dailyFixed,range.label);
@@ -4076,8 +4119,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
           };
           add('h1','Vroomi | สรุปรายได้และค่าใช้จ่าย');
           add('p','ข้อมูลนี้มาจากการจดของคุณเอง ไม่ใช่เอกสารรับรองจากธนาคารหรือกรมสรรพากร และใช้รับรองรายได้ ภาษี หรือเครดิตไม่ได้');
-          add('p','ช่วงที่เลือก: '+r.filter+' | '+(range.start?range.start+' ถึง '+range.end:'ทุกวันที่บันทึก')+' | วันที่สร้าง (ค.ศ.): '+today);
-          add('p','วันที่คุณจดไว้: '+(r.first?r.first+' ถึง '+r.last:'ไม่มีข้อมูล'));
+          const dateRange = (start,end) => formatPlusReportDate(start)+' – '+formatPlusReportDate(end);
+          const label = period==='month' ? formatPlusReportDate(range.start,'month')
+            : period==='year' ? 'ปี '+formatPlusReportDate(range.start,'year') : r.filter;
+          add('p','ช่วงที่เลือก: '+label+' | '+(range.start?dateRange(range.start,range.end):'ทุกวันที่บันทึก'));
+          add('p','วันที่สร้างรายงาน: '+formatPlusReportDate(today));
+          add('p','วันที่คุณจดไว้: '+(r.first?dateRange(r.first,r.last):'ไม่มีข้อมูล'));
           add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ใส่ไม่ถูก '+r.invalid+' รายการ');
           if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่ใส่วันที่ไม่ถูก จึงไม่รวมในช่วงนี้ เช็กวันที่อีกครั้งก่อนใช้รายงาน');
           add('h2','1. รายได้และยอดที่ถูกหัก');
@@ -13069,9 +13116,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
         document.getElementById('plus-print-open').addEventListener('click', () => {
           if (!workspaceActive()) return;
+          syncPlusReportMonth(plusReportToday());
           renderPlusReportPeriod();
           printDialog.showModal();
         });
+        for (const id of ['plus-print-month-name','plus-print-month-year']) {
+          document.getElementById(id).addEventListener('change', () => syncPlusReportMonth(plusReportToday()));
+        }
         document.getElementById('plus-print-period').addEventListener('change',renderPlusReportPeriod);
         document.getElementById('plus-print-button').addEventListener('click',printPlusReport);
         window.addEventListener('beforeprint',()=>{if(!workspaceActive())clearPlusReport();});
