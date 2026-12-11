@@ -294,3 +294,43 @@ test('Privacy Center starts consent off and uses typed deletion after offering a
   assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_trust_scope_v1:account:A:vroomi_logs_v1')),null);
   assert.deepEqual(errors,[]);
 });
+
+
+test('Driver tools home opens airport sheet with two cards and safe missing-live fallback', async t => {
+  const {page,errors} = await openFixture(t);
+  await page.locator('#tab-btn-tools').click();
+  assert.equal(await page.locator('#driver-tools-home').isVisible(), true);
+  assert.equal(await page.locator('#driver-tools-home > div > button').count(), 4);
+  await page.locator('#driver-hotspots-open').click();
+  assert.equal(await page.locator('#driver-hotspots-dialog').isVisible(), true);
+  assert.equal(await page.locator('#driver-hotspots-air article').count(), 2);
+  assert.match(await page.locator('#driver-hotspots-air').innerText(), /ยังไม่มีข้อมูลสด/);
+  await page.locator('#driver-hotspots-events-tab').click();
+  assert.match(await page.locator('#driver-hotspots-events').innerText(), /ยังไม่มีงาน/);
+  await page.locator('#driver-hotspots-dialog .driver-dialog-close').click();
+  await page.locator('#driver-vehicle-open').click();
+  assert.equal(await page.locator('#sub-panel-oil').isVisible(), true);
+  await page.locator('#sub-btn-care').click();
+  assert.equal(await page.locator('#sub-panel-care').isVisible(), true);
+  assert.equal(await page.locator('#care-prb-date').count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+test('Charter quote reflects settings and return trip, never changes historic records', async t => {
+  const {page,errors} = await openFixture(t,{storage:{
+    vroomi_config_v1:{price:35,eff:14,wearRate:1.5,includeWear:true},
+    vroomi_logs_v1:[record(100)]
+  }});
+  await page.locator('#tab-btn-tools').click();
+  await page.locator('#driver-fare-open').click();
+  await page.locator('#driver-fare-km').fill('100');
+  await page.locator('#driver-fare-extra').fill('100');
+  await page.locator('#driver-fare-profit').fill('500');
+  const oneWay=await page.locator('#driver-fare-total').innerText();
+  await page.locator('#driver-fare-return').click();
+  const roundTrip=await page.locator('#driver-fare-total').innerText();
+  assert.notEqual(oneWay,roundTrip);
+  assert.equal(await page.locator('#driver-fare-copy').isEnabled(),true);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vroomi_logs_v1')).length),1);
+  assert.deepEqual(errors,[]);
+});
