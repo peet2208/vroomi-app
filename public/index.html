@@ -8664,12 +8664,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
         function mapsLink(location) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location); }
         function safeNum(n) { return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null; }
-        function timeValid(str) { return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(str || '')); }
+        function timeValid(str) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(str || '')); }
         function cardAir(a, fromFeed) {
           const live = fromFeed && safeNum(a.arrivalsNextHour) !== null && a.updatedAt && (Date.now()-Date.parse(a.updatedAt) < 90*60*1000) && Date.parse(a.updatedAt) <= Date.now()+5*60*1000;
           const arrivals = live ? a.arrivalsNextHour : null;
           const level = arrivals === null ? '⚪ ยังไม่มีข้อมูลสด' : arrivals >= 25 ? '🔥 งานแน่นมาก' : arrivals >= 10 ? '🟡 ปานกลาง' : '⚪ เงียบ';
-          const peak = Array.isArray(a.peaks) ? a.peaks.filter(x=>/^([01]\\d|2[0-3]):[0-5]\\d–([01]\\d|2[0-3]):[0-5]\\d$/.test(x)).slice(0,3) : [];
+          const peak = Array.isArray(a.peaks) ? a.peaks.filter(x=>/^([01]\d|2[0-3]):[0-5]\d–([01]\d|2[0-3]):[0-5]\d$/.test(x)).slice(0,3) : [];
           const box = document.createElement('article');
           box.className='bg-white rounded-3xl border border-[#e7ded0] p-4 space-y-3';
           const title=document.createElement('h3'); title.className='font-bold text-xl';title.textContent=a.name+' ('+a.id+')';box.append(title);
