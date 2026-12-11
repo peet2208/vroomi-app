@@ -63,7 +63,7 @@ def serve(legacy_html, legacy_sw):
             elif path == '/manifest.json':
                 data, mime = manifest, 'application/manifest+json'
             elif path == '/styles.css':
-                data, mime = b'/* fixture stylesheet for V2.4 */', 'text/css'
+                data, mime = (PUBLIC / 'styles.css').read_bytes(), 'text/css'
             elif path.startswith(('/illustrations/', '/fonts/')) and (PUBLIC / path.lstrip('/')).is_file():
                 asset = PUBLIC / path.lstrip('/')
                 data, mime = asset.read_bytes(), {'.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png'}[asset.suffix]
@@ -220,6 +220,7 @@ def run_safety_tests(browser, legacy_html, legacy_sw, mobile):
         page, errors=boot(browser,url,{K+'logs_v1':[record],K+'fuel_logs_v1':refuels},mobile=mobile)
         click(page,'tab-btn-history')
         assert page.locator('#history-list').text_content().count(probe)>=2
+        expect(page.locator('[data-toggle-day="2026-12-11"]')).to_contain_text('11 ธ.ค. 2569')
         assert page.locator('[data-vroomi-probe]').count()==0
         page.locator('[data-edit="100"]').click()
         assert page.locator('#inp-note').input_value()==probe
@@ -287,10 +288,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.2'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.3'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.3", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.2", "vroomi-assets-v2.5.4", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         assert new.locator('#inp-payout').input_value()=='712.35'
@@ -298,22 +299,189 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.2", "vroomi-assets-v2.5.1",
-                "vroomi-assets-v2.5.3", "unrelated-cache"}.issubset(names), names
-        assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
+        assert {"vroomi-static-v2.4.0", "vroomi-shell-v2.5.3", "vroomi-assets-v2.5.2",
+                "vroomi-assets-v2.5.4", "unrelated-cache"}.issubset(names), names
+        assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         if mobile:
             old.context.set_offline(True)
         else:
             # WebKit desktop's offline emulation can fail navigation internally before worker dispatch.
             fixtures['disconnect'] = True
         new.reload(wait_until='domcontentloaded')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.2'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v2.5.3'
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.evaluate('''Promise.all([fetch('/api/me'), fetch('/api/sync'), fetch('/auth/google')]
           .map(promise=>promise.then(()=>false,()=>true))).then(flags=>flags.every(Boolean))''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
         print('PASS real V2.4 → V2.5 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+
+
+def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
+    dates = ['2026-11-30', *[f'2026-12-0{i}' for i in range(1, 7)]]
+    rows = [
+        dict(id=100 + i, isoDate=iso, date='วันเก่า 08:15', shortDate='วันเก่า',
+             platform='Grab', payout=500 + i * 10, km=40, hours=2,
+             fuelId='g95', unitPrice=35, effUsed=14, energyCost=100,
+             extra=0, cashFlow=400 + i * 10, net=400 + i * 10)
+        for i, iso in enumerate([*dates, dates[0]])
+    ]
+    fixed = {iso: 50 for iso in dates}
+    tax = {iso: 10 for iso in dates}
+    config = dict(fuelId='g95', price=35, eff=14, manualPrice=True,
+                  rentalOn=False, taxInsOn=False, confirmBeforeSave=False)
+    data = {K+'cfg_v1': config, K+'logs_v1': rows, K+'daily_fixed_v1': fixed,
+            K+'daily_tax_v1': tax}
+
+    def totals(page):
+        return [page.locator('#'+id).text_content() for id in
+                ['sum-total-net', 'sum-cash-sub', 'sum-count', 'sum-days-count', 'sum-avg', 'sum-km']]
+
+    def select(page, mode):
+        page.locator(f'[data-filter="{mode}"]').click()
+
+    def upgrade(page):
+        page.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update())')
+        expect(page.locator('#vroomi-update-now')).to_be_visible()
+        with page.expect_navigation(wait_until='domcontentloaded'):
+            click(page, 'vroomi-update-now')
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v2.5.3')
+        assert page.evaluate('caches.keys()').count('vroomi-shell-v2.5.2') == 1
+
+    def verify_month(page, label, expected_dates):
+        expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
+        expect(page.locator('#sum-period-lbl')).to_contain_text(label)
+        assert page.locator('#history-list [data-toggle-day]').evaluate_all(
+            '(rows) => rows.map(row => row.dataset.toggleDay)') == list(reversed(expected_dates))
+        assert page.locator('#cal-grid .has-data').count() == len(expected_dates)
+        expect(page.locator('#sum-days-count')).to_contain_text(f'{len(expected_dates)} วัน')
+        expect(page.locator('#cal-month-sum')).to_contain_text(page.locator('#sum-total-net').text_content())
+
+    def verify_png(page, period, filename, evidence=None):
+        page.evaluate('''() => {
+            window.summaryText = [];
+            if (window.summarySpy) return;
+            window.summarySpy = true;
+            const draw = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+                window.summaryText.push(String(text));
+                return draw.call(this, text, ...args);
+            };
+        }''')
+        expected_net = page.locator('#sum-total-net').text_content()
+        with page.expect_download() as result:
+            click(page, 'btn-share-summary')
+        assert result.value.suggested_filename.startswith(filename)
+        text = page.evaluate('window.summaryText')
+        assert any(period in line for line in text), text
+        assert expected_net in text, (expected_net, text)
+        if downloads:
+            result.value.save_as(downloads / f'{evidence or filename}.png')
+
+    with serve(base_html, base_sw) as (url, fixtures):
+        fixtures['release'] = '24'
+        guest, errors = boot(browser, url, data, mobile=mobile)
+        guest.emulate_media(reduced_motion='reduce')
+        click(guest, 'tab-btn-history')
+        dec = totals(guest)
+        select(guest, 'all')
+        all_totals = totals(guest)
+        guest.wait_for_function('navigator.serviceWorker.controller')
+
+        fixtures['release'] = '25'
+        upgrade(guest)
+        click(guest, 'tab-btn-history')
+        assert totals(guest) == dec
+        verify_month(guest, 'ธันวาคม 2569', dates[1:])
+        expect(guest.locator('#btn-cal-current')).not_to_be_visible()
+        click(guest, 'btn-cal-prev')
+        verify_month(guest, 'พฤศจิกายน 2569', dates[:1])
+        nov = totals(guest)
+        expect(guest.locator('#sum-count')).to_have_text('2 กะ')
+        if downloads:
+            guest.locator('#view-history > .cozy-card').first.screenshot(path=downloads / 'vroomi-november-summary.png')
+            guest.locator('#viz-cal-panel').screenshot(path=downloads / 'vroomi-november-calendar.png')
+        expect(guest.locator('#insight-box')).not_to_be_visible()
+        click(guest, 'viz-btn-chart')
+        expect(guest.locator('#weekly-compare-title')).to_contain_text('พ.ย. 2569')
+        click(guest, 'viz-btn-cal')
+        verify_png(guest, 'พฤศจิกายน 2569', 'vroomi-summary-2026-11')
+        for _ in range(3):
+            click(guest, 'btn-cal-prev')
+        expect(guest.locator('#btn-cal-current')).to_be_visible()
+        assert guest.locator('#btn-cal-current').bounding_box()['height'] >= 44
+        click(guest, 'btn-cal-current')
+        verify_month(guest, 'ธันวาคม 2569', dates[1:])
+
+        select(guest, '7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('5–11 ธ.ค. 2569')
+        verify_png(guest, '5–11 ธ.ค. 2569', 'vroomi-summary-7d')
+        clock(guest, (2026, 12, 6, 15))
+        select(guest, '7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('30 พ.ย. – 6 ธ.ค. 2569')
+        assert totals(guest) == all_totals
+        verify_png(guest, '30 พ.ย. – 6 ธ.ค. 2569', 'vroomi-summary-7d', 'vroomi-summary-7d-cross-month')
+        clock(guest, (2027, 1, 1, 15))
+        select(guest, '7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('26 ธ.ค. 2569 – 1 ม.ค. 2570')
+        clock(guest, (2026, 12, 11, 15))
+        select(guest, 'all')
+        assert totals(guest) == all_totals
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('30 พ.ย. – 6 ธ.ค. 2569')
+        select(guest, 'month')
+        click(guest, 'btn-cal-prev')
+        assert totals(guest) == nov
+
+        old_day = guest.locator('[data-toggle-day="2026-11-30"]')
+        if not guest.locator('[data-edit="100"]').is_visible():
+            old_day.click()
+        guest.locator('[data-edit="100"]').click()
+        assert guest.locator('#inp-date').input_value() == dates[0]
+        change(guest, 'inp-payout', 650)
+        click(guest, 'btn-save-today')
+        click(guest, 'tab-btn-history')
+        expect(guest.locator('#cal-month-title')).to_contain_text('พฤศจิกายน 2569')
+        assert state(guest, K+'daily_fixed_v1') == fixed
+        assert state(guest, K+'daily_tax_v1') == tax
+        edited = totals(guest)
+        assert edited[0] != nov[0]
+        guest.locator('[data-del="100"]').click()
+        click(guest, 'btn-confirm-ok')
+        expect(guest.locator('#sum-count')).to_have_text('1 กะ')
+        expect(guest.locator('#vroomi-undo-bar')).to_have_class(re.compile(r'\bshow\b'))
+        guest.locator('#vroomi-undo-bar').get_by_role('button', name=re.compile('เลิกทำ')).click()
+        assert totals(guest) == edited
+        assert state(guest, K+'daily_fixed_v1') == fixed
+        assert state(guest, K+'daily_tax_v1') == tax
+        assert not errors, errors
+        guest.context.close()
+        print('PASS Guest upgrade, December 6/November 1, Thai month and rolling PNGs, shortcut, old multi-shift edit/delete/Undo', flush=True)
+
+        fixtures.update(release='24', cloud=True, cloud_revision=101, sync_requests=[],
+                        cloud_payload={'config': config, 'logs': rows, 'dailyFixed': fixed, 'dailyTax': tax})
+        devices = [boot(browser, url, mobile=mobile) for _ in range(2)]
+        for page, errors in devices:
+            page.emulate_media(reduced_motion='reduce')
+            page.wait_for_function('navigator.serviceWorker.controller')
+            page.wait_for_function(f'JSON.parse(localStorage.getItem("{K}logs_v1") || "[]").length === 8')
+            click(page, 'tab-btn-history')
+            assert totals(page) == dec
+            select(page, 'all')
+            assert totals(page) == all_totals
+        fixtures['release'] = '25'
+        for page, errors in devices:
+            upgrade(page)
+            click(page, 'tab-btn-history')
+            assert totals(page) == dec
+            click(page, 'btn-cal-prev')
+            assert totals(page) == nov
+            select(page, 'all')
+            assert totals(page) == all_totals
+            assert state(page, K+'daily_fixed_v1') == fixed
+            assert state(page, K+'daily_tax_v1') == tax
+            assert not errors, errors
+            page.context.close()
+        print('PASS two independent simulated Google Sync clients match amounts and daily snapshots before and after upgrade', flush=True)
 
 
 def run_shift_features(browser, legacy_html, legacy_sw, mobile, downloads):
@@ -679,6 +847,9 @@ if __name__ == '__main__':
     parser.add_argument('--legacy-index',type=Path,required=True)
     parser.add_argument('--legacy-sw',type=Path,required=True)
     parser.add_argument('--chromium',type=Path)
+    parser.add_argument('--v252-index', type=Path)
+    parser.add_argument('--v252-sw', type=Path)
+    parser.add_argument('--summary-only', action='store_true')
     parser.add_argument('--webkit',action='store_true')
     parser.add_argument('--downloads',type=Path)
     parser.add_argument('--features-only',action='store_true')
@@ -689,12 +860,18 @@ if __name__ == '__main__':
         else:
             browser=pw.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
         previous=(args.legacy_index.read_bytes(),args.legacy_sw.read_bytes())
+        if args.downloads:
+            args.downloads.mkdir(parents=True, exist_ok=True)
+        if args.v252_index and args.v252_sw:
+            run_monthly_summary(browser, args.v252_index.read_bytes(), args.v252_sw.read_bytes(),
+                                mobile=not args.webkit, downloads=args.downloads)
+        if args.summary_only:
+            browser.close()
+            raise SystemExit()
         if not args.features_only:
             run_safety_tests(browser,*previous,mobile=not args.webkit)
             run_cloud_client(browser,*previous,mobile=not args.webkit)
             run_upgrade(browser,*previous,mobile=not args.webkit)
-        if args.downloads:
-            args.downloads.mkdir(parents=True, exist_ok=True)
         run_shift_features(browser,*previous,mobile=not args.webkit,downloads=args.downloads)
         run_rating_milestone(browser,*previous,mobile=not args.webkit)
         run_staging_ui(browser,*previous,mobile=not args.webkit)
