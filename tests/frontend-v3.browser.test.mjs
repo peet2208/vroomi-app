@@ -98,8 +98,16 @@ for (const preview of [false, true]) {
 test('Preview renders the Coach, produces an A4 PDF and clears the print DOM', async t => {
   const {page,errors} = await openFixture(t, {query:'?plus=preview',storage:{vroomi_logs_v1:[record(815)]}});
   await page.locator('#tab-btn-history').click();
+  assert.equal(await page.locator('#plus-coach').isVisible(), false);
+  await page.locator('#plus-coach-open').click();
   assert.equal(await page.locator('#plus-coach').isVisible(), true);
-  await page.locator('#plus-coach summary').filter({hasText:'รายงานรายได้และค่าใช้จ่าย'}).click();
+  assert.equal(await page.locator('#plus-coach-platforms tr').count(), 1);
+  assert.match(await page.locator('#plus-coach-metrics').innerText(), /฿198/);
+  assert.match(await page.locator('#plus-coach-metrics').innerText(), /฿13\.17/);
+  assert.equal(await page.locator('#plus-coach').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth), true);
+  await page.keyboard.press('Escape');
+  await page.locator('#plus-print-open').click();
+  assert.equal(await page.locator('#plus-print-dialog').isVisible(), true);
   await page.evaluate(() => { window.print = () => { window.reportReady = document.body.classList.contains('vroomi-plus-print'); }; });
   await page.locator('#plus-print-button').click();
   assert.equal(await page.evaluate(() => window.reportReady), true);

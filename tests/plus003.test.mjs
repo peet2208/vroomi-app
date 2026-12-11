@@ -29,11 +29,14 @@ function runPlus003Tests(html){
  test('unknown version',()=>build([shift(d,{plusFinance:{...finance,version:2}})],{},'all').gross.value===null);
  test('no dynamic html',()=>!cut(html,'// BEGIN PLUS003 PRINT UI','// END PLUS003 PRINT UI').includes('innerHTML'));
  test('script syntax',()=>{new Function(html.match(/<script>\s*\(async \(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/,'').replace(/<\/script>$/,''));return true});
- test('button nested in the history preview with the V2.5.2 summary first',()=>{
+ test('history shows preview buttons after the summary and print opens in a separate dialog',()=>{
    const summary=html.indexOf('<!-- Period Filter + Cozy Summary Card');
-   const coach=html.indexOf('id="plus-coach"');
+   const actions=html.indexOf('id="plus-history-actions" class="hidden');
+   const history=html.indexOf('<!-- History List -->');
+   const coach=html.indexOf('<dialog id="plus-coach"');
+   const report=html.indexOf('<dialog id="plus-print-dialog"');
    const button=html.indexOf('id="plus-print-button"');
-   return summary>=0&&summary<coach&&coach<button&&button<html.indexOf('</section>',coach);
+   return summary>=0&&summary<actions&&actions<history&&history<coach&&coach<report&&report<button&&button<html.indexOf('</dialog>',report);
  });
  function fixture(enabled=true,active=true,throwPrint=false,period='all',month='',year='',records=[s()]){
   const nodes=new Map(),classes=new Set();let prints=0;
@@ -62,8 +65,8 @@ function runPlus003Tests(html){
  test('all includes invalid records with explicit coverage',()=>{const a=[s(),shift('bad')],r=select(a,range('all',d));return r.records.length===2&&r.unassigned===0&&r.records!==a});
  test('bounded selection includes both endpoints excludes future and invalid',()=>{const a=['2026-07-01','2026-06-30','2026-12-11','2026-12-12','bad'].map(x=>shift(x)),r=select(a,range('6m','2026-12-11'));return r.records.map(x=>x.isoDate).join(',')==='2026-07-01,2026-12-11'&&r.unassigned===1});
  test('fixed costs restricted to selected driving dates',()=>{const a=[s(),shift('2026-06-30')],r=select(a,range('6m','2026-12-11'));return build(r.records,{[d]:100,'2026-06-30':500},'6m').fixed.value===100});
- test('actual print uses independent six-month range and warns on bad dates',()=>{const x=fixture(true,true,false,'6m','','',[s(),shift('2026-06-30'),shift('bad')]),t=flatten(x.nodes.get('plus-print-sheet')).join(' ');return x.prints===1&&t.includes('2026-07-01 ถึง 2026-12-11')&&t.includes('1 รายการในสมุดที่วันที่ไม่ถูกต้อง')&&t.includes('1 รายการ · 1 กะ')});
- test('invalid month does not print',()=>{const x=fixture(true,true,false,'month','2027-01');return x.prints===0&&!x.classes.size&&x.nodes.get('plus-print-status').textContent.includes('กรุณาเลือก')});
+ test('actual print uses independent six-month range and warns on bad dates',()=>{const x=fixture(true,true,false,'6m','','',[s(),shift('2026-06-30'),shift('bad')]),t=flatten(x.nodes.get('plus-print-sheet')).join(' ');return x.prints===1&&t.includes('2026-07-01 ถึง 2026-12-11')&&t.includes('1 รายการในสมุดที่ใส่วันที่ไม่ถูก')&&t.includes('1 รายการ · 1 กะ')&&t.includes('ไม่ใช่เอกสารรับรองจากธนาคารหรือกรมสรรพากร')&&t.includes('ไม่ได้คิดภาษีที่ต้องจ่าย')});
+ test('invalid month does not print',()=>{const x=fixture(true,true,false,'month','2027-01');return x.prints===0&&!x.classes.size&&x.nodes.get('plus-print-status').textContent.includes('ใช้เดือนหรือปีในอนาคตไม่ได้')});
  test('period selector changes field visibility only',()=>{const x=fixture();x.nodes.get('plus-print-period').value='year';x.fn.renderPlusReportPeriod();return x.nodes.get('plus-print-month-wrap').classList.hidden===true&&x.nodes.get('plus-print-year-wrap').classList.hidden===false});
  test('new controls separate from free history filters',()=>html.includes('id="plus-print-period"')&&html.includes("document.getElementById('plus-print-period').addEventListener('change',renderPlusReportPeriod)")&&!cut(html,'// BEGIN PLUS003 PRINT UI','// END PLUS003 PRINT UI').includes('historyFilter'));
  return rows;

@@ -288,10 +288,11 @@ def run_stage2_preview(browser, legacy_html, legacy_sw, mobile):
             assert row['extraItems'][0]=={'label':label,'amount':30,'categoryCode':'toll'}
             assert row['plusFinance']['withholdingSatang']==0 and row['plusShiftPeriod']=='morning'
             click(page,'tab-btn-history')
-            assert page.locator('#plus-coach').is_visible()==bool(query)
+            assert page.locator('#plus-coach-open').is_visible()==bool(query)
+            assert not page.locator('#plus-coach').is_visible()
             if query:
                 page.evaluate("window.print = () => { window.printed = document.body.classList.contains('vroomi-plus-print'); }")
-                page.locator('#plus-coach summary').filter(has_text='รายงานรายได้และค่าใช้จ่าย').click()
+                click(page,'plus-print-open')
                 click(page,'plus-print-button')
                 assert page.evaluate('window.printed') is True
                 expect(page.locator('#plus-print-sheet h1')).to_have_text('Vroomi | สรุปรายได้และค่าใช้จ่าย')

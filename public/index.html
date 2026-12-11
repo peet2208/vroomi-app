@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Lwvl82SqQZGhH8V2+jPQpU26q79c5WArkvhps7x8m7Y=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SmZBvE8jcGsYw0lxEkRmgkTdZyFLDhhg66PebS4OCXk=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1337,9 +1337,53 @@ body:not(.dark-mode) #vroomi-preview-bar {
 }
   </style>
 <style>
+.plus-history-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin-top:.25rem; }
+.plus-history-actions.hidden, .plus-dialog .hidden, .plus-dialog:not([open]) { display:none; }
+.plus-action {
+  min-height:52px; padding:.65rem .45rem; border:1px solid #babebb; border-radius:14px;
+  background:#f3f8f4; color:#194a35; font-weight:750; font-size:1rem; line-height:1.3; cursor:pointer;
+}
+.plus-action:focus-visible, .plus-dialog button:focus-visible, .plus-dialog select:focus-visible,
+.plus-dialog input:focus-visible, .plus-dialog summary:focus-visible { outline:3px solid #347559; outline-offset:2px; }
+.plus-dialog {
+  width:min(94vw,32rem); max-height:calc(100dvh - 1.5rem); margin:auto; padding:0; overflow:auto; overscroll-behavior:contain;
+  border:1px solid #ded7cb; border-radius:18px; background:#fffdfa; color:#2e261f; box-shadow:0 16px 48px #211b1540;
+  font-size:1rem; line-height:1.45; color-scheme:light;
+}
+.plus-dialog.hidden { display:none; }
+.plus-dialog::backdrop { background:#261e18a0; }
+.plus-dialog-header {
+  position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+  padding:.55rem .9rem; border-bottom:1px solid #ded7cb; background:inherit;
+}
+.plus-dialog-header h2 { font-size:1.2rem; font-weight:750; margin:0; }
+.plus-dialog-header button { min-width:48px; min-height:44px; border:1px solid #c8beb0; border-radius:10px; }
+.plus-dialog-body { display:grid; gap:.7rem; padding:.8rem .9rem 1rem; }
+.plus-dialog-body label { display:block; font-weight:650; }
+.plus-dialog-body label.hidden { display:none; }
+.plus-dialog-body .soft-input { width:100%; min-height:44px; border-radius:10px; padding:.35rem .5rem; font-size:1rem; }
+.plus-dialog-body h3, .plus-tax-box summary { font-size:1rem; font-weight:750; }
+.plus-muted { color:#5a4e43; font-size:.9rem; }
+.plus-metrics { display:grid; gap:.4rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.plus-metric { border:1px solid #ded7cb; border-radius:10px; padding:.4rem .55rem; }
+.plus-metric-value { font-size:1.3rem; font-weight:750; line-height:1.2; font-variant-numeric:tabular-nums; }
+.plus-insight > p + p, #plus-tax-result > p + p { margin-top:.25rem; }
+.plus-platform-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:.9rem; }
+.plus-platform-table th, .plus-platform-table td { padding:.4rem .2rem; border-bottom:1px solid #ded7cb; text-align:right; }
+.plus-platform-table th:first-child { text-align:left; overflow-wrap:anywhere; }
+.plus-tax-box { border:1px solid #ded7cb; border-radius:10px; padding:.2rem .65rem .5rem; }
+.plus-tax-box summary { min-height:44px; padding:.55rem 0; cursor:pointer; }
+.plus-tax-box > :not(summary) { margin-block:.35rem; }
+.plus-tax-box a { text-decoration:underline; }
+.dark-mode .plus-dialog { background:#29251f; color:#fff5e9; color-scheme:dark; }
+.dark-mode .plus-muted { color:#e7d9c8; }
+.dark-mode .plus-dialog-header, .dark-mode .plus-metric, .dark-mode .plus-platform-table th,
+.dark-mode .plus-platform-table td, .dark-mode .plus-tax-box { border-color:#6e6256; }
+.dark-mode .plus-action { background:#294538; color:#f1fff5; border-color:#688575; }
 #plus-print-sheet{display:none}
 @media print{
  @page vroomiReport{size:A4 portrait;margin:12mm}
+ .plus-dialog::backdrop{display:none}
  body.vroomi-plus-print{display:block!important;background:#fff!important;color:#111!important;overflow:visible!important;width:auto!important;min-height:0!important}
  body.vroomi-plus-print > :not(#plus-print-sheet){display:none!important}
  body.vroomi-plus-print #plus-print-sheet{page:vroomiReport;display:block!important;font:11pt/1.45 "IBM Plex Sans Thai",Tahoma,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}
@@ -1851,21 +1895,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
 
           <details id="plus-finance-panel" class="hidden rounded-2xl border border-[#e7ded0] p-3">
-            <summary class="cursor-pointer text-xs font-bold text-[#75685c]">รายละเอียดรายรับสำหรับรายงาน (ไม่บังคับ) · Preview</summary>
-            <p class="text-xs mt-2 text-[#75685c]">กรอกตามสรุปยอดจากแพลตฟอร์ม ไม่ทราบให้เว้นว่าง ยอดเงินสุทธิด้านบนยังใช้คำนวณกำไรเหมือนเดิม</p>
+            <summary class="cursor-pointer text-xs font-bold text-[#75685c]">จดเพิ่มสำหรับยื่นภาษี (ไม่กรอกก็ได้)</summary>
+            <p class="text-xs mt-2 text-[#75685c]">ดูจากใบสรุปยอดในแอปที่วิ่ง ช่องไหนไม่รู้ก็เว้นไว้ กำไรยังคิดจากยอดสุทธิด้านบน</p>
             <div class="space-y-2 mt-3">
-              <label class="block text-xs">ยอดรับก่อนหักค่าธรรมเนียม (บาท)<input id="plus-gross" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
-              <label class="block text-xs">ค่าธรรมเนียมแพลตฟอร์มที่ถูกหัก (บาท)<input id="plus-fee" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
-              <label class="block text-xs">ภาษีหัก ณ ที่จ่าย (บาท)<input id="plus-wht" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ / 0 หากทราบว่าไม่มี" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ยอดรับก่อนหัก (บาท)<input id="plus-gross" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ค่าธรรมเนียมที่แอปหัก (บาท)<input id="plus-fee" type="text" inputmode="decimal" maxlength="14" placeholder="ไม่ระบุ" class="soft-input w-full rounded-xl p-2 mt-1"></label>
+              <label class="block text-xs">ภาษีที่แอปหักไว้ (บาท)<input id="plus-wht" type="text" inputmode="decimal" maxlength="14" placeholder="ถ้าไม่มีให้ใส่ 0" class="soft-input w-full rounded-xl p-2 mt-1"></label>
             </div>
-            <label class="block text-xs mt-3">ช่วงเวลาที่วิ่งหลัก (ไม่บังคับ)
+            <label class="block text-xs mt-3">ช่วงที่วิ่งเป็นหลัก (เว้นได้)
               <select id="plus-shift-period" class="soft-input w-full rounded-xl p-2 mt-1">
                 <option value="">ไม่ระบุ</option><option value="morning">เช้า 06:00–11:59</option><option value="afternoon">กลางวัน 12:00–17:59</option><option value="evening">เย็น 18:00–23:59</option><option value="night">ดึก 00:00–05:59</option><option value="mixed">หลายช่วง / ไม่ชัดเจน</option>
               </select>
             </label>
-            <p class="text-xs text-[#75685c]">เลือกตามช่วงที่วิ่งจริง ไม่ใช่เวลาที่กดบันทึก</p>
+            <p class="text-xs text-[#75685c]">เลือกช่วงที่วิ่งจริง เวลากดบันทึกไม่มีผล</p>
             <p id="plus-finance-status" role="status" class="text-xs mt-2"></p>
-            <p class="text-xs mt-2 text-[#75685c]">ยอดไม่ตรงอาจมีโบนัสหรือรายการปรับปรุงอื่น ให้ตรวจสอบ Statement ข้อมูลนี้ไม่ใช่เอกสารรับรองหรือผลคำนวณภาษี</p>
+            <p class="text-xs mt-2 text-[#75685c]">ถ้ายอดไม่ตรง ลองดูโบนัสหรือยอดปรับในใบสรุปของแอป ข้อมูลนี้มาจากที่คุณจด ใช้เป็นเอกสารรับรองหรือยอดภาษีที่ต้องจ่ายไม่ได้</p>
           </details>
 
           <!-- Compact 1-Line Auto-Linked Mid-Day Quick Expenses Banner -->
@@ -2032,45 +2076,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
         </div>
 
-        <section id="plus-coach" class="hidden cozy-card p-4 space-y-3">
-        <h2 class="font-bold text-[#276348]">Smart Profit Coach · Preview</h2>
-        <p class="text-xs text-[#75685c]">สรุปตามช่วงที่เลือกในประวัติ</p>
-        <div id="plus-coach-metrics" class="grid grid-cols-2 gap-2"></div>
-        <div id="plus-coach-insight" class="text-xs space-y-1"></div>
-        <h3 class="text-sm font-bold">เทียบแพลตฟอร์ม</h3>
-        <div id="plus-coach-platforms" class="space-y-2"></div>
-        <p class="text-xs text-[#75685c]">แบ่งค่าใช้จ่ายร่วมและต้นทุนคงที่ของวันเท่ากันต่อกะเพื่อเปรียบเทียบ (เป็นประมาณการ) ไม่รวมรายจ่ายในวันที่ไม่มีกะในยอดรายแพลตฟอร์ม</p>
-        <details class="border rounded-xl p-3 space-y-2">
-          <summary class="text-sm font-bold cursor-pointer">จำลองหักค่าใช้จ่ายภาษี</summary>
-          <p class="text-xs text-[#75685c]">เปรียบเทียบเฉพาะช่วงที่เลือก ไม่ใช่ยอดภาษีที่ต้องจ่าย</p>
-          <label class="block text-xs">อัตราหักเหมาเพื่อจำลอง
-            <select id="plus-tax-rate" class="soft-input w-full p-2 rounded-lg mt-1"><option value="">เลือกอัตรา</option><option value="50">50%</option><option value="60">60%</option><option value="custom">กรอกเอง</option></select>
-          </label>
-          <label id="plus-tax-custom-wrap" class="hidden block text-xs">อัตราที่ต้องการ (%)<input id="plus-tax-custom" type="text" inputmode="decimal" maxlength="6" placeholder="0–100" class="soft-input w-full p-2 rounded-lg mt-1"></label>
-          <div id="plus-tax-result" class="text-xs space-y-1" role="status"></div>
-          <p class="text-xs text-[#75685c]">เป็นการประมาณการเบื้องต้น ไม่ใช่คำแนะนำทางภาษีหรือการยืนยันสิทธิ์หักค่าใช้จ่ายจากกรมสรรพากร อัตราที่เลือกเป็นสมมติฐานเท่านั้น รายจ่ายที่บันทึกอาจหักไม่ได้ ต้องตรวจประเภทเงินได้ ปีภาษี และเอกสาร ไม่รวมค่าลดหย่อนหรือเครดิตภาษี</p>
-          <a class="text-xs underline" href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">หลักเกณฑ์กรมสรรพากร</a>
-        </details>
-        <details class="border rounded-xl p-3 space-y-2">
-          <summary class="text-sm font-bold cursor-pointer">รายงานรายได้และค่าใช้จ่าย PDF · Preview</summary>
-          <label class="block text-xs">ช่วงเวลารายงาน (แยกจากตัวกรองประวัติ)
-            <select id="plus-print-period" class="soft-input w-full p-2 rounded-lg mt-1">
-              <option value="7d">7 วันล่าสุด</option><option value="month" selected>รายเดือน</option>
-              <option value="6m">6 เดือนย้อนหลัง (รวมเดือนนี้)</option><option value="12m">12 เดือนย้อนหลัง (รวมเดือนนี้)</option>
-              <option value="year">รายปีปฏิทิน (ม.ค.–ธ.ค.)</option><option value="all">ทั้งหมด</option>
-            </select>
-          </label>
-          <label id="plus-print-month-wrap" class="block text-xs">เดือน (ว่าง = เดือนนี้)
-            <input id="plus-print-month" type="month" class="soft-input w-full p-2 rounded-lg mt-1">
-          </label>
-          <label id="plus-print-year-wrap" class="hidden text-xs">ปี ค.ศ. (ว่าง = ปีนี้)
-            <input id="plus-print-year" type="text" inputmode="numeric" maxlength="4" placeholder="เช่น 2026" class="soft-input w-full p-2 rounded-lg mt-1">
-          </label>
-          <p class="text-xs">ช่วงย้อนหลังรวมเดือนปัจจุบันถึงวันนี้ ตามเวลาไทย รายปีปัจจุบันนับถึงวันนี้ ไม่ใช่เอกสารรับรองรายได้หรือภาษี</p>
-          <button id="plus-print-button" type="button" class="w-full rounded-xl border p-3 font-bold text-sm">พิมพ์รายงาน A4 / บันทึก PDF</button>
-          <p id="plus-print-status" role="status" class="text-xs">สร้างบนอุปกรณ์ ไม่อัปโหลดไฟล์ เลือกบันทึก PDF ในหน้าต่างพิมพ์</p>
-        </details>
-      </section>
+        <div id="plus-history-actions" class="hidden plus-history-actions" aria-label="เครื่องมือสรุปยอด">
+          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog">📊 ดูความคุ้ม &amp; ภาษี</button>
+          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog">📄 พิมพ์สรุปรายได้ (PDF)</button>
+        </div>
       <!-- V2.5 Two-Layer Monthly Fixed Cost & Break-Even Reality Card -->
         <div id="monthly-installment-card" class="hidden mt-4 inst-flip-scene">
           <div id="inst-flip-inner" class="inst-flip-inner">
@@ -3356,6 +3365,64 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <p>Vroomi มีอัปเดตเพื่อความปลอดภัย ข้อมูลที่บันทึกในเครื่องยังอยู่ กรุณาบันทึกรายการที่กำลังกรอกก่อนอัปเดต</p>
     <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
   </div>
+  <dialog id="plus-coach" class="hidden plus-dialog" aria-labelledby="plus-coach-title">
+    <header class="plus-dialog-header">
+      <h2 id="plus-coach-title">ดูความคุ้ม &amp; ภาษี</h2>
+      <form method="dialog"><button type="submit" autofocus>ปิด</button></form>
+    </header>
+    <div class="plus-dialog-body">
+      <p class="plus-muted">ดูตามช่วงที่เลือกไว้ในหน้าประวัติ</p>
+      <div id="plus-coach-metrics" class="plus-metrics"></div>
+      <div id="plus-coach-insight" class="plus-insight"></div>
+      <section aria-labelledby="plus-platform-title">
+        <h3 id="plus-platform-title">เทียบแต่ละแอป</h3>
+        <table class="plus-platform-table">
+          <thead>
+            <tr><th scope="col">แอป / กะ</th><th scope="col">ยอดรับรวม</th><th scope="col">กำไร / กะ</th><th scope="col">กำไร / ชม.</th></tr>
+          </thead>
+          <tbody id="plus-coach-platforms"></tbody>
+        </table>
+        <p id="plus-coach-platform-note" class="plus-muted"></p>
+        <p class="plus-muted">*เป็นค่าประมาณจากยอดและค่าใช้จ่ายที่จดไว้ ค่าใช้จ่ายร่วมและค่าใช้รถประจำวันหารเท่ากันทุกกะ วันจดแต่รายจ่ายไม่รวมในยอดแต่ละแอป</p>
+      </section>
+      <details class="plus-tax-box">
+        <summary>ลองเทียบรายจ่ายสำหรับภาษี</summary>
+        <label for="plus-tax-rate">ลองหักค่าใช้จ่ายแบบเหมา</label>
+        <select id="plus-tax-rate" class="soft-input"><option value="">เลือกอัตรา</option><option value="50">50%</option><option value="60">60%</option><option value="custom">กรอกเอง</option></select>
+        <label id="plus-tax-custom-wrap" class="hidden">อัตราที่อยากลอง (%)
+          <input id="plus-tax-custom" type="text" inputmode="decimal" maxlength="6" placeholder="0–100" class="soft-input">
+        </label>
+        <div id="plus-tax-result" role="status"></div>
+        <p class="plus-muted">ใช้ลองเทียบเท่านั้น ยังไม่ได้คิดภาษีที่ต้องจ่าย ค่าลดหย่อน หรือภาษีที่นำมาใช้หักได้ อัตราที่เลือกเป็นตัวเลขสมมติ รายจ่ายที่จดอาจใช้หักภาษีไม่ได้ ให้เช็กประเภทของรายได้ ปีที่ยื่น และหลักฐานก่อนใช้ตัวเลขนี้ ข้อมูลนี้ใช้แทนคำแนะนำเรื่องภาษีหรือการยืนยันสิทธิ์จากกรมสรรพากรไม่ได้</p>
+        <a href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">ดูเกณฑ์ของกรมสรรพากร</a>
+      </details>
+    </div>
+  </dialog>
+
+  <dialog id="plus-print-dialog" class="plus-dialog" aria-labelledby="plus-print-title">
+    <header class="plus-dialog-header">
+      <h2 id="plus-print-title">พิมพ์สรุปรายได้ (PDF)</h2>
+      <form method="dialog"><button type="submit">ปิด</button></form>
+    </header>
+    <div class="plus-dialog-body">
+      <label for="plus-print-period">เลือกช่วงที่จะพิมพ์</label>
+      <select id="plus-print-period" class="soft-input" autofocus>
+        <option value="7d">7 วันล่าสุด</option><option value="month" selected>เลือกเดือน</option>
+        <option value="6m">6 เดือนล่าสุด (รวมเดือนนี้)</option><option value="12m">12 เดือนล่าสุด (รวมเดือนนี้)</option>
+        <option value="year">เลือกปี (ม.ค.–ธ.ค.)</option><option value="all">ทั้งหมด</option>
+      </select>
+      <label id="plus-print-month-wrap">เดือน (เว้นไว้ใช้เดือนนี้)
+        <input id="plus-print-month" type="month" class="soft-input">
+      </label>
+      <label id="plus-print-year-wrap" class="hidden">ปี ค.ศ. (เว้นไว้ใช้ปีนี้)
+        <input id="plus-print-year" type="text" inputmode="numeric" maxlength="4" placeholder="เช่น 2026" class="soft-input">
+      </label>
+      <button id="plus-print-button" type="button" class="plus-action">พิมพ์ A4 / บันทึก PDF</button>
+      <p id="plus-print-status" class="plus-muted" role="status">เลือกบันทึกเป็น PDF ในหน้าต่างพิมพ์ถ้าเครื่องรองรับ ไฟล์อยู่ในเครื่องของคุณ</p>
+      <p class="plus-muted">เดือนนี้และปีนี้นับถึงวันนี้ตามเวลาไทย ข้อมูลนี้มาจากที่คุณจด ใช้เป็นเอกสารรับรองจากธนาคารหรือกรมสรรพากรไม่ได้</p>
+    </div>
+  </dialog>
+
 <section id="plus-print-sheet"></section>
   <script>
     (async () => {
@@ -3995,7 +4062,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if(typeof window.print!=='function')throw Error('print_unavailable');
           const today=plusReportToday();
           const range=plusReportRange(document.getElementById('plus-print-period').value,today,document.getElementById('plus-print-month').value,document.getElementById('plus-print-year').value.trim());
-          if(!range){status.textContent='กรุณาเลือกเดือนหรือปีที่ถูกต้องและไม่อยู่ในอนาคต';return;}
+          if(!range){status.textContent='เลือกเดือนหรือปีให้ถูกต้อง ใช้เดือนหรือปีในอนาคตไม่ได้';return;}
           const selection=plusReportSelection(logs,range);
           const r=buildPlusReport(selection.records,dailyFixed,range.label);
           const add=(tag,msg,parent=sheet)=>{const n=document.createElement(tag);n.textContent=msg;parent.appendChild(n);return n;};
@@ -4008,29 +4075,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
             for(const row of rows){const tr=add('tr','',b);for(const x of row)add('td',String(x),tr);}
           };
           add('h1','Vroomi | สรุปรายได้และค่าใช้จ่าย');
-          add('p','Preview · ข้อมูลที่ผู้ใช้บันทึกเอง ไม่ใช่เอกสารรับรองภาษี รายได้ หรือเครดิต');
+          add('p','ข้อมูลนี้มาจากการจดของคุณเอง ไม่ใช่เอกสารรับรองจากธนาคารหรือกรมสรรพากร และใช้รับรองรายได้ ภาษี หรือเครดิตไม่ได้');
           add('p','ช่วงที่เลือก: '+r.filter+' | '+(range.start?range.start+' ถึง '+range.end:'ทุกวันที่บันทึก')+' | วันที่สร้าง (ค.ศ.): '+today);
-          add('p','วันที่มีรายการจริง: '+(r.first?r.first+' ถึง '+r.last:'ไม่มีข้อมูล'));
-          add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ไม่ถูกต้อง '+r.invalid+' รายการ');
-          if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่วันที่ไม่ถูกต้อง จึงจัดเข้าช่วงนี้ไม่ได้ โปรดตรวจสอบก่อนนำรายงานไปใช้');
-          add('h2','1. รายได้และยอดหักที่บันทึก');
-          table([['ยอดรับสุทธิ',r.payout],['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมแพลตฟอร์ม',r.fees],['ภาษีหัก ณ ที่จ่าย (ไม่ใช่รายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
-          add('p','— = ไม่มีข้อมูลที่ทราบ; 0 = บันทึกศูนย์หรือไม่มีต้นทุนคงที่ในวันนั้นตามระบบเดิม ยอดที่ทราบบางส่วนไม่ใช่ยอดรวมครบถ้วน ตรวจยอดรับกับ Statement: '+r.review+' กะที่ไม่ตรง');
+          add('p','วันที่คุณจดไว้: '+(r.first?r.first+' ถึง '+r.last:'ไม่มีข้อมูล'));
+          add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ใส่ไม่ถูก '+r.invalid+' รายการ');
+          if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่ใส่วันที่ไม่ถูก จึงไม่รวมในช่วงนี้ เช็กวันที่อีกครั้งก่อนใช้รายงาน');
+          add('h2','1. รายได้และยอดที่ถูกหัก');
+          table([['ยอดรับสุทธิ',r.payout],['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมที่แอปหัก',r.fees],['ภาษีที่ถูกหักไว้ (ไม่นับเป็นรายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
+          add('p','— คือไม่มีข้อมูล 0 คือใส่ศูนย์หรือไม่มีค่าใช้รถประจำวันตามสมุด ยอดที่กรอกไม่ครบเป็นเพียงยอดบางส่วน เช็กใบสรุปจากแอป: '+r.review+' กะที่ไม่ตรง');
           add('h2','2. ค่าใช้จ่ายและกำไรจากสมุด');
-          table([['รายจ่ายอื่น (รวมรายการด่วนครั้งเดียว)',r.extras],['พลังงานตามบิลที่กรอก',r.bill],['พลังงานประมาณการ',r.estimate],['พลังงานไม่ระบุประเภท',r.otherEnergy],['ต้นทุนคงที่ (หนึ่งครั้งต่อวันวิ่ง)',r.fixed],['ค่าเสื่อมประมาณการ',r.wear]].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([['กำไรสุทธิจากสมุด (ไม่หักค่าธรรมเนียม/ภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด']]));
-          add('p','รายการค่าใช้จ่ายไม่เท่ากับสิทธิ์หักภาษี ค่าเสื่อมเป็นประมาณการ ไม่ใช่ค่าเสื่อมภาษี และค่าเช่า/ค่างวดต้องตรวจหลักฐานแยกกัน');
+          table([['รายจ่ายอื่น (นับรายการด่วนครั้งเดียว)',r.extras],['ค่าน้ำมันหรือไฟตามบิล',r.bill],['ค่าน้ำมันหรือไฟที่กะไว้',r.estimate],['ค่าน้ำมันหรือไฟที่ไม่รู้ประเภท',r.otherEnergy],['ค่าใช้รถประจำวัน (นับครั้งเดียวต่อวันวิ่ง)',r.fixed],['ค่าเสื่อมรถที่กะไว้',r.wear]].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([['กำไรจากที่จดไว้ (ไม่หักค่าธรรมเนียมและภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด']]));
+          add('p','รายจ่ายในสมุดอาจใช้หักภาษีไม่ได้ ค่าเสื่อมรถเป็นตัวเลขที่กะไว้ ใช้แทนค่าเสื่อมสำหรับภาษีไม่ได้ ค่าเช่ากับค่างวดรถต้องเช็กหลักฐานแยกกัน');
           add('h2','3. หมวดรายจ่ายอื่น');
           if(r.categories.length)table(r.categories.map(([k,v])=>[k,money(v),'ยอดที่ทราบ']));
           else add('p','ยังไม่มีรายจ่ายอื่นที่จัดหมวดได้');
-          add('p','ข้อมูลรายจ่ายอื่น '+r.categoryKnown+'/'+(r.records-r.invalid)+' รายการ; ตรวจการจัดหมวด '+r.categoryReview+' รายการ หมวดพลังงานในรายจ่ายอื่นไม่ใช่บิลพลังงานแยก ห้ามนำมารวมซ้ำ');
-          add('h2','4. เอกสารที่ควรตรวจประกอบ (รายการแนะนำ ไม่ใช่สถานะยืนยัน)');
-          for(const x of ['Statement รายรับ/ค่าธรรมเนียมจากแพลตฟอร์ม และหลักฐานรายรับเงินสด','หนังสือรับรองภาษีหัก ณ ที่จ่าย (ถ้ามี)','บิลพลังงาน ใบเสร็จทางด่วน/จอดรถ/ซ่อมบำรุง','สัญญาเช่าหรือเอกสารค่างวดรถ และหลักฐานแยกต้นทุนส่วนตัว/ใช้ร่วมกัน'])add('p','□ '+x);
-          add('p','ตรวจประเภทเงินได้ ปีภาษี และสิทธิ์หักค่าใช้จ่ายกับกรมสรรพากรหรือผู้เชี่ยวชาญ ไม่ใช่คำแนะนำภาษีหรือการรับประกันการยอมรับจากธนาคาร ไม่มีการคำนวณภาษีที่ต้องจ่าย เก็บไฟล์อย่างปลอดภัย');
+          add('p','ข้อมูลรายจ่ายอื่น '+r.categoryKnown+'/'+(r.records-r.invalid)+' รายการ เช็กหมวดอีก '+r.categoryReview+' รายการ ค่าน้ำมันหรือไฟที่ใส่ในรายจ่ายอื่นแยกจากยอดตามบิล อย่านับซ้ำ');
+          add('h2','4. หลักฐานที่ควรเก็บไว้เช็ก (ใช้ยืนยันแทนหลักฐานจริงไม่ได้)');
+          for(const x of ['ใบสรุปยอดรับและค่าธรรมเนียมจากแอป และหลักฐานรายรับเงินสด','หนังสือรับรองภาษีหัก ณ ที่จ่าย (ถ้ามี)','บิลน้ำมันหรือไฟ ใบเสร็จทางด่วน ที่จอดรถ และค่าซ่อม','สัญญาเช่าหรือเอกสารค่างวดรถ และหลักฐานแยกค่าใช้ส่วนตัวกับค่าใช้ร่วมกัน'])add('p','□ '+x);
+          add('p','ก่อนใช้รายงาน ให้เช็กประเภทของรายได้ ปีที่ยื่น และสิทธิ์หักรายจ่ายกับกรมสรรพากรหรือคนทำภาษี รายงานนี้ใช้แทนคำแนะนำเรื่องภาษีไม่ได้ ไม่ได้คิดภาษีที่ต้องจ่าย และธนาคารอาจไม่รับรายงานนี้ เก็บไฟล์ไว้ในที่ปลอดภัย');
           if(!workspaceActive()){clear();return;}
           document.body.classList.add('vroomi-plus-print');
-          status.textContent='เลือก A4 และบันทึกเป็น PDF ในหน้าต่างพิมพ์ (หากอุปกรณ์รองรับ)';
+          status.textContent='ในหน้าต่างพิมพ์ เลือกขนาด A4 แล้วเลือกบันทึกเป็น PDF ถ้าเครื่องรองรับ';
           window.print();
-        }catch(e){clear();status.textContent='เปิดหน้าต่างพิมพ์ไม่ได้ กรุณาลองผ่านเบราว์เซอร์ที่รองรับ';}
+        }catch(e){clear();status.textContent='เปิดหน้าพิมพ์ไม่ได้ ลองใช้เบราว์เซอร์ที่พิมพ์ได้';}
       }
       function clearPlusReport(){
         document.body.classList.remove('vroomi-plus-print');
@@ -4106,13 +4173,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function plusFormValues(){return Object.fromEntries(Object.entries(plusFields).map(([k,v])=>[k,v.value]));}
       function showPlusStatus(){
         if(!PLUS_PREVIEW)return;
-        if(plusPrevious?.plusFinance&&plusPrevious.plusFinance.version!==1){plusStatus.textContent='รายละเอียดจากเวอร์ชันใหม่กว่า จะเก็บไว้โดยไม่แก้ไข';return;}
+        if(plusPrevious?.plusFinance&&plusPrevious.plusFinance.version!==1){plusStatus.textContent='ข้อมูลนี้มาจากแอปรุ่นใหม่กว่า เก็บไว้ให้เหมือนเดิม';return;}
         try{
           const f=buildPlusFinance(plusFormValues());
           const payout=Number(document.getElementById('inp-payout').value||0);
           const r=plusReconciliation({plusFinance:f,payout});
-          plusStatus.textContent=!f?'ไม่จำเป็นต้องกรอก':r.status==='incomplete'?'ข้อมูลบางส่วนยังไม่ระบุ':r.status==='matched'?'ยอดก่อนหัก − ค่าธรรมเนียม − ภาษี ตรงกับยอดสุทธิ':'ยอดไม่ตรงกับยอดสุทธิ กรุณาตรวจ Statement (ระบบไม่เปลี่ยนกำไร)';
-        }catch{plusStatus.textContent='กรอกตัวเลขตั้งแต่ 0 และทศนิยมไม่เกิน 2 ตำแหน่ง หรือเว้นว่าง';}
+          plusStatus.textContent=!f?'เว้นว่างได้':r.status==='incomplete'?'ยังกรอกไม่ครบ ข้ามได้ถ้าไม่รู้':r.status==='matched'?'หักค่าธรรมเนียมกับภาษีแล้ว ยอดตรงกัน':'ยอดไม่ตรง ลองเช็กใบสรุปจากแอป กำไรยังเท่าเดิม';
+        }catch{plusStatus.textContent='กรอก 0 ขึ้นไป ใส่สตางค์ได้ 2 หลัก หรือเว้นว่าง';}
       }
       function resetPlusForm(record=null){
         plusPrevious=record;
@@ -7830,61 +7897,88 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function renderPlusCoach(list){
         if(!PLUS_PREVIEW)return;
         const panel=document.getElementById('plus-coach');
-        if(!workspaceActive()){panel.classList.add('hidden');return;}
+        if(!workspaceActive()){
+          if (panel.open) panel.close();
+          panel.classList.add('hidden');
+          return;
+        }
         panel.classList.remove('hidden');
         const a=coachAnalyze(list,dailyFixed);
-        const money=n=>n===null?'—':(n<0?'-':'')+'฿'+Math.abs(n).toLocaleString('th-TH',{maximumFractionDigits:2,minimumFractionDigits:2});
-        const add=(parent,msg,cls='text-xs')=>{const p=document.createElement('p');p.className=cls;p.textContent=msg;parent.appendChild(p);};
-        const metrics=document.getElementById('plus-coach-metrics');metrics.replaceChildren();
+        const money=(value, digits=0)=>{
+          if (value===null) return '—';
+          const amount = Math.abs(value).toLocaleString('th-TH',{maximumFractionDigits:digits,minimumFractionDigits:digits});
+          return (value<0 ? '−' : '')+'฿'+amount;
+        };
+        const add=(parent,msg,cls='')=>{const p=document.createElement('p');p.className=cls;p.textContent=msg;parent.appendChild(p);};
+        const metrics=document.getElementById('plus-coach-metrics');
+        metrics.replaceChildren();
         for(const [label,value,sub] of [
-          ['กำไร / ชม.',a.hourly.rate,'วันข้อมูลครบ '+a.hourly.days+'/'+a.drivingDays],
-          ['กำไร / กม.',a.distance.rate,'วันข้อมูลครบ '+a.distance.days+'/'+a.drivingDays],
-          ['กำไร / วันวิ่ง',a.avgDay,'เฉลี่ย '+a.avgDays+' วัน'],
-          ['กำไรรวม',a.totalNet,a.dayCount+' วันที่มีรายการ']
+          ['กำไร / ชม.',money(a.hourly.rate),'ข้อมูลครบ '+a.hourly.days+'/'+a.drivingDays+' วัน'],
+          ['กำไร / กม.',money(a.distance.rate,2),'ข้อมูลครบ '+a.distance.days+'/'+a.drivingDays+' วัน'],
+          ['กำไร / วันวิ่ง',money(a.avgDay),'เฉลี่ย '+a.avgDays+' วัน'],
+          ['กำไรรวม',money(a.totalNet),a.dayCount+' วันที่มีรายการ']
         ]){
-          const card=document.createElement('div');card.className='border rounded-xl p-2';
-          add(card,label,'text-xs');add(card,money(value),'font-bold text-[#276348]');add(card,sub,'text-xs text-[#75685c]');metrics.appendChild(card);
+          const card=document.createElement('div');
+          card.className='plus-metric';
+          add(card,label);add(card,value,'plus-metric-value');add(card,sub,'plus-muted');
+          metrics.appendChild(card);
         }
-        const insight=document.getElementById('plus-coach-insight');insight.replaceChildren();
-        if(!a.shiftCount)add(insight,'ยังไม่มีกะในช่วงนี้ ลองจดยอดก่อนนะ');
+        const insight=document.getElementById('plus-coach-insight');
+        insight.replaceChildren();
+        if(!a.shiftCount)add(insight,'ยังไม่มีกะในช่วงนี้');
         else {
-          add(insight,a.bestDate?'วันที่กำไรสูงสุดในข้อมูล: '+a.bestDate.date+' · '+money(a.bestDate.net):'ยังมีวันข้อมูลครบไม่พอสำหรับเทียบวันที่คุ้มที่สุด');
-          add(insight,a.bestWeek?'วันในสัปดาห์ที่กำไร/ชม. สูงสุดในกลุ่มที่เทียบได้: '+['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'][a.bestWeek.day]+' · '+money(a.bestWeek.rate)+' / ชม. ('+a.bestWeek.count+' วัน)':'ยังมีข้อมูลชั่วโมงไม่พอเปรียบเทียบวันในสัปดาห์ (อย่างน้อย 2 วันต่อกลุ่ม และ 2 กลุ่ม)');
-          add(insight,a.bestPeriod?'ช่วงวิ่งหลักที่กำไร/ชม. สูงสุดในกลุ่มที่เทียบได้: '+PLUS_SHIFT_PERIODS[a.bestPeriod.period]+' · '+money(a.bestPeriod.rate)+' / ชม. ('+a.bestPeriod.days+' วัน)':'ยังมีข้อมูลช่วงวิ่งหลักไม่พอเปรียบเทียบ (อย่างน้อย 2 วันต่อกลุ่ม และ 2 กลุ่ม)');
-          add(insight,'ช่วงวิ่งหลักจากที่เลือกเอง '+a.periodKnown+'/'+a.shiftCount+' กะ ไม่ใช้เวลากดบันทึก ไม่ใช่เวลาเริ่ม–เลิกกะจริง');
+          const weekday = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+          const date = a.bestDate && new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+            .format(new Date(a.bestDate.date+'T00:00:00Z'));
+          add(insight,a.bestDate?'วันที่กำไรรวมสูงสุด '+date+' · '+money(a.bestDate.net):'ยังมีวันที่ข้อมูลครบไม่พอเทียบกำไรรวม');
+          add(insight,a.bestWeek?'วันในสัปดาห์ที่วิ่งคุ้มที่สุด วัน'+weekday[a.bestWeek.day]+' · '+money(a.bestWeek.rate)+'/ชม. ('+a.bestWeek.count+' วัน)':'ยังเทียบวันในสัปดาห์ไม่ได้ ต้องมีชั่วโมงครบอย่างน้อย 2 วันต่อกลุ่ม และมีอย่างน้อย 2 กลุ่ม');
+          add(insight,a.bestPeriod?'ช่วงเวลาที่วิ่งคุ้มที่สุด '+PLUS_SHIFT_PERIODS[a.bestPeriod.period]+' · '+money(a.bestPeriod.rate)+'/ชม. ('+a.bestPeriod.days+' วัน)':'ยังเทียบช่วงวิ่งไม่ได้ ต้องมีข้อมูลอย่างน้อย 2 วันต่อช่วง และมีอย่างน้อย 2 ช่วง');
+          add(insight,'ดูจากช่วงเวลาที่คุณจดไว้ ('+(a.periodKnown===a.shiftCount?a.shiftCount:a.periodKnown+' จาก '+a.shiftCount)+' กะ) ไม่ได้ดูจากเวลากดบันทึกหรือเวลาเริ่ม–จบกะ','plus-muted');
         }
-        if(a.invalidDate||a.validDays<a.dayCount)add(insight,'บางรายการไม่สมบูรณ์ ไม่ใช้จัดอันดับหรือแสดงเป็นศูนย์');
-        if(a.hourly.days<a.drivingDays||a.distance.days<a.drivingDays)add(insight,'อัตราต่อชั่วโมง/กม. ใช้เฉพาะวันวิ่งที่ทุกกะมีข้อมูลครบ และไม่รวมวันรายจ่ายอย่างเดียว');
-        const platforms=document.getElementById('plus-coach-platforms');platforms.replaceChildren();
-        if(!a.platforms.length)add(platforms,'ยังไม่มีข้อมูลแพลตฟอร์ม');
-        for(const p of a.platforms){
-          const row=document.createElement('div');row.className='border rounded-xl p-2 space-y-1';
-          add(row,p.label+' · '+p.count+' กะ','text-sm font-bold');
-          add(row,'รายรับสุทธิ '+money(p.receiptKnown===p.count?p.receipts:null));
-          add(row,'เฉลี่ย / กะ '+money(p.avg)+' · / ชม. '+money(p.perHour));
-          if(p.count<2)add(row,'มีเพียงกะเดียว ยังไม่พอสรุปความคุ้มค่า');
-          if(p.perHour===null)add(row,'ข้อมูลชั่วโมงหรือกำไรยังไม่ครบ');
+        if(a.invalidDate||a.validDays<a.dayCount)add(insight,'บางรายการข้อมูลไม่ครบ จึงไม่นำมาจัดอันดับหรือคิดเป็นศูนย์','plus-muted');
+        if(a.hourly.days<a.drivingDays||a.distance.days<a.drivingDays)add(insight,'กำไรต่อชั่วโมงและต่อ กม. ใช้เฉพาะวันวิ่งที่กรอกครบทุกกะ','plus-muted');
+        const platforms=document.getElementById('plus-coach-platforms');
+        const platformNote=document.getElementById('plus-coach-platform-note');
+        platforms.replaceChildren();
+        const notes = [];
+        if (!a.platforms.length) notes.push('ยังไม่มีข้อมูลแอป');
+        for (const platform of a.platforms) {
+          const row=document.createElement('tr');
+          const name=document.createElement('th');
+          name.scope='row';
+          name.textContent=platform.label;
+          add(name,platform.count+' กะ'+(platform.count===1?' · ข้อมูลน้อย':''),'plus-muted');
+          row.appendChild(name);
+          for (const amount of [platform.receiptKnown===platform.count?platform.receipts:null, platform.avg, platform.perHour]) {
+            const cell=document.createElement('td');
+            cell.textContent=money(amount);
+            row.appendChild(cell);
+          }
           platforms.appendChild(row);
         }
-        if(a.quickOnlyNet!==0)add(platforms,'กำไร/ขาดทุนวันรายจ่ายอย่างเดียว (ไม่จัดแพลตฟอร์ม): '+money(a.quickOnlyNet));
+        if (a.platforms.some(platform=>platform.perHour===null)) notes.push('— คือข้อมูลชั่วโมงหรือกำไรไม่ครบ');
+        if (a.quickOnlyNet!==0) notes.push('รวมวันที่จดแต่รายจ่าย '+money(a.quickOnlyNet));
+        platformNote.textContent=notes.join(' · ');
+
         const sel=document.getElementById('plus-tax-rate'),custom=document.getElementById('plus-tax-custom');
-        const result=document.getElementById('plus-tax-result');result.replaceChildren();
+        const result=document.getElementById('plus-tax-result');
+        result.replaceChildren();
         document.getElementById('plus-tax-custom-wrap').classList.toggle('hidden',sel.value!=='custom');
         const t=a.tax,s=coachTax(a,sel.value==='custom'?custom.value:sel.value);
-        add(result,'ยอดก่อนหักที่ทราบ: '+(t.grossKnown?money(t.gross):'—')+' ('+t.grossKnown+'/'+a.shiftCount+' กะ)');
-        add(result,'ค่าธรรมเนียมที่ทราบ: '+(t.feeKnown?money(t.fees):'—')+' ('+t.feeKnown+'/'+a.shiftCount+' กะ)');
-        add(result,'ภาษีหัก ณ ที่จ่ายที่ทราบ: '+(t.whtKnown?money(t.wht):'—')+' ('+t.whtKnown+'/'+a.shiftCount+' กะ) · ไม่ใช่ค่าใช้จ่าย');
-        add(result,'รายจ่ายที่บันทึก (ยังไม่ตรวจสิทธิ์): '+(a.dayCount?money(s.recorded):'—'));
-        add(result,'รวมรายจ่ายอื่น '+money(t.extras)+' + บิลพลังงาน '+money(t.bill)+' + ต้นทุนคงที่ '+money(t.fixed)+' + ค่าธรรมเนียมที่ทราบ '+money(t.fees));
-        add(result,'แยกออกจากยอดเปรียบเทียบ: พลังงานประมาณ '+money(t.estimatedEnergy)+' / ค่าเสื่อมประมาณ '+money(t.wear)+' / พลังงานไม่ทราบประเภท '+money(t.ambiguousEnergy));
-        if(t.reviewReceipts)add(result,'มียอดรับไม่ตรงกับรายละเอียด '+t.reviewReceipts+' กะ โปรดตรวจ Statement');
-        if(!s.ready)add(result,'ยังเทียบไม่ได้: ต้องมีรายรับก่อนหัก ค่าธรรมเนียม และข้อมูลรายจ่ายครบในช่วงเดียวกัน');
-        else if(s.rate===null)add(result,'เลือกอัตราสมมติ 0–100% เพื่อเปรียบเทียบ');
+        add(result,'ยอดรับก่อนหัก '+(t.grossKnown?money(t.gross):'—')+' ('+t.grossKnown+'/'+a.shiftCount+' กะ)');
+        add(result,'ค่าธรรมเนียม '+(t.feeKnown?money(t.fees):'—')+' ('+t.feeKnown+'/'+a.shiftCount+' กะ)');
+        add(result,'ภาษีที่ถูกหักไว้ '+(t.whtKnown?money(t.wht):'—')+' ('+t.whtKnown+'/'+a.shiftCount+' กะ) ไม่นับเป็นรายจ่าย');
+        add(result,'รายจ่ายที่จดไว้ '+(a.dayCount?money(s.recorded):'—')+' ยังไม่ได้เช็กว่าใช้หักภาษีได้ไหม');
+        add(result,'รวมรายจ่ายอื่น '+money(t.extras)+' + บิลน้ำมันหรือไฟ '+money(t.bill)+' + ค่าใช้รถประจำวัน '+money(t.fixed)+' + ค่าธรรมเนียม '+money(t.fees));
+        add(result,'ไม่นับในยอดเทียบ: ค่าน้ำมันหรือไฟที่กะไว้ '+money(t.estimatedEnergy)+' / ค่าเสื่อมรถ '+money(t.wear)+' / ค่าน้ำมันหรือไฟที่ไม่รู้ประเภท '+money(t.ambiguousEnergy),'plus-muted');
+        if(t.reviewReceipts)add(result,'ยอดรับไม่ตรง '+t.reviewReceipts+' กะ เช็กใบสรุปยอดจากแอปอีกที');
+        if(!s.ready)add(result,'ยังเทียบไม่ได้ กรอกยอดก่อนหัก ค่าธรรมเนียม และรายจ่ายให้ครบในช่วงเดียวกัน');
+        else if(s.rate===null)add(result,'เลือกตัวเลขสมมติ 0–100% เพื่อลองเทียบ');
         else {
-          add(result,'หักเหมา '+s.rate+'%: '+money(s.lump),'font-bold text-xs');
-          add(result,'เหลือก่อนค่าลดหย่อน (สมมติหักเหมา): '+money(s.afterLump));
-          add(result,'เหลือก่อนค่าลดหย่อน (สมมติใช้รายจ่ายที่บันทึกทั้งหมด): '+money(s.afterRecorded));
-          add(result,'ยังไม่ใช่เงินได้สุทธิหรือภาษีที่ต้องจ่าย');
+          add(result,'ลองหักเหมา '+s.rate+'% ได้ '+money(s.lump),'font-bold');
+          add(result,'เหลือก่อนค่าลดหย่อน ถ้าหักเหมา '+money(s.afterLump));
+          add(result,'เหลือก่อนค่าลดหย่อน ถ้าหักรายจ่ายที่จดไว้ทั้งหมด '+money(s.afterRecorded));
+          add(result,'ยอดนี้ยังไม่ใช่เงินได้สุทธิหรือภาษีที่ต้องจ่าย','plus-muted');
         }
       }
       // END PLUS002 COACH UI
@@ -7892,7 +7986,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function renderHistory() {
         renderBackupStatus();
         const list = getFilteredLogs();
-        renderPlusCoach(list);
+        if (PLUS_PREVIEW && document.getElementById('plus-coach').open) renderPlusCoach(list);
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
 
@@ -8968,7 +9062,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         } catch {
           plusPanel.open = true;
           showPlusStatus();
-          showToast('ตรวจสอบรายละเอียดรายรับ หรือเว้นว่างก่อนบันทึก', true);
+          showToast('เช็กตัวเลขในช่องยื่นภาษี หรือเว้นว่างแล้วบันทึกได้เลย', true);
           return;
         }
         const previousRecord = { ...prevRec };
@@ -12965,12 +13059,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       if(PLUS_PREVIEW){
+        const coachDialog = document.getElementById('plus-coach');
+        const printDialog = document.getElementById('plus-print-dialog');
+        document.getElementById('plus-history-actions').classList.remove('hidden');
+        document.getElementById('plus-coach-open').addEventListener('click', () => {
+          if (!workspaceActive()) return;
+          renderPlusCoach(getFilteredLogs());
+          coachDialog.showModal();
+        });
+        document.getElementById('plus-print-open').addEventListener('click', () => {
+          if (!workspaceActive()) return;
+          renderPlusReportPeriod();
+          printDialog.showModal();
+        });
         document.getElementById('plus-print-period').addEventListener('change',renderPlusReportPeriod);
         document.getElementById('plus-print-button').addEventListener('click',printPlusReport);
         window.addEventListener('beforeprint',()=>{if(!workspaceActive())clearPlusReport();});
         window.addEventListener('afterprint',clearPlusReport);
-      }
-      if (PLUS_PREVIEW) {
         document.getElementById('plus-tax-rate').addEventListener('change', () => renderPlusCoach(getFilteredLogs()));
         document.getElementById('plus-tax-custom').addEventListener('input', () => renderPlusCoach(getFilteredLogs()));
       }
