@@ -10,4 +10,13 @@ Base: `feature/vroomi-v3-on-v252` at `3d33e465`. Target: `feature/vroomi-v3-driv
 - Fare: distance × (1 or 2) × (current energy price / efficiency + wear rate) + toll/parking + desired profit, rounded up to whole baht. Price is a quote estimate, not guaranteed actual profit. Return trip assumes same total route distance in both directions. Does not silently mutate the user's config or historical logs.
 - Test command for standalone checks: `node --test tests/driver-tools.test.mjs`. Full existing browser regression requires Playwright/Chromium and should be run in an environment with project dependencies installed.
 
-**UAT outstanding:** verify bottom sheet mobile focus behavior, copy to LINE, legacy subtab visibility on EV, all existing regression suites, and local mobile Chrome preview before merge.
+## Local acceptance on 2026-12-11 ICT
+
+Reviewed the seven changed files from `1bc1f0e` against their GitHub blob SHAs. Fixed the inline CSP hash, touch target and sheet sizing, focus on entering and leaving vehicle tools, the quote's settings breakdown, and Google Maps driving links. Updated the two browser suites to use the vehicle card as the new entry point and made the legacy offline scenario disconnect its loopback fixture.
+
+- **381/381 checks:** 240 Trust and SQLite, 102 Plus, 13 Worker integration, 4 Driver Tools unit, 11 Chrome scenarios, 10 legacy Chrome regression scenarios, and 1 CSP check.
+- Car care persisted the insurance, compulsory insurance, and tax dates with the Buddhist-calendar picker. Mileage reset survived reload. EV still opened charging, car care, and SOS.
+- At 320 px, the quote used ฿35/litre, 14 km/litre, and ฿1.50/km wear. A 100 km example with ฿100 extras and ฿500 desired profit returned ฿1,000 one-way and ฿1,400 round-trip. Chrome read both quoted prices back from the clipboard. Stored settings and shifts matched their pre-quote values.
+- Browser fixtures opened route URLs for BKK, DMK, and a verified example event. The visible Chrome preview also opened the real BKK route in Google Maps. The included data still has no live arrival feed or current event records.
+- Chrome was left on the Tools tab at mobile width with synthetic examples. This was a mobile UX inspection without a participant study.
+- Cloudflare showed `main` as the production branch. No production deployment, migration, database use, or change to `main` or `backup/v2.5.2-production`.

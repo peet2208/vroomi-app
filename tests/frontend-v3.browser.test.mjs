@@ -19,8 +19,8 @@ const record = (id, fields = {}) => ({
   energyCost:75, extra:30, wearCost:0, cashFlow:395, net:395, ...fields
 });
 
-async function openFixture(t, { query = '', storage = {}, api } = {}) {
-  const context = await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block' });
+async function openFixture(t, { query = '', storage = {}, api, viewport = {width:390,height:844} } = {}) {
+  const context = await browser.newContext({ viewport, serviceWorkers:'block' });
   t.after(() => context.close());
   await context.addInitScript(data => {
     if (sessionStorage.getItem('fixture-initialized')) return;
@@ -178,6 +178,7 @@ test('V2.5.2 tools, three Poster themes, multi-app trips, Undo, timer, tips and 
   assert.equal(images.size,3);
   await click('vps-close');
   await click('tab-btn-tools');
+  await click('driver-vehicle-open');
   await click('sub-btn-care');
   assert.equal(await page.locator('#sub-btn-care').evaluate(el => el.classList.contains('active')),true);
   assert.equal(await page.locator('#cfg-eye-shield-on').count(),1);
@@ -317,20 +318,126 @@ test('Driver tools home opens airport sheet with two cards and safe missing-live
 });
 
 test('Charter quote reflects settings and return trip, never changes historic records', async t => {
-  const {page,errors} = await openFixture(t,{storage:{
-    vroomi_config_v1:{price:35,eff:14,wearRate:1.5,includeWear:true},
-    vroomi_logs_v1:[record(100)]
+  const config = {price:35,eff:14,wearRate:1.5,includeWear:true};
+  const existingShift = record(100);
+  const {page,errors} = await openFixture(t,{viewport:{width:320,height:568},storage:{
+    vroomi_cfg_v1:config,
+    vroomi_logs_v1:[existingShift]
   }});
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'], {origin});
+  const savedData = () => page.evaluate(() => ({
+    history: localStorage.getItem('vroomi_logs_v1'),
+    config: localStorage.getItem('vroomi_cfg_v1')
+  }));
+  const before = await savedData();
   await page.locator('#tab-btn-tools').click();
+  assert.ok((await page.locator('#driver-fare-open').boundingBox()).height >= 144);
   await page.locator('#driver-fare-open').click();
+  const sheet = page.locator('#driver-fare-dialog .driver-tool-sheet');
+  const bounds = await sheet.boundingBox();
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 568);
+  assert.ok(await sheet.evaluate(el => el.scrollHeight > el.clientHeight));
   await page.locator('#driver-fare-km').fill('100');
   await page.locator('#driver-fare-extra').fill('100');
   await page.locator('#driver-fare-profit').fill('500');
-  const oneWay=await page.locator('#driver-fare-total').innerText();
+  assert.equal(await page.locator('#driver-fare-total').innerText(),'฿1,000');
+  const details = page.locator('#driver-fare-breakdown');
+  assert.match(await details.innerText(), /฿250[\s\S]*฿150[\s\S]*35 บาท\/ลิตร[\s\S]*14 กม\.\/ลิตร/);
+  await page.locator('#driver-fare-copy').click();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /เที่ยวเดียว[\s\S]*฿1,000/);
   await page.locator('#driver-fare-return').click();
-  const roundTrip=await page.locator('#driver-fare-total').innerText();
-  assert.notEqual(oneWay,roundTrip);
-  assert.equal(await page.locator('#driver-fare-copy').isEnabled(),true);
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vroomi_logs_v1')).length),1);
+  assert.equal(await page.locator('#driver-fare-total').innerText(),'฿1,400');
+  await page.locator('#driver-fare-copy').click();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /ไป-กลับ[\s\S]*฿1,400/);
+  assert.deepEqual(await savedData(),before);
+  assert.deepEqual(errors,[]);
+});
+
+test('Vehicle care keeps Buddhist calendar dates, tax copy and maintenance through reload', async t => {
+  const {page,errors} = await openFixture(t,{storage:{vroomi_logs_v1:[record(101,{km:12500})]}});
+  const openCare = async () => {
+    await page.locator('#tab-btn-tools').click();
+    await page.locator('#driver-vehicle-open').click();
+    await page.locator('#sub-btn-care').click();
+  };
+  await openCare();
+  for (const [id,days,date] of [['prb',25,'2027-01-05'],['ins',75,'2027-02-24']]) {
+    await page.locator(`#care-${id}-date + button`).click();
+    assert.match(await page.locator('#vdp-month-label').innerText(), /ธันวาคม 2569/);
+    await page.locator(`[data-vdp-add="${days}"]`).click();
+    await page.locator('#vdp-btn-confirm').click();
+    assert.equal(await page.locator(`#care-${id}-date`).inputValue(),date);
+    assert.match(await page.locator(`#care-${id}-date + button`).innerText(), /2570/);
+  }
+  await page.locator('#btn-copy-prb-to-tax').click();
+  assert.equal(await page.locator('#care-tax-date').inputValue(),'2027-01-05');
+  const oil = page.locator('#care-km-list > div').filter({has:page.locator('[data-care-reset="oil"]')});
+  assert.match(await oil.innerText(),/ถึงรอบเช็กแล้ว/);
+  await oil.locator('[data-care-reset="oil"]').click();
+  assert.match(await oil.innerText(),/เหลืออีก 10,000 กม\./);
+  await page.reload();
+  await openCare();
+  assert.equal(await page.locator('#care-prb-date').inputValue(),'2027-01-05');
+  assert.equal(await page.locator('#care-ins-date').inputValue(),'2027-02-24');
+  assert.equal(await page.locator('#care-tax-date').inputValue(),'2027-01-05');
+  assert.match(await oil.innerText(),/เหลืออีก 10,000 กม\./);
+  assert.deepEqual(errors,[]);
+});
+
+test('Vehicle card on EV still opens charging, care and SOS panels', async t => {
+  const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{fuelId:'ev_home',price:4.5,eff:6}}});
+  await page.locator('#tab-btn-tools').click();
+  await page.locator('#driver-vehicle-open').click();
+  assert.equal(await page.locator('#sub-btn-oil').isVisible(),false);
+  assert.equal(await page.locator('#sub-panel-fuellog').isVisible(),true);
+  await page.locator('#sub-btn-care').click();
+  assert.equal(await page.locator('#sub-panel-care').isVisible(),true);
+  await page.locator('#sub-btn-sos').click();
+  assert.equal(await page.locator('#sub-panel-sos').isVisible(),true);
+  await page.locator('#driver-vehicle-back').click();
+  assert.equal(await page.locator('#driver-vehicle-open').evaluate(el => document.activeElement === el),true);
+  assert.deepEqual(errors,[]);
+});
+
+test('Hotspots opens driving directions for both airports and a verified event', async t => {
+  const {page,errors} = await openFixture(t);
+  const context = page.context();
+  const venue = 'อิมแพ็ค เมืองทองธานี';
+  await context.route('**/data/hotspots.json', route => route.fulfill({json:{
+    airports: [],
+    events: [
+      {date:day, venue, title:'คอนเสิร์ตตัวอย่าง', endTime:'22:30', verified:true},
+      {date:day, venue, title:'งานยังไม่ยืนยัน', endTime:'22:30', verified:false}
+    ]
+  }}));
+  await context.route('https://www.google.com/maps/dir/**', route => route.fulfill({body:'Directions fixture'}));
+  await page.locator('#tab-btn-tools').click();
+  await page.locator('#driver-hotspots-open').click();
+  const dialog = page.locator('#driver-hotspots-dialog');
+  assert.equal(await dialog.locator('.driver-dialog-close').evaluate(el => document.activeElement === el),true);
+  const openMap = async (link, destination) => {
+    const [popup] = await Promise.all([page.waitForEvent('popup'),link.click()]);
+    await popup.waitForLoadState('domcontentloaded');
+    const url = new URL(popup.url());
+    assert.equal(url.origin,'https://www.google.com');
+    assert.equal(url.pathname,'/maps/dir/');
+    assert.equal(url.searchParams.get('api'),'1');
+    assert.equal(url.searchParams.get('travelmode'),'driving');
+    assert.equal(url.searchParams.get('dir_action'),'navigate');
+    assert.equal(url.searchParams.get('destination'),destination);
+    await popup.close();
+  };
+  const airport = code => page.locator('#driver-hotspots-air article').filter({hasText:code}).getByRole('link');
+  await openMap(airport('BKK'),'สนามบินสุวรรณภูมิ');
+  await openMap(airport('DMK'),'สนามบินดอนเมือง');
+  await page.locator('#driver-hotspots-events-tab').click();
+  const event = page.locator('#driver-hotspots-events article');
+  await event.getByRole('heading',{name:'คอนเสิร์ตตัวอย่าง'}).waitFor();
+  assert.equal(await event.count(),1);
+  assert.match(await event.innerText(),/22:30/);
+  await openMap(event.getByRole('link'),venue);
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(),false);
+  assert.equal(await page.locator('#driver-hotspots-open').evaluate(el => document.activeElement === el),true);
   assert.deepEqual(errors,[]);
 });

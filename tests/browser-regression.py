@@ -193,7 +193,7 @@ def run_safety_tests(browser, legacy_html, legacy_sw, mobile):
         },mobile=mobile)
         assert page.locator('meta[name="viewport"]').get_attribute('content').endswith('viewport-fit=cover')
         assert page.locator('link[rel="apple-touch-icon"]').get_attribute('sizes') == '180x180'
-        assert page.locator('#inp-date').input_value() == '2026-12-11'
+        expect(page.locator('#inp-date')).to_have_value('2026-12-11')
         click(page,'btn-care-home-dismiss')
         assert state(page,K+'care_home_dismiss_v1') == '2026-12-05'
         click(page,'btn-timer-start')
@@ -238,6 +238,7 @@ def run_safety_tests(browser, legacy_html, legacy_sw, mobile):
         assert page.locator('#inp-note').input_value()==probe
         assert page.locator('[data-exp-lbl]').first.input_value()==probe
         click(page,'tab-btn-tools')
+        click(page,'driver-vehicle-open')
         click(page,'sub-btn-fuellog')
         assert probe in page.locator('#fl-history-list').text_content()
         assert page.locator('[data-vroomi-probe]').count()==0
@@ -376,11 +377,11 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         assert {"vroomi-static-v2.4.0", "vroomi-shell-v3.0.0", "vroomi-assets-v2.5.2",
                 "vroomi-assets-v3.0.1", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
+        # Force the loopback origin offline too. Chromium can still reach it under
+        # DevTools offline emulation. A disconnected origin also works in WebKit.
+        fixtures['disconnect'] = True
         if mobile:
             old.context.set_offline(True)
-        else:
-            # WebKit desktop's offline emulation can fail navigation internally before worker dispatch.
-            fixtures['disconnect'] = True
         new.reload(wait_until='domcontentloaded')
         new.wait_for_function("document.querySelector('#inp-date')?.value")
         assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
@@ -683,6 +684,7 @@ def run_oil_price_sources(browser, legacy_html, legacy_sw, mobile):
             K+'cfg_v1': {'fuelId': 'e20', 'price': 28.99, 'eff': 13.5, 'manualPrice': True},
         }, mobile=mobile)
         click(page, 'tab-btn-tools')
+        click(page, 'driver-vehicle-open')
         benzine = page.locator('[data-oil-fuel="benzine95"]')
         e85 = page.locator('[data-oil-fuel="e85"]')
         ngv = page.locator('[data-oil-fuel="ngv"]')
@@ -702,6 +704,7 @@ def run_oil_price_sources(browser, legacy_html, legacy_sw, mobile):
         expect(e85).to_contain_text('+0.75 เทียบรอบก่อน')
         page.reload(wait_until='domcontentloaded')
         click(page, 'tab-btn-tools')
+        click(page, 'driver-vehicle-open')
         expect(benzine).to_contain_text('ราคาที่บันทึกไว้ · ปตท.')
 
         fixtures['oil_status'] = 503

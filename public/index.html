@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-bg3A23e9eEgoY4FiJeXJBPX2+LnJDs4I7QaeG66WoOA=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-pj7w1pSzMK7ansAcHFOYj+Fxb0CnQzCCE8yhQPR/9Fw=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1400,6 +1400,26 @@ body:not(.dark-mode) #vroomi-preview-bar {
  #plus-print-sheet thead{display:table-header-group}
 }
 </style>
+  <style>
+    #driver-tools-home > div > button { min-height: 144px; }
+    #driver-hotspots-open { border-color: #cde6d8; }
+    #driver-tools-home button:disabled { background: #f3eee6; }
+    #driver-vehicle-back, .driver-tool-dialog button { min-height: 48px; }
+    #driver-vehicle-back { color: #236a4a; }
+    .driver-tool-dialog { z-index: 70; background: rgba(46, 38, 31, .55); }
+    .driver-tool-sheet {
+      max-height: 94vh;
+      max-height: 94dvh;
+      border-radius: 28px 28px 0 0;
+      overscroll-behavior: contain;
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+    @media (min-width: 640px) { .driver-tool-sheet { border-radius: 28px; } }
+    .driver-dialog-close { min-width: 48px; }
+    .driver-map-link { padding: .875rem 1rem; min-height: 48px; }
+    #driver-fare-total { color: #246b4e; margin: .5rem 0; }
+    #driver-fare-dialog #driver-fare-copy { min-height: 56px; }
+  </style>
 </head>
 
 <body class="flex flex-col items-center">
@@ -2744,16 +2764,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
 
   <!-- Driver hotspots: all figures with no live feed explicitly marked as estimates -->
-  <div id="driver-hotspots-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-hotspots-title" class="fixed inset-0 z-[70] hidden bg-[#2e261f]/55 flex items-end sm:items-center justify-center">
-    <div class="bg-[#faf7f2] w-full max-w-md max-h-[94dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] p-5">
+  <div id="driver-hotspots-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-hotspots-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
+    <div class="driver-tool-sheet bg-[#faf7f2] w-full max-w-md overflow-y-auto p-5">
       <div class="flex justify-between items-center mb-4"><h2 id="driver-hotspots-title" class="text-xl font-bold">📍 งานชุกวันนี้</h2><button class="driver-dialog-close text-xl bg-white rounded-full min-w-12 min-h-12" aria-label="ปิด">✕</button></div>
       <div class="grid grid-cols-2 gap-2 mb-4"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
       <p id="driver-hotspots-source" class="text-sm text-[#75685c] mb-3" aria-live="polite">กำลังตรวจข้อมูล…</p>
       <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-3"></div>
     </div>
   </div>
-  <div id="driver-fare-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-fare-title" class="fixed inset-0 z-[70] hidden bg-[#2e261f]/55 flex items-end sm:items-center justify-center">
-    <div class="bg-[#faf7f2] w-full max-w-md max-h-[94dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4">
+  <div id="driver-fare-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-fare-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
+    <div class="driver-tool-sheet bg-[#faf7f2] w-full max-w-md overflow-y-auto p-5 space-y-4">
       <div class="flex justify-between items-center"><h2 id="driver-fare-title" class="text-xl font-bold">🧮 คิดราคางานเหมา</h2><button class="driver-dialog-close text-xl bg-white rounded-full min-w-12 min-h-12" aria-label="ปิด">✕</button></div>
       <label class="block text-base font-semibold">ระยะทาง (กม.)<input id="driver-fare-km" type="number" min="0" step="0.1" inputmode="decimal" placeholder="เช่น 100" class="soft-input w-full p-4 mt-2 rounded-2xl text-xl"/></label>
       <div class="grid grid-cols-2 gap-2"><button id="driver-fare-oneway" aria-pressed="true" class="driver-fare-trip min-h-12 bg-[#489b75] text-white font-bold rounded-xl">เที่ยวเดียว</button><button id="driver-fare-return" aria-pressed="false" class="driver-fare-trip min-h-12 bg-white font-bold rounded-xl">ไป-กลับ</button></div>
@@ -8632,6 +8652,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           home.classList.toggle('hidden', open);
           legacy.classList.toggle('hidden', !open);
           byId('driver-vehicle-open').setAttribute('aria-expanded', String(open));
+          byId(open ? 'driver-vehicle-back' : 'driver-vehicle-open').focus();
           if (open && typeof renderCarCare === 'function') renderCarCare();
         };
         byId('driver-vehicle-open').addEventListener('click', () => setVehicleOpen(true));
@@ -8662,7 +8683,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
             {id:'DMK',name:'ดอนเมือง',location:'สนามบินดอนเมือง',peaks:['06:00–09:00','12:00–15:00','19:00–22:00']}
           ], events:[]
         };
-        function mapsLink(location) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location); }
+        function mapsLink(location) {
+          const link = document.createElement('a');
+          const query = new URLSearchParams({api: '1', destination: location, travelmode: 'driving', dir_action: 'navigate'});
+          link.href = 'https://www.google.com/maps/dir/?' + query;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'driver-map-link block text-center bg-[#489b75] text-white font-bold text-base rounded-2xl';
+          link.textContent = '📍 เปิดเส้นทางใน Google Maps';
+          return link;
+        }
         function safeNum(n) { return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null; }
         function timeValid(str) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(str || '')); }
         function cardAir(a, fromFeed) {
@@ -8677,7 +8707,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const info=document.createElement('p'); info.className='text-base';info.textContent=live ? 'ขาเข้า 1 ชม. ข้างหน้า '+arrivals+' เที่ยว' : 'เที่ยวบิน 1 ชม. ข้างหน้า: ยังไม่มีข้อมูลสด';box.append(info);
           const crowd=document.createElement('p');crowd.className='text-base';crowd.textContent=live && timeValid(a.crowdFrom) ? 'คนอาจเริ่มออกประมาณ '+a.crowdFrom+' น.' : 'เวลาคนออก: ยังประเมินไม่ได้';box.append(crowd);
           const peakText=document.createElement('p');peakText.className='text-sm text-[#75685c]';peakText.textContent='ช่วงที่มักมีคนเยอะ (ประมาณการ): '+(peak.length?peak.join(' • '):'ยังไม่มีข้อมูล');box.append(peakText);
-          const link=document.createElement('a');link.href=mapsLink(a.location || a.name);link.target='_blank';link.rel='noopener noreferrer';link.className='block text-center bg-[#489b75] text-white font-bold text-base rounded-2xl py-4';link.textContent='🧭 นำทางไปสนามบิน';box.append(link);return box;
+          box.append(mapsLink(a.location || a.name));
+          return box;
         }
         function renderHotspots(data) {
           const air=byId('driver-hotspots-air'),ev=byId('driver-hotspots-events');air.replaceChildren();ev.replaceChildren();
@@ -8695,7 +8726,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             const title=document.createElement('h3');title.className='text-lg font-bold';title.textContent=e.title;card.append(title);
             const place=document.createElement('p');place.className='text-base';place.textContent=e.venue+' • '+(e.date===todayISO()?'วันนี้':'พรุ่งนี้');card.append(place);
             const end=document.createElement('p');end.className='text-xl font-bold text-[#246b4e]';end.textContent='⏰ คาดว่าเลิก ~'+e.endTime+' น.';card.append(end);
-            const a=document.createElement('a');a.href=mapsLink(e.venue);a.target='_blank';a.rel='noopener noreferrer';a.textContent='🧭 นำทางไปดักรอ';a.className='block py-4 text-center rounded-2xl bg-[#489b75] text-white text-lg font-bold';card.append(a);ev.append(card);
+            card.append(mapsLink(e.venue));
+            ev.append(card);
           }
           byId('driver-hotspots-source').textContent=data===fallback?'ใช้ช่วงเวลาที่มักมีคนเยอะ • ไม่ใช่ข้อมูลเที่ยวบินสด':'ตรวจข้อมูลที่บันทึกล่าสุด • ถ้าข้อมูลสดเก่าจะไม่แสดงจำนวนเที่ยวบิน';
         }
@@ -8737,7 +8769,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
           totalEl.textContent='฿'+money(total);
           const rows=[['ค่าพลังงาน',energy],['ค่าเสื่อมรถ',wearCost],['ทางด่วน / จอดรถ',extra],['กำไรที่อยากได้',profit]];
           for(const [label,value] of rows){const p=document.createElement('p');p.textContent=label+': ฿'+value.toLocaleString('th-TH',{maximumFractionDigits:2});details.append(p);}
-          const p=document.createElement('p');p.className='font-bold';p.textContent='ระยะทางที่คิดรวม '+distance.toLocaleString('th-TH')+' กม. • ราคาตั้งไว้ '+price+' บาท/หน่วย';details.append(p);
+          const unit = getFuelMeta(config.fuelId).unit;
+          const basis = document.createElement('p');
+          basis.className = 'font-bold';
+          basis.textContent = 'ระยะทางรวม ' + distance.toLocaleString('th-TH') + ' กม. • พลังงาน ' +
+            price.toLocaleString('th-TH') + ' บาท/' + unit + ' • เฉลี่ย ' + eff.toLocaleString('th-TH') + ' กม./' + unit;
+          details.append(basis);
           lastQuote='สวัสดีครับ เสนอราคางานเหมา '+(returnTrip?'ไป-กลับ':'เที่ยวเดียว')+' ระยะทาง '+km+' กม. ราคา ฿'+money(total)+' (รวมค่าทางด่วน/จอดรถที่ระบุ) ครับ';
         }
         for(const id of ['driver-fare-km','driver-fare-extra','driver-fare-profit'])byId(id).addEventListener('input',calcFare);
