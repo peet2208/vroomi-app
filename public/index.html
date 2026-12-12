@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-uevGOkqCRd7M2UyfxgK4Oprsw3TN5SMd1aOu29Hk100=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-4VqnY+NhwZJs5czfmLRt1pWaJIcHRpC0C7y1XyIPEdA=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1493,6 +1493,82 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .showing-example #btn-toggle-odo, .showing-example #field-bill-wrap { display: none !important; }
     .showing-example #field-km-wrap { display: block !important; }
   </style>
+  <style>
+    .wellness {
+      padding: .625rem 1rem;
+      min-width: 0;
+      font-size: .9375rem;
+      line-height: 1.55;
+      color: var(--ink-main);
+      overflow-wrap: anywhere;
+    }
+    .wellness summary, .wellness button, .wellness .soft-input {
+      min-height: 2.875rem;
+      cursor: pointer;
+      font-weight: 650;
+      padding-block: .625rem;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    .wellness summary { list-style: revert; list-style-position: inside; }
+    .wellness summary::marker { color: var(--sage); }
+    .wellness button, .wellness .soft-input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      padding-inline: .625rem;
+      border-radius: .875rem;
+      border: 1.5px solid var(--border-warm);
+      margin-top: .25rem;
+      background: var(--bg-cream) !important;
+      color: var(--ink-main) !important;
+      white-space: normal;
+    }
+    .wellness input.soft-input { cursor: text; }
+    .wellness button.btn-sage { background: var(--sage-soft) !important; border-color: var(--sage); box-shadow: none; }
+    .wellness :focus-visible { outline: .125rem solid var(--ink-main); outline-offset: .125rem; }
+    .wellness button:active { transform: scale(.985); }
+    .wellness [aria-invalid="true"] { border-color: var(--peach); }
+    .wellness hr { border-color: var(--border-warm); }
+    .well-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: .75rem; padding-block: .5rem; }
+    .well-stack p:empty { display: none; }
+    .well-row, .well-progress { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+    .well-row { flex-wrap: wrap; padding-block: .25rem; }
+    .well-note { padding: .75rem; background: var(--bg-cream); border-radius: 1rem; }
+    #pocket-result { background: var(--sage-soft); }
+    #pocket-result.short, #rest-nudge { background: var(--honey-soft); }
+    .well-total { display: block; font-size: 1.6rem; }
+    .well-progress b { display: block; font-size: 1.2rem; }
+    .well-small { font-size: .875rem; }
+    #pocket-history li { margin-top: .75rem; padding-block: .5rem; border-top: 1px solid var(--border-warm); }
+    #rest-nudge { margin-block: .75rem; text-align: start; }
+    #rest-nudge[hidden] { display: none; }
+    #modal-confirm.pocket-confirm > div { background: var(--card-bg) !important; }
+    #modal-confirm.pocket-confirm :is(button,h3,p) { color: var(--ink-main) !important; overflow-wrap: anywhere; }
+    #modal-confirm.pocket-confirm button { background: var(--bg-cream) !important; min-height: 2.875rem; font-size: 1rem; }
+    #modal-confirm.pocket-confirm #btn-confirm-ok { background: var(--sage-soft) !important; border: 1.5px solid var(--sage); }
+    #modal-confirm.pocket-confirm button:focus-visible { outline: .125rem solid var(--ink-main); outline-offset: .125rem; }
+    /* Vroom motion */
+    #vroom-jar { --jar-cream: var(--bg-cream); --jar-ink: var(--ink-main); }
+    body.dark-mode #vroom-jar { --jar-cream: var(--ink-main); --jar-ink: var(--bg-cream); }
+    #vroom-jar { width: 38%; flex: none; overflow: visible; }
+    #vroom-jar [data-layer], #vroom-jar .dropping { display: none; }
+    #vroom-jar.funded [data-layer="coins"],
+    #vroom-jar:is([data-level="2"],[data-level="3"]) [data-layer="notes"],
+    #vroom-jar[data-level="3"] [data-layer="stack"],
+    #vroom-jar.full [data-layer="full"] { display: inline; }
+    @keyframes vroom-drop {
+      0% { transform: translateY(-16px); opacity: 0; }
+      25% { opacity: 1; }
+      85% { transform: translateY(74px); opacity: 1; }
+      100% { transform: translateY(70px); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #vroom-jar.drop .dropping { display: inline; animation: vroom-drop 460ms ease-in 1 both; }
+    }
+    body.dark-mode.eye-shield-on #vroom-jar :is(.dropping,.spark) { display: none; animation: none; }
+    /* End Vroom motion */
+  </style>
 </head>
 
 <body class="flex flex-col items-center">
@@ -1661,6 +1737,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <!-- V2.5 Streak & Monthly New High Delight Pills (Hidden when empty) -->
         <div id="hero-delight-badges" class="hidden flex flex-wrap items-center justify-center gap-1.5 mb-2"></div>
 
+        <aside id="rest-nudge" class="wellness" role="status" hidden>
+          <strong id="rest-reason"></strong>
+          <p>ถ้าเหนื่อยหรือง่วง ให้จอดพักในที่ปลอดภัยทันที ไม่ต้องรอให้ครบ 8 ชั่วโมง</p>
+          <button type="button" id="rest-close">ปิดคำเตือนพัก</button>
+        </aside>
         <div id="hero-net-title" class="text-xs text-[#75685c]">กำไรสุทธิรอบนี้</div>
         <div id="hero-net" class="text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5">฿0</div>
 
@@ -2402,7 +2483,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <!-- Interactive Monthly Income Planner -->
             <div class="pt-3 border-t border-[#f0e9de] space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold text-[#5a4e43]">วางแผนเป้าเงินเดือน</span>
+                <span class="text-[11px] font-bold text-[#5a4e43]">ลองปรับเป้ารายเดือน</span>
                 <span id="time-rate-badge" class="text-[10px] font-semibold text-[#489b75] tabular">อิงเรต ฿180/ชม.</span>
               </div>
               <div>
@@ -2427,6 +2508,131 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
         </div>
       </div>
+
+      <details class="cozy-card wellness" id="smart-pocket">
+        <summary>🫙 แบ่งเงินหลังเลิกงาน</summary>
+        <div class="well-stack tabular">
+          <div class="well-note">
+            <strong id="pocket-day"></strong>
+            <div class="well-row">ยอดก่อนหักเงินสำรอง <b id="pocket-base"></b></div>
+            รายได้รวมทิป ลบค่าพลังงานและรายจ่ายอื่น
+            <p id="pocket-rent"></p>
+          </div>
+          <div>
+            <strong>ยอดแนะนำให้กันไว้วันนี้</strong>
+            <div class="well-row">🏦 ค่างวด + ประกัน/ภาษี <b id="pocket-fixed"></b></div>
+            <div class="well-row">🔧 ทุนดูแลรถ <b id="pocket-wear"></b></div>
+          </div>
+          <div class="well-note" id="pocket-result">
+            💵 เงินเหลือหลังกันสำรอง
+            <strong id="pocket-left" class="well-total"></strong>
+            <p id="pocket-gap"></p>
+            <p id="pocket-goal"></p>
+          </div>
+          <p>เป็นยอดประมาณการจากกะที่บันทึก ถ้าเงินยังไม่เข้า ค่อยแบ่งเมื่อได้รับจริงนะ</p>
+          <hr>
+          <label>ดูยอดสะสมข้ามเดือน
+            <select id="pocket-jar" class="soft-input">
+              <option value="wear">🔧 ทุนดูแลรถ</option>
+              <option value="fixed">🏦 ค่างวด + ประกัน/ภาษี</option>
+            </select>
+          </label>
+          <div class="well-progress">
+            <svg id="vroom-jar" viewBox="0 0 140 156" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="jar-glass">
+                  <stop stop-color="var(--sage)" stop-opacity=".37"/>
+                  <stop offset=".28" stop-color="var(--sage-soft)" stop-opacity=".45"/>
+                  <stop offset=".72" stop-color="var(--sage)" stop-opacity=".09"/>
+                  <stop offset="1" stop-color="var(--sage)" stop-opacity=".55"/>
+                </linearGradient>
+                <linearGradient id="jar-gold" x2=".35" y2="1">
+                  <stop stop-color="var(--honey-soft)"/>
+                  <stop offset=".5" stop-color="var(--honey)"/>
+                  <stop offset="1" stop-color="var(--peach)"/>
+                </linearGradient>
+                <g id="jar-coin">
+                  <circle cy="3" r="17" fill="var(--peach)"/>
+                  <circle r="17" fill="url(#jar-gold)" stroke="var(--honey)" stroke-width="2"/>
+                  <circle r="13" fill="var(--honey)" stroke="var(--honey-soft)"/>
+                  <path id="jar-v" d="M0-10V10M-8-6 0 7 8-6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6"/>
+                  <use href="#jar-v" y="2" stroke="var(--peach)"/>
+                  <use href="#jar-v" stroke="var(--honey-soft)"/>
+                </g>
+                <g id="jar-note">
+                  <path d="M-41-16Q-19-24 2-16T41-16V17Q24 25 1 18T-41 17Z" fill="var(--sage)" stroke="var(--sage-soft)" stroke-width="2"/>
+                  <g fill="var(--honey-soft)">
+                    <path d="M-35-4q7-7 10 0l-5 6zM25 5q5-7 10-1l-5 6z"/>
+                    <rect x="-15" y="6" width="7" height="8" rx="3"/>
+                    <rect x="8" y="6" width="7" height="8" rx="3"/>
+                  </g>
+                  <path d="M-17 5Q-17 0-13-2L-9-9Q-8-12 0-12T9-9L13-2Q19 1 16 9Q0 13-16 9Z" fill="var(--jar-cream)"/>
+                  <path d="M-10-3L-6-9H6L10-3Z" fill="var(--sage)" opacity=".65"/>
+                  <path d="M-10 3h.1M10 3h.1M-3 5q3 4 6 0" fill="none" stroke="var(--jar-ink)" stroke-linecap="round" stroke-width="2.5"/>
+                </g>
+              </defs>
+              <ellipse cx="70" cy="142" rx="60" ry="10" fill="var(--ink-main)" opacity=".1"/>
+              <path d="M34 25V37Q14 44 14 63V119Q14 142 38 143Q70 148 102 143Q126 142 126 119V63Q126 44 106 37V25Z" fill="url(#jar-glass)" stroke="var(--sage)" stroke-width="3"/>
+              <ellipse cx="70" cy="129" rx="48" ry="10" fill="var(--sage)" opacity=".28"/>
+              <g data-layer="full">
+                <use href="#jar-note" transform="translate(70 52) rotate(-7)"/>
+                <path class="spark" fill="var(--honey)" d="M19 14Q20 28 31 29Q20 31 19 44Q16 31 5 29Q17 27 19 14M119 3Q120 15 130 16Q120 17 119 28Q117 17 107 16Q117 15 119 3M130 32l3 6 6 2-6 3-3 6-2-6-6-3 6-2Z"/>
+              </g>
+              <g data-layer="stack">
+                <use href="#jar-note" transform="translate(71 65) rotate(9)"/>
+                <use href="#jar-note" transform="translate(68 71) rotate(8)"/>
+              </g>
+              <use data-layer="notes" href="#jar-note" transform="translate(70 87) rotate(-12)"/>
+              <g data-layer="coins">
+                <use href="#jar-coin" transform="translate(48 114) rotate(-18)"/>
+                <use href="#jar-coin" transform="translate(91 111) rotate(18)"/>
+                <use href="#jar-coin" transform="translate(69 118)"/>
+              </g>
+              <path d="M38 45Q23 51 23 67V95M23 107V114" stroke="var(--card-bg)" stroke-width="6" stroke-linecap="round" fill="none" opacity=".8"/>
+              <rect x="27" y="17" width="86" height="17" rx="8" fill="var(--sage)"/>
+              <ellipse cx="70" cy="17" rx="42" ry="8" fill="var(--sage-soft)" stroke="var(--sage)" stroke-width="2"/>
+              <path d="M50 17H90" stroke="var(--sage)" stroke-width="5" stroke-linecap="round"/>
+              <g class="dropping"><use href="#jar-coin" transform="translate(70 16) scale(.76)"/></g>
+            </svg>
+            <div>
+              ยอดแนะนำให้กันไว้
+              <b id="pocket-plan"></b>
+              ยอดที่ฉันแยกเงินจริงแล้ว
+              <b id="pocket-actual"></b>
+              <span id="pocket-status"></span>
+            </div>
+          </div>
+          <p id="pocket-basis"></p>
+          <p class="well-small">ภาพ Vroom ใช้แสดงความคืบหน้าเท่านั้น ไม่ใช่เงินหรือแต้มแลกเงิน</p>
+          <strong>การบันทึกนี้ไม่ได้โอนหรือฝากเงินจริงผ่าน Vroomi</strong>
+          <label>จำนวนเงินที่แยกไว้หรือถอน (บาท)
+            <input class="soft-input" id="pocket-amount" type="text" inputmode="decimal" maxlength="13" autocomplete="off">
+          </label>
+          <button type="button" id="pocket-add" class="btn-sage">+ ฉันแยกเงินจริงไว้แล้ว</button>
+          <button type="button" id="pocket-take">บันทึกถอนเงินสำรองจริง</button>
+          <p id="pocket-message" role="status"></p>
+          <details><summary>ประวัติเก็บและถอน • แก้ไข</summary>
+            <p>ถ้าจดผิด ให้ย้อนรายการแล้วจดใหม่ ยอดกำไรจากการขับรถจะเท่าเดิม</p>
+            <ul id="pocket-history"></ul>
+          </details>
+        </div>
+      </details>
+
+      <details class="cozy-card wellness" id="life-goal">
+        <summary>🌱 วางแผนเป้าหมายชีวิต</summary>
+        <form id="life-form" class="well-stack tabular" novalidate>
+          <p>ใส่เฉพาะค่าใช้จ่ายส่วนตัวต่อเดือน เว้นว่างได้ ไม่ต้องรวมค่างวดและต้นทุนรถ</p>
+          <label>ที่พัก (บาท)<input class="soft-input" name="home" inputmode="decimal" maxlength="13"></label>
+          <label>ค่ากินอยู่ / ครอบครัว (บาท)<input class="soft-input" name="family" inputmode="decimal" maxlength="13"></label>
+          <label>ค่าน้ำ ไฟ เน็ต (บาท)<input class="soft-input" name="utilities" inputmode="decimal" maxlength="13"></label>
+          <label>เงินออมเป้าหมาย (บาท)<input class="soft-input" name="saving" inputmode="decimal" maxlength="13"></label>
+          <label>จำนวนวันวิ่งต่อเดือน (1–31 วัน)<input class="soft-input" name="days" inputmode="numeric" maxlength="2"></label>
+          <output class="well-note" id="life-preview"></output>
+          <p>ใช้เป็นเป้ากำไรประจำวันทั้งแอป รวมถึงเงินเหลือในกระปุกที่ 3 แทนเป้าพิเศษของวันนี้ วันอื่นที่ตั้งแยกไว้ยังอยู่</p>
+          <button class="btn-sage" type="submit">ใช้เป้านี้ทั้งแอป</button>
+          <p id="life-message" role="status"></p>
+        </form>
+      </details>
 
       <!-- History List -->
       <div class="cozy-card p-5 flex-1">
@@ -3829,6 +4035,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const before = readStored(key);
         if (!before) return false;
         try {
+          if (key === 'vroomi_cfg_v1') mergePocketState(val, before.value);
           localStorage.setItem(scoped, JSON.stringify(val));
           deferredWrites.delete(key);
           if (key === SYNC_SETTINGS) {
@@ -4062,6 +4269,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function getGoalForDate(iso) {
         const custom = config.dailyGoalsByDate && Number(config.dailyGoalsByDate[iso]);
         if (Number.isFinite(custom) && custom >= 100) return custom;
+        if (config.lifeGoal && Number(config.dailyGoal) > 0) return Number(config.dailyGoal);
         return Math.max(100, Number(config.dailyGoal) || 1000);
       }
 
@@ -4926,6 +5134,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function closeConfirm() {
+        el.modalConfirm.classList.remove('pocket-confirm');
         el.modalConfirm.classList.add('hidden');
         pendingConfirmFn = null;
         confirmTrigger?.focus({ preventScroll: true });
@@ -5916,6 +6125,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (chkDual) chkDual.checked = Boolean(config.dualFuelOn);
         if (inpDualEff) inpDualEff.value = config.secondaryEff || 14;
         el.cfgGoalOn.checked = config.goalOn !== false;
+        el.cfgGoal.min = config.lifeGoal ? '1' : '100';
         el.cfgGoal.value = config.dailyGoal || 1000;
         el.cfgGoalWrap.classList.toggle('hidden', !el.cfgGoalOn.checked);
         el.cfgRentalOn.checked = Boolean(config.rentalOn);
@@ -8435,7 +8645,285 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
+      // Free planner and split view. The saved shift ledger remains the only cost source.
+      const well = id => document.getElementById(id);
+      const lifeForm = well('life-form');
+      const lifeFields = ['home', 'family', 'utilities', 'saving'];
+      const pocket = well('smart-pocket');
+      const pocketJar = well('pocket-jar');
+      const jarArt = well('vroom-jar');
+      const pocketMessage = well('pocket-message');
+      const toSatang = value => Math.round(value * 100);
+      const bahtText = n => (n < 0 ? '−' : '') + '฿' + (Math.abs(n) / 100).toLocaleString('th-TH', {maximumFractionDigits:2});
+      function parseWellAmount(raw) {
+        const text = raw.trim();
+        if (!text) return 0;
+        return /^\d{1,10}(\.\d{1,2})?$/.test(text) ? toSatang(Number(text)) : NaN;
+      }
+
+      function previewLifeGoal() {
+        const inputs = lifeFields.map(key => lifeForm.elements[key]);
+        const amounts = inputs.map(input => parseWellAmount(input.value));
+        const total = amounts.reduce((sum, n) => sum + n, 0);
+        const daysInput = lifeForm.elements.days;
+        const days = Number(daysInput.value);
+        const validDays = /^\d{1,2}$/.test(daysInput.value) && days >= 1 && days <= 31;
+        const preview = well('life-preview');
+        inputs.forEach((input,i) => input.setAttribute('aria-invalid', !Number.isFinite(amounts[i])));
+        daysInput.setAttribute('aria-invalid', !validDays);
+        if (!Number.isFinite(total) || !validDays || total <= 0) {
+          preview.textContent = !Number.isFinite(total) ? 'กรอกจำนวนเงินตั้งแต่ 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง'
+            : !validDays ? 'ระบุวันวิ่ง 1–31 วัน' : 'ใส่ค่าใช้จ่ายหรือเงินออมอย่างน้อย 1 ช่องให้มากกว่า 0 บาท';
+          return null;
+        }
+        const dailyGoal = Math.ceil(total / (days * 100));
+        const lifeGoal = {days};
+        lifeFields.forEach((key,i) => { lifeGoal[key] = amounts[i] / 100; });
+        preview.textContent = bahtText(total) + ' ÷ ' + days + ' วัน • เป้ากำไรวันละ ' + bahtText(dailyGoal * 100) + ' (ปัดขึ้นเป็นบาท)';
+        return {dailyGoal,lifeGoal};
+      }
+      let lifeDirty = false;
+      function refreshLifeGoal() {
+        if (!well('life-goal').open || lifeDirty) return;
+        for (const key of [...lifeFields, 'days']) {
+          lifeForm.elements[key].value = config.lifeGoal?.[key] ?? (key === 'days' ? 26 : '');
+        }
+        previewLifeGoal();
+      }
+      well('life-goal').addEventListener('toggle', refreshLifeGoal);
+      lifeForm.addEventListener('input', () => {
+        lifeDirty = true;
+        well('life-message').textContent = '';
+        previewLifeGoal();
+      });
+      lifeForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const plan = previewLifeGoal();
+        const message = well('life-message');
+        if (!plan) {
+          message.textContent = well('life-preview').textContent;
+          lifeForm.querySelector('[aria-invalid="true"]')?.focus();
+          return;
+        }
+        const dailyGoalsByDate = {...config.dailyGoalsByDate};
+        delete dailyGoalsByDate[todayISO()];
+        const next = {...config, ...plan, dailyGoalsByDate, goalOn:true};
+        if (!writeJSON(CFG_KEY, next, false)) {
+          message.textContent = 'ยังบันทึกไม่ได้ ข้อมูลที่กรอกยังอยู่ ลองใหม่อีกครั้งนะ';
+          return;
+        }
+        config = next;
+        lifeDirty = false;
+        updateTodayCalc();
+        updateMonthlyPlanner();
+        renderHistory();
+        message.textContent = 'ใช้เป้ากำไรวันละ ' + bahtText(plan.dailyGoal * 100) + ' แล้ว';
+      });
+
+      // Cash before reserves already includes tips and quick expenses. Never start at netProfit.
+      function pocketSplit(day) {
+        if (!day) return {base:0, fixed:0, wear:0, rent:0, left:0, gap:0};
+        const kind = day.shifts.find(r => r.fixedKind)?.fixedKind;
+        const rent = kind === 'daily' ? day.fixed : 0;
+        const base = day.shiftCash;
+        const fixed = day.fixed - rent + day.taxIns;
+        const wear = day.shiftCount ? day.wear : 0;
+        const left = toSatang(base - rent - fixed - wear);
+        return {base:toSatang(base), fixed:toSatang(fixed), wear:toSatang(wear), rent:toSatang(rent),
+          unknown:day.fixed > 0 && !kind, left:Math.max(0,left), gap:Math.max(0,-left)};
+      }
+      function jarProgress(actual, target) {
+        if (!(target > 0) || actual < 0) return {level:1,full:false,label:actual < 0 ? 'กรุณาทวนรายการถอน' : 'ยังไม่มียอดแนะนำ'};
+        const level = actual * 10 <= target * 3 ? 1 : actual * 4 <= target * 3 ? 2 : 3;
+        const full = actual >= target;
+        const percent = Math.floor(actual * 10000 / target) / 100;
+        return {level, full, label:(actual > 0 && percent === 0 ? '<0.01' : percent) + '%' + (full ? ' • ครบตามแผน' : ' ของแผน')};
+      }
+      function drawJar(actual, target, animate) {
+        const progress = jarProgress(actual, target);
+        well('pocket-status').textContent = progress.label;
+        jarArt.dataset.level = progress.level;
+        jarArt.classList.toggle('funded', actual > 0);
+        jarArt.classList.toggle('full', progress.full);
+        if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
+            && !document.body.matches('.dark-mode.eye-shield-on')) {
+          jarArt.classList.remove('drop');
+          jarArt.getBoundingClientRect();
+          jarArt.classList.add('drop');
+        }
+      }
+      for (const event of ['animationend','animationcancel']) {
+        jarArt.addEventListener(event, () => jarArt.classList.remove('drop'));
+      }
+
+      // Immutable, account-scoped entries in satang. Undo is keyed by source ID,
+      // so retries and independent reversals of the same entry cannot multiply it.
+      function readPocket(entries, jar) {
+        const rows = Object.entries(entries || {}).filter(([,r]) => r?.jar === jar && Number.isSafeInteger(r.satang)
+          && isBackupDate(r.day) && Number.isSafeInteger(r.at));
+        const total = rows.reduce((sum,[,r]) => sum + r.satang,0);
+        return {rows:rows.sort((a,b) => b[1].at - a[1].at), total};
+      }
+      const pocketNames = {wear:'ทุนดูแลรถ',fixed:'ค่างวดและประกัน'};
+      function renderPocket(animate = false) {
+        if (!pocket.open || !workspaceActive()) return;
+        const today = todayISO();
+        const days = aggregateByDay(logs.filter(r => isBackupDate(r.isoDate) && r.isoDate <= today));
+        const now = pocketSplit(days[today]);
+        const jar = pocketJar.value;
+        const splits = Object.values(days).map(pocketSplit);
+        const target = splits.reduce((sum,d) => sum + d[jar],0);
+        const {rows,total} = readPocket(config.pocketEntries, jar);
+        well('pocket-day').textContent = 'วันนี้ • ' + formatThaiDate(today) + (days[today]?.shiftCount ? '' : ' • ยังไม่มีกะ');
+        for (const key of ['base','fixed','wear','left']) well('pocket-' + key).textContent = bahtText(now[key]);
+        well('pocket-rent').textContent = now.rent ? 'หักค่าเช่ารายวัน ' + bahtText(now.rent) + ' แล้ว ไม่ต้องกันซ้ำ' :
+          now.unknown ? 'ยอดเก่ารวมค่าเช่าหรือค่างวด ถ้าจ่ายค่าเช่าแล้ว ไม่ต้องกันส่วนนั้นซ้ำ' : '';
+        well('pocket-result').classList.toggle('short', now.gap > 0);
+        well('pocket-gap').textContent = now.gap ? 'ยังขาด ' + bahtText(now.gap) + ' วันนี้พักการเก็บได้ ไม่ต้องฝืนนะ' : '';
+        well('pocket-goal').textContent = config.goalOn === false ? '' : 'เป้ากำไรวันนี้ ' + bahtText(toSatang(getGoalForDate(today)));
+        well('pocket-plan').textContent = bahtText(target);
+        well('pocket-actual').textContent = bahtText(total);
+        drawJar(total, target, animate);
+        well('pocket-basis').textContent = jar === 'wear'
+          ? 'แผนสะสมจากค่าเสื่อมแต่ละกะถึงวันนี้ การจดดูแลรถไม่ถอนเงินให้อัตโนมัติ'
+          : 'รวมค่างวดและประกันวันละหนึ่งครั้งถึงวันนี้' + (splits.some(s => s.unknown) ? ' • ข้อมูลเก่าอาจรวมค่าเช่า โปรดทวนก่อนเก็บ' : '');
+        const history = well('pocket-history');
+        history.replaceChildren();
+        if (!rows.length) history.textContent = 'ยังไม่มีรายการ';
+        for (const [id,r] of rows) {
+          const item = document.createElement('li');
+          const reversed = Object.hasOwn(config.pocketEntries,'undo_' + id);
+          const label = id.startsWith('undo_') ? 'ย้อนรายการ' : r.satang > 0 ? 'เก็บ' : 'ถอน';
+          item.textContent = formatThaiDate(r.day) + ' • ' + label + ' ' + bahtText(r.satang) + (reversed ? ' (ย้อนแล้ว)' : '');
+          if (!reversed && !id.startsWith('undo_')) {
+            const undo = document.createElement('button');
+            undo.type = 'button';
+            undo.textContent = 'ย้อนรายการ';
+            undo.onclick = () => confirmPocket(-r.satang, id);
+            item.append(undo);
+          }
+          history.append(item);
+        }
+      }
+      pocket.addEventListener('toggle', () => {
+        if (pocket.open) { renderPocket(); encourageSaving(); }
+        else jarArt.classList.remove('drop');
+      });
+      pocketJar.addEventListener('change', () => {
+        well('pocket-amount').value = '';
+        pocketMessage.textContent = '';
+        renderPocket();
+      });
+      const pocketTips = ['ถ้าสะดวก ลองโอนแยกไว้ในบัญชีของคุณนะ', 'ค่อย ๆ แยกเก็บไว้ตามกำลังนะ', 'โอนเก็บไว้ต่างหาก จะได้หยิบใช้เมื่อจำเป็นนะ'];
+      function encourageSaving() {
+        pocketMessage.textContent = pocketTips[Math.floor(Math.random() * pocketTips.length)];
+      }
+      function confirmPocket(satang, undoId) {
+        const jar = pocketJar.value;
+        const input = well('pocket-amount');
+        if (!Number.isSafeInteger(satang) || !satang) {
+          pocketMessage.textContent = 'กรอกยอดมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง';
+          input.focus();
+          return;
+        }
+        const action = undoId ? 'ย้อนรายการ' : satang > 0 ? 'ยืนยันว่าแยกเงินจริงแล้ว' : 'ยืนยันว่าถอนเงินจริงแล้ว';
+        const id = undoId ? 'undo_' + undoId : Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+        el.modalConfirm.classList.add('pocket-confirm');
+        openConfirm(action, pocketNames[jar] + ' • ' + bahtText(satang) + ' • จดเท่านั้น ไม่มีการโอนเงิน', 'ยืนยัน', 'var(--sage)', () => {
+          const save = () => {
+            if (!workspaceActive()) return;
+            const latest = readJSON(CFG_KEY, {});
+            const entries = {...config.pocketEntries,...latest.pocketEntries};
+            if (Object.hasOwn(entries,id)) return;
+            const balance = readPocket(entries,jar).total + satang;
+            if (balance < 0 || !Number.isSafeInteger(balance)) {
+              pocketMessage.textContent = 'ทวนยอดอีกครั้งนะ ถอนเกินยอดที่แยกไว้ไม่ได้';
+              return;
+            }
+            entries[id] = {jar,satang,day:todayISO(),at:Date.now()};
+            const next = {...config,...latest,pocketEntries:entries};
+            if (!writeJSON(CFG_KEY,next,false)) {
+              pocketMessage.textContent = 'ยังไม่ได้บันทึก กรุณาลองอีกครั้ง';
+              return;
+            }
+            config = next;
+            input.value = '';
+            renderPocket(!undoId && satang > 0);
+            pocketMessage.textContent = 'บันทึกแล้ว • กำไรจากการขับรถเท่าเดิม';
+          };
+          if (navigator.locks) navigator.locks.request('vroomi:pocket:' + scope,save).catch(() => {
+            pocketMessage.textContent = 'โปรดตรวจประวัติก่อนจดอีกครั้ง';
+          });
+          else save();
+        });
+      }
+      well('pocket-add').onclick = () => confirmPocket(parseWellAmount(well('pocket-amount').value));
+      well('pocket-take').onclick = () => confirmPocket(-parseWellAmount(well('pocket-amount').value));
+
+      // Durations are self-reported per shift, never inferred from save times or individual trips.
+      function restReason(day, goal) {
+        if (!day?.shiftCount) return '';
+        const seen = new Set();
+        let hours = 0;
+        for (const shift of day.shifts) {
+          const duration = Number(shift.hours);
+          const keys = ['s' + shift.id,...(Array.isArray(shift.tripItems) ? shift.tripItems.map(t => 't' + t?.id) : [])];
+          if (!(duration > 0 && duration <= 24) || keys.some(key => seen.has(key))) {
+            hours = NaN;
+            break;
+          }
+          keys.forEach(key => seen.add(key));
+          hours += duration;
+        }
+        if (hours <= 24 && hours >= 8) return hours >= 10 ? 'long' : 'hours';
+        return Number.isFinite(day.netProfit) && goal > 0 && day.netProfit >= goal ? 'goal' : '';
+      }
+      const restCard = well('rest-nudge');
+      well('rest-close').onclick = () => { restCard.hidden = true; };
+      function nudgeAfterSave(iso) {
+        if (config.restShownDay !== todayISO()) restCard.hidden = true;
+        if (iso !== todayISO()) return false;
+        const custom = Number(config.dailyGoalsByDate?.[iso]);
+        const active = config.goalOn !== false && (custom >= 100 || Number(config.dailyGoal) > 0);
+        const day = aggregateByDay(logs.filter(r => r.isoDate === iso))[iso];
+        const reason = restReason(day, active ? getGoalForDate(iso) : 0);
+        if (!reason) return false;
+        if (config.restShownDay === iso) return !restCard.hidden;
+        const show = () => {
+          if (!workspaceActive() || todayISO() !== iso) return;
+          const latest = readJSON(CFG_KEY, {});
+          if (latest.restShownDay === iso || config.restShownDay === iso) return;
+          const next = {...config,...latest,restShownDay:iso};
+          if (!writeJSON(CFG_KEY,next,false)) return;
+          config = next;
+          well('rest-reason').textContent = reason === 'long' ? 'ชั่วโมงทำงานที่บันทึกถึง 10 ชม. แล้ว ขอให้จอดพักในที่ปลอดภัยก่อนนะ'
+            : reason === 'hours' ? 'ชั่วโมงทำงานที่บันทึกครบ 8 ชม. แล้ว หาเวลาพักสักหน่อยนะ'
+            : 'กำไรวันนี้ถึงเป้าแล้ว พักสักหน่อยนะ';
+          restCard.hidden = false;
+        };
+        if (navigator.locks) navigator.locks.request('vroomi:rest:' + scope,show).catch(() => {});
+        else show();
+        return true;
+      }
+      // Preserve immutable movements and the latest Thai day on stale tabs and sync retries.
+      function mergePocketState(into, prior) {
+        if (prior?.pocketEntries) into.pocketEntries = {...into.pocketEntries,...prior.pocketEntries};
+        if (isBackupDate(prior?.restShownDay) && prior.restShownDay > (into.restShownDay || '')) into.restShownDay = prior.restShownDay;
+      }
+      window.addEventListener('storage', event => {
+        if (event.key !== workspaceKey(scope,CFG_KEY) || !workspaceActive()) return;
+        mergePocketState(config,readJSON(CFG_KEY,{}));
+        renderPocket();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          if (config.restShownDay !== todayISO()) restCard.hidden = true;
+          renderPocket();
+        }
+      });
       function renderHistory() {
+        refreshLifeGoal();
+        renderPocket();
         renderFirstLog();
         renderBackupStatus();
         const { includes, list, label } = getHistoryPeriod();
@@ -8931,12 +9419,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const backup = JSON.parse(await file.text());
           if (!workspaceActive()) return;
           if (!validBackup(backup)) throw new Error('invalid_backup');
+          if (backup.config) delete backup.config.restShownDay;
           openConfirm(
             'เพิ่มข้อมูลจากไฟล์สำรอง?',
-            `พบประวัติในไฟล์ ${backup.logs.length} รายการ ระบบจะเพิ่มเฉพาะรายการที่ยังไม่มีและยังไม่เคยลบในเครื่องนี้`,
+            `พบประวัติในไฟล์ ${backup.logs.length} รายการ ระบบจะเพิ่มเฉพาะรายการที่ยังไม่มีและยังไม่เคยลบในเครื่องนี้`
+              + (backup.config?.pocketEntries ? ' รวมประวัติเก็บและถอนในกระปุกด้วย' : ''),
             'เพิ่มจากไฟล์',
             '#489b75',
-            () => restoreBackup(backup)
+            () => {
+              if (!workspaceActive()) return;
+              if (isRecord(backup.config?.pocketEntries) && (logs.length || liveTrips.length || fuelLogs.length)) {
+                const next = {...config,pocketEntries:{...backup.config.pocketEntries,...config.pocketEntries}};
+                if (!writeJSON(CFG_KEY,next,false)) return;
+                config = next;
+              }
+              restoreBackup(backup);
+            }
           );
         } catch {
           showToast('ไฟล์สำรองไม่ถูกต้อง กรุณาเลือกไฟล์ JSON ที่ส่งออกจาก Vroomi', true);
@@ -9592,7 +10090,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           secondaryEff: nextDualEff,
           secondaryPct: Math.max(5, Math.min(50, parseInt(draftDualPct, 10) || 10)),
           goalOn: el.cfgGoalOn.checked,
-          dailyGoal: Math.max(100, parseFloat(el.cfgGoal.value) || 1000),
+          dailyGoal: Math.max(config.lifeGoal ? 1 : 100, parseFloat(el.cfgGoal.value) || 1000),
           rentalOn: el.cfgRentalOn.checked,
           rentalMode: nextRentalMode,
           rentalMonthlyAmt: nextMonthlyAmt,
@@ -9788,6 +10286,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           note: el.inpNote.value.trim()
         };
 
+        // Persist the type with the shift so switching vehicles cannot turn rent into savings.
+        const recordedKind = logs.find(r => r.isoDate === isoDate && !isQuickExpenseRec(r) && r.fixedKind)?.fixedKind;
+        if (recordedKind) record.fixedKind = recordedKind;
+        else if (dailyFixed[isoDate] === undefined) record.fixedKind = config.rentalMode === 'monthly' ? 'monthly' : 'daily';
+        else delete record.fixedKind;
         const nextLogs = editingId ? logs.map((r) => r.id === editingId ? record : r) : [record, ...logs];
         nextLogs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
         const nextFixed = dailyFixed[isoDate] === undefined ? { ...dailyFixed, [isoDate]: getDayRental(isoDate, true) } : dailyFixed;
@@ -9814,7 +10317,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           showToast('อัปเดตรายการเรียบร้อยแล้ว!');
         } else {
           const savedMilestones = computeDriverMilestones(isoDate);
-          if (savedMilestones.isSavedNewHigh) {
+          if (nudgeAfterSave(isoDate)) {
+            showToast('บันทึกกะแล้ว');
+          } else if (savedMilestones.isSavedNewHigh) {
             triggerGoalConfetti();
             showToast('🏆 สุดยอด! ทำลายสถิติกำไรสูงสุดของเดือนนี้แล้ว เก่งมาก!');
           } else if (currentCalc.goalOn && currentCalc.pct >= 100) {
@@ -11401,7 +11906,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         else {
           for (const key of names(previous, value)) {
             // Immutable months travel in the payload. Worker fillMissing unions them by month.
-            if (field === 'config' && key === 'monthlyFixedByMonth') continue;
+            if (field === 'config' && ['monthlyFixedByMonth','pocketEntries','restShownDay'].includes(key)) continue;
             if (field === 'config' && ['restDays', 'dailyGoalsByDate'].includes(key)) {
               names(previous?.[key], value?.[key]).filter((day) => /^\d{4}-\d\d-\d\d$/.test(day))
                 .forEach((day) => paths.push([field, key, day]));
@@ -11476,6 +11981,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
               applyFieldSlot(settings, path, { present: false });
             }
           }
+          mergePocketState(settings.config, config);
+          mergePocketState(settings.config, remote.config);
           const cloudSettings = settings.config;
           for (const edit of Object.values(syncSettings.edits)) applyFieldSlot(settings, edit.path, edit.to);
           // Keep offline snapshots through revision retries. A saved cloud month wins a collision.
@@ -12046,6 +12553,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const dailyFixed = mergeDay('dailyFixed');
         const dailyTax = mergeDay('dailyTax');
         const importedConfig = keepAccountSettings ? {...current.config} : {...current.config,...source.config};
+        // A reminder shown in an imported Guest workspace is not this account's reminder.
+        if (!current.config?.restShownDay) delete importedConfig.restShownDay;
+        if (source.config?.pocketEntries || current.config?.pocketEntries) {
+          importedConfig.pocketEntries = { ...source.config?.pocketEntries, ...current.config?.pocketEntries };
+        }
         if (source.config?.monthlyFixedByMonth || current.config?.monthlyFixedByMonth) {
           importedConfig.monthlyFixedByMonth = { ...source.config?.monthlyFixedByMonth, ...current.config?.monthlyFixedByMonth };
         }
@@ -12146,7 +12658,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const data=readLegacySource(source);
           const count = data.logs.length + (data.liveTrips?.length || 0) + (data.fuelLogs?.length || 0);
           importSource=source;
-          document.getElementById('trust-import-summary').textContent='พบ '+count.toLocaleString('th-TH')+' รายการ'+(source==='guest'?'จาก Guest':'จากข้อมูลเดิม')+' ในเครื่องนี้';
+          document.getElementById('trust-import-summary').textContent='พบ '+count.toLocaleString('th-TH')+' รายการ'+(source==='guest'?'จาก Guest':'จากข้อมูลเดิม')+' ในเครื่องนี้'
+            + (data.config?.pocketEntries ? ' รวมประวัติกระปุกอีก ' + Object.keys(data.config.pocketEntries).length + ' รายการ' : '')
+            + (data.config?.lifeGoal ? ' มีข้อมูลแผนค่าครองชีพด้วย' : '');
           document.getElementById('trust-import-account').textContent='บัญชีปลายทาง: '+(cloudUser.email||cloudUser.name||'บัญชี Google ปัจจุบัน');
           importStatus.textContent='';
           importModal.classList.remove('hidden');
@@ -12254,9 +12768,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const tInp = document.getElementById('v-plan-target');
         const oInp = document.getElementById('v-plan-off');
         if (!tInp || !oInp) return;
+        // Seed the optional what-if sliders from the shared target without writing simulated values back.
+        const days = Number(config.lifeGoal?.days);
+        const goal = getGoalForDate(todayISO());
+        if (config.goalOn !== false && Number.isInteger(days) && days >= 1 && days <= 31 &&
+            tInp.dataset.plan !== goal + '/' + days) {
+          tInp.dataset.plan = goal + '/' + days;
+          tInp.min = Math.min(10000,goal*days);
+          tInp.max = Math.max(50000,goal*days);
+          tInp.step = 1;
+          tInp.value = goal * days;
+          oInp.max = Math.max(12,30-days);
+          oInp.value = Math.max(0,30-days);
+        }
         const target = parseInt(tInp.value, 10) || 25000;
         const offDays = parseInt(oInp.value, 10) || 0;
-        const workDays = Math.max(1, 30 - offDays);
+        const workDays = Math.max(1, (tInp.dataset.plan && days === 31 ? 31 : 30) - offDays);
         const rate = hasRealHourlyRate ? avgHourlyRateForPlanner : 180;
         const dailyTarget = target / workDays;
 

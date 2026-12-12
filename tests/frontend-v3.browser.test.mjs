@@ -1120,3 +1120,376 @@ test('Large-font tab indicator stays inside the 390px viewport throughout the sl
   });
   assert.ok(widest <= 390,'Tab animation extends to ' + widest + 'px');
 });
+
+// Prefab Batch 1 uses the same offline-capable browser fixture as the original app.
+async function openPocket(page) {
+  await page.click('#tab-btn-history');
+  await page.click('#smart-pocket > summary');
+  await page.waitForFunction(() => document.getElementById('pocket-base').textContent);
+}
+async function saveDriving(page, payout, hours = '', mins = '') {
+  await page.fill('#inp-payout',String(payout));
+  await page.fill('#inp-hours',String(hours));
+  await page.fill('#inp-mins',String(mins));
+  await page.click('#btn-save-today');
+  if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
+}
+const readCfg = page => page.evaluate(() => JSON.parse(localStorage.vroomi_cfg_v1 || '{}'));
+const pocketSeed = {vroomi_logs_v1:[record(810,{wearCost:100,net:295})],
+  vroomi_daily_fixed_v1:{[day]:200},vroomi_daily_tax_v1:{[day]:15}};
+for (const count of [1,2]) {
+  test('Prefab: fixed and insurance once for ' + count + ' shifts, tips and quick cost once', async t => {
+    const logs = [...pocketSeed.vroomi_logs_v1,record(813,{entryType:'expense',extra:25,payout:0,energyCost:0,cashFlow:-25,net:-25})];
+    if (count === 2) logs.push(record(811,{tip:15,cashFlow:410,wearCost:50,net:360}));
+    const {page,errors} = await openFixture(t,{storage:{...pocketSeed,vroomi_logs_v1:logs,
+      vroomi_cfg_v1:{rentalAmt:980,wearRate:40,rentalMode:'monthly'}}});
+    await openPocket(page);
+    const values = await page.evaluate(() => ['base','fixed','wear','left'].map(k => document.querySelector('#pocket-'+k).textContent));
+    assert.deepEqual(values,count === 1 ? ['฿370','฿215','฿100','฿55'] : ['฿780','฿215','฿150','฿415']);
+    assert.deepEqual(errors,[]);
+  });
+}
+test('Prefab: loss, rent already charged, prior-month wear snapshot and no shift day', async t => {
+  const {page} = await openFixture(t,{storage:{...pocketSeed,vroomi_logs_v1:[
+    record(800,{fixedKind:'daily',payout:5,wearCost:30,cashFlow:-100,net:-130}),
+    record(801,{isoDate:'2026-11-01',wearCost:39}),
+    record(802,{isoDate:'2026-11-03',entryType:'expense',extra:20,cashFlow:-20})],
+    vroomi_daily_fixed_v1:{[day]:200,'2026-11-03':99}}});
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-left'),'฿0');
+  assert.match(await page.textContent('#pocket-gap'),/฿345/);
+  assert.match(await page.textContent('#pocket-rent'),/฿200/);
+  assert.equal(await page.textContent('#pocket-plan'),'฿69');
+  await page.selectOption('#pocket-jar','fixed');
+  assert.equal(await page.textContent('#pocket-plan'),'฿15');
+});
+test('Prefab: confirm, cancel, duplicate click, withdrawal, Undo, Car Care and no net change offline', async t => {
+  const {page,errors} = await openFixture(t,{storage:pocketSeed});
+  await page.context().setOffline(true);
+  await openPocket(page);
+  const original = await page.evaluate(() => localStorage.vroomi_logs_v1);
+  await page.fill('#pocket-amount','50.75');
+  await page.click('#pocket-add');
+  await page.click('#btn-confirm-cancel');
+  assert.equal((await readCfg(page)).pocketEntries,undefined);
+  await page.click('#pocket-add');
+  await page.evaluate(() => { for(let i=0;i<2;i++) document.getElementById('btn-confirm-ok').click(); });
+  await page.waitForFunction(() => document.querySelector('#pocket-actual').textContent === '฿50.75');
+  assert.equal(Object.keys((await readCfg(page)).pocketEntries).length,1);
+  assert.equal(await page.textContent('#pocket-plan'),'฿100');
+  for (const amount of ['51','10.50']) {
+    await page.fill('#pocket-amount',amount);
+    await page.click('#pocket-take');
+    await page.click('#btn-confirm-ok');
+  }
+  await page.waitForFunction(() => document.querySelector('#pocket-actual').textContent === '฿40.25');
+  await page.click('#smart-pocket details summary');
+  await page.locator('#pocket-history button').last().click();
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(() => document.querySelector('#pocket-actual').textContent === '฿50.75');
+  assert.equal(await page.evaluate(() => localStorage.vroomi_logs_v1),original);
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-vehicle-open');
+  await page.click('#sub-btn-care');
+  await page.click('[data-care-reset="oil"]');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.vroomi_carcare_v1).oilBaseKm),30);
+  assert.equal(Object.keys((await readCfg(page)).pocketEntries).length,3);
+  await page.context().setOffline(false);
+  await page.evaluate(() => {
+    localStorage.vroomi_logs_v1 = '[]';
+  });
+  await page.reload();
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-actual'),'฿50.75');
+  assert.equal(await page.textContent('#pocket-plan'),'฿0');
+  assert.doesNotMatch(await page.textContent('#pocket-status'),/%/);
+  assert.deepEqual(errors,[]);
+});
+test('Prefab: SVG byte budget and exact boundaries including fractional values and overfunding',async t => {
+  const html = await readFile(new URL('index.html',publicRoot),'utf8');
+  const sizes = [/<svg id="vroom-jar"[\s\S]*?<\/svg>/,/\/\* Vroom motion \*\/[\s\S]*?\/\* End Vroom motion \*\//,
+    /function jarProgress[\s\S]*?function readPocket/].map(re => Buffer.byteLength(html.match(re)[0]));
+  t.diagnostic('Raw SVG / motion CSS / controller bytes: '+sizes.join(' / '));
+  assert.ok(sizes.reduce((a,b) => a+b) <= 30000);
+  const {page} = await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  for (const [amount,level] of [[0,1],[30,1],[30.01,2],[31,2],[75,2],[75.01,3],[76,3],[99,3],[99.99,3],[100,3],[125,3]]) {
+    await page.evaluate(({day,amount}) => {
+      const cfg = {pocketEntries:{a:{day,at:1,jar:'wear',satang:Math.round(amount*100)}}};
+      localStorage.vroomi_cfg_v1 = JSON.stringify(cfg);
+    },{day,amount});
+    await page.reload();
+    await openPocket(page);
+    const state = await page.locator('#vroom-jar').evaluate(svg => [
+      Number(svg.dataset.level),...['coins','notes','stack','full'].map(layer =>
+        getComputedStyle(svg.querySelector('[data-layer="'+layer+'"]')).display !== 'none')
+    ]);
+    assert.deepEqual(state,[level,amount>0,level>=2,level===3,amount>=100]);
+    assert.equal((await page.textContent('#pocket-status')).includes('ครบตามแผน'),amount>=100);
+    if (amount===125) assert.match(await page.textContent('#pocket-status'),/125%/);
+  }
+});
+test('Prefab: life plan rounds up, reuses one goal, preserves old overrides, scoped config sync',async t => {
+  let revision = 100;
+  const {page,errors} = await openFixture(t,{api:(request,url) => {
+    if (url.pathname === '/api/me') return {json:{configured:true,loggedIn:true,user:{id:'A',sub:'A'}}};
+    if (url.pathname !== '/api/sync') return;
+    const payload = request.method() === 'GET'
+      ? {config:{dailyGoal:400,goalOn:false,rentalMonthlyAmt:9000,dailyGoalsByDate:{[day]:1000,'2026-12-09':888}}}
+      : request.postDataJSON().payload;
+    return {json:{ok:true,accountId:'A',owner:'A',payload,updatedAt:++revision,conflicts:[]}};
+  }});
+  await openPocket(page);
+  await page.click('#life-goal summary');
+  for (const [key,value] of Object.entries({home:6000,family:9000,utilities:1000,saving:4001,days:32})) {
+    await page.fill('#life-form [name='+key+']',String(value));
+  }
+  await page.click('#life-form button');
+  assert.match(await page.textContent('#life-message'),/1–31/);
+  await page.fill('#life-form [name=days]','20');
+  const sent = page.waitForRequest(req => req.url().endsWith('/api/sync') && req.method()==='POST' && req.postDataJSON().payload.config.lifeGoal);
+  await page.click('#life-form button');
+  const req = await sent;
+  const body = req.postDataJSON();
+  assert.equal(req.headers()['x-vroomi-owner'],'A');
+  assert.equal(body.payload.config.dailyGoal,1001);
+  assert.deepEqual(body.payload.config.dailyGoalsByDate,{'2026-12-09':888});
+  assert.deepEqual(body.payload.config.lifeGoal,{home:6000,family:9000,utilities:1000,saving:4001,days:20});
+  assert.ok(body.edits.some(e=>e.path[1]==='lifeGoal'));
+  assert.equal(body.payload.config.rentalMonthlyAmt,9000);
+  assert.match(await page.textContent('#pocket-goal'),/1,001/);
+  assert.match(await page.textContent('#v-plan-res-sub'),/1,001/);
+  assert.match(await page.textContent('#goal-target-lbl'),/1,001/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_trust_scope_v1:account:A:vroomi_cfg_v1')).dailyGoal),1001);
+  assert.deepEqual(errors,[]);
+});
+
+for (const [label,h,m,payout,goal,expected] of [
+  ['7:59 below goal',7,59,999,1000,null], ['8:00 below goal',8,0,999,1000,'8 ชม.'],
+  ['first 10h plus goal',10,0,1100,1000,'10 ชม.'], ['exact goal without hours','','',1000,1000,'ถึงเป้า'],
+  ['above goal',1,0,1001,1000,'ถึงเป้า'], ['zero goal',1,0,1200,0,null]
+]) {
+  test('Prefab: rest after new save only, '+label,async t => {
+    const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{dailyGoal:goal}}});
+    assert.equal(await page.isVisible('#rest-nudge'),false);
+    const start = performance.now();
+    await saveDriving(page,payout,h,m);
+    const duration = performance.now()-start;
+    assert.ok(duration < 10000);
+    t.diagnostic('Fixture input through save (ms) '+Math.round(duration));
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.vroomi_logs_v1).length),1);
+    if (expected) {
+      await page.waitForSelector('#rest-nudge');
+      assert.ok((await page.textContent('#rest-reason')).includes(expected));
+      assert.equal((await readCfg(page)).restShownDay,day);
+      await page.click('#rest-close');
+      await saveDriving(page,500,1);
+      await page.reload();
+      await page.waitForSelector('#inp-payout');
+      await saveDriving(page,1000,1);
+    } else {
+      assert.equal((await readCfg(page)).restShownDay,undefined);
+    }
+    assert.equal(await page.isVisible('#rest-nudge'),false);
+    assert.deepEqual(errors,[]);
+  });
+}
+test('Prefab: offline 4h + 4h in one day triggers once across tabs and resets at Bangkok midnight',async t => {
+  const {page} = await openFixture(t);
+  await saveDriving(page,50,4);
+  const other = await page.context().newPage();
+  await other.clock.setFixedTime(new Date('2026-12-11T16:59:00Z'));
+  await other.goto(origin);
+  await other.waitForSelector('#inp-payout');
+  await page.context().setOffline(true);
+  await saveDriving(page,50,4);
+  await page.waitForSelector('#rest-nudge');
+  await saveDriving(other,50,4);
+  assert.equal(await other.isVisible('#rest-nudge'),false);
+  await other.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  await other.locator('#inp-date').evaluate(el => {
+    el.value = '2026-12-12';
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await saveDriving(other,1001);
+  await other.waitForSelector('#rest-nudge');
+  assert.equal((await readCfg(other)).restShownDay,'2026-12-12');
+});
+test('Prefab: no rest on edited or backdated shift even at 11 hours',async t => {
+  const {page} = await openFixture(t,{storage:{vroomi_logs_v1:[record(891)]}});
+  await page.click('#tab-btn-history');
+  await page.click('[data-edit="891"]');
+  await saveDriving(page,1500,11);
+  await page.locator('#inp-date').evaluate(el => {
+    el.value='2026-12-10';
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await saveDriving(page,1800,11);
+  assert.equal(await page.isVisible('#rest-nudge'),false);
+  assert.equal((await readCfg(page)).restShownDay,undefined);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.vroomi_logs_v1).map(r=>[r.isoDate,r.hours])),[[day,11],['2026-12-10',11]]);
+});
+test('Prefab: uncertain hours, duplicate trip links and impossible day do not trigger by time', async t => {
+  const html = await readFile(new URL('index.html',publicRoot),'utf8');
+  const reason = Function('return '+html.match(/function restReason[\s\S]*?\n      \}/)[0])();
+  for (const shifts of [[{hours:0},{hours:8}],[{hours:null},{hours:9}],[{hours:20},{hours:7}],
+    [{hours:4,tripItems:[{id:43}]},{hours:5,tripItems:[{id:43}]}]]) {
+    const dayData = {shiftCount:2,shifts:shifts.map((s,id)=>({...s,id})),netProfit:400};
+    assert.equal(reason(dayData,0),'');
+    assert.equal(reason(dayData,400),'goal');
+  }
+});
+test('Prefab: failed write never confirms movement or shows rest', async t => {
+  const {page} = await openFixture(t,{storage:pocketSeed});
+  await page.evaluate(() => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if (['vroomi_cfg_v1','vroomi_logs_v1'].includes(k)) throw new DOMException('full','QuotaExceededError');
+      orig.call(this,k,v);
+    };
+  });
+  await saveDriving(page,1500,11);
+  assert.equal(await page.inputValue('#inp-payout'),'1500');
+  assert.equal(await page.isVisible('#rest-nudge'),false);
+  await openPocket(page);
+  await page.fill('#pocket-amount','22');
+  await page.click('#pocket-add');
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-message').textContent.includes('ยังไม่ได้บันทึก'));
+  assert.equal(await page.inputValue('#pocket-amount'),'22');
+  assert.equal(await page.textContent('#pocket-actual'),'฿0');
+  assert.equal((await readCfg(page)).pocketEntries,undefined);
+});
+
+function wellnessMetrics() {
+  const rgb = s => s.match(/[\d.]+/g).map(Number);
+  const shield = getComputedStyle(document.querySelector('#vroomi-night-shield'));
+  const overlay = rgb(shield.backgroundColor);
+  const alpha = overlay[3] * Number(shield.opacity);
+  const luma = css => rgb(css).reduce((sum,c,i)=>{
+    const v = (c*(1-alpha)+overlay[i]*alpha)/255;
+    return sum + (v<=.04045?v/12.92:((v+.055)/1.055)**2.4)*[.2126,.7152,.0722][i];
+  },0);
+  const issues = [];
+  const ratios = [];
+  for (const el of document.querySelectorAll('.wellness, .wellness *:not(svg,svg *)')) {
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    if (box.left < 0 || box.right > innerWidth || (el.clientWidth && el.scrollWidth>el.clientWidth+1)) issues.push(el.id || el.tagName);
+    if (el.matches('button,input,select,summary') && Math.min(box.width,box.height)<44) issues.push('touch '+el.id);
+    let bg = el;
+    while (bg && getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)') bg = bg.parentElement;
+    const a = luma(getComputedStyle(el).color);
+    const b = luma(getComputedStyle(bg).backgroundColor);
+    ratios.push((Math.max(a,b)+.05)/(Math.min(a,b)+.05));
+  }
+  return {issues,contrast:Math.min(...ratios),alpha,scale:getComputedStyle(document.documentElement).fontSize};
+}
+for (const size of ['sm','md','lg']) {
+  test('Prefab: 360/375/382/390 layout, 44px controls, contrast, shield and reduced motion '+size,async t=>{
+    const {page,errors} = await openFixture(t,{storage:{...pocketSeed,vroomi_cfg_v1:{fontScale:size}}});
+    await saveDriving(page,500,8);
+    await page.waitForSelector('#rest-nudge');
+    await page.addStyleTag({content:'#vroomi-night-shield, .wellness * {transition:none!important}'});
+    await openPocket(page);
+    await page.click('#life-goal summary');
+    await page.fill('#life-form [name=home]','15000');
+    await page.selectOption('#pocket-jar','fixed');
+    let min=Infinity;
+    for (const width of [360,375,382,390]) {
+      await page.setViewportSize({width,height:810});
+      for (const theme of ['light','dark','shield']) {
+        await page.evaluate(theme => {
+          document.body.classList.toggle('dark-mode',theme!=='light');
+          document.body.classList.toggle('eye-shield-on',theme==='shield');
+        },theme);
+        for (const reducedMotion of ['reduce','no-preference']) {
+          await page.emulateMedia({reducedMotion});
+          for (const tab of ['today','history']) {
+            await page.evaluate(tab => document.getElementById('tab-btn-'+tab).click(),tab);
+            const metrics = await page.evaluate(wellnessMetrics);
+            assert.equal(metrics.alpha>0,theme==='shield');
+            assert.equal(metrics.scale,{sm:'16px',md:'17.6px',lg:'18.88px'}[size]);
+            assert.deepEqual(metrics.issues,[],width+' '+theme+' '+tab);
+            min = Math.min(min,metrics.contrast);
+          }
+        }
+      }
+    }
+    t.diagnostic('Minimum rendered contrast '+min.toFixed(2)+':1');
+    assert.ok(min>=7);
+    assert.deepEqual(errors,[]);
+  });
+}
+test('Prefab: one 460ms deposit only after confirmation, no motion for shield or reduce',async t => {
+  const {page} = await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  await page.evaluate(() => {
+    window.drops = [];
+    document.querySelector('#vroom-jar').addEventListener('animationstart', e => {
+      const style = getComputedStyle(e.target);
+      window.drops.push([style.animationName,style.animationDuration,style.animationIterationCount]);
+    });
+  });
+  for (const mode of ['normal','shield','reduce']) {
+    await page.evaluate(mode => {
+      document.body.classList.toggle('dark-mode',mode==='shield');
+      document.body.classList.toggle('eye-shield-on',mode==='shield');
+    },mode);
+    await page.emulateMedia({reducedMotion:mode==='reduce'?'reduce':'no-preference'});
+    await page.fill('#pocket-amount','100');
+    await page.click('#pocket-add');
+    if(mode==='normal') assert.deepEqual(await page.evaluate(()=>window.drops),[]);
+    await page.click('#btn-confirm-ok');
+    await page.waitForTimeout(560);
+    assert.deepEqual(await page.evaluate(()=>window.drops),[['vroom-drop','0.46s','1']]);
+    assert.equal(await page.locator('#vroom-jar .spark').isVisible(),mode!=='shield');
+    assert.equal(await page.locator('#vroom-jar.drop').count(),0);
+  }
+});
+
+test('Prefab: newly saved installments, fixed snapshot and exact profit threshold on second shift',async t => {
+  const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{dailyGoal:500,rentalOn:true,
+    rentalMode:'monthly',rentalMonthlyAmt:6000,rentalAmt:200,taxInsOn:true,taxPrbYr:0,taxRegYr:0,taxInsYr:5475}}});
+  await saveDriving(page,500);
+  assert.equal(await page.isVisible('#rest-nudge'),false);
+  await saveDriving(page,215);
+  await page.waitForSelector('#rest-nudge');
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-fixed'),'฿215');
+  assert.equal(await page.textContent('#pocket-left'),'฿500');
+  assert.equal(await page.textContent('#pocket-base'),'฿715');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.vroomi_logs_v1).map(r=>r.fixedKind)),['monthly','monthly']);
+  assert.deepEqual(errors,[]);
+});
+test('Prefab: repeated backup import unions movements without replacing settings or copying reminder',async t => {
+  const movement = {jar:'wear',day,at:1,satang:12500};
+  const {page,errors} = await openFixture(t,{storage:{...pocketSeed,vroomi_cfg_v1:{dailyGoal:888,pocketEntries:{a:movement}}}});
+  for (let i=0;i<2;i++) {
+    await page.locator('#inp-restore-json').setInputFiles({name:'saved.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({app:'Vroomi',logs:[],config:{restShownDay:day,dailyGoal:300,pocketEntries:{b:movement}}}))});
+    await page.click('#btn-confirm-ok');
+  }
+  const cfg = await readCfg(page);
+  assert.equal(cfg.dailyGoal,888);
+  assert.equal(cfg.restShownDay,undefined);
+  assert.equal(Object.keys(cfg.pocketEntries).length,2);
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-actual'),'฿250');
+  assert.deepEqual(errors,[]);
+});
+test('Prefab: account B can receive a reminder independently from A, no Guest or A savings',async t => {
+  const saved = {restShownDay:day,pocketEntries:{a:{jar:'wear',day,at:1,satang:20000}}};
+  const {page,errors} = await openFixture(t,{storage:{'vroomi_trust_scope_v1:account:A:vroomi_cfg_v1':saved,
+    'vroomi_trust_scope_v1:guest:vroomi_cfg_v1':saved},api:(request,url)=>{
+    if (url.pathname==='/api/me') return {json:{configured:true,loggedIn:true,user:{sub:'B',id:'B'}}};
+    if (url.pathname==='/api/sync') return {json:{ok:true,accountId:'B',owner:'B',payload:request.method()==='GET'?{config:{dailyGoal:300}}:request.postDataJSON().payload,updatedAt:40,conflicts:[]}};
+  }});
+  await page.click('#trust-import-defer');
+  await saveDriving(page,1500);
+  await page.waitForSelector('#rest-nudge');
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-actual'),'฿0');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vroomi_trust_scope_v1:account:B:vroomi_cfg_v1')).restShownDay),day);
+  assert.deepEqual(errors,[]);
+});

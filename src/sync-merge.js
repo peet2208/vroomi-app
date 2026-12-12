@@ -176,6 +176,10 @@ export function mergeSyncPayload(stored, request, now) {
   const { payload, modern, edits } = request;
   const { settingsDeletes: _ignored, ...incoming } = payload;
   const result = fillMissing(stored, incoming);
+  // A late device cannot roll back an already shown reminder. Keep one day only.
+  const shown = incoming.config?.restShownDay;
+  if (typeof shown === 'string' && /^\d{4}-\d\d-\d\d$/.test(shown)
+      && shown > (stored.config?.restShownDay || '')) result.config.restShownDay = shown;
   const deleted = { ...stored.deletedIds };
   const restored = { ...stored.restoredIds };
   const storedRecords = new Map();
@@ -247,7 +251,7 @@ export function mergeSyncPayload(stored, request, now) {
   for (const edit of edits) {
     // AUD-02: fillMissing already merged closed months. A legacy whole-map edit
     // must never replace or delete a previously saved month.
-    if (edit.path[0] === 'config' && edit.path[1] === 'monthlyFixedByMonth') continue;
+    if (edit.path[0] === 'config' && ['monthlyFixedByMonth', 'pocketEntries', 'restShownDay'].includes(edit.path[1])) continue;
     const key = JSON.stringify(edit.path);
     const current = readSlot(stored, edit.path);
     if (sameValue(current, edit.to) || sameValue(current, edit.from) || (!current.present && !settingsDeletes[key])) {

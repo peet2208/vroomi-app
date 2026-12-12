@@ -478,3 +478,27 @@ test('AUD-02 merges closed months across devices, legacy writes and stale whole-
   assert.equal(payload.config.rentalMonthlyAmt,15000);
   assert.deepEqual(payload.logs,prior.payload.logs);
 });
+
+test('Prefab: account config keeps life fields, latest Thai nudge day and distinct pocket movements on retry', async () => {
+  const {sync} = fixture();
+  const lifeGoal = {home:6000,family:9000,utilities:1000,saving:4000,days:20};
+  const a = {jar:'wear',day,at:t,satang:8000};
+  const b = {...a,at:t+1,satang:-2500};
+  const config = {lifeGoal,dailyGoal:1000,restShownDay:day,pocketEntries:{a}};
+  const first = await sync('POST',v25(0,{config}));
+  assert.equal(first.status,200);
+  const update = {config:{restShownDay:'2026-12-12',pocketEntries:{b}}};
+  const second = await sync('POST',v25(first.updatedAt,update));
+  assert.equal(second.status,200);
+  const retry = await sync('POST',v25(second.updatedAt,{config},[
+    {path:['config','pocketEntries'],from:slot({a,b}),to:slot({a})}
+  ]));
+  assert.equal(retry.status,200);
+  const legacy = await sync('POST',v24({config:{price:37}}));
+  assert.equal(legacy.status,200);
+  const result = (await sync()).payload.config;
+  assert.deepEqual(result.pocketEntries,{a,b});
+  assert.equal(result.restShownDay,'2026-12-12');
+  assert.deepEqual(result.lifeGoal,lifeGoal);
+  assert.equal(result.dailyGoal,1000);
+});
