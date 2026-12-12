@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-CiEsK+QS8KJk7wppYJGKcs3MY8aSMsji+vBKNG9ClNw=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-uevGOkqCRd7M2UyfxgK4Oprsw3TN5SMd1aOu29Hk100=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -553,7 +553,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-radius: 12px;
       background: #ffffff;
       box-shadow: 0 3px 12px rgba(82, 63, 45, 0.16), 0 0 0 1px rgba(82, 63, 45, 0.06);
-      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.28s ease, top 0.28s ease, opacity 0.2s ease;
+      transition: transform 0.38s cubic-bezier(0.34, 1.25, 0.64, 1), width 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.28s ease, top 0.28s ease, opacity 0.2s ease;
       z-index: 0;
       pointer-events: none;
       will-change: transform, width;
@@ -1506,6 +1506,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <button id="btn-close-inapp" type="button" aria-label="ปิดคำเตือน" class="text-[#8a5a10] font-bold px-1 shrink-0 cursor-pointer">✕</button>
     </div>
 
+    <div id="storage-warning" hidden role="alert" class="mb-3 rounded-xl bg-[#fff3d6] text-[#8a5a10] p-3 text-xs">
+      <span></span>
+      <button id="storage-retry" type="button" hidden class="btn-sage px-3 py-2 rounded-xl font-bold">ลองอีกครั้ง</button>
+    </div>
     <div id="vroomi-update-banner" hidden role="status" class="mb-3 rounded-xl bg-[#eaf5ef] p-3 flex items-center justify-between gap-2 text-xs">
       <span>Vroomi เวอร์ชันใหม่พร้อมใช้งาน</span>
       <button id="vroomi-update-now" type="button" class="btn-sage px-3 py-2 rounded-xl font-bold">อัปเดตตอนนี้</button>
@@ -3676,9 +3680,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const scope = selectWorkspace(bootIdentity, cachedScope, legacyWasQuarantined);
       // Once an authenticated transition occurs, unowned legacy keys stay quarantined.
       // They are not deleted, moved or attached to an account automatically.
-      const quarantineOK = !scope.startsWith('account:') || safeSet(TRUST_QUARANTINE, '1');
-      const workspaceOK = quarantineOK && safeSet(TRUST_ACTIVE, scope);
-      const accountHadDataAtBoot = [...TRUST_PERSONAL_KEYS].some(key => safeGet(workspaceKey(scope,key)) !== null);
+      let activationError;
+      function activateWorkspace() {
+        try {
+          if (scope.startsWith('account:') && localStorage.getItem(TRUST_QUARANTINE) !== '1') localStorage.setItem(TRUST_QUARANTINE, '1');
+          if (localStorage.getItem(TRUST_ACTIVE) !== scope) localStorage.setItem(TRUST_ACTIVE, scope);
+          return true;
+        } catch (error) {
+          activationError = error;
+          return false;
+        }
+      }
+      let workspaceOK = activateWorkspace();
       let workspaceInvalid = false;
       let syncReady = false;
       let syncEpoch = 0;
@@ -3744,53 +3757,122 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const SHIFT_TIMER_KEY = 'vroomi_shift_timer_v1';
 
       function readJSON(key, fallback) {
+        const stored = readStored(key);
+        return stored && stored.raw !== null ? stored.value : fallback;
+      }
+
+      // Missing and unreadable are different states. A failed read locks this
+      // document until a fresh boot, even if a later write would succeed.
+      let storageReadFailed = false;
+      let storageWriteFailed = false;
+      const SYNC_SETTINGS = 'vroomi_sync_settings_v2';
+      const pendingKey = workspaceKey(scope, SYNC_SETTINGS) + '_pending';
+      const pendingEditsKey = pendingKey + '_edits';
+      const deferredWrites = new Map();
+      let pendingSync = false;
+      try { pendingSync = sessionStorage.getItem(pendingKey) === '1'; } catch {}
+      function markPending(pending) {
+        pendingSync = pending;
         try {
-          const raw = safeGet(workspaceKey(scope, key));
-          return raw ? JSON.parse(raw) : fallback;
+          if (pending) sessionStorage.setItem(pendingKey, '1');
+          else sessionStorage.removeItem(pendingKey);
+        } catch { /* In-memory retry still works. Saved accounts also sync on a fresh boot. */ }
+      }
+      function storageWarning(message, retry) {
+        const warning = document.getElementById('storage-warning');
+        warning.querySelector('span').textContent = message;
+        document.getElementById('storage-retry').hidden = !retry;
+        warning.hidden = false;
+      }
+      function readStored(key) {
+        const scoped = workspaceKey(scope, key);
+        let raw;
+        try {
+          raw = localStorage.getItem(scoped);
+          if (raw === null) return { raw };
+          const value = JSON.parse(raw);
+          const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+          if ((['vroomi_logs_v1','vroomi_live_trips_v1','vroomi_fuel_logs_v1'].includes(key) && (!Array.isArray(value) || value.includes(null)))
+              || (['vroomi_cfg_v1','vroomi_daily_fixed_v1','vroomi_daily_tax_v1','vroomi_meta_v1',
+                'vroomi_carcare_v1','vroomi_sos_v1','vroomi_shift_timer_v1','vroomi_tip_draft_v1'].includes(key) && !object(value))
+              || (key === SYNC_SETTINGS && !object(value?.edits))) throw Error('invalid_storage');
+          return { raw, value };
         } catch {
-          return fallback;
+          if (!TRUST_PERSONAL_KEYS.has(key)) return null;
+          storageReadFailed = storageWriteFailed = true;
+          if (typeof raw === 'string' && !safeSet(scoped + '_corrupt_backup', raw)) {
+            try { sessionStorage.setItem(scoped + '_corrupt_backup', raw); } catch {}
+          }
+          storageWarning('อ่านข้อมูลในเครื่องไม่ได้ จึงพักการบันทึกและซิงก์ไว้ อย่าล้างข้อมูลแอป กรุณาเปิดใหม่หรือติดต่อทีมช่วยเหลือ', false);
+          return null;
         }
       }
 
-      let storageWarningShown = false;
-      let storageWriteFailed = false;
-      function writeJSON(key, val) {
+      function failedWrite(error) {
+        if (!storageReadFailed && !storageWriteFailed) {
+          const quota = error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error.code === 22;
+          storageWarning((quota ? 'พื้นที่เครื่องเต็ม กรุณาเพิ่มพื้นที่ว่าง' : 'บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่และบัญชี')
+            + ' อย่าเพิ่งปิดแอป ซิงก์ถูกพักไว้ กดลองอีกครั้งแล้วบันทึกรายการที่ค้างในฟอร์ม', true);
+        }
+        storageWriteFailed = true;
+        markPending(true);
+        return false;
+      }
+      if (!workspaceOK) failedWrite(activationError);
+      const accountHadDataAtBoot = [...TRUST_PERSONAL_KEYS].some(key => readStored(key)?.raw != null);
+
+      function writeJSON(key, val, retry = true) {
+        const scoped = workspaceKey(scope, key);
+        if (!TRUST_PERSONAL_KEYS.has(key)) return safeSet(scoped, JSON.stringify(val));
+        if (storageReadFailed) return false;
+        if (!workspaceActive()) return failedWrite(Error('workspace_changed'));
+        const before = readStored(key);
+        if (!before) return false;
         try {
-          if (TRUST_PERSONAL_KEYS.has(key) && !workspaceActive()) throw new Error('workspace_changed');
-          if (!safeSet(workspaceKey(scope, key), JSON.stringify(val))) throw new Error('storage_failed');
-          return true;
-        } catch {
-          storageWriteFailed = true;
-          if (!storageWarningShown) {
-            storageWarningShown = true;
-            window.alert('บันทึกข้อมูลลงเครื่องไม่สำเร็จ กรุณาอย่าปิดแอปจนกว่าจะสำรองข้อมูลได้ และตรวจสอบพื้นที่จัดเก็บหรือบัญชีที่ใช้งาน');
+          localStorage.setItem(scoped, JSON.stringify(val));
+          deferredWrites.delete(key);
+          if (key === SYNC_SETTINGS) {
+            try { sessionStorage.removeItem(pendingEditsKey); } catch {}
           }
-          return false;
+          return true;
+        } catch (error) {
+          // Only retry committed in-memory changes, never a rejected form submission.
+          if (retry) deferredWrites.set(key, { prior: before.raw, value: val });
+          // Settings and their sync edits are separate local writes. If the latter
+          // fails, keep the edits across a reload so a GET cannot undo a saved change.
+          if (key === SYNC_SETTINGS && scope.startsWith('account:')) {
+            try { sessionStorage.setItem(pendingEditsKey, JSON.stringify({ prior: before.raw, value: val })); } catch {}
+          }
+          return failedWrite(error);
         }
       }
 
       // Persist a scoped shift or import together, rolling back partial writes.
       function writeWorkspaceBatch(writes) {
-        if (!workspaceActive()) return false;
+        if (!workspaceActive() || storageReadFailed) return false;
         const undo = [];
         try {
-          for (const [key, value] of writes) {
+          const previous = writes.map(([key]) => readStored(key));
+          if (storageReadFailed) return false;
+          for (const [i, [key, value]] of writes.entries()) {
             const scoped = workspaceKey(scope, key);
-            const previous = localStorage.getItem(scoped);
             localStorage.setItem(scoped, JSON.stringify(value));
-            undo.push([scoped, previous]);
+            undo.push([scoped, previous[i].raw]);
           }
           if (!workspaceActive()) throw Error('workspace_changed');
+          for (const [key] of writes) deferredWrites.delete(key);
           return true;
-        } catch {
-          storageWriteFailed = true;
+        } catch (error) {
           for (const [key, previous] of undo.reverse()) {
             try {
               if (previous === null) localStorage.removeItem(key);
               else localStorage.setItem(key, previous);
-            } catch { /* The caller keeps the draft or the frozen source for recovery. */ }
+            } catch {
+              storageReadFailed = true;
+              storageWarning('บันทึกไม่ครบ พักการซิงก์ไว้ กรุณาตรวจสอบประวัติก่อนบันทึกใหม่', false);
+            }
           }
-          return false;
+          return failedWrite(error);
         }
       }
 
@@ -3891,7 +3973,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       fontButtons.forEach(button => button.addEventListener('click', () => {
         const fontScale = button.dataset.fontSz;
         // Avoid turning default vehicle values or unsaved edits into sync changes.
-        if (!writeJSON(CFG_KEY, { ...readJSON(CFG_KEY, {}), fontScale })) return;
+        if (!writeJSON(CFG_KEY, { ...readJSON(CFG_KEY, {}), fontScale }, false)) return;
         config.fontScale = fontScale;
         applyFontScale();
         button.scrollIntoView({ block: 'nearest' });
@@ -5267,7 +5349,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
         delete appMeta.deletedIds['trip_' + rec.id];
         liveTrips.push(rec);
-        writeJSON(LIVE_TRIPS_KEY, liveTrips);
+        if (!writeJSON(LIVE_TRIPS_KEY, liveTrips, false)) { liveTrips.pop(); return; }
         const inp = document.getElementById('inp-trip-amt');
         if (inp) inp.value = '';
         const openCount = getOpenLiveTrips(isoDate).length;
@@ -5462,7 +5544,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!workspaceActive()) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
         const storageError = 'บันทึกการเปลี่ยนแปลงไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
         try {
-          const stored = (key, fallback) => JSON.parse(localStorage.getItem(workspaceKey(scope, key)) ?? fallback);
+          const stored = (key, fallback) => readJSON(key, JSON.parse(fallback));
           const priorMeta = stored(META_KEY, '{}');
           if (JSON.stringify(stored(LOG_KEY, '[]')) !== JSON.stringify(logs)
               || JSON.stringify(stored(LIVE_TRIPS_KEY, '[]')) !== JSON.stringify(liveTrips)
@@ -5570,7 +5652,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         delete appMeta.deletedIds[String(record.id)];
         logs.unshift(record);
         logs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
-        writeJSON(LOG_KEY, logs);
+        if (!writeJSON(LOG_KEY, logs, false)) { logs.splice(logs.indexOf(record), 1); return; }
 
         if (el.inpQuickAmt) el.inpQuickAmt.value = '';
         if (el.inpQuickCustomLbl) el.inpQuickCustomLbl.value = '';
@@ -9527,7 +9609,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         preserveMonthlyTargets(config, nextConfig, logs);
         if (nextOdoVal > 0) nextConfig.lastOdo = nextOdoVal;
         // Store both the new settings and prior targets in the same scoped JSON write.
-        if (!writeJSON(CFG_KEY, nextConfig)) return;
+        if (!writeJSON(CFG_KEY, nextConfig, false)) return;
         config = nextConfig;
         if (nextOdoVal > 0 && typeof inpOdoStart !== 'undefined' && inpOdoStart) {
           inpOdoStart.value = nextOdoVal;
@@ -11178,7 +11260,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           };
           delete appMeta.deletedIds['fuel_' + rec.id];
           fuelLogs.unshift(rec);
-          writeJSON(FUEL_LOG_KEY, fuelLogs);
+          if (!writeJSON(FUEL_LOG_KEY, fuelLogs, false)) { fuelLogs.shift(); return; }
 
           // Auto-sync latest ODO to Today's ODO drawer & config.lastOdo (never double-counts daily profit!)
           if (odo > (Number(config.lastOdo) || 0)) {
@@ -11248,10 +11330,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let syncStatus = '';
       let syncRevision = null;
       let canonicalSettings = {};
-      const SYNC_SETTINGS = 'vroomi_sync_settings_v2';
       const FIELD_KEYS = { [CFG_KEY]: 'config', [CARE_KEY]: 'carCare', [SOS_KEY]: 'sosData', [DARK_KEY]: 'darkMode' };
       let syncSettings = readJSON(SYNC_SETTINGS, { owner: '', edits: {} });
-      if (!isRecord(syncSettings) || !isRecord(syncSettings.edits)) syncSettings = { owner: '', edits: {} };
+      if (pendingSync && !storageReadFailed && workspaceActive() && scope.startsWith('account:')) {
+        try {
+          const pending = JSON.parse(sessionStorage.getItem(pendingEditsKey));
+          if (pending && pending.prior === readStored(SYNC_SETTINGS)?.raw &&
+              pending.value?.owner === syncSettings.owner && isRecord(pending.value.edits)) {
+            syncSettings = pending.value;
+            writeJSON(SYNC_SETTINGS, syncSettings);
+          }
+        } catch { /* The local tracker and normal owner check still apply. */ }
+      }
 
       function pruneDeletedIds(map) {
         const out = {};
@@ -11434,7 +11524,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (response.status === 428) { requestClientUpgrade(); return null; }
         if (response.status === 401) { invalidateWorkspace(); return null; }
         const data = await response.json().catch(() => ({}));
-        if (!syncContextCurrent(context)) return null;
+        if (!syncContextCurrent(context) || storageWriteFailed) return null;
         if (response.status === 409 && data.error !== 'stale_revision' && data.error !== 'trip_conflict' && data.error !== 'sync_busy') {
           invalidateWorkspace();
           return null;
@@ -11519,6 +11609,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         syncInProgress = (async () => {
           try {
             const saved = await syncOnce(context);
+            if (saved && !syncRequested && syncContextCurrent(context)) markPending(false);
             if (saved && !silent && !syncStatus) showToast('ซิงก์ข้อมูลเรียบร้อยแล้ว');
             return saved;
           } catch (error) {
@@ -11544,6 +11635,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function scheduleCloudSync() {
+        if (storageWriteFailed && !storageReadFailed && !isMergingCloud) {
+          queueMicrotask(retryStorage);
+          return;
+        }
         if (!currentCloudOwner() || !syncReady || isMergingCloud || storageWriteFailed || pendingLegacyImport()) return;
         clearTimeout(syncTimer);
         syncTimer = setTimeout(() => pushCloudSync(true), 800);
@@ -11614,7 +11709,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (bootIdentity.reauthRequired) showToast('กรุณาเข้าสู่ระบบ Google อีกครั้งหลังอัปเดต ข้อมูลในเครื่องยังอยู่', true);
         cloudUser = ownerMatches(bootIdentity, scope) ? bootIdentity.user : null;
         renderCloudSyncUI();
-        if (!currentCloudOwner() || syncReady || syncController) return;
+        if (!currentCloudOwner() || syncReady || syncController || storageWriteFailed) return;
         const controller = new AbortController();
         syncController = controller;
         const context = { owner: currentCloudOwner(), epoch: syncEpoch, signal: controller.signal };
@@ -11625,7 +11720,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           if (await readCloudState(context)) {
             syncStatus = '';
-            if (accountHadDataAtBoot && !importSource) scheduleCloudSync();
+            if ((accountHadDataAtBoot || pendingSync) && !importSource) scheduleCloudSync();
           }
         } catch {
           if (syncContextCurrent(context)) syncStatus = 'ยังอ่านข้อมูลคลาวด์ไม่ได้ • เก็บรายการใหม่ไว้ในเครื่อง';
@@ -11642,7 +11737,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
           btnSyncNow.textContent = 'กำลังซิงก์...';
-          if (!syncReady) await initCloudSync();
+          if (storageWriteFailed) await retryStorage();
+          else if (!syncReady) await initCloudSync();
+          clearTimeout(syncTimer);
           await pushCloudSync(false);
           btnSyncNow.textContent = 'ซิงก์ข้อมูลตอนนี้เลย';
           el.modalSync.classList.add('hidden');
@@ -11731,12 +11828,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if(!r.ok||d.deleted!==true||d.owner!==owner)throw Error('delete_not_confirmed');
           // Server has confirmed. Invalidate same-owner tabs before touching scoped storage.
           let cleanupOK=true;
+          markPending(false);
+          try { sessionStorage.removeItem(pendingEditsKey); } catch { cleanupOK=false; }
           if(safeGet(TRUST_ACTIVE)===ownerScope && !safeSet(TRUST_ACTIVE,'guest'))cleanupOK=false;
           workspaceInvalid=true;syncReady=false;cloudUser=null;
           try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
           try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
           for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
-            try{localStorage.removeItem(key);}catch{cleanupOK=false;}
+            try{localStorage.removeItem(key);localStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
+            try{sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
           }
           deleteStatus.textContent=cleanupOK?'ลบบัญชีบน Cloud เรียบร้อยแล้ว':'ลบบัญชีบน Cloud แล้ว แต่ล้างข้อมูลในเครื่องไม่ครบ กรุณาตรวจสอบพื้นที่จัดเก็บเบราว์เซอร์';
           // Shared legacy/guest sources and their claims stay quarantined; never clear unrelated storage.
@@ -11857,10 +11957,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // END TRUST006 PRIVACY CENTER
 
       const _origWriteJSON = writeJSON;
-      writeJSON = function(key, value) {
+      writeJSON = function(key, value, retry = true) {
         const field = FIELD_KEYS[key];
         const previous = field ? readJSON(key, undefined) : undefined;
-        if (!_origWriteJSON(key, value)) return false;
+        if (!_origWriteJSON(key, value, retry)) {
+          if (retry && field && !isMergingCloud && deferredWrites.has(key)) deferredWrites.get(key).track = true;
+          return false;
+        }
         if (!isMergingCloud) {
           if (field) trackSettingChanges(field, previous, value);
           if (field || [LOG_KEY, DAILY_FIXED_KEY, DAILY_TAX_KEY, LIVE_TRIPS_KEY, FUEL_LOG_KEY, META_KEY].includes(key)) {
@@ -11869,7 +11972,37 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         return true;
       };
-      window.addEventListener('online', () => cloudUser ? (syncReady ? scheduleCloudSync() : initCloudSync()) : undefined);
+      async function retryStorage() {
+        if (storageReadFailed || workspaceInvalid || syncController || importBusy || deleteBusy) return;
+        if (storageWriteFailed) {
+          if (!workspaceOK && safeGet(TRUST_ACTIVE) === cachedScope) workspaceOK = activateWorkspace();
+          if (!workspaceActive()) return;
+          try {
+            // Probe actual writable space, including when the failed batch was rolled back.
+            localStorage.setItem(pendingKey, '1');
+            localStorage.removeItem(pendingKey);
+          } catch (error) { return failedWrite(error); }
+          for (const [key, { prior, value, track }] of deferredWrites) {
+            if (readStored(key)?.raw !== prior) {
+              if (!storageReadFailed) storageWarning('ข้อมูลเปลี่ยนในอีกแท็บ พักการซิงก์ไว้ กรุณาตรวจสอบข้อมูลก่อนเปิดใหม่', false);
+              return;
+            }
+            if (!(track ? writeJSON : _origWriteJSON)(key, value)) return;
+          }
+          storageWriteFailed = false;
+          document.getElementById('storage-warning').hidden = true;
+          if (!scope.startsWith('account:')) markPending(false);
+        }
+        if (!scope.startsWith('account:')) return;
+        if (syncReady) scheduleCloudSync();
+        else await initCloudSync();
+      }
+      document.getElementById('storage-retry').addEventListener('click', retryStorage);
+      window.addEventListener('online', retryStorage);
+      const resumePending = () => { if (pendingSync && !document.hidden) retryStorage(); };
+      window.addEventListener('focus', resumePending);
+      window.addEventListener('storage', event => { if (event.newValue === null && event.key !== pendingKey) resumePending(); });
+      document.addEventListener('visibilitychange', resumePending);
 
       // BEGIN TRUST003 IMPORT HELPERS
       function legacyClaimAllows(claim, ownerScope) {
@@ -13604,7 +13737,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (editingId || !workspaceActive()) return false;
         if (exampleDraft) return true; // The real draft was saved before entering preview.
         try {
-          if (!shiftHasInput()) {
+          if (!shiftHasInput() && (!inpOdoStart?.value || inpOdoStart.value === String(config.lastOdo))) {
             sessionStorage.removeItem(workspaceKey(scope, SHIFT_DRAFT_KEY));
             return true;
           }
@@ -13615,6 +13748,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           const draft = JSON.stringify({ date: el.inpDate.value || todayISO(), values,
             extraExpenses, selectedPlatform, entryMode, entryKind, middaySubMode, pendingTripIds,
+            tripSelectedPlat, quickSelectedCat, odoOpen: !odoDrawer?.classList.contains('hidden'),
             dualShiftOverride, tipItems: getTipJarItems() });
           sessionStorage.setItem(workspaceKey(scope, SHIFT_DRAFT_KEY), draft);
           return sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)) === draft;
@@ -13639,6 +13773,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         draftWorkDate = todayISO();
         loadTipsForDate(el.inpDate.value);
         if (!draft) return;
+        if (typeof draft.tripSelectedPlat === 'string') tripSelectedPlat = draft.tripSelectedPlat;
+        if (typeof draft.quickSelectedCat === 'string') quickSelectedCat = draft.quickSelectedCat;
         setEntryMode(draft.entryMode === 'bill' ? 'bill' : 'auto');
         setEntryKind(draft.entryKind === 'quick' ? 'quick' : 'shift');
         if (draft.entryKind === 'quick') setMiddaySubMode(draft.middaySubMode === 'exp' ? 'exp' : 'trip');
@@ -13646,6 +13782,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const input = document.getElementById(id);
           if (input && typeof draft.values?.[id] === 'string') input.value = draft.values[id];
         }
+        if (draft.odoOpen) setOdoDrawerOpen(true, false);
         selectedPlatform = String(draft.selectedPlatform || '');
         if (Array.isArray(draft.extraExpenses)) extraExpenses = draft.extraExpenses;
         pendingTripIds = Array.isArray(draft.pendingTripIds) ? draft.pendingTripIds : [];
@@ -13678,7 +13815,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         refreshingDate = false;
       }
 
+      let upgradeRequired = false;
       function requestClientUpgrade() {
+        upgradeRequired = true;
+        document.getElementById('vroomi-update-banner').hidden = false;
         syncReady = false;
         syncEpoch++;
         clearTimeout(syncTimer);
@@ -13689,16 +13829,44 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function startAppUpgrade() {
-        if (!('serviceWorker' in navigator)) return;
         const banner = document.getElementById('vroomi-update-banner');
         const button = document.getElementById('vroomi-update-now');
         let requested = false;
+        let otherFormChanged = false;
+        // Never stash contact details, feedback or deletion confirmation in a draft.
+        function noteOtherForm(event) {
+          const input = event.target;
+          if (input.matches('input,textarea,select') && !SHIFT_INPUTS.includes(input.id)
+              && input !== el.inpDate && !el.expenseRows.contains(input)) otherFormChanged = true;
+        }
+        document.addEventListener('input', noteOtherForm);
+        document.addEventListener('change', noteOtherForm);
+        function readyForReload() {
+          if (editingId || syncInProgress || importBusy || deleteBusy || pendingConfirmFn || deferredWrites.size || !writeShiftDraft()) {
+            showToast('บันทึกหรือปิดรายการที่กำลังทำก่อน แล้วกดอัปเดตอีกครั้ง', true);
+            return false;
+          }
+          if (otherFormChanged && !window.confirm('แอปจะคืนร่างจดกะ แต่ข้อมูลในฟอร์มอื่นที่ยังไม่บันทึกอาจหาย ต้องการอัปเดตตอนนี้ไหม?')) return false;
+          otherFormChanged = false;
+          return true;
+        }
         let lastCheck = 0;
+        let activeRegistration;
+        button.addEventListener('click', () => {
+          if (requested || !readyForReload()) return;
+          if (!activeRegistration?.waiting) {
+            if (upgradeRequired) location.reload();
+            return;
+          }
+          requested = true;
+          activeRegistration.waiting.postMessage({ type: 'VROOMI_ACTIVATE_UPDATE' });
+        });
+        if (!navigator.serviceWorker) return;
         navigator.serviceWorker.addEventListener('message', (event) => {
           if (event.data?.type === 'VROOMI_UPDATE_REQUIRED') requestClientUpgrade();
         });
         navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
-          const prompt = () => { banner.hidden = !registration.waiting || !navigator.serviceWorker.controller; };
+          const prompt = () => { banner.hidden = !upgradeRequired && (!registration.waiting || !navigator.serviceWorker.controller); };
           const watch = (worker) => worker?.addEventListener('statechange', prompt);
           watch(registration.installing);
           registration.addEventListener('updatefound', () => watch(registration.installing));
@@ -13706,18 +13874,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
             prompt();
             if (!requested) return;
             requested = false;
-            if (writeShiftDraft()) location.reload();
-            else showToast('อัปเดตพร้อมแล้ว • บันทึกกะก่อนเปิดแอปใหม่', true);
+            // A user may type again while the worker is activating.
+            if (readyForReload()) location.reload();
+            else { upgradeRequired = true; prompt(); }
           });
-          button.addEventListener('click', () => {
-            if (!registration.waiting) return;
-            if (editingId || syncInProgress || importBusy || deleteBusy || pendingConfirmFn || !writeShiftDraft()) {
-              showToast('บันทึกหรือปิดรายการที่กำลังทำก่อน แล้วกดอัปเดตอีกครั้ง', true);
-              return;
-            }
-            requested = true;
-            registration.waiting.postMessage({ type: 'VROOMI_ACTIVATE_UPDATE' });
-          });
+          activeRegistration = registration;
           prompt();
           function checkUpdate() {
             if (Date.now() - lastCheck < 15 * 60 * 1000) return;

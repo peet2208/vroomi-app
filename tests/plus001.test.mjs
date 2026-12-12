@@ -37,6 +37,7 @@ async function runPlus001Tests(html,baseline){
     const restore=extract(html,'      function restoreBackup(backup) {',"      document.getElementById('inp-restore-json').addEventListener");
     const payload=extract(html,'      function getFullSyncPayload() {','      const jsonCopy');
     return extract(html,'      function saveQuickExpense() {','      // 7. Vehicle & Settings UI')===extract(baseline,'      function saveQuickExpense() {','      // 7. Vehicle & Settings UI')
+      .replace('writeJSON(LOG_KEY, logs);','if (!writeJSON(LOG_KEY, logs, false)) { logs.splice(logs.indexOf(record), 1); return; }')
       && restore.replace('        if (!workspaceActive()) return;\n','')===prior
       && payload.replace('pruneDeletedIds(appMeta.deletedIds)','appMeta.deletedIds')===extract(baseline,'      function getFullSyncPayload() {','      const jsonCopy');
   });

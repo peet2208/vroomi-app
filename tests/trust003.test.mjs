@@ -59,7 +59,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   const storageCode=extract(html,'      function safeGet(key)','      async function loadIdentity()')+extract(html,'      function readJSON(key, fallback)','      function todayISO()');
   const storage=new Function('o',helpers+`const scope=o.scope,workspaceActive=()=>o.active;
     const localStorage={getItem:k=>o.map.get(k)??null,setItem:(k,v)=>{if(o.fail)throw Error('quota');o.map.set(k,v);}};
-    const window={alert:()=>{o.alerts=(o.alerts||0)+1}};
+    const workspaceOK=true,document={getElementById:()=>({querySelector(){o.alerts=(o.alerts||0)+1;return {}}})};
     `+storageCode+';return {readJSON,writeJSON,failed:()=>storageWriteFailed};');
   await test('actual storage functions write only to selected account',()=>{const m=new Map([['vroomi_logs_v1','[85]']]);const a=storage({scope:'account:A',active:true,map:m}),b=storage({scope:'account:B',active:true,map:m});return a.writeJSON('vroomi_logs_v1',[12])&&b.writeJSON('vroomi_logs_v1',[21])&&a.readJSON('vroomi_logs_v1',[])[0]===12&&b.readJSON('vroomi_logs_v1',[])[0]===21&&m.get('vroomi_logs_v1')==='[85]'});
   await test('actual storage function rejects stale local write',()=>{const o={scope:'account:A',active:false,map:new Map()};const a=storage(o);return a.writeJSON('vroomi_logs_v1',[12])===false&&a.failed()&&o.map.size===0&&o.alerts===1});
@@ -69,7 +69,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
     let cloudUser=o.user===undefined?{sub:'A'}:o.user, cloudConfigured=false,syncReady=!!o.ready,syncEpoch=0,syncController=null,syncTimer=null,isMergingCloud=false,storageWriteFailed=!!o.failed;
     let syncRevision=o.ready?9:null,syncInProgress=null,syncRequested=false,syncStatus='',syncSettings={owner:'A',edits:{}};
     const workspaceActive=()=>o.active!==false, invalidateWorkspace=()=>{o.invalidated=true;syncReady=false;syncEpoch++;};
-    const accountHadDataAtBoot=false,importSource=null;
+    const accountHadDataAtBoot=false,importSource=null,pendingSync=false,markPending=()=>{},storageReadFailed=false;
     let accountHadData=false; const pendingLegacyImport=()=>!!o.pending, maybeOfferLegacyImport=()=>{o.offered=true}, requestClientUpgrade=()=>{o.upgrade=true;syncReady=false};
     const appMeta={}, META_KEY='meta', SYNC_SETTINGS='tracker', _origWriteJSON=key=>{if(key===META_KEY)o.saved=(o.saved||0)+1;return true;};
     const fetch=(url,opts)=>{o.calls.push({url,opts});return o.fetch(url,opts)};
@@ -128,8 +128,8 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   }
   const upgradeFixture=(shell=true)=>{const o={navigations:[],messages:[],fetches:0};const self={location:{origin:'https://test.example'},clients:{get:async()=>({url:'https://test.example/',postMessage:v=>o.messages.push(v),navigate:async v=>o.navigations.push(v)})}};o.fn=mockUpgrade(self,async()=>{o.fetches++;return{ok:true,text:async()=>shell?'VROOMI_CLIENT: trust003-v2':'old shell'}},FakeURL);return o};
   const upgradeResponse=(status=428,header='trust003-v2')=>({status,headers:{get:()=>header}});
-  await test('SW upgrades rejected old controlled client once',async()=>{const o=upgradeFixture();await o.fn('tab1',upgradeResponse());await o.fn('tab1',upgradeResponse());return o.navigations.length===1&&o.messages.length===1&&o.navigations[0].includes('vroomi_updated=1')});
-  await test('SW never reloads if new shell is unavailable',async()=>{const o=upgradeFixture(false);await o.fn('tab1',upgradeResponse());return o.navigations.length===0&&o.fetches===1});
+  await test('AUD-06 SW prompts rejected client once without navigating past its draft',async()=>{const o=upgradeFixture();await o.fn('tab1',upgradeResponse());await o.fn('tab1',upgradeResponse());return o.navigations.length===0&&o.messages.length===1&&o.messages[0].type==='VROOMI_UPDATE_REQUIRED'&&o.fetches===1});
+  await test('SW never reloads if new shell is unavailable',async()=>{const o=upgradeFixture(false);await o.fn('tab1',upgradeResponse());return o.navigations.length===0&&o.messages.length===0&&o.fetches===1});
   await test('SW does not upgrade unrelated rejection',async()=>{const o=upgradeFixture();await o.fn('tab1',upgradeResponse(409));await o.fn('tab1',upgradeResponse(428,'other'));return o.navigations.length===0&&o.fetches===0});
   return results;
 }

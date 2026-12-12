@@ -160,7 +160,7 @@ const upgradedClients = new Set();
 
 // Upgrade an already-open unguarded client only after a genuine server rejection,
 // and only after confirming the current network shell is available. Never replay a POST.
-// Persisted legacy records remain untouched; an unsaved form may need re-entry.
+// Only the document can verify its draft. Older clients must wait for a manual refresh.
 async function upgradeLegacyClient(clientId, response) {
   if (!clientId || response.status !== 428 || response.headers.get(UPGRADE_HEADER) !== 'trust003-v2' || upgradedClients.has(clientId)) return;
   upgradedClients.add(clientId);
@@ -169,11 +169,9 @@ async function upgradeLegacyClient(clientId, response) {
     if (!client) return;
     const url = new URL(client.url);
     if (url.origin !== self.location.origin || !['/','/index.html'].includes(url.pathname) || url.searchParams.has('vroomi_updated')) return;
-    client.postMessage({type:'VROOMI_UPDATE_REQUIRED'});
     const shell = await fetch(new URL('/?vroomi_upgrade_probe=trust003-v2',self.location.origin).toString(),{cache:'no-store',credentials:'same-origin'});
     if (!shell.ok || !(await shell.text()).includes('VROOMI_CLIENT: trust003-v2')) return;
-    url.searchParams.set('vroomi_updated','1');
-    await client.navigate(url.toString());
+    client.postMessage({type:'VROOMI_UPDATE_REQUIRED'});
   } catch { /* no unsafe sync, no repeated navigation */ }
 }
 self.addEventListener('fetch', (event) => {

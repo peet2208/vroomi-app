@@ -19,7 +19,7 @@ const record = (id, fields = {}) => ({
   energyCost:75, extra:30, wearCost:0, cashFlow:395, net:395, ...fields
 });
 
-async function openFixture(t, { query = '', storage = {}, api, viewport = {width:390,height:844} } = {}) {
+async function openFixture(t, { query = '', storage = {}, api, init, viewport = {width:390,height:844} } = {}) {
   const context = await browser.newContext({ viewport, serviceWorkers:'block' });
   t.after(() => context.close());
   await context.addInitScript(data => {
@@ -27,6 +27,7 @@ async function openFixture(t, { query = '', storage = {}, api, viewport = {width
     for (const [key, value] of Object.entries(data)) localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
     sessionStorage.setItem('fixture-initialized', '1');
   }, storage);
+  if (init) await context.addInitScript(init);
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
@@ -914,3 +915,208 @@ for (const cfg of [
     assert.deepEqual(errors,[]);
   });
 }
+
+const accountPrefix = 'vroomi_trust_scope_v1:account:A:';
+const pendingKey = accountPrefix + 'vroomi_sync_settings_v2_pending';
+function syncFixture() {
+  let revision = 100;
+  const posts = [];
+  const api = (request, url) => {
+    if (url.pathname === '/api/me') return {json:{configured:true,loggedIn:true,user:{sub:'A'}}};
+    if (url.pathname !== '/api/sync') return;
+    assert.equal(request.headers()['x-vroomi-owner'], 'A');
+    if (request.method() === 'POST') posts.push(request.postDataJSON());
+    const payload = posts.at(-1)?.payload ?? {config:{fontScale:'lg'},logs:[record(804)]};
+    return {json:{ok:true,accountId:'A',owner:'A',updatedAt:++revision,payload,conflicts:[]}};
+  };
+  return {api, posts};
+}
+
+for (const [key,raw] of [['vroomi_logs_v1','[{"oops":'],['vroomi_cfg_v1',''],['vroomi_daily_fixed_v1','null']]) {
+  test('AUD-05 quarantines ' + key + ' without writing defaults or syncing', async t => {
+    const scoped = accountPrefix + key;
+    const {api,posts} = syncFixture();
+    const {page, errors} = await openFixture(t,{storage:{[scoped]:raw},api});
+    await page.waitForSelector('#storage-warning');
+    await page.fill('#inp-payout','420');
+    await page.fill('#inp-km','12');
+    await page.click('#btn-save-today');
+    if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
+    assert.equal(await page.inputValue('#inp-payout'),'420');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(950);
+    await page.reload();
+    await page.waitForSelector('#storage-warning');
+    assert.match(await page.textContent('#storage-warning'),/อ่านข้อมูลในเครื่องไม่ได้/);
+    assert.deepEqual(await page.evaluate(k => [localStorage.getItem(k),localStorage.getItem(k+'_corrupt_backup'),
+      localStorage.getItem(k.split(':').at(-1)+'_corrupt_backup')],scoped),[raw,raw,null]);
+    assert.deepEqual(posts,[]);
+    assert.deepEqual(errors,[]);
+  });
+}
+
+test('AUD-05 storage access exception is not a missing ledger', async t => {
+  const {api,posts} = syncFixture();
+  const key = accountPrefix + 'vroomi_logs_v1';
+  const {page,errors} = await openFixture(t,{api,storage:{[key]:[record(42)]},init:() => {
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function(k) {
+      if (k.endsWith('vroomi_logs_v1')) throw new DOMException('blocked','SecurityError');
+      return read.call(this,k);
+    };
+    window.unblockRead = () => {Storage.prototype.getItem = read;};
+  }});
+  await page.waitForSelector('#storage-warning');
+  await page.evaluate(() => {window.unblockRead(); window.dispatchEvent(new Event('online'));});
+  await page.waitForTimeout(950);
+  assert.deepEqual(await page.evaluate(k => JSON.parse(localStorage.getItem(k)),key),[record(42)]);
+  assert.deepEqual(posts,[]);
+  assert.deepEqual(errors,[]);
+});
+
+function mockUpgrade() {
+  const sw = new EventTarget();
+  const reg = new EventTarget();
+  reg.update = async () => {};
+  reg.waiting = {postMessage: msg => {
+    if (msg.type === 'VROOMI_ACTIVATE_UPDATE') window.activateRequested = true;
+  }};
+  sw.controller = {};
+  sw.register = sw.getRegistration = async () => reg;
+  Object.defineProperty(navigator,'serviceWorker',{value:sw});
+}
+
+test('AUD-06 activation restores the latest amount, custom category and label after reload', async t => {
+  const {page,errors} = await openFixture(t,{init:mockUpgrade});
+  await page.click('#entry-kind-quick');
+  await page.click('#btn-midday-sub-exp');
+  await page.click('[data-qcat="อื่นๆ"]');
+  await page.fill('#inp-quick-custom-lbl','ที่จอดสนามบิน');
+  await page.fill('#inp-quick-amt','98');
+  await page.click('#vroomi-update-now');
+  assert.equal(await page.evaluate(() => window.activateRequested),true);
+  await Promise.all([page.waitForEvent('framenavigated'),page.evaluate(() => {
+    document.querySelector('#inp-quick-amt').value = '109';
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+  })]);
+  await page.waitForSelector('#inp-quick-custom-lbl');
+  assert.equal(await page.inputValue('#inp-quick-amt'),'109');
+  assert.equal(await page.inputValue('#inp-quick-custom-lbl'),'ที่จอดสนามบิน');
+  assert.equal(await page.locator('#quick-exp-cats .active').getAttribute('data-qcat'),'อื่นๆ');
+  assert.deepEqual(errors,[]);
+});
+
+test('AUD-06 cannot activate an update when the draft cannot be verified', async t => {
+  const {page,errors} = await openFixture(t,{init:mockUpgrade});
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if (this === sessionStorage) throw new DOMException('full','QuotaExceededError');
+      write.call(this,k,v);
+    };
+  });
+  await page.fill('#inp-payout','401');
+  await page.click('#vroomi-update-now');
+  assert.equal(await page.evaluate(() => !!window.activateRequested),false);
+  assert.equal(await page.inputValue('#inp-payout'),'401');
+  assert.deepEqual(errors,[]);
+});
+
+for (const resume of ['focus','reload']) test('AUD-09 resumes quota-blocked edits on ' + resume + ' and clears pending after POST', async t => {
+  const {api,posts} = syncFixture();
+  const {page,errors} = await openFixture(t,{api});
+  await page.waitForSelector('html.vroomi-font-lg');
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if (this === localStorage && k.endsWith('vroomi_sync_settings_v2')) throw new DOMException('full','QuotaExceededError');
+      write.call(this,k,v);
+    };
+    window.freeSpace = () => {Storage.prototype.setItem = write;};
+  });
+  await page.click('#btn-open-vehicle');
+  await page.click('[data-font-sz="md"]');
+  await page.waitForSelector('#storage-warning');
+  assert.match(await page.textContent('#storage-warning'),/พื้นที่เครื่องเต็ม/);
+  assert.equal(await page.evaluate(k => sessionStorage.getItem(k),pendingKey),'1');
+  await page.waitForTimeout(950);
+  assert.deepEqual(posts,[]);
+  if (resume === 'reload') await page.reload();
+  else await page.evaluate(() => {window.freeSpace(); window.dispatchEvent(new Event('focus'));});
+  await page.waitForFunction(k => !sessionStorage.getItem(k),pendingKey);
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].payload.logs[0].id,804);
+  assert.equal(posts[0].payload.config.fontScale,'md');
+  assert.equal(await page.evaluate(k => sessionStorage.getItem(k+'_edits'),pendingKey),null);
+  assert.equal(posts[0].edits.find(e => e.path[1]==='fontScale').to.value,'md');
+  assert.deepEqual(errors,[]);
+});
+
+test('AUD-09 full local storage at boot resumes saved records on next launch after owner read', async t => {
+  const {api,posts} = syncFixture();
+  const {page,errors} = await openFixture(t,{api,storage:{[accountPrefix+'vroomi_logs_v1']:[record(45)]},init:() => {
+    if (sessionStorage.getItem('free-space')) return;
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if (this === localStorage && !k.endsWith('vroomi_logs_v1')) throw new DOMException('full','QuotaExceededError');
+      write.call(this,k,v);
+    };
+  }});
+  await page.waitForSelector('#storage-warning');
+  assert.equal(await page.evaluate(k => sessionStorage.getItem(k),pendingKey),'1');
+  assert.match(await page.textContent('#storage-warning'),/พื้นที่เครื่องเต็ม/);
+  assert.deepEqual(posts,[]);
+  await page.evaluate(() => sessionStorage.setItem('free-space','1'));
+  await page.reload();
+  await page.waitForFunction(k => !sessionStorage.getItem(k),pendingKey);
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].baseUpdatedAt,101);
+  assert.deepEqual(posts[0].payload.logs.map(row => row.id),[804,45]);
+  assert.deepEqual(errors,[]);
+});
+
+test('AUD-09 rejected quick expense stays in the form and saves exactly once on retry', async t => {
+  const {page,errors} = await openFixture(t);
+  await page.click('#entry-kind-quick');
+  await page.click('#btn-midday-sub-exp');
+  await page.fill('#inp-quick-amt','61');
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if (this === localStorage && k.endsWith('vroomi_logs_v1')) throw new DOMException('full','QuotaExceededError');
+      write.call(this,k,v);
+    };
+    window.freeSpace = () => {Storage.prototype.setItem = write;};
+  });
+  await page.click('#btn-save-quick-exp');
+  await page.waitForSelector('#storage-warning');
+  assert.equal(await page.inputValue('#inp-quick-amt'),'61');
+  await page.evaluate(() => window.freeSpace());
+  await page.click('#btn-save-quick-exp');
+  await page.waitForSelector('#storage-warning',{state:'hidden'});
+  assert.equal(await page.inputValue('#inp-quick-amt'),'');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.vroomi_logs_v1).map(r => r.extra)),[61]);
+  assert.deepEqual(errors,[]);
+});
+
+test('Large-font tab indicator stays inside the 390px viewport throughout the slide', async t => {
+  const {page} = await openFixture(t,{viewport:{width:390,height:812},storage:{vroomi_cfg_v1:{fontScale:'lg'}}});
+  await page.waitForSelector('nav.liquid-ready');
+  await page.evaluate(() => document.querySelectorAll('nav .liquid-indicator').forEach(el =>
+    el.getAnimations().forEach(animation => animation.finish())));
+  await page.click('#tab-btn-tools');
+  const indicator = page.locator('nav .liquid-indicator');
+  await page.waitForFunction(() => document.querySelector('nav .liquid-indicator').getAnimations()
+    .some(animation => animation.transitionProperty === 'transform'));
+  const widest = await indicator.evaluate(el => {
+    const slide = el.getAnimations().find(animation => animation.transitionProperty === 'transform');
+    slide.pause();
+    let width = 0;
+    for (let step = 0; step <= 20; step++) {
+      slide.currentTime = slide.effect.getTiming().duration * step / 20;
+      width = Math.max(width,document.documentElement.scrollWidth,el.getBoundingClientRect().right);
+    }
+    return width;
+  });
+  assert.ok(widest <= 390,'Tab animation extends to ' + widest + 'px');
+});

@@ -45,3 +45,15 @@ Local RC2 gate passed **415/415**. This includes 240 Trust/SQLite, 102 Plus, 14 
 | `--rc1-index`, `--rc1-sw` | `a47509c` |
 
 Next verify large text on physical phones and account sync on isolated staging when approved. No production access, OAuth login, migration or deployment.
+
+## Data resilience · 12 December 2026
+
+The AUD-05/06/09 commit on `feature/v3-unified-base` follows `da235f69`. See [the master roadmap](VROOMI_MASTER_ROADMAP.md). Changes cover `public/index.html`, `public/sw.js`, the browser fixture, TRUST-003 upgrade checks and the PLUS-001 quick-expense guard. Existing JSON keys and the worker protocol are unchanged.
+
+- A scoped read failure pauses writes and uploads until a fresh load. If available, raw invalid text is copied to a scoped backup in local storage, falling back to session storage. If both stores reject writes, the source remains intact. Do not clear it.
+- A rejected legacy client receives an update message only after shell verification. Older pages without a listener need a manual refresh after saving. The update button verifies the tab's shift draft again at activation. Other edited forms require confirmation.
+- Pending sync and interrupted setting edits use the current account and tab. A full tab close can discard session storage. On fresh startup, saved local records are still merged after the matching owner read. A rejected form save requires an explicit retry. No draft is posted as a saved shift.
+
+A mobile regression check exposed intermittent horizontal overflow while moving from Today to Tools at the largest font. The sliding tab highlight reached 393 px on a 390 px viewport. Reduced its horizontal overshoot and added a regression check sampling 21 positions across the transition. No page-level clipping or test tolerance changes.
+
+Final local run on synthetic fixtures passed 438/438 checks. Trust, Plus and SQLite passed 342/342, Node including Chromium passed 72/72, browser regression passed 23/23 and inline CSP verification passed 1/1. Recheck quota exhaustion and updates on physical devices during isolated UAT. AUD-01 remains open. Production stayed locked. No deployment, Cloudflare login, D1 schema change or Care navigation change.
