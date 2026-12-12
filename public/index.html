@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-kcs7CzRvY29mtoliY41Mhxu6lrNQhMX/6UEmLYcnOuo=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-CiEsK+QS8KJk7wppYJGKcs3MY8aSMsji+vBKNG9ClNw=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -5839,7 +5839,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.cfgRentalOn.checked = Boolean(config.rentalOn);
         el.cfgRentalAmt.value = config.rentalAmt || 500;
         if (el.cfgRentalMonthlyAmt) {
-          el.cfgRentalMonthlyAmt.value = config.rentalMonthlyAmt || Math.round((config.rentalAmt || 400) * 30);
+          el.cfgRentalMonthlyAmt.value = config.rentalMonthlyAmt ?? Math.round((config.rentalAmt || 400) * 30);
         }
         if (el.cfgRentalDueDay) {
           el.cfgRentalDueDay.value = config.rentalDueDay > 0 ? String(config.rentalDueDay) : '';
@@ -8045,10 +8045,40 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
+      function monthlyTargets(cfg) {
+        const installment = cfg.rentalOn && cfg.rentalMode === 'monthly' ? Number(cfg.rentalMonthlyAmt) : 0;
+        return {
+          monthlyInstTarget: installment > 0 ? Math.round(installment) : 0,
+          monthlyTaxTarget: getConfigMonthlyTax(cfg)
+        };
+      }
+
+      function validMonthlyTargets(value) {
+        return isRecord(value) && [value.monthlyInstTarget, value.monthlyTaxTarget]
+          .every(amount => Number.isSafeInteger(amount) && amount >= 0);
+      }
+
+      // AUD-02: freeze only completed Bangkok months with history. Zero means the cost was off.
+      function preserveMonthlyTargets(previous, next, history) {
+        const before = monthlyTargets(previous);
+        const after = monthlyTargets(next);
+        const snapshots = { ...previous.monthlyFixedByMonth, ...next.monthlyFixedByMonth };
+        if (before.monthlyInstTarget !== after.monthlyInstTarget || before.monthlyTaxTarget !== after.monthlyTaxTarget) {
+          const current = todayISO().slice(0, 7);
+          for (const row of history) {
+            const month = String(row.isoDate || '').slice(0, 7);
+            if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month < current && !validMonthlyTargets(snapshots[month])) {
+              snapshots[month] = before;
+            }
+          }
+        }
+        if (Object.keys(snapshots).length) next.monthlyFixedByMonth = snapshots;
+      }
+
       function computeMonthlyFixedReality(ymPrefix) {
-        const hasMonthlyInst = Boolean(config.rentalOn && config.rentalMode === 'monthly' && Number(config.rentalMonthlyAmt) > 0);
-        const monthlyInstTarget = hasMonthlyInst ? Math.round(Number(config.rentalMonthlyAmt) || 0) : 0;
-        const monthlyTaxTarget = config.taxInsOn ? getConfigMonthlyTax() : 0;
+        const saved = config.monthlyFixedByMonth?.[ymPrefix];
+        const { monthlyInstTarget, monthlyTaxTarget } = validMonthlyTargets(saved) ? saved : monthlyTargets(config);
+        const hasMonthlyInst = monthlyInstTarget > 0;
         const totalMonthlyFixed = monthlyInstTarget + monthlyTaxTarget;
         if (totalMonthlyFixed <= 0) {
           return { active: false };
@@ -8952,6 +8982,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const offerPrice = byId('driver-offer-price');
         const amount = n => n.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
 
+        // AUD-08: match the main automatic calculation, independent of unsaved per-shift overrides.
+        function charterEnergy(distance, price, eff) {
+          const primaryEff = Math.max(0.5, eff);
+          if (!isDualFuelActive()) {
+            // Includes EV home, TOU, AC and DC with the selected tariff and km/kWh.
+            return { cost: (distance / primaryEff) * price, perKm: price / primaryEff };
+          }
+          const secondary = getSecondaryFuelMeta(config.secondaryFuelId);
+          const secPrice = Math.max(0, Number(secondary.price) || 38.19);
+          const secEff = Math.max(1, Number(config.secondaryEff) || 14);
+          const petrolPct = Math.max(5, Math.min(50, Number(config.secondaryPct) || 10));
+          const gasPct = 100 - petrolPct;
+          const gasKm = distance * (gasPct / 100);
+          const petrolKm = distance * (petrolPct / 100);
+          return {
+            cost: (gasKm / primaryEff) * price + (petrolKm / secEff) * secPrice,
+            perKm: (gasPct / 100) * (price / primaryEff) + (petrolPct / 100) * (secPrice / secEff),
+            blend: config.fuelId.toUpperCase() + ' ' + gasPct + '% + ' + secondary.short + ' ' + petrolPct + '%'
+          };
+        }
+
         function checkOffer(km, extra, price, eff, wear) {
           const offer = valid(offerPrice);
           const hint = byId('driver-offer-hint');
@@ -8966,12 +9017,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             return;
           }
           const distance = km * (returnTrip ? 2 : 1);
-          let energy = distance / eff * price;
-          if (isDualFuelActive()) {
-            const petrolKm = distance * Math.max(5, Math.min(50, Number(config.secondaryPct) || 10)) / 100;
-            const petrolPrice = Math.max(0, Number(getSecondaryFuelMeta(config.secondaryFuelId).price) || 38.19);
-            energy = (distance - petrolKm) / eff * price + petrolKm / Math.max(1, Number(config.secondaryEff) || 14) * petrolPrice;
-          }
+          const {cost: energy, perKm, blend} = charterEnergy(distance, price, eff);
           const wearCost = distance * wear;
           const costs = energy + wearCost + extra;
           const net = offer - costs;
@@ -8999,7 +9045,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             byId('driver-counter-price').textContent = '฿' + money(Math.ceil((target - tolerance) / step) * step);
           }
           byId('driver-offer-costs').textContent = 'รวม ' + distance.toLocaleString('th-TH') + ' กม. • หักค่าพลังงาน ฿' +
-            amount(energy) + ' • ค่าเสื่อมรถ ฿' + amount(wearCost) + ' • ทางด่วน / จอดรถ ฿' + amount(extra);
+            amount(energy) + ' (' + (blend ? blend + ' • ' : '') + amount(perKm) + ' บาท/กม.) • ค่าเสื่อมรถ ฿' + amount(wearCost) + ' • ทางด่วน / จอดรถ ฿' + amount(extra);
           hint.hidden = true;
           results.hidden = false;
         }
@@ -9031,7 +9077,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const totalEl=byId('driver-fare-total'),details=byId('driver-fare-breakdown');
           details.replaceChildren();byId('driver-fare-copy').disabled=!okay;lastQuote=null;
           if(!okay){totalEl.textContent='กรอกข้อมูลให้ครบ';return;}
-          const distance=km*(returnTrip?2:1),energy=distance/eff*price,wearCost=distance*wear;
+          const distance=km*(returnTrip?2:1),wearCost=distance*wear;
+          const {cost: energy, perKm, blend} = charterEnergy(distance, price, eff);
           const total=Math.ceil(energy+wearCost+extra+profit);
           if(!Number.isSafeInteger(total)||total>100000000){totalEl.textContent='จำนวนเงินสูงเกินไป';byId('driver-fare-copy').disabled=true;return;}
           totalEl.textContent='฿'+money(total);
@@ -9041,7 +9088,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const basis = document.createElement('p');
           basis.className = 'font-bold';
           basis.textContent = 'ระยะทางรวม ' + distance.toLocaleString('th-TH') + ' กม. • พลังงาน ' +
-            price.toLocaleString('th-TH') + ' บาท/' + unit + ' • เฉลี่ย ' + eff.toLocaleString('th-TH') + ' กม./' + unit;
+            (blend || price.toLocaleString('th-TH') + ' บาท/' + unit + ' • เฉลี่ย ' + eff.toLocaleString('th-TH') + ' กม./' + unit) +
+            ' • ' + amount(perKm) + ' บาท/กม.';
           details.append(basis);
           lastQuote='สวัสดีครับ เสนอราคางานเหมา '+(returnTrip?'ไป-กลับ':'เที่ยวเดียว')+' ระยะทาง '+km+' กม. ราคา ฿'+money(total)+' (รวมค่าทางด่วน/จอดรถที่ระบุ) ครับ';
         }
@@ -9450,7 +9498,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const nextTaxReg = Math.max(0, parseFloat(document.getElementById('cfg-tax-reg')?.value) || 0);
         const nextTaxIns = Math.max(0, parseFloat(document.getElementById('cfg-tax-ins')?.value) || 0);
         const chkConfirmSave = document.getElementById('cfg-confirm-save');
-        config = {
+        const nextConfig = {
           ...config,
           vehicleType: nextVehType,
           fuelId: draftFuelId,
@@ -9476,13 +9524,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           taxInsYr: nextTaxIns,
           confirmBeforeSave: Boolean(chkConfirmSave && chkConfirmSave.checked)
         };
-        if (nextOdoVal > 0) {
-          config.lastOdo = nextOdoVal;
-          if (typeof inpOdoStart !== 'undefined' && inpOdoStart) {
-            inpOdoStart.value = nextOdoVal;
-          }
+        preserveMonthlyTargets(config, nextConfig, logs);
+        if (nextOdoVal > 0) nextConfig.lastOdo = nextOdoVal;
+        // Store both the new settings and prior targets in the same scoped JSON write.
+        if (!writeJSON(CFG_KEY, nextConfig)) return;
+        config = nextConfig;
+        if (nextOdoVal > 0 && typeof inpOdoStart !== 'undefined' && inpOdoStart) {
+          inpOdoStart.value = nextOdoVal;
         }
-        writeJSON(CFG_KEY, config);
         renderVehiclePill();
         setEntryMode(entryMode);
         renderHistory();
@@ -11261,6 +11310,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (field === 'darkMode') paths.push([field]);
         else {
           for (const key of names(previous, value)) {
+            // Immutable months travel in the payload. Worker fillMissing unions them by month.
+            if (field === 'config' && key === 'monthlyFixedByMonth') continue;
             if (field === 'config' && ['restDays', 'dailyGoalsByDate'].includes(key)) {
               names(previous?.[key], value?.[key]).filter((day) => /^\d{4}-\d\d-\d\d$/.test(day))
                 .forEach((day) => paths.push([field, key, day]));
@@ -11314,6 +11365,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           appMeta.deletedIds = pruneDeletedIds(mergedDeleted);
           appMeta.restoredIds = mergedRestores;
+          const localHistory = logs;
           logs = mergeClientLedger(logs, remote.logs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
           liveTrips = mergeClientLedger(liveTrips, remote.liveTrips, 'trip_');
           fuelLogs = mergeClientLedger(fuelLogs, remote.fuelLogs, 'fuel_');
@@ -11334,7 +11386,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
               applyFieldSlot(settings, path, { present: false });
             }
           }
+          const cloudSettings = settings.config;
           for (const edit of Object.values(syncSettings.edits)) applyFieldSlot(settings, edit.path, edit.to);
+          // Keep offline snapshots through revision retries. A saved cloud month wins a collision.
+          preserveMonthlyTargets(config, settings.config, localHistory);
+          // A retry can reveal older shifts not yet on this device when the installment changed.
+          if (cloudSettings !== settings.config && Array.isArray(remote.logs)) {
+            preserveMonthlyTargets(cloudSettings, settings.config, remote.logs);
+          }
           config = settings.config;
           carCare = settings.carCare;
           sosData = settings.sosData;
@@ -11853,9 +11912,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
         const dailyFixed = mergeDay('dailyFixed');
         const dailyTax = mergeDay('dailyTax');
+        const importedConfig = keepAccountSettings ? {...current.config} : {...current.config,...source.config};
+        if (source.config?.monthlyFixedByMonth || current.config?.monthlyFixedByMonth) {
+          importedConfig.monthlyFixedByMonth = { ...source.config?.monthlyFixedByMonth, ...current.config?.monthlyFixedByMonth };
+        }
         return { added, conflicts, payload: {
           ...current, logs, liveTrips, fuelLogs, dailyFixed, dailyTax,
-          config: keepAccountSettings ? current.config : {...current.config,...source.config},
+          config: importedConfig,
           carCare: keepAccountSettings ? current.carCare : {...current.carCare,...source.carCare},
           sosData: keepAccountSettings ? current.sosData : {...current.sosData,...source.sosData},
           darkMode: !keepAccountSettings && typeof source.darkMode === 'boolean' ? source.darkMode : current.darkMode

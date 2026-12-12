@@ -767,3 +767,150 @@ test('Account font reacts to cloud reads and sends an owner-scoped preference ed
   });
   assert.deepEqual(errors,[]);
 });
+
+const monthlyConfig = {rentalOn:true,rentalMode:'monthly',rentalMonthlyAmt:10000,rentalAmt:333};
+const novemberShift = record(610,{isoDate:'2026-11-30',payout:20105,net:20000,cashFlow:20000});
+const novemberTargets = {monthlyInstTarget:10000,monthlyTaxTarget:0};
+
+async function saveInstallment(page, amount) {
+  await page.click('#btn-open-vehicle');
+  await page.fill('#cfg-rental-monthly-amt',String(amount));
+  await page.click('#btn-save-vehicle');
+  await page.waitForSelector('#modal-vehicle',{state:'hidden'});
+}
+
+test('AUD-02 December changes preserve November targets, daily deductions, net and original shifts', async t => {
+  const {page,errors} = await openFixture(t,{query:'?shortcut=summary',storage:{
+    vroomi_cfg_v1:monthlyConfig, vroomi_logs_v1:[novemberShift,record(611)],
+    vroomi_daily_fixed_v1:{'2026-11-30':333,'2026-12-11':333}
+  }});
+  const ledger = () => page.evaluate(() => [localStorage.vroomi_logs_v1,localStorage.vroomi_daily_fixed_v1]);
+  const original = await ledger();
+  const checkNovember = async () => {
+    assert.match(await page.textContent('#inst-fixed-breakdown'),/ค่างวด ฿10,000/);
+    assert.equal(await page.textContent('#inst-true-net'),'+฿10,000');
+    assert.equal(await page.textContent('#sum-total-net'),'฿19,667');
+  };
+  await page.click('#btn-cal-prev');
+  await checkNovember(); // Legacy fallback, before the first snapshot.
+  for (const value of [15000,16000]) {
+    await saveInstallment(page,value);
+    await checkNovember();
+    await page.click('#btn-cal-next');
+    assert.ok((await page.textContent('#inst-fixed-breakdown')).includes(value.toLocaleString('en-US')));
+    await page.click('#btn-cal-prev');
+  }
+  await page.reload();
+  await page.click('#btn-cal-prev');
+  await checkNovember();
+  const snapshots = () => page.evaluate(() => JSON.parse(localStorage.vroomi_cfg_v1).monthlyFixedByMonth);
+  assert.deepEqual(await snapshots(),{'2026-11':novemberTargets});
+  // Bangkok has entered January while UTC is still December.
+  await page.clock.setFixedTime(new Date('2026-12-31T17:01:00Z'));
+  await saveInstallment(page,18000);
+  assert.deepEqual(await snapshots(),{'2026-11':novemberTargets,'2026-12':{...novemberTargets,monthlyInstTarget:16000}});
+  assert.deepEqual(await ledger(),original);
+  assert.deepEqual(errors,[]);
+});
+
+test('AUD-02 preserves tax, zero targets and disabled installments across toggles', async t => {
+  const {page,errors} = await openFixture(t,{query:'?shortcut=summary',storage:{
+    vroomi_cfg_v1:{...monthlyConfig,taxInsOn:true,taxPrbYr:600,taxRegYr:1400,taxInsYr:10000,
+      monthlyFixedByMonth:{'2026-10':{monthlyInstTarget:0,monthlyTaxTarget:0}}},
+    vroomi_logs_v1:[novemberShift,record(612,{isoDate:'2026-10-01'})],
+    vroomi_daily_fixed_v1:{'2026-11-30':333},vroomi_daily_tax_v1:{'2026-11-30':33}
+  }});
+  await page.click('#btn-open-vehicle');
+  await page.uncheck('#cfg-rental-on');
+  await page.uncheck('#cfg-tax-on');
+  await page.click('#btn-save-vehicle');
+  assert.equal(await page.isVisible('#monthly-installment-card'),false);
+  await page.click('#btn-cal-prev');
+  assert.match(await page.textContent('#inst-fixed-breakdown'),/฿11,000.*฿10,000.*฿1,000/);
+  assert.equal(await page.textContent('#inst-true-net'),'+฿9,000');
+  await page.click('#btn-cal-prev');
+  assert.equal(await page.isVisible('#monthly-installment-card'),false);
+  assert.deepEqual(errors,[]);
+});
+
+test('AUD-02 account retry unions offline and cloud snapshots, then reloads the old summary', async t => {
+  let revision = 100;
+  let cloud = {config:monthlyConfig,logs:[novemberShift]};
+  const oct = {monthlyInstTarget:8000,monthlyTaxTarget:0};
+  const sent = [];
+  const {page,errors} = await openFixture(t,{query:'?shortcut=summary',api:(request,url) => {
+    if (url.pathname === '/api/me') return {json:{configured:true,loggedIn:true,user:{id:'A',sub:'A'}}};
+    if (url.pathname !== '/api/sync') return;
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON();
+      if (body.payload.config.rentalMonthlyAmt === 15000) {
+        sent.push(body);
+        if (sent.length === 1) {
+          cloud = {logs:[novemberShift,record(613,{isoDate:'2026-09-30'})],
+            config:{...monthlyConfig,monthlyFixedByMonth:{'2026-10':oct}}};
+          return {status:409,json:{ok:false,error:'stale_revision',owner:'A',updatedAt:++revision,payload:cloud}};
+        }
+        cloud = body.payload;
+        revision++;
+      }
+    }
+    return {json:{ok:true,accountId:'A',owner:'A',payload:cloud,updatedAt:revision,conflicts:[]}};
+  }});
+  await page.waitForSelector('#monthly-installment-card');
+  const retry = page.waitForResponse(res => res.url().endsWith('/api/sync') && sent.length === 2 && res.ok());
+  await saveInstallment(page,15000);
+  await retry;
+  assert.deepEqual(sent[0].payload.config.monthlyFixedByMonth,{'2026-11':novemberTargets});
+  assert.deepEqual(sent[1].payload.config.monthlyFixedByMonth,{
+    '2026-11':novemberTargets,'2026-10':oct,'2026-09':novemberTargets
+  });
+  assert.ok(sent[1].edits.every(edit => edit.path[1] !== 'monthlyFixedByMonth'));
+  await page.reload();
+  await page.waitForSelector('#monthly-installment-card');
+  await page.click('#btn-cal-prev');
+  assert.equal(await page.textContent('#inst-true-net'),'+฿10,000');
+  assert.deepEqual(errors,[]);
+});
+
+for (const cfg of [
+  {fuelId:'lpg',price:15.8,eff:10,dualFuelOn:true,secondaryFuelId:'g95',secondaryEff:12,secondaryPct:20},
+  {fuelId:'ngv',price:21,eff:14,dualFuelOn:true,secondaryFuelId:'e20',secondaryEff:15,secondaryPct:35},
+  {fuelId:'ev_home',price:4.65,eff:6.2},
+  {fuelId:'ev_dc',price:8.3,eff:5.8},
+  {fuelId:'ev_tou',price:3.2,eff:6.5},
+  {fuelId:'ev_ac',price:7,eff:6.5}
+]) {
+  test('AUD-08 both charter modes match automatic energy for ' + cfg.fuelId, async t => {
+    const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{
+      ...cfg,manualPrice:true,includeWear:true,wearRate:1.5
+    }}});
+    const km = 73.5;
+    const references = [];
+    for (const distance of [km,km*2]) {
+      await page.fill('#inp-km',String(distance));
+      references.push(await page.evaluate(() => window.__VROOMI_LAST_CALC__));
+    }
+    await page.click('#tab-btn-tools');
+    await page.click('#driver-fare-open');
+    await page.fill('#driver-fare-km',String(km));
+    await page.fill('#driver-fare-extra','45');
+    await page.fill('#driver-fare-profit','500');
+    for (const [i,{energyCost,wearCost,km:distance}] of references.entries()) {
+      if (i) {
+        await page.click('#driver-quote-mode');
+        await page.click('#driver-fare-return');
+      }
+      const cost = energyCost + wearCost + 45;
+      const perKm = (energyCost / distance).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+      const details = await page.innerText('#driver-fare-breakdown');
+      assert.ok(details.includes('ค่าพลังงาน: ฿' + energyCost.toLocaleString('th-TH',{maximumFractionDigits:2})));
+      assert.ok(details.includes(perKm + ' บาท/กม.'));
+      assert.equal(await page.innerText('#driver-fare-total'),'฿' + Math.ceil(cost+500).toLocaleString('th-TH'));
+      await page.click('#driver-offer-mode');
+      await page.fill('#driver-offer-price','1100');
+      assert.equal(await page.innerText('#driver-offer-net'),'฿' + (1100-cost).toFixed(2));
+      assert.ok((await page.innerText('#driver-offer-costs')).includes(perKm + ' บาท/กม.'));
+    }
+    assert.deepEqual(errors,[]);
+  });
+}

@@ -37,3 +37,37 @@ test('AUD-04 keeps Care outside the static asset directory and app navigation', 
     assert.doesNotMatch(source,/\/(?:vroomi-care\.html|care)(?:["'?#/]|$)/);
   }
 });
+
+test('AUD-08 raw charter costs match the automatic shift engine before rounding', () => {
+  // Use the same inline sources that ship in the PWA, without exporting financial state.
+  const section = (start,end) => {
+    const i = html.indexOf(start);
+    const j = html.indexOf(end,i);
+    assert.ok(i >= 0 && j > i);
+    return html.slice(i,j);
+  };
+  const automatic = new Function('config','getSecondaryFuelMeta','km','unitPrice','eff','dualActive',
+    "const wearRate=0, entryMode='auto', dualShiftOverride='blend', useHistoricalFuel=false;" +
+    section('// V2.5 Dual-Fuel Energy Engine','// Real efficiency in Bill Mode') +
+    'return {cost:energyCost,perKm:costPerKm};');
+  const makeQuote = new Function('config','isDualFuelActive','getSecondaryFuelMeta',
+    section('function charterEnergy(','function checkOffer(') + 'return charterEnergy;');
+  const secondary = () => ({price:38.19,short:'G95'});
+  for (const fuelId of ['ngv','lpg','ev_home','ev_ac','ev_tou','ev_dc']) {
+    const dual = !fuelId.startsWith('ev');
+    for (const secondaryPct of [5,10,17,30,49,50]) {
+      const config = {fuelId,secondaryEff:12.4,secondaryPct};
+      const quote = makeQuote(config,() => dual,secondary);
+      for (const km of [0.1,1,12.3,40.1,113.71,1000]) {
+        for (const price of [0,3.2,4.5,7.8,15.82,21]) {
+          for (const eff of [0.5,6.5,9.23,13.11]) {
+            const expected = automatic(config,secondary,km,price,eff,dual);
+            const actual = quote(km,price,eff);
+            assert.equal(actual.cost,expected.cost);
+            assert.equal(actual.perKm,expected.perKm);
+          }
+        }
+      }
+    }
+  }
+});

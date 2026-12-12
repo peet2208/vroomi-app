@@ -245,6 +245,9 @@ export function mergeSyncPayload(stored, request, now) {
     if (validPatchPath(path)) writeSlot(result, path, { present: false });
   }
   for (const edit of edits) {
+    // AUD-02: fillMissing already merged closed months. A legacy whole-map edit
+    // must never replace or delete a previously saved month.
+    if (edit.path[0] === 'config' && edit.path[1] === 'monthlyFixedByMonth') continue;
     const key = JSON.stringify(edit.path);
     const current = readSlot(stored, edit.path);
     if (sameValue(current, edit.to) || sameValue(current, edit.from) || (!current.present && !settingsDeletes[key])) {

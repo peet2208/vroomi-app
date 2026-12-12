@@ -451,3 +451,30 @@ test('Font preferences survive legacy writes without changing vehicle fields or 
     previous = slot(size);
   }
 });
+
+test('AUD-02 merges closed months across devices, legacy writes and stale whole-map edits', async () => {
+  const {sync} = fixture();
+  const logs = [ledger(603, {isoDate:'2026-11-30'})];
+  const old = {logs,config:{rentalOn:true,rentalMode:'monthly',rentalMonthlyAmt:10000}};
+  await sync('POST',v24(old));
+  const prior = await sync();
+  const nov = {monthlyInstTarget:10000,monthlyTaxTarget:0};
+  const oct = {monthlyInstTarget:0,monthlyTaxTarget:800};
+  const next = {config:{rentalMonthlyAmt:15000,monthlyFixedByMonth:{'2026-11':nov}}};
+  const saved = await sync('POST',v25(prior.updatedAt,next,[
+    {path:['config','rentalMonthlyAmt'],from:slot(10000),to:slot(15000)}
+  ]));
+  assert.equal(saved.status,200);
+  assert.deepEqual(saved.payload.config.monthlyFixedByMonth,{'2026-11':nov});
+  await sync('POST',v24(old));
+  const second = await sync();
+  const stale = {'2026-11':oct,'2026-10':oct};
+  const merged = await sync('POST',v25(second.updatedAt,{config:{monthlyFixedByMonth:stale}},[
+    {path:['config','monthlyFixedByMonth'],from:slot({'2026-11':nov}),to:slot(stale)}
+  ]));
+  assert.equal(merged.status,200);
+  const {payload} = await sync();
+  assert.deepEqual(payload.config.monthlyFixedByMonth,{'2026-11':nov,'2026-10':oct});
+  assert.equal(payload.config.rentalMonthlyAmt,15000);
+  assert.deepEqual(payload.logs,prior.payload.logs);
+});
