@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v2.5.3">
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Ej4MJ/JrEiT7hnodqKLUJNemConlkk4amXi623vzirw=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta name="vroomi-release" content="v2.5.4">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-9fwC9NmpiyLDEgImtlOVpV7Pe2XXUUpX7Gk1fWtMJaE=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -795,6 +795,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: #3d362f !important;
       color: #f5efe7 !important;
     }
+    #vroomi-dp-backdrop:not(.open), #vdp-btn-clear[hidden] { display: none; }
+    body:has(#vroomi-dp-backdrop.open) { overflow: hidden; }
+    #vroomi-dp-sheet { max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
     #vroomi-dp-backdrop {
       position: fixed;
       inset: 0;
@@ -1142,6 +1145,76 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body.dark-mode.eye-shield-on #vroomi-night-shield {
       opacity: 1;
     }
+    /* Keep the six history controls legible above the moving tab indicator. */
+    #view-history .filter-pill {
+      min-height: 44px;
+      color: #493e34;
+      background: #faf7f2;
+      border: 1px solid #baaa97;
+      transition: transform .14s ease;
+    }
+    #view-history .filter-pill.active {
+      color: white;
+      background: #24583f !important;
+      border-color: #24583f;
+    }
+    body.dark-mode #view-history .filter-pill {
+      color: #fff6e6;
+      background: #25211e;
+      border-color: #978676;
+    }
+    body.dark-mode #view-history .filter-pill.active {
+      color: #102e21 !important;
+      background: #aaebc7 !important;
+      border-color: #d5ffe6;
+    }
+    #view-history .filter-pill:focus-visible, .shift-actions button:focus-visible,
+    #modal-confirm button:focus-visible, #vroomi-dp-sheet button:focus-visible {
+      outline: 3px solid #1676c0;
+      outline-offset: 2px;
+      z-index: 2;
+    }
+    .shift-actions, .calendar-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    #history-list [data-toggle-day] > div:first-child > div:first-child {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+    #history-list [data-toggle-day] .truncate { white-space: normal; }
+    #history-list [data-toggle-day] .shrink-0 { max-width: 100%; overflow-wrap: anywhere; }
+    .shift-actions { padding-top: 6px; }
+    .calendar-actions { padding-top: 10px; }
+    .calendar-actions .shift-actions { padding-top: 0; }
+    .calendar-actions > button { min-height: 44px; flex-basis: 105px; }
+    .shift-actions button, #modal-confirm button {
+      min-height: 44px;
+      min-width: 44px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .shift-actions button {
+      padding: 8px 14px;
+      font-size: 14px;
+      color: #44392e;
+      background: #faf7f2;
+      border: 1px solid #bcab99;
+    }
+    body.dark-mode .shift-actions button { color: #fff6e6; background: #342d27; }
+    .shift-actions button[data-del] { color: #98251e; background: #ffedeb; border-color: #c8584e; }
+    body.dark-mode .shift-actions button[data-del] { color: #ffded8; background: #581e1a; border-color: #ed9d93; }
+    #modal-confirm > div { max-height: 95dvh; overflow-y: auto; }
+    #modal-confirm #confirm-desc { color: #514438; overflow-wrap: anywhere; }
+    body.dark-mode #modal-confirm #confirm-desc { color: #f8ecdb !important; }
+    #vroomi-undo-msg { white-space: normal; }
+    #vroomi-undo-bar:not(.show) { visibility: hidden; }
+    #btn-vroomi-undo { min-height: 44px; background-color: #276348; }
+    #vdp-btn-clear { margin-right: auto; }
     /* Smooth mobile keyboard focus breathing room */
     input, textarea {
       scroll-margin-top: 96px;
@@ -3015,7 +3088,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
   </div>
 
   <!-- ==================== CONFIRMATION MODAL (CLEAR / RESTORE / DELETE / REVIEW) ==================== -->
-  <div id="modal-confirm" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+  <div id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-center justify-center p-4 hidden">
     <div class="w-full max-w-sm bg-white rounded-[28px] border border-[#e7ded0] p-6 shadow-2xl text-center">
       <h3 id="confirm-title" class="text-base font-bold text-[#2e261f]">ยืนยันการทำรายการ</h3>
       <p id="confirm-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed whitespace-pre-line"></p>
@@ -3896,19 +3969,32 @@ body:not(.dark-mode) #vroomi-preview-bar {
         setTimeout(() => el.saveToast.classList.add('hidden'), 2600);
       }
 
+      let confirmTrigger;
       function openConfirm(title, desc, okLabel, okColor, onOk) {
+        confirmTrigger = document.activeElement;
         el.confirmTitle.textContent = title;
         el.confirmDesc.textContent = desc;
         el.btnConfirmOk.textContent = okLabel;
         el.btnConfirmOk.style.backgroundColor = okColor || '#eb7a6b';
         pendingConfirmFn = onOk;
         el.modalConfirm.classList.remove('hidden');
+        el.btnConfirmCancel.focus({ preventScroll: true });
       }
 
       function closeConfirm() {
         el.modalConfirm.classList.add('hidden');
         pendingConfirmFn = null;
+        confirmTrigger?.focus({ preventScroll: true });
+        confirmTrigger = null;
       }
+
+      el.modalConfirm.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeConfirm();
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          (event.target === el.btnConfirmCancel ? el.btnConfirmOk : el.btnConfirmCancel).focus();
+        }
+      });
 
       // ==========================================
       // 5. Daily-Level Aggregation Helpers
@@ -3937,11 +4023,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return nextRecordId;
       }
 
-      function restoredEntryTime(key) {
-        const deletedAt = Number(appMeta.deletedIds[key]) || 0;
-        if (!isRecord(appMeta.restoredIds)) appMeta.restoredIds = {};
-        if (deletedAt > 0) appMeta.restoredIds[key] = deletedAt;
-        delete appMeta.deletedIds[key];
+      function restoredEntryTime(key, meta = appMeta) {
+        const deletedAt = Number(meta.deletedIds[key]) || 0;
+        if (!isRecord(meta.restoredIds)) meta.restoredIds = {};
+        if (deletedAt > 0) meta.restoredIds[key] = deletedAt;
+        delete meta.deletedIds[key];
         return Math.max(Date.now(), deletedAt + 1);
       }
 
@@ -4420,17 +4506,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             el.quickExpTodayList.querySelectorAll('[data-del-quick]').forEach((btn) => {
               btn.addEventListener('click', () => {
                 const id = btn.getAttribute('data-del-quick');
-                const target = logs.find((x) => String(x.id) === String(id));
-                const it = (target && Array.isArray(target.extraItems) && target.extraItems[0])
-                  ? target.extraItems[0]
-                  : { label: 'รายจ่าย', amount: target ? target.extra : 0 };
-                openConfirm(
-                  'ลบรายจ่ายนี้ใช่ไหม?',
-                  `${it.label} (-฿${fmt(it.amount)})\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`,
-                  'ลบเลย',
-                  '#eb7a6b',
-                  () => deleteLogRecordById(id)
-                );
+                confirmLogDelete(id);
               });
             });
           }
@@ -4478,41 +4554,101 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      function deleteLogRecordById(id) {
-        const key = String(id);
-        const target = logs.find((item) => String(item.id) === key);
+      function confirmLogDelete(id) {
+        const fmt = amount => (Number(amount) || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+        const target = logs.find((item) => String(item.id) === String(id));
         if (!target) return;
-        const reopened = liveTrips.filter((trip) => String(trip.closedShiftId) === key);
-        const changedAt = Date.now();
-        reopened.forEach((trip) => {
-          trip.closedShiftId = null;
-          trip.updatedAt = changedAt;
-        });
-        logs = logs.filter((item) => item !== target);
-        appMeta.deletedIds[key] = changedAt;
-        writeJSON(META_KEY, appMeta);
-        if (reopened.length > 0) writeJSON(LIVE_TRIPS_KEY, liveTrips);
-        writeJSON(LOG_KEY, logs);
+        const isExpense = isQuickExpenseRec(target);
+        const shifts = logs.filter((item) => item.isoDate === target.isoDate && !isQuickExpenseRec(item));
+        const detail = isExpense
+          ? `${target.extraItems?.[0]?.label || 'รายจ่าย'} • ฿${fmt(target.extra)}`
+          : `กะที่ ${shifts.length - shifts.indexOf(target)} • ยอดรับ ฿${fmt(target.payout)}`
+            + (target.tip ? ` • ทิป ฿${fmt(target.tip)}` : '');
+        const desc = `${formatThaiDate(target.isoDate)} • ${detail}\n`
+          + (isExpense ? 'ลบเฉพาะรายจ่ายนี้' : 'ลบเฉพาะกะนี้ เก็บรายจ่ายด่วนไว้')
+          + '\nลบแล้วกดเลิกทำได้ภายใน 5 วินาที\nหลังจากนั้นไม่รับประกันว่าจะกู้คืนได้';
+        openConfirm(isExpense ? 'ลบรายจ่ายนี้ใช่ไหม?' : 'ลบกะนี้ใช่ไหม?', desc,
+          isExpense ? 'ลบรายจ่าย' : 'ลบกะ', '#ae3027', () => deleteLogRecordById(id, target));
+      }
+
+      // Serialize delete/Undo across tabs. Recheck storage inside the lock before writing.
+      function withLogLock(action) {
+        if (!navigator.locks) return action();
+        return navigator.locks.request('vroomi:log-delete', action)
+          .catch(() => logChangeError('ดำเนินการไม่ได้ กรุณาตรวจสอบประวัติอีกครั้ง'));
+      }
+
+      function commitLogChange(nextLogs, nextTrips, nextMeta) {
+        const written = [];
+        try {
+          const priorMeta = JSON.parse(localStorage.getItem(META_KEY) || '{}');
+          const matches = (key, value) => JSON.stringify(JSON.parse(localStorage.getItem(key) || '[]')) === JSON.stringify(value);
+          if (!matches(LOG_KEY, logs) || !matches(LIVE_TRIPS_KEY, liveTrips)
+              || ['deletedIds', 'restoredIds'].some(field =>
+                JSON.stringify(priorMeta[field] || {}) !== JSON.stringify(appMeta[field] || {}))) {
+            return logChangeError('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาเปิดหน้าใหม่');
+          }
+          const writes = [[LOG_KEY, nextLogs]];
+          if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
+          nextMeta.lastBackupAt = priorMeta.lastBackupAt ?? nextMeta.lastBackupAt;
+          writes.push([META_KEY, nextMeta]);
+          for (const [key, value] of writes) {
+            const previous = localStorage.getItem(key);
+            localStorage.setItem(key, JSON.stringify(value));
+            written.push([key, previous]);
+          }
+        } catch {
+          for (const [key, previous] of written.reverse()) {
+            try {
+              if (previous === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, previous);
+            } catch { /* Keep the failure visible even if storage is unavailable. */ }
+          }
+          return logChangeError('บันทึกการเปลี่ยนแปลงไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง');
+        }
+        appMeta = nextMeta;
+        logs = nextLogs;
+        liveTrips = nextTrips;
+        scheduleCloudSync();
         renderHistory();
         updateTodayCalc();
-        offerUndo(() => {
-          if (reopened.some((trip) => !liveTrips.includes(trip) || trip.closedShiftId)) {
-            showToast('รอบวิ่งของกะนี้ถูกลบหรือใช้กับกะอื่นแล้ว', true);
-            return false;
-          }
-          const restoredAt = restoredEntryTime(key);
-          reopened.forEach((trip) => {
-            trip.closedShiftId = target.id;
-            trip.updatedAt = restoredAt;
-          });
-          logs.push({ ...target, updatedAt: restoredAt });
-          logs.sort((a, b) => b.isoDate.localeCompare(a.isoDate) || b.id - a.id);
-          writeJSON(META_KEY, appMeta);
-          if (reopened.length > 0) writeJSON(LIVE_TRIPS_KEY, liveTrips);
-          writeJSON(LOG_KEY, logs);
-          renderHistory();
-          updateTodayCalc();
-          return true;
+        return true;
+      }
+
+      function logChangeError(message) {
+        document.dispatchEvent(new CustomEvent('vroomi:log-error', { detail: message }));
+        return false;
+      }
+
+      function deleteLogRecordById(id, target) {
+        const key = String(id);
+        return withLogLock(() => {
+          if (!logs.includes(target) || appMeta.deletedIds[key]) return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+          const reopened = liveTrips.filter(trip => String(trip.closedShiftId) === key);
+          const changedAt = Math.max(Date.now(), (Number(appMeta.restoredIds?.[key]) || 0) + 1);
+          const nextTrips = reopened.length ? liveTrips.map(trip => reopened.includes(trip)
+            ? { ...trip, closedShiftId: null, updatedAt: changedAt } : trip) : liveTrips;
+          const nextMeta = { ...appMeta, deletedIds: { ...appMeta.deletedIds, [key]: changedAt } };
+          if (!commitLogChange(logs.filter(item => item !== target), nextTrips, nextMeta)) return;
+
+          offerUndo(() => withLogLock(() => {
+            if (appMeta.deletedIds[key] !== changedAt || logs.some(item => String(item.id) === key)) {
+              return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+            }
+            const trips = reopened.map(old => liveTrips.find(trip => trip.id === old.id));
+            if (trips.some(trip => !trip || trip.closedShiftId || trip.updatedAt !== changedAt)) {
+              return logChangeError('รอบวิ่งของกะนี้ถูกลบหรือใช้กับกะอื่นแล้ว');
+            }
+            const restoredMeta = {
+              ...appMeta, deletedIds: { ...appMeta.deletedIds }, restoredIds: { ...appMeta.restoredIds }
+            };
+            const restoredAt = restoredEntryTime(key, restoredMeta);
+            const restoredTrips = trips.length ? liveTrips.map(trip => trips.includes(trip)
+              ? { ...trip, closedShiftId: target.id, updatedAt: restoredAt } : trip) : liveTrips;
+            const restoredLogs = [...logs, { ...target, updatedAt: restoredAt }];
+            restoredLogs.sort((a, b) => b.isoDate.localeCompare(a.isoDate) || b.id - a.id);
+            return commitLogChange(restoredLogs, restoredTrips, restoredMeta);
+          }));
         });
       }
 
@@ -5384,6 +5520,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.inpPayout.value = '';
         const clrTipEl = document.getElementById('inp-tip');
         const clrTipDrawer = document.getElementById('tip-drawer');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         tipJarDate = el.inpDate.value;
         if (wasEditing && tipDraftBeforeEdit?.date === tipJarDate) setTipJarItems(tipDraftBeforeEdit.items, false);
         else loadTipsForDate(tipJarDate);
@@ -5512,6 +5649,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderExpenseRows();
         updateTodayCalc();
         switchTab('today');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
@@ -6399,6 +6537,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         setEntryKind('shift');
         updateTodayCalc();
         switchTab('today');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         showToast(`พร้อมจดยอดวันที่ ${formatThaiDate(iso)}`);
       }
@@ -6514,17 +6653,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
               </button>
             </div>
             ${receiptHtml}
-            <div class="flex items-center gap-2 pt-1">
+            <div class="calendar-actions">
               <button id="btn-cal-add-shift" type="button"
                 class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
                 + เพิ่มกะวันนั้น
               </button>
-              ${info.shifts.length === 1 ? `
-                <button id="btn-cal-edit-shift" type="button"
-                  class="py-1.5 px-3 rounded-xl bg-white border border-[#e7ded0] text-[#5a4e43] text-[11px] font-bold cursor-pointer">
-                  ✏️ แก้ไข
-                </button>
-              ` : ''}
+              ${info.shifts.length === 1 ? shiftActions(info.shifts[0], true) : ''}
             </div>
           `;
         } else if (isRest) {
@@ -6591,10 +6725,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (addBtn) {
           addBtn.addEventListener('click', () => jumpToLogDate(iso));
         }
-        const editBtn = document.getElementById('btn-cal-edit-shift');
-        if (editBtn && info && info.shifts && info.shifts[0]) {
-          editBtn.addEventListener('click', () => startEditRecord(info.shifts[0]));
-        }
+        bindLogActions(el.calDayDetail);
         const markRestBtn = document.getElementById('btn-cal-mark-rest');
         if (markRestBtn) {
           markRestBtn.addEventListener('click', () => {
@@ -7201,6 +7332,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
+      function shiftActions(record, calendar = false) {
+        const id = escapeHtml(record.id);
+        return `<div class="shift-actions">
+          <button type="button" ${calendar ? 'id="btn-cal-edit-shift"' : ''} data-edit="${id}">✏️ แก้ไข</button>
+          <button type="button" ${calendar ? 'id="btn-cal-delete-shift"' : ''} data-del="${id}">🗑️ ลบ</button>
+        </div>`;
+      }
+
+      function bindLogActions(container) {
+        container.querySelectorAll('[data-edit], [data-del]').forEach((btn) => {
+          btn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (btn.hasAttribute('data-del')) {
+              btn.focus({ preventScroll: true });
+              return confirmLogDelete(btn.dataset.del);
+            }
+            const record = logs.find(item => String(item.id) === btn.dataset.edit);
+            if (record) startEditRecord(record);
+          });
+        });
+      }
+
       function renderHistory() {
         renderBackupStatus();
         const { includes, list, label } = getHistoryPeriod();
@@ -7457,12 +7610,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             .map((r) => `<div class="text-[11px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2.5 py-1.5 border border-[#efe8dc] leading-snug">📝 ${escapeHtml(r.note)}</div>`)
             .join('');
 
-          const singleActionsHtml = isSingleShift ? `
-            <div class="flex items-center justify-end gap-2 pt-1">
-              <button type="button" data-edit="${escapeHtml(singleRec.id)}" class="px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">✏️ แก้ไข</button>
-              <button type="button" data-del="${escapeHtml(singleRec.id)}" class="px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#a6998c] hover:text-[#eb7a6b] hover:border-[#eb7a6b] cursor-pointer">✕ ลบ</button>
-            </div>
-          ` : '';
+          const singleActionsHtml = isSingleShift ? shiftActions(singleRec) : '';
 
           const dateHeaderLabel = singleRec ? formatShiftDate(singleRec, d.isoDate) : formatThaiDate(d.isoDate);
 
@@ -7542,34 +7690,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           });
         });
 
-        el.historyList.querySelectorAll('[data-edit]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = btn.getAttribute('data-edit');
-            const found = logs.find((item) => String(item.id) === String(id));
-            if (found) startEditRecord(found);
-          });
-        });
-
-        el.historyList.querySelectorAll('[data-del]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = btn.getAttribute('data-del');
-            const target = logs.find((item) => String(item.id) === String(id));
-            const isExp = target && isQuickExpenseRec(target);
-            const expItem = (isExp && Array.isArray(target.extraItems) && target.extraItems[0]) ? target.extraItems[0] : null;
-            const title = isExp ? 'ลบรายจ่ายนี้ใช่ไหม?' : 'ลบกะนี้ใช่ไหม?';
-            const desc = target
-              ? (isExp
-                ? `${expItem ? expItem.label : 'รายจ่าย'} (-฿${fmt(target.extra)}) วันที่ ${formatThaiDate(target.isoDate)}\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`
-                : `กะวันที่ ${formatThaiDate(target.isoDate)} • ยอดรับ ฿${fmt(target.payout)}\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`)
-              : 'ต้องการลบรายการนี้ใช่ไหม?';
-            openConfirm(title, desc, 'ลบเลย', '#eb7a6b', () => {
-              deleteLogRecordById(id);
-              showToast(isExp ? 'ลบรายจ่ายแล้ว' : 'ลบกะเรียบร้อยแล้ว');
-            });
-          });
-        });
+        bindLogActions(el.historyList);
       }
 
       // ==========================================
@@ -11846,8 +11967,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div id="vdp-days-grid" class="grid grid-cols-7 gap-1 tabular mb-4"></div>
 
       <!-- Footer Actions -->
-      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#e7ded0]">
-        <button id="vdp-btn-clear" type="button" class="px-3 py-2 rounded-xl text-xs font-bold text-[#eb7a6b] cursor-pointer">ล้างวันที่</button>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#e7ded0]">
+        <button id="vdp-btn-clear" hidden type="button" class="px-3 py-2 rounded-xl text-xs font-bold text-[#eb7a6b] cursor-pointer">ล้างวันที่</button>
         <div class="flex items-center gap-2">
           <button id="vdp-btn-cancel" type="button" class="vdp-quick-btn px-4 py-2 text-xs">ยกเลิก</button>
           <button id="vdp-btn-confirm" type="button" class="px-5 py-2 rounded-xl bg-[#489b75] text-white text-xs font-bold cursor-pointer shadow-sm">ตกลง</button>
@@ -12080,6 +12201,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let undoTimer = null;
       let undoTick = null;
       let pendingUndo = null;
+      let undoDeadline = 0;
 
       const temporaryPrefs = new Map();
 
@@ -12101,7 +12223,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      function showUndoBar(label, isRestoreConfirm) {
+      function showUndoBar(label, messageOnly) {
         const bar = document.getElementById('vroomi-undo-bar');
         const msg = document.getElementById('vroomi-undo-msg');
         const btn = document.getElementById('btn-vroomi-undo');
@@ -12111,7 +12233,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         clearTimeout(undoTimer);
         clearInterval(undoTick);
 
-        if (isRestoreConfirm) {
+        if (messageOnly) {
           msg.textContent = label || 'กู้คืนรายการกลับมาแล้ว!';
           btn.style.display = 'none';
           prog.style.transition = 'none';
@@ -12119,7 +12241,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
           bar.classList.add('show');
           undoTimer = setTimeout(() => {
             bar.classList.remove('show');
-            setTimeout(() => { btn.style.display = ''; }, 260);
           }, 2000);
           return;
         }
@@ -12153,14 +12274,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       document.addEventListener('vroomi:undo-available', (event) => {
         pendingUndo = event.detail;
+        undoDeadline = performance.now() + 5000;
         showUndoBar('ลบรายการแล้ว • กดเลิกทำได้ภายใน 5 วิ', false);
+      });
+
+      document.addEventListener('vroomi:log-error', (event) => {
+        pendingUndo = null;
+        showUndoBar(event.detail, true);
       });
 
       const btnUndo = document.getElementById('btn-vroomi-undo');
       if (btnUndo) {
-        btnUndo.addEventListener('click', () => {
-          if (!pendingUndo || !pendingUndo()) return;
+        btnUndo.addEventListener('click', async () => {
+          if (!pendingUndo || performance.now() >= undoDeadline) return;
+          const undo = pendingUndo;
           pendingUndo = null;
+          if (!await undo() || pendingUndo) return;
           showUndoBar('✓ กู้คืนรายการกลับมาแล้ว!', true);
         });
       }
@@ -12228,16 +12357,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (iso === dpPickedISO) cls.push('selected');
           cells += `<button type="button" class="${cls.join(' ')}" data-vdp-iso="${iso}">${d}</button>`;
         }
+        const refocusDay = grid.contains(document.activeElement);
         grid.innerHTML = cells;
+        if (refocusDay) grid.querySelector('.selected')?.focus({ preventScroll: true });
       }
 
       function openVroomiDatePicker(inp) {
-        dpActiveInput = inp;
         const backdrop = document.getElementById('vroomi-dp-backdrop');
         const sub = document.getElementById('vdp-subtitle');
         const qRow = document.getElementById('vdp-quick-row');
         const btnClear = document.getElementById('vdp-btn-clear');
         if (!backdrop || !sub || !qRow) return;
+        dpActiveInput = inp;
 
         const isExpiry = inp.id === 'care-prb-date' || inp.id === 'care-tax-date' || inp.id === 'care-ins-date' || inp.id === 'care-gas-date';
         sub.textContent = inp.id === 'care-ins-date'
@@ -12247,7 +12378,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             : (inp.id === 'care-tax-date'
               ? 'วันหมดอายุภาษีรถประจำปี (ป้ายวงกลม)'
               : (inp.id === 'care-gas-date' ? 'วันหมดอายุใบรับรองตรวจถังแก๊ส (ตรอ.แก๊ส)' : 'เลือกวันที่บันทึกยอด')));
-        if (btnClear) btnClear.style.visibility = isExpiry ? 'visible' : 'hidden';
+        if (btnClear) btnClear.hidden = !isExpiry;
 
         const base = parseISO(inp.value) || pickerToday();
         dpPickedISO = inp.value || toISO(base);
@@ -12269,16 +12400,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         renderDPGrid();
         backdrop.classList.add('open');
+        document.getElementById('vdp-btn-close').focus({ preventScroll: true });
       }
 
       function closeVroomiDatePicker() {
         const backdrop = document.getElementById('vroomi-dp-backdrop');
-        if (backdrop) backdrop.classList.remove('open');
+        const trigger = dpActiveInput?._vdpTrigger;
         dpActiveInput = null;
+        backdrop?.classList.remove('open');
+        document.getElementById('vdp-btn-clear').hidden = true;
+        trigger?.focus({ preventScroll: true });
       }
 
       function commitDatePicker(val) {
-        if (!dpActiveInput) return;
+        if (!dpActiveInput || (!val && dpActiveInput.id === 'inp-date')) return;
         dpActiveInput.value = val;
         syncDateTriggerLabel(dpActiveInput);
         dpActiveInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -12318,6 +12453,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (e.target === backdrop) closeVroomiDatePicker();
           });
         }
+        backdrop?.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') closeVroomiDatePicker();
+          if (event.key !== 'Tab') return;
+          const first = document.getElementById('vdp-btn-close');
+          const last = document.getElementById('vdp-btn-confirm');
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        });
         document.getElementById('vdp-btn-close')?.addEventListener('click', closeVroomiDatePicker);
         document.getElementById('vdp-btn-cancel')?.addEventListener('click', closeVroomiDatePicker);
         document.getElementById('vdp-btn-clear')?.addEventListener('click', () => commitDatePicker(''));
@@ -13237,26 +13382,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const mo = new MutationObserver(() => {
             const rawText = (elNode.textContent || '').trim();
             const targetVal = parseBaht(rawText);
-            if (targetVal === null) return;
             if (rafId !== null) cancelAnimationFrame(rafId);
             rafId = null;
             const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             const showSaved = elId === 'hero-net' && elNode.classList.contains('vroomi-net-just-saved');
             elNode.classList.remove('vroomi-net-just-saved');
-            if (reduced || (!showSaved && targetVal === currentVal)) { currentVal = targetVal; return; }
-
-            const startVal = showSaved ? 0 : currentVal;
-            const diff = targetVal - startVal;
-            const duration = 380;
-            let t0 = null;
+            if (targetVal === null) return;
+            const duration = showSaved && !reduced ? 160 : 0;
+            if (duration === 0 || targetVal === 0) {
+              // The producer already wrote the exact formatted text. Leave it untouched.
+              currentVal = targetVal;
+              return;
+            }
+            currentVal = 0;
+            setSafeText(formatLikeTarget(currentVal, rawText));
+            const t0 = performance.now();
 
             function step(now) {
-              if (t0 === null) t0 = now;
               const p = Math.max(0, Math.min(1, (now - t0) / duration));
               const ease = 1 - Math.pow(1 - p, 3); // smooth cubic ease-out
-              const v = Math.round(startVal + diff * ease);
-              currentVal = v;
-              setSafeText(p >= 1 ? rawText : formatLikeTarget(v, rawText));
+              currentVal = Math.round(targetVal * ease);
+              setSafeText(p >= 1 ? rawText : formatLikeTarget(currentVal, rawText));
               if (p < 1) {
                 rafId = requestAnimationFrame(step);
               } else {
