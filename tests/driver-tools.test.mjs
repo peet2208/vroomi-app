@@ -21,7 +21,7 @@ test('charter fare uses vehicle config without changing stored shifts',()=>{
   assert.match(html,/navigator\.clipboard\.writeText/);
 });
 test('daily processor removes outdated or unverified source data',()=>{
-  assert.match(source,/now-updated<5400000/);
-  assert.match(source,/e\.verified===true/);
+  assert.match(source,/now\s*-\s*updated\s*<\s*5400000/);
+  assert.match(source,/e\.verified\s*===\s*true/);
   assert.equal(json.events.length,0);
 });

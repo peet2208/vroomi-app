@@ -2,6 +2,8 @@
 
 Install Playwright for Python and run from the patched repo. Pass the V2.4 file
 paths exported from the baseline commit to exercise the real upgrade path.
+Use --v252-index/--v252-sw and --v253-index/--v253-sw, --v254-index/--v254-sw with the corresponding
+release files for monthly-summary and V2.5.3 two-tab upgrade checks.
 """
 import argparse
 import csv
@@ -20,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / 'public'
 CSS = 'safe-area-inset-bottom'
 K = 'vroomi_'
+ACCOUNT = 'vroomi_trust_scope_v1:account:fixture-account:' + K
 SAMPLES = {'live': False, 'prices': {'g95': 38.19}, 'priceMeta': {'g95': {'live': False}}}
 
 
@@ -72,8 +75,7 @@ def serve(legacy_html, legacy_sw):
             elif path == '/manifest.json':
                 data, mime = manifest, 'application/manifest+json'
             elif path == '/styles.css':
-                data, mime = ((PUBLIC / 'styles.css').read_bytes() if state['release'] != '24'
-                    else b'/* fixture stylesheet for V2.4 */'), 'text/css'
+                data, mime = (PUBLIC / 'styles.css').read_bytes(), 'text/css'
             elif path.startswith(('/illustrations/', '/fonts/')) and (PUBLIC / path.lstrip('/')).is_file():
                 asset = PUBLIC / path.lstrip('/')
                 data, mime = asset.read_bytes(), {'.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png'}[asset.suffix]
@@ -157,7 +159,7 @@ def boot(browser, url, data=None, when=(2026, 12, 11, 15), mobile=False, blocked
         page.add_init_script("""Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked fixture', 'SecurityError'); } });""")
     clock(page, when)
     page.goto(url, wait_until='domcontentloaded')
-    page.wait_for_function("document.querySelector('#inp-date')?.value")
+    wait_until_true(page, "document.querySelector('#inp-date')?.value")
     return page, errors
 
 
@@ -167,6 +169,15 @@ def clock(page, value):
 
 def state(page, key):
     return page.evaluate('key => JSON.parse(localStorage.getItem(key))', key)
+
+
+def wait_until_true(page, expression):
+    # Playwright's in-page wait_for_function can use eval on retry under a strict CSP.
+    for _ in range(90):
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(expression)
 
 
 def click(page, id):
@@ -233,6 +244,7 @@ def run_safety_tests(browser, legacy_html, legacy_sw, mobile):
         page, errors=boot(browser,url,{K+'logs_v1':[record],K+'fuel_logs_v1':refuels},mobile=mobile)
         click(page,'tab-btn-history')
         assert page.locator('#history-list').text_content().count(probe)>=2
+        expect(page.locator('[data-toggle-day="2026-12-11"]')).to_contain_text('11 ธ.ค. 2569')
         assert page.locator('[data-vroomi-probe]').count()==0
         page.locator('[data-edit="100"]').click()
         assert page.locator('#inp-note').input_value()==probe
@@ -284,7 +296,7 @@ def run_stage2_preview(browser, legacy_html, legacy_sw, mobile):
             click(page,'btn-save-today')
             if page.locator('#btn-confirm-ok').is_visible():
                 click(page,'btn-confirm-ok')
-            page.wait_for_function("JSON.parse(localStorage.getItem('vroomi_logs_v1'))?.[0]?.note === 'ทดสอบบันทึกหลังเปิดแก้ไข'")
+            wait_until_true(page, "JSON.parse(localStorage.getItem('vroomi_logs_v1'))?.[0]?.note === 'ทดสอบบันทึกหลังเปิดแก้ไข'")
             row=state(page,K+'logs_v1')[0]
             assert row['extraItems'][0]=={'label':label,'amount':30,'categoryCode':'toll'}
             assert row['plusFinance']['withholdingSatang']==0 and row['plusShiftPeriod']=='morning'
@@ -317,8 +329,8 @@ def run_cloud_client(browser, legacy_html, legacy_sw, mobile):
         change(page,'inp-payout',625.5)
         change(page,'inp-km',35)
         click(page,'btn-save-today')
-        key = 'vroomi_trust_scope_v1:account:fixture-account:'+K+'meta_v1'
-        page.wait_for_function("key => JSON.parse(localStorage.getItem(key))?.lastBackupAt", arg=key)
+        key = ACCOUNT+'meta_v1'
+        wait_until_true(page, f'JSON.parse(localStorage.getItem("{key}"))?.lastBackupAt')
         assert [post['baseUpdatedAt'] for post in fixtures['sync_requests'][:2]]==[101,102]
         assert fixtures['cloud_payload']['logs'][0]['payout']==625.5
         # A browser already bound to another Google account cannot post its local data.
@@ -335,11 +347,11 @@ def run_cloud_client(browser, legacy_html, legacy_sw, mobile):
         print('PASS guarded revision sync retries 409 and rejects import of legacy data bound to another account',flush=True)
 
 
-def run_upgrade(browser, legacy_html, legacy_sw, mobile):
+def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
     with serve(legacy_html,legacy_sw) as (url, fixtures):
         fixtures['release']='24'
         old, errors=boot(browser,url,mobile=mobile)
-        old.wait_for_function('navigator.serviceWorker.controller')
+        wait_until_true(old, 'Boolean(navigator.serviceWorker.controller)')
         change(old,'inp-payout',555.25)
         assert old.locator('#inp-payout').input_value()=='555.25'
         old.evaluate("window.legacyDocumentIsAlive = true")
@@ -348,12 +360,12 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         fixtures['release']='25'
         fixtures['broken_shell']=True
         old.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true, () => false)')
-        old.wait_for_function('navigator.serviceWorker.getRegistration().then(r => !r.installing && !r.waiting)')
+        wait_until_true(old, 'navigator.serviceWorker.getRegistration().then(r => !r.installing && !r.waiting)')
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         fixtures['broken_shell']=False
         old.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true, () => false)')
-        old.wait_for_function('navigator.serviceWorker.getRegistration().then(r => Boolean(r.waiting))')
+        wait_until_true(old, 'navigator.serviceWorker.getRegistration().then(r => Boolean(r.waiting))')
         assert old.locator('#inp-payout').input_value()=='555.25'
 
         new=old.context.new_page()
@@ -362,35 +374,227 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc1'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.2", "vroomi-assets-v3.0.1", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
-        new.wait_for_function("document.querySelector('#inp-date')?.value")
+        wait_until_true(new, "document.querySelector('#inp-date')?.value")
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.locator('#inp-km').input_value()=='70'
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        assert {"vroomi-static-v2.4.0", "vroomi-shell-v3.0.0", "vroomi-assets-v2.5.2",
-                "vroomi-assets-v3.0.1", "unrelated-cache"}.issubset(names), names
-        assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4"}), names
-        # Force the loopback origin offline too. Chromium can still reach it under
-        # DevTools offline emulation. A disconnected origin also works in WebKit.
+        if source == '2.5.4':
+            assert 'vroomi-shell-v2.5.4' in names
+        elif source == '2.5.3':
+            assert 'vroomi-shell-v2.5.3' not in names
+        else:
+            assert 'vroomi-static-v2.4.0' in names
+        assert {"vroomi-shell-v3.0.0-rc1", "vroomi-assets-v2.5.4",
+                "vroomi-assets-v3.0.0", "unrelated-cache"}.issubset(names), names
+        assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         fixtures['disconnect'] = True
         if mobile:
             old.context.set_offline(True)
         new.reload(wait_until='domcontentloaded')
-        new.wait_for_function("document.querySelector('#inp-date')?.value")
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
+        wait_until_true(new, "document.querySelector('#inp-date')?.value")
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc1'
         assert new.locator('#inp-payout').input_value()=='712.35'
-        assert new.evaluate('''Promise.all([fetch('/api/me'), fetch('/api/sync'), fetch('/auth/google')]
-          .map(promise=>promise.then(()=>false,()=>true))).then(flags=>flags.every(Boolean))''')
+        # Guarded requests bypass the worker. Legacy probes get an explicit,
+        # non-cacheable failure when the origin is offline.
+        assert new.evaluate('''async () => {
+            const checks = [
+                fetch('/api/me', {headers:{'X-Vroomi-Client':'trust003-v2'}}),
+                fetch('/api/sync', {headers:{'X-Vroomi-Owner':'fixture-account'}}),
+                fetch('/auth/google')
+            ];
+            const blocked = await Promise.all(checks.map(p => p.then(() => false, () => true)));
+            const legacy = await Promise.all(['/api/me','/api/sync'].map(path => fetch(path)));
+            return blocked.every(Boolean) && legacy.every(r =>
+                r.status === 503 && r.headers.get('Cache-Control') === 'no-store');
+        }''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print('PASS real V2.4 to V3 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print(f'PASS real V{source} → V3 RC1 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+
+
+def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
+    dates = ['2026-11-30', *[f'2026-12-0{i}' for i in range(1, 7)]]
+    rows = [
+        dict(id=100 + i, isoDate=iso, date='วันเก่า 08:15', shortDate='วันเก่า',
+             platform='Grab', payout=500 + i * 10, km=40, hours=2,
+             fuelId='g95', unitPrice=35, effUsed=14, energyCost=100,
+             extra=0, cashFlow=400 + i * 10, net=400 + i * 10)
+        for i, iso in enumerate([*dates, dates[0]])
+    ]
+    fixed = {iso: 50 for iso in dates}
+    tax = {iso: 10 for iso in dates}
+    config = dict(fuelId='g95', price=35, eff=14, manualPrice=True,
+                  rentalOn=False, taxInsOn=False, confirmBeforeSave=False)
+    data = {K+'cfg_v1': config, K+'logs_v1': rows, K+'daily_fixed_v1': fixed,
+            K+'daily_tax_v1': tax}
+
+    def totals(page):
+        return [page.locator('#'+id).text_content() for id in
+                ['sum-total-net', 'sum-cash-sub', 'sum-count', 'sum-days-count', 'sum-avg', 'sum-km']]
+
+    def select(page, mode):
+        page.locator(f'[data-filter="{mode}"]').click()
+
+    def upgrade(page):
+        page.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update())')
+        expect(page.locator('#vroomi-update-now')).to_be_visible()
+        with page.expect_navigation(wait_until='domcontentloaded'):
+            click(page, 'vroomi-update-now')
+        wait_until_true(page, "document.querySelector('#inp-date')?.value")
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0-rc1')
+        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0-rc1') && !keys.includes('vroomi-shell-v2.5.2'))")
+
+    def verify_month(page, label, expected_dates):
+        expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
+        expect(page.locator('#sum-period-lbl')).to_contain_text(label)
+        assert page.locator('#history-list [data-toggle-day]').evaluate_all(
+            '(rows) => rows.map(row => row.dataset.toggleDay)') == list(reversed(expected_dates))
+        assert page.locator('#cal-grid .has-data').count() == len(expected_dates)
+        expect(page.locator('#sum-days-count')).to_contain_text(f'{len(expected_dates)} วัน')
+        expect(page.locator('#cal-month-sum')).to_contain_text(page.locator('#sum-total-net').text_content())
+
+    def verify_png(page, period, filename, evidence=None):
+        page.evaluate('''() => {
+            window.summaryText = [];
+            if (window.summarySpy) return;
+            window.summarySpy = true;
+            const draw = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+                window.summaryText.push(String(text));
+                return draw.call(this, text, ...args);
+            };
+        }''')
+        expected_net = page.locator('#sum-total-net').text_content()
+        with page.expect_download() as result:
+            click(page, 'btn-share-summary')
+        assert result.value.suggested_filename.startswith(filename)
+        text = page.evaluate('window.summaryText')
+        assert any(period in line for line in text), text
+        assert expected_net in text, (expected_net, text)
+        if downloads:
+            result.value.save_as(downloads / f'{evidence or filename}.png')
+
+    with serve(base_html, base_sw) as (url, fixtures):
+        fixtures['release'] = '24'
+        guest, errors = boot(browser, url, data, mobile=mobile)
+        guest.emulate_media(reduced_motion='reduce')
+        click(guest, 'tab-btn-history')
+        dec = totals(guest)
+        select(guest, 'all')
+        all_totals = totals(guest)
+        wait_until_true(guest, 'Boolean(navigator.serviceWorker.controller)')
+
+        fixtures['release'] = '25'
+        upgrade(guest)
+        click(guest, 'tab-btn-history')
+        assert totals(guest) == dec
+        verify_month(guest, 'ธันวาคม 2569', dates[1:])
+        expect(guest.locator('#btn-cal-current')).not_to_be_visible()
+        click(guest, 'btn-cal-prev')
+        verify_month(guest, 'พฤศจิกายน 2569', dates[:1])
+        nov = totals(guest)
+        expect(guest.locator('#sum-count')).to_have_text('2 กะ')
+        if downloads:
+            guest.locator('#view-history > .cozy-card').first.screenshot(path=downloads / 'vroomi-november-summary.png')
+            guest.locator('#viz-cal-panel').screenshot(path=downloads / 'vroomi-november-calendar.png')
+        expect(guest.locator('#insight-box')).not_to_be_visible()
+        click(guest, 'viz-btn-chart')
+        expect(guest.locator('#weekly-compare-title')).to_contain_text('พ.ย. 2569')
+        click(guest, 'viz-btn-cal')
+        verify_png(guest, 'พฤศจิกายน 2569', 'vroomi-summary-2026-11')
+        for _ in range(3):
+            click(guest, 'btn-cal-prev')
+        expect(guest.locator('#btn-cal-current')).to_be_visible()
+        assert guest.locator('#btn-cal-current').bounding_box()['height'] >= 44
+        click(guest, 'btn-cal-current')
+        verify_month(guest, 'ธันวาคม 2569', dates[1:])
+
+        select(guest, '7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('5–11 ธ.ค. 2569')
+        verify_png(guest, '5–11 ธ.ค. 2569', 'vroomi-summary-7d')
+        clock(guest, (2026, 12, 6, 15))
+        select(guest, '7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('30 พ.ย. – 6 ธ.ค. 2569')
+        assert totals(guest) == all_totals
+        verify_png(guest, '30 พ.ย. – 6 ธ.ค. 2569', 'vroomi-summary-7d', 'vroomi-summary-7d-cross-month')
+        clock(guest, (2027, 1, 1, 15))
+        select(guest, '7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('26 ธ.ค. 2569 – 1 ม.ค. 2570')
+        clock(guest, (2026, 12, 11, 15))
+        select(guest, 'all')
+        assert totals(guest) == all_totals
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('30 พ.ย. – 6 ธ.ค. 2569')
+        select(guest, 'month')
+        click(guest, 'btn-cal-prev')
+        assert totals(guest) == nov
+
+        old_day = guest.locator('[data-toggle-day="2026-11-30"]')
+        if not guest.locator('[data-edit="100"]').is_visible():
+            old_day.click()
+        guest.locator('[data-edit="100"]').click()
+        assert guest.locator('#inp-date').input_value() == dates[0]
+        change(guest, 'inp-payout', 650)
+        click(guest, 'btn-save-today')
+        click(guest, 'tab-btn-history')
+        expect(guest.locator('#cal-month-title')).to_contain_text('พฤศจิกายน 2569')
+        assert state(guest, K+'daily_fixed_v1') == fixed
+        assert state(guest, K+'daily_tax_v1') == tax
+        edited = totals(guest)
+        assert edited[0] != nov[0]
+        guest.locator('[data-del="100"]').click()
+        click(guest, 'btn-confirm-ok')
+        expect(guest.locator('#sum-count')).to_have_text('1 กะ')
+        expect(guest.locator('#vroomi-undo-bar')).to_have_class(re.compile(r'\bshow\b'))
+        guest.locator('#vroomi-undo-bar').get_by_role('button', name=re.compile('เลิกทำ')).click()
+        expect(guest.locator("#sum-count")).to_have_text("2 กะ")
+        assert totals(guest) == edited
+        assert state(guest, K+'daily_fixed_v1') == fixed
+        assert state(guest, K+'daily_tax_v1') == tax
+        assert not errors, errors
+        guest.context.close()
+        print('PASS Guest upgrade, December 6/November 1, Thai month and rolling PNGs, shortcut, old multi-shift edit/delete/Undo', flush=True)
+
+        # Compare legacy device amounts with the matching V3 account after upgrade.
+        # Never permit a legacy client to bypass Trust's owner checks.
+        fixtures.update(release='24', cloud=False, cloud_revision=101, sync_requests=[],
+                        cloud_payload={'config': config, 'logs': rows, 'dailyFixed': fixed, 'dailyTax': tax})
+        devices = [boot(browser, url, data, mobile=mobile) for _ in range(2)]
+        for page, errors in devices:
+            page.emulate_media(reduced_motion='reduce')
+            wait_until_true(page, 'Boolean(navigator.serviceWorker.controller)')
+            wait_until_true(page, f'JSON.parse(localStorage.getItem("{K}logs_v1") || "[]").length === 8')
+            click(page, 'tab-btn-history')
+            assert totals(page) == dec
+            select(page, 'all')
+            assert totals(page) == all_totals
+        fixtures.update(release='25', cloud=True)
+        for page, errors in devices:
+            upgrade(page)
+            wait_until_true(page, f'JSON.parse(localStorage.getItem("{ACCOUNT}logs_v1") || "[]").length === 8')
+            expect(page.locator('#trust-import-modal')).to_be_visible()
+            click(page, 'trust-import-defer')
+            assert fixtures['sync_requests'] == []
+            click(page, 'tab-btn-history')
+            assert totals(page) == dec
+            click(page, 'btn-cal-prev')
+            assert totals(page) == nov
+            select(page, 'all')
+            assert totals(page) == all_totals
+            assert state(page, ACCOUNT+'daily_fixed_v1') == fixed
+            assert state(page, ACCOUNT+'daily_tax_v1') == tax
+            assert state(page, K+'daily_fixed_v1') == fixed
+            assert state(page, K+'daily_tax_v1') == tax
+            assert not errors, errors
+            page.context.close()
+        print('PASS two independent simulated Google Sync clients match amounts and daily snapshots before and after upgrade', flush=True)
 
 
 def run_shift_features(browser, legacy_html, legacy_sw, mobile, downloads):
@@ -753,11 +957,344 @@ def run_domain_notice(browser, mobile):
     print('PASS domain notice persists dismissal, keeps guest history, and opens the canonical origin by click', flush=True)
 
 
+def run_hotfix_dates(browser, mobile, downloads):
+    dates = [('2026-11-30', '30 พ.ย. 2569'), ('2026-12-01', '1 ธ.ค. 2569'), ('2027-01-01', '1 ม.ค. 2570')]
+    rows = [dict(id=i+1, isoDate=day, payout=500, km=40, unitPrice=35, effUsed=14,
+                 energyCost=100, cashFlow=400, net=400, mode='auto') for i, (day, _) in enumerate(dates)]
+    data = {K+'logs_v1': rows, K+'cfg_v1': dict(fuelId='lpg', manualPrice=True, price=20, eff=10)}
+    with serve(None, None) as (url, _):
+        page, errors = boot(browser, url, data, when=(2027, 1, 5, 7), mobile=mobile)
+        page.set_viewport_size(dict(width=390 if mobile else 1280, height=844))
+        for i, (day, label) in enumerate(dates):
+            click(page, 'tab-btn-history')
+            page.locator('[data-filter="all"]').click()
+            edit = page.locator(f'#history-list [data-edit="{i+1}"]')
+            if not edit.is_visible():
+                page.locator(f'[data-toggle-day="{day}"]').click()
+            edit.click()
+            trigger = page.locator('#inp-date + .vroomi-date-trigger')
+            expect(trigger).to_contain_text(label)
+            trigger.click()
+            expect(page.locator('#vdp-btn-clear')).to_be_hidden()
+            expect(page.locator('.vdp-day.selected')).to_have_attribute('data-vdp-iso', day)
+            if downloads and not i:
+                page.screenshot(path=downloads / f'edit-{page.viewport_size["width"]}.png')
+            click(page, 'vdp-next-mo')
+            click(page, 'vdp-btn-cancel')
+            expect(trigger).to_contain_text(label)
+            assert page.locator('#inp-date').input_value() == day
+            change(page, 'inp-payout', 600+i)
+            click(page, 'btn-save-today')
+            page.reload(wait_until='domcontentloaded')
+            saved = sorted(state(page, K+'logs_v1'), key=lambda r: r['id'])
+            assert [r['isoDate'] for r in saved] == [day for day, _ in dates]
+            assert [r['payout'] for r in saved] == [600+j if j <= i else 500 for j in range(3)]
+            assert all(r['energyCost'] == 100 for r in saved)
+        click(page, 'tab-btn-tools')
+        click(page, 'driver-vehicle-open')
+        click(page, 'sub-btn-care')
+        for field in ['prb', 'tax', 'ins', 'gas']:
+            inp = page.locator(f'#care-{field}-date')
+            trigger = page.locator(f'#care-{field}-date + .vroomi-date-trigger')
+            trigger.click()
+            page.locator('[data-vdp-add="25"]').click()
+            click(page, 'vdp-btn-confirm')
+            assert inp.input_value() == '2027-01-30'
+            for action in ['close', 'cancel', 'escape', 'backdrop', 'clear']:
+                trigger.click()
+                expect(page.locator('#vdp-btn-clear')).to_be_visible()
+                if action == 'escape':
+                    page.locator('[data-vdp-iso="2027-01-29"]').click()
+                    page.keyboard.press('Escape')
+                elif action == 'backdrop':
+                    page.mouse.click(4, 4)
+                else:
+                    click(page, 'vdp-btn-'+action)
+                expect(page.locator('#vroomi-dp-backdrop')).to_be_hidden()
+                expect(page.locator('#vdp-btn-clear')).to_be_hidden()
+                expect(trigger).to_be_focused()
+                assert page.evaluate("getComputedStyle(document.body).overflowY !== 'hidden'")
+                assert inp.input_value() == ('' if action == 'clear' else '2027-01-30')
+            expect(trigger).to_contain_text('ตั้งวันหมดอายุ')
+        assert not errors, errors
+        page.context.close()
+    print('PASS edit dates, saved snapshots, picker focus and all Car Care close paths', 'mobile' if mobile else 'desktop', flush=True)
+
+
+def run_hotfix_controls(browser, mobile, downloads):
+    with serve(None, None) as (url, _):
+        row = dict(id=1, isoDate='2026-12-11', payout=500, km=40, energyCost=100, cashFlow=400, net=400)
+        page, errors = boot(browser, url, {K+'logs_v1': [row]}, mobile=mobile)
+        click(page, 'tab-btn-history')
+        page.evaluate("document.documentElement.className='vroomi-font-lg'")
+        buttons = page.locator('#view-history .filter-pill')
+        assert buttons.count() == 6
+        ratios = []
+        for mode in ['light', 'dark', 'shield']:
+            page.evaluate("""mode => {
+                document.body.classList.toggle('dark-mode', mode !== 'light');
+                document.body.classList.toggle('eye-shield-on', mode === 'shield');
+            }""", mode)
+            page.wait_for_timeout(530)
+            for index in [0, 1, 2, 4, 5, 3]:
+                buttons.nth(index).click()
+                expect(buttons.nth(index)).to_have_class(re.compile(r'\bactive\b'))
+                ratios.extend(buttons.evaluate_all(r"""buttons => {
+                    const shield = getComputedStyle(document.querySelector('#vroomi-night-shield'));
+                    const rgb = s => s.match(/[\d.]+/g).map(Number);
+                    const overlay = rgb(shield.backgroundColor);
+                    const alpha = overlay[3] * Number(shield.opacity);
+                    if (shield.pointerEvents !== 'none') throw Error('shield blocks taps');
+                    function luminance(css) {
+                        const color = rgb(css);
+                        if (color.length !== 3) throw Error('expected opaque color: ' + css);
+                        return color.reduce((sum, value, i) => {
+                            const v = (value * (1-alpha) + overlay[i] * alpha) / 255;
+                            const linear = v <= .04045 ? v / 12.92 : ((v+.055)/1.055)**2.4;
+                            return sum + linear * [.2126, .7152, .0722][i];
+                        }, 0);
+                    }
+                    return buttons.map(button => {
+                        const style = getComputedStyle(button);
+                        const a = luminance(style.color), b = luminance(style.backgroundColor);
+                        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+                    });
+                }"""))
+            if downloads:
+                page.locator('#view-history > .cozy-card').first.screenshot(path=downloads / f'controls-{mode}.png')
+        assert min(ratios) >= 4.5, min(ratios)
+        page.locator('#cal-grid .has-data').click()
+        for width in [320, 360, 390, 1280]:
+            page.set_viewport_size(dict(width=width, height=844))
+            for selector in ['#cal-day-detail', '#history-list']:
+                pair = page.locator(selector+' .shift-actions button')
+                expect(pair).to_have_text(['✏️ แก้ไข', '🗑️ ลบ'])
+                left, right = [pair.nth(i).bounding_box() for i in range(2)]
+                assert left['y'] == right['y'] and left['x']+left['width']+10 <= right['x'], (width, left, right)
+                assert left['x'] >= 0 and right['x']+right['width'] <= width
+                assert min(left['height'], right['height'], left['width'], right['width']) >= 44
+            assert buttons.evaluate_all('(bs) => bs.every(b => b.clientWidth >= b.scrollWidth && b.offsetHeight >= 44)')
+            if downloads and width == 320:
+                page.locator('#cal-day-detail').screenshot(path=downloads / 'calendar-320.png')
+            click(page, 'btn-cal-delete-shift')
+            expect(page.locator('#btn-confirm-cancel')).to_be_focused()
+            page.keyboard.press('Tab')
+            expect(page.locator('#btn-confirm-ok')).to_be_focused()
+            if downloads and width == 320:
+                page.screenshot(path=downloads / 'confirm-320.png')
+            page.keyboard.press('Escape')
+            expect(page.locator('#btn-cal-delete-shift')).to_be_focused()
+        click(page, 'btn-cal-edit-shift')
+        expect(page.locator('#inp-date + button')).to_contain_text('11 ธ.ค. 2569')
+        assert not errors, errors
+        page.context.close()
+        print(f'PASS six controls, light/dark/shield contrast min {min(ratios):.2f}:1, 320/360/390/1280px actions, keyboard', flush=True)
+
+
+def run_hotfix_delete(browser, mobile, downloads):
+    day = '2026-12-11'
+    row = dict(id=10, isoDate=day, payout=525.5, km=10, energyCost=25, cashFlow=500.5, net=500.5)
+    expense = dict(id=11, isoDate=day, entryType='expense', extra=20, cashFlow=-20, net=-20)
+    fixed = {day: 100, '2026-12-10': 60}
+    trip = dict(id=21, isoDate=day, amount=525.5, closedShiftId=10)
+    data = {K+'logs_v1': [row, expense, dict(expense, id=12, isoDate='2026-12-10')],
+            K+'daily_fixed_v1': fixed, K+'live_trips_v1': [trip]}
+    with serve(None, None) as (url, fixtures):
+        page, errors = boot(browser, url, data, mobile=mobile)
+        wait_until_true(page, 'Boolean(navigator.serviceWorker.controller)')
+        click(page, 'tab-btn-history')
+        with page.expect_download() as dl:
+            click(page, 'btn-backup-json')
+        fresh, other_errors = boot(browser, url, mobile=mobile)
+        fresh.locator('#inp-restore-json').set_input_files(dict(
+            name='backup.json', mimeType='application/json', buffer=dl.value.path().read_bytes()))
+        click(fresh, 'btn-confirm-ok')
+        assert state(fresh, K+'daily_fixed_v1') == fixed
+        assert len(state(fresh, K+'logs_v1')) == 3 and state(fresh, K+'live_trips_v1') == [trip]
+        assert not other_errors, other_errors
+        wait_until_true(fresh, 'Boolean(navigator.serviceWorker.controller)')
+        fresh.context.close()
+        second = page.context.new_page()
+        second.on('pageerror', lambda err: errors.append(str(err)))
+        second.goto(url, wait_until='domcontentloaded')
+        click(second, 'tab-btn-history')
+        delete = '#history-list [data-del="10"]'
+        expect(page.locator('#history-list .shift-actions')).to_have_count(1)
+        before = state(page, K+'logs_v1')
+        page.locator(delete).click()
+        for label in ['11 ธ.ค. 2569', 'กะที่ 1', '525.5', 'ลบแล้วกดเลิกทำได้ภายใน 5 วินาที', 'ไม่รับประกัน']:
+            expect(page.locator('#confirm-desc')).to_contain_text(label)
+        click(page, 'btn-confirm-cancel')
+        assert state(page, K+'logs_v1') == before
+        page.evaluate("""() => {
+            const write = Storage.prototype.setItem;
+            Storage.prototype.setItem = function(k, v) {
+                if (k === 'vroomi_meta_v1' && window.failWrite) throw new DOMException('fixture', 'QuotaExceededError');
+                return write.call(this, k, v);
+            };
+            window.failWrite = true;
+        }""")
+        page.locator(delete).click()
+        click(page, 'btn-confirm-ok')
+        expect(page.locator('#vroomi-undo-msg')).to_contain_text('บันทึกการเปลี่ยนแปลงไม่ได้')
+        assert state(page, K+'logs_v1') == before and state(page, K+'live_trips_v1') == [trip]
+        page.evaluate('window.failWrite = false')
+        second.locator(delete).click()
+        if mobile:
+            page.context.set_offline(True)
+        else:
+            fixtures['disconnect'] = True
+        page.locator(delete).click()
+        click(page, 'btn-confirm-ok')
+        expect(page.locator('#vroomi-undo-msg')).to_contain_text('เลิกทำ')
+        assert state(page, K+'logs_v1') == before[1:]
+        assert state(page, K+'live_trips_v1')[0]['closedShiftId'] is None
+        deleted = state(page, K+'meta_v1')['deletedIds']['10']
+        click(second, 'btn-confirm-ok')
+        expect(second.locator('#vroomi-undo-msg')).to_contain_text('อีกแท็บ')
+        second.close()
+        click(page, 'btn-vroomi-undo')
+        expect(page.locator('#vroomi-undo-msg')).to_contain_text('กู้คืน')
+        assert state(page, K+'meta_v1')['restoredIds']['10'] == deleted
+        assert state(page, K+'live_trips_v1')[0]['closedShiftId'] == 10
+        assert state(page, K+'daily_fixed_v1') == fixed
+        page.locator('#cal-grid .has-data').last.click()
+        click(page, 'btn-cal-delete-shift')
+        click(page, 'btn-confirm-ok')
+        expect(page.locator('#vroomi-undo-msg')).to_contain_text('เลิกทำ')
+        expect(page.locator('#cal-day-detail .shift-actions')).to_have_count(0)
+        expect(page.locator('#vroomi-undo-bar')).not_to_have_class(re.compile(r'\bshow\b'), timeout=6500)
+        page.locator('#btn-vroomi-undo').evaluate('btn => btn.click()')
+        page.reload(wait_until='domcontentloaded')
+        assert {r['id'] for r in state(page, K+'logs_v1')} == {11, 12}
+        assert state(page, K+'meta_v1')['deletedIds']['10'] > deleted
+        assert state(page, K+'daily_fixed_v1') == fixed
+        assert not errors, errors
+        page.context.close()
+        print('PASS backup/restore, cancellation, failed delete rollback, stale tab, offline Undo, trips, expenses, expiry', flush=True)
+
+    with serve(None, None) as (url, fixtures):
+        fixtures.update(cloud=True, cloud_revision=10, sync_requests=[],
+                        cloud_payload=dict(logs=[row, expense], dailyFixed=fixed, liveTrips=[trip]))
+        page, errors = boot(browser, url, mobile=mobile)
+        wait_until_true(page, f'JSON.parse(localStorage.getItem("{ACCOUNT}logs_v1") || "[]").length === 2')
+        assert state(page, K+'logs_v1') is None
+        click(page, 'tab-btn-history')
+        fixtures['force_conflict'] = True
+        page.locator(delete).click()
+        click(page, 'btn-confirm-ok')
+        expect(page.locator("#vroomi-undo-msg")).to_contain_text("เลิกทำ")
+        for _ in range(30):
+            page.wait_for_timeout(100)
+            if fixtures['cloud_payload'].get('deletedIds', {}).get('10'):
+                break
+        assert fixtures['cloud_payload']['deletedIds']['10']
+        click(page, 'btn-vroomi-undo')
+        expect(page.locator('#vroomi-undo-msg')).to_contain_text('กู้คืน')
+        for _ in range(40):
+            if fixtures['cloud_payload'].get('restoredIds', {}).get('10'):
+                break
+            page.wait_for_timeout(100)
+        payload = fixtures['cloud_payload']
+        assert payload['restoredIds']['10'] and '10' not in payload['deletedIds']
+        assert payload['liveTrips'][0]['closedShiftId'] == 10 and len(payload['logs']) == 2
+        assert state(page, ACCOUNT+'meta_v1')['restoredIds']['10'] == payload['restoredIds']['10']
+        assert state(page, ACCOUNT+'daily_fixed_v1') == fixed
+        assert all(state(page, K+k) is None for k in ['logs_v1', 'meta_v1', 'live_trips_v1'])
+        assert not errors, errors
+        page.context.close()
+        print('PASS simulated Google Sync delete conflict, tombstone and linked trip restoration', flush=True)
+
+
+def run_hotfix_ticker(browser, mobile, downloads):
+    with serve(None, None) as (url, _):
+        page, errors = boot(browser, url, mobile=mobile)
+        click(page, 'mode-btn-bill')
+        change(page, 'inp-bill', 100)
+        change(page, 'inp-payout', 50)
+        expect(page.locator('#hero-net')).to_have_text('-฿50')
+        click(page, 'btn-toggle-tip')
+        change(page, 'inp-tip', 50)
+        expect(page.locator('#hero-net')).to_have_text('฿0')
+        for amount in [1, 12, 123, 1234, 12345]:
+            change(page, 'inp-payout', amount)
+            page.wait_for_timeout(25)
+            assert page.locator('#hero-net').text_content() == ('-' if amount < 50 else '') + f'฿{abs(amount-50):,}'
+        page.evaluate("""() => {
+            const hero = document.getElementById('hero-net');
+            window.ticks = [];
+            new MutationObserver(() => ticks.push(hero.textContent)).observe(hero, { childList:true });
+        }""")
+        click(page, 'btn-save-today')
+        click(page, "btn-confirm-ok")
+        page.wait_for_timeout(400)
+        expect(page.locator('#hero-net')).to_have_text('฿12,295')
+        ticks = page.evaluate('ticks')
+        assert '฿0' in ticks and ticks[-1] == '฿12,295', ticks
+        assert state(page, K+'logs_v1')[0]['net'] == 12295
+        for selector in ['#hero-net', '#sum-total-net', '#fl-sum-baht']:
+            el = page.locator(selector)
+            for value in ['+฿1,234', '-฿9,876', '฿0']:
+                el.evaluate('(el, value) => el.textContent = value', value)
+                page.wait_for_timeout(35)
+                assert el.text_content() == value
+        page.evaluate("""() => {
+            const hero = document.getElementById('hero-net');
+            hero.classList.add('vroomi-net-just-saved');
+            hero.textContent = '฿2,000';
+            requestAnimationFrame(() => { hero.textContent = '—'; });
+        }""")
+        page.wait_for_timeout(200)
+        expect(page.locator('#hero-net')).to_have_text('—')
+        # Supply timestamps for a saved value without depending on the machine's frame rate.
+        assert page.evaluate("""async () => {
+            const hero = document.getElementById('hero-net');
+            const raf = window.requestAnimationFrame, now = performance.now();
+            const frames = [];
+            window.requestAnimationFrame = cb => frames.push(cb);
+            try {
+                hero.classList.add('vroomi-net-just-saved');
+                hero.textContent = '-฿8,000';
+                await Promise.resolve();
+                const first = hero.textContent;
+                frames.shift()(now + 80);
+                const halfway = hero.textContent;
+                frames.shift()(now + 165);
+                return first === '฿0' && halfway.startsWith('-฿') && halfway !== '-฿8,000'
+                    && hero.textContent === '-฿8,000' && !frames.length;
+            } finally { window.requestAnimationFrame = raf; }
+        }""")
+        page.emulate_media(reduced_motion='reduce')
+        page.evaluate("""() => {
+            window.ticks = [];
+            const hero = document.getElementById('hero-net');
+            hero.classList.add('vroomi-net-just-saved');
+            hero.textContent = '-฿3,200';
+        }""")
+        page.wait_for_timeout(200)
+        assert page.evaluate('ticks') == ['-฿3,200']
+        click(page, 'entry-kind-quick')
+        click(page, 'btn-midday-sub-exp')
+        change(page, 'inp-quick-amt', 50)
+        click(page, 'btn-save-quick-exp')
+        assert any(r.get('entryType') == 'expense' and r['extra'] == 50 for r in state(page, K+'logs_v1'))
+        assert not errors, errors
+        page.context.close()
+        print('PASS rapid payout, bill, tip, save effect, interrupted ticker, reduced motion, quick expense', flush=True)
+
+
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--legacy-index',type=Path,required=True)
     parser.add_argument('--legacy-sw',type=Path,required=True)
     parser.add_argument('--chromium',type=Path)
+    parser.add_argument('--v252-index', type=Path)
+    parser.add_argument('--v252-sw', type=Path)
+    parser.add_argument('--v253-index', type=Path)
+    parser.add_argument('--v253-sw', type=Path)
+    parser.add_argument('--v254-index', type=Path)
+    parser.add_argument('--v254-sw', type=Path)
+    parser.add_argument('--summary-only', action='store_true')
     parser.add_argument('--webkit',action='store_true')
     parser.add_argument('--downloads',type=Path)
     parser.add_argument('--features-only',action='store_true')
@@ -768,14 +1305,32 @@ if __name__ == '__main__':
         else:
             browser=pw.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
         previous=(args.legacy_index.read_bytes(),args.legacy_sw.read_bytes())
+        if args.downloads:
+            args.downloads.mkdir(parents=True, exist_ok=True)
+        if args.v252_index and args.v252_sw:
+            run_monthly_summary(browser, args.v252_index.read_bytes(), args.v252_sw.read_bytes(),
+                                mobile=not args.webkit, downloads=args.downloads)
+        if args.summary_only:
+            browser.close()
+            raise SystemExit()
         if not args.features_only:
             run_safety_tests(browser,*previous,mobile=not args.webkit)
             run_cloud_client(browser,*previous,mobile=not args.webkit)
             run_upgrade(browser,*previous,mobile=not args.webkit)
             if not args.webkit:
                 run_stage2_preview(browser,*previous,mobile=True)
-        if args.downloads:
-            args.downloads.mkdir(parents=True, exist_ok=True)
+            if args.v253_index and args.v253_sw:
+                run_upgrade(browser, args.v253_index.read_bytes(), args.v253_sw.read_bytes(),
+                            mobile=not args.webkit, source='2.5.3')
+            if args.v254_index and args.v254_sw:
+                run_upgrade(browser, args.v254_index.read_bytes(), args.v254_sw.read_bytes(),
+                            mobile=not args.webkit, source='2.5.4')
+        run_hotfix_dates(browser, mobile=False, downloads=args.downloads)
+        if not args.webkit:
+            run_hotfix_dates(browser, mobile=True, downloads=args.downloads)
+        run_hotfix_controls(browser, mobile=not args.webkit, downloads=args.downloads)
+        run_hotfix_delete(browser, mobile=not args.webkit, downloads=args.downloads)
+        run_hotfix_ticker(browser, mobile=not args.webkit, downloads=args.downloads)
         run_shift_features(browser,*previous,mobile=not args.webkit,downloads=args.downloads)
         run_rating_milestone(browser,*previous,mobile=not args.webkit)
         run_staging_ui(browser,*previous,mobile=not args.webkit)

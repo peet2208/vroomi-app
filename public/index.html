@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0">
+  <meta name="vroomi-release" content="v3.0.0-rc1">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-pj7w1pSzMK7ansAcHFOYj+Fxb0CnQzCCE8yhQPR/9Fw=' 'sha256-qQ/MjdXYThmy/EGGdQRdUNtG1z4oAdkVSQI4n7yTbb8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-W/HVDz70WlVD2jMluQMncRmSTmMiahLVqXTx85D2OrM=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -796,6 +796,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: #3d362f !important;
       color: #f5efe7 !important;
     }
+    #vroomi-dp-backdrop:not(.open), #vdp-btn-clear[hidden] { display: none; }
+    body:has(#vroomi-dp-backdrop.open) { overflow: hidden; }
+    #vroomi-dp-sheet { max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
     #vroomi-dp-backdrop {
       position: fixed;
       inset: 0;
@@ -1143,6 +1146,76 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body.dark-mode.eye-shield-on #vroomi-night-shield {
       opacity: 1;
     }
+    /* Keep the six history controls legible above the moving tab indicator. */
+    #view-history .filter-pill {
+      min-height: 44px;
+      color: #493e34;
+      background: #faf7f2;
+      border: 1px solid #baaa97;
+      transition: transform .14s ease;
+    }
+    #view-history .filter-pill.active {
+      color: white;
+      background: #24583f !important;
+      border-color: #24583f;
+    }
+    body.dark-mode #view-history .filter-pill {
+      color: #fff6e6;
+      background: #25211e;
+      border-color: #978676;
+    }
+    body.dark-mode #view-history .filter-pill.active {
+      color: #102e21 !important;
+      background: #aaebc7 !important;
+      border-color: #d5ffe6;
+    }
+    #view-history .filter-pill:focus-visible, .shift-actions button:focus-visible,
+    #modal-confirm button:focus-visible, #vroomi-dp-sheet button:focus-visible {
+      outline: 3px solid #1676c0;
+      outline-offset: 2px;
+      z-index: 2;
+    }
+    .shift-actions, .calendar-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    #history-list [data-toggle-day] > div:first-child > div:first-child {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+    #history-list [data-toggle-day] .truncate { white-space: normal; }
+    #history-list [data-toggle-day] .shrink-0 { max-width: 100%; overflow-wrap: anywhere; }
+    .shift-actions { padding-top: 6px; }
+    .calendar-actions { padding-top: 10px; }
+    .calendar-actions .shift-actions { padding-top: 0; }
+    .calendar-actions > button { min-height: 44px; flex-basis: 105px; }
+    .shift-actions button, #modal-confirm button {
+      min-height: 44px;
+      min-width: 44px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .shift-actions button {
+      padding: 8px 14px;
+      font-size: 14px;
+      color: #44392e;
+      background: #faf7f2;
+      border: 1px solid #bcab99;
+    }
+    body.dark-mode .shift-actions button { color: #fff6e6; background: #342d27; }
+    .shift-actions button[data-del] { color: #98251e; background: #ffedeb; border-color: #c8584e; }
+    body.dark-mode .shift-actions button[data-del] { color: #ffded8; background: #581e1a; border-color: #ed9d93; }
+    #modal-confirm > div { max-height: 95dvh; overflow-y: auto; }
+    #modal-confirm #confirm-desc { color: #514438; overflow-wrap: anywhere; }
+    body.dark-mode #modal-confirm #confirm-desc { color: #f8ecdb !important; }
+    #vroomi-undo-msg { white-space: normal; }
+    #vroomi-undo-bar:not(.show) { visibility: hidden; }
+    #btn-vroomi-undo { min-height: 44px; background-color: #276348; }
+    #vdp-btn-clear { margin-right: auto; }
     /* Smooth mobile keyboard focus breathing room */
     input, textarea {
       scroll-margin-top: 96px;
@@ -2062,7 +2135,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div class="cozy-card p-5">
         <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-4">
           <button type="button" data-filter="7d" class="filter-pill py-1.5 rounded-lg cursor-pointer">7 วันล่าสุด</button>
-          <button type="button" data-filter="month" class="filter-pill active py-1.5 rounded-lg cursor-pointer">เดือนนี้</button>
+          <button type="button" data-filter="month" class="filter-pill active py-1.5 rounded-lg cursor-pointer">รายเดือน</button>
           <button type="button" data-filter="all" class="filter-pill py-1.5 rounded-lg cursor-pointer">ทั้งหมด</button>
         </div>
 
@@ -2224,7 +2297,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
 
           <div class="flex items-center justify-between gap-2 mb-2.5">
-            <div id="cal-month-title" class="text-xs font-bold text-[#5a4e43] truncate">ปฏิทินกำไรเดือนนี้</div>
+            <div id="cal-month-title" class="text-sm font-bold text-[#5a4e43]">ปฏิทินกำไรเดือนนี้</div>
             <div id="cal-nav-wrap" class="flex items-center gap-1 shrink-0">
               <button id="btn-toggle-holidays" type="button"
                 class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] cursor-pointer transition">
@@ -2239,6 +2312,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           <!-- Panel A: Clean Pro Monthly Profit Calendar -->
           <div id="viz-cal-panel">
+            <button id="btn-cal-current" type="button"
+              class="hidden mb-2.5 w-full h-11 rounded-xl bg-[#eaf5ef] border border-[#c6e5d5] text-sm font-bold text-[#276348] hover:border-[#489b75] cursor-pointer">
+              กลับเดือนนี้
+            </button>
             <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] text-[#75685c] mb-2">
               <span id="cal-month-sum" class="font-semibold text-[#489b75] tabular"></span>
               <div class="flex items-center gap-2">
@@ -3158,7 +3235,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
   </div>
 
   <!-- ==================== CONFIRMATION MODAL (CLEAR / RESTORE / DELETE / REVIEW) ==================== -->
-  <div id="modal-confirm" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+  <div id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-center justify-center p-4 hidden">
     <div class="w-full max-w-sm bg-white rounded-[28px] border border-[#e7ded0] p-6 shadow-2xl text-center">
       <h3 id="confirm-title" class="text-base font-bold text-[#2e261f]">ยืนยันการทำรายการ</h3>
       <p id="confirm-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed whitespace-pre-line"></p>
@@ -3702,12 +3779,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return parseLocalISODate(todayISO());
       }
 
-      function formatThaiDate(isoStr) {
-        if (!isoStr) return '';
-        const parts = String(isoStr).split('-').map(Number);
-        if (!isBackupDate(isoStr)) return '—';
-        const d = new Date(parts[0], parts[1] - 1, parts[2]);
-        return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+      const THAI_DATE_LOCALE = 'th-TH-u-ca-buddhist-nu-latn';
+
+      function formatThaiDate(iso, withYear = true) {
+        if (!iso) return '';
+        if (!isBackupDate(iso)) return '—';
+        return parseLocalISODate(iso).toLocaleDateString(THAI_DATE_LOCALE, {
+          day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined
+        });
+      }
+
+      function formatThaiMonth(year, month, length = 'long') {
+        return new Date(year, month, 1).toLocaleDateString(THAI_DATE_LOCALE, { month: length, year: 'numeric' });
+      }
+
+      function formatThaiDateRange(start, end) {
+        if (start === end) return formatThaiDate(end);
+        if (start.slice(0, 7) === end.slice(0, 7)) {
+          return `${Number(start.slice(-2))}–${formatThaiDate(end)}`;
+        }
+        return `${formatThaiDate(start, start.slice(0, 4) !== end.slice(0, 4))} – ${formatThaiDate(end)}`;
+      }
+
+      function formatShiftDate(record, iso = record.isoDate) {
+        const time = String(record.date ?? '').match(/\b\d{1,2}:\d{2}\b/)?.[0];
+        return time ? `${formatThaiDate(iso)} ${time}` : formatThaiDate(iso);
       }
 
       // ==========================================
@@ -4226,7 +4322,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           const normalized = {};
           if (r.isoDate === undefined) normalized.isoDate = iso;
-          if (r.shortDate === undefined) normalized.shortDate = formatThaiDate(iso);
+          if (r.shortDate === undefined) normalized.shortDate = formatThaiDate(iso, false);
           if (r.platform === undefined) normalized.platform = '';
           if (r.hours === undefined) normalized.hours = null;
           if (r.wearCost === undefined) normalized.wearCost = 0;
@@ -4671,19 +4767,32 @@ body:not(.dark-mode) #vroomi-preview-bar {
         setTimeout(() => el.saveToast.classList.add('hidden'), 2600);
       }
 
+      let confirmTrigger;
       function openConfirm(title, desc, okLabel, okColor, onOk) {
+        confirmTrigger = document.activeElement;
         el.confirmTitle.textContent = title;
         el.confirmDesc.textContent = desc;
         el.btnConfirmOk.textContent = okLabel;
         el.btnConfirmOk.style.backgroundColor = okColor || '#eb7a6b';
         pendingConfirmFn = onOk;
         el.modalConfirm.classList.remove('hidden');
+        el.btnConfirmCancel.focus({ preventScroll: true });
       }
 
       function closeConfirm() {
         el.modalConfirm.classList.add('hidden');
         pendingConfirmFn = null;
+        confirmTrigger?.focus({ preventScroll: true });
+        confirmTrigger = null;
       }
+
+      el.modalConfirm.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeConfirm();
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          (event.target === el.btnConfirmCancel ? el.btnConfirmOk : el.btnConfirmCancel).focus();
+        }
+      });
 
       // ==========================================
       // 5. Daily-Level Aggregation Helpers
@@ -4712,11 +4821,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return nextRecordId;
       }
 
-      function restoredEntryTime(key) {
-        const deletedAt = Number(appMeta.deletedIds[key]) || 0;
-        if (!isRecord(appMeta.restoredIds)) appMeta.restoredIds = {};
-        if (deletedAt > 0) appMeta.restoredIds[key] = deletedAt;
-        delete appMeta.deletedIds[key];
+      function restoredEntryTime(key, meta = appMeta) {
+        const deletedAt = Number(meta.deletedIds[key]) || 0;
+        if (!isRecord(meta.restoredIds)) meta.restoredIds = {};
+        if (deletedAt > 0) meta.restoredIds[key] = deletedAt;
+        delete meta.deletedIds[key];
         return Math.max(Date.now(), deletedAt + 1);
       }
 
@@ -5211,17 +5320,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             el.quickExpTodayList.querySelectorAll('[data-del-quick]').forEach((btn) => {
               btn.addEventListener('click', () => {
                 const id = btn.getAttribute('data-del-quick');
-                const target = logs.find((x) => String(x.id) === String(id));
-                const it = (target && Array.isArray(target.extraItems) && target.extraItems[0])
-                  ? target.extraItems[0]
-                  : { label: 'รายจ่าย', amount: target ? target.extra : 0 };
-                openConfirm(
-                  'ลบรายจ่ายนี้ใช่ไหม?',
-                  `${it.label} (-฿${fmt(it.amount)})\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`,
-                  'ลบเลย',
-                  '#eb7a6b',
-                  () => deleteLogRecordById(id)
-                );
+                confirmLogDelete(id);
               });
             });
           }
@@ -5269,41 +5368,93 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      function deleteLogRecordById(id) {
-        const key = String(id);
-        const target = logs.find((item) => String(item.id) === key);
+      function confirmLogDelete(id) {
+        const fmt = amount => (Number(amount) || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+        const target = logs.find((item) => String(item.id) === String(id));
         if (!target) return;
-        const reopened = liveTrips.filter((trip) => String(trip.closedShiftId) === key);
-        const changedAt = Date.now();
-        reopened.forEach((trip) => {
-          trip.closedShiftId = null;
-          trip.updatedAt = changedAt;
-        });
-        logs = logs.filter((item) => item !== target);
-        appMeta.deletedIds[key] = changedAt;
-        writeJSON(META_KEY, appMeta);
-        if (reopened.length > 0) writeJSON(LIVE_TRIPS_KEY, liveTrips);
-        writeJSON(LOG_KEY, logs);
+        const isExpense = isQuickExpenseRec(target);
+        const shifts = logs.filter((item) => item.isoDate === target.isoDate && !isQuickExpenseRec(item));
+        const detail = isExpense
+          ? `${target.extraItems?.[0]?.label || 'รายจ่าย'} • ฿${fmt(target.extra)}`
+          : `กะที่ ${shifts.length - shifts.indexOf(target)} • ยอดรับ ฿${fmt(target.payout)}`
+            + (target.tip ? ` • ทิป ฿${fmt(target.tip)}` : '');
+        const desc = `${formatThaiDate(target.isoDate)} • ${detail}\n`
+          + (isExpense ? 'ลบเฉพาะรายจ่ายนี้' : 'ลบเฉพาะกะนี้ เก็บรายจ่ายด่วนไว้')
+          + '\nลบแล้วกดเลิกทำได้ภายใน 5 วินาที\nหลังจากนั้นไม่รับประกันว่าจะกู้คืนได้';
+        openConfirm(isExpense ? 'ลบรายจ่ายนี้ใช่ไหม?' : 'ลบกะนี้ใช่ไหม?', desc,
+          isExpense ? 'ลบรายจ่าย' : 'ลบกะ', '#ae3027', () => deleteLogRecordById(id, target));
+      }
+
+      // Serialize delete/Undo across tabs. Recheck storage inside the lock before writing.
+      function withLogLock(action) {
+        if (!navigator.locks) return action();
+        return navigator.locks.request('vroomi:log-delete', action)
+          .catch(() => logChangeError('ดำเนินการไม่ได้ กรุณาตรวจสอบประวัติอีกครั้ง'));
+      }
+
+      function commitLogChange(nextLogs, nextTrips, nextMeta) {
+        if (!workspaceActive()) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
+        const storageError = 'บันทึกการเปลี่ยนแปลงไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
+        try {
+          const stored = (key, fallback) => JSON.parse(localStorage.getItem(workspaceKey(scope, key)) ?? fallback);
+          const priorMeta = stored(META_KEY, '{}');
+          if (JSON.stringify(stored(LOG_KEY, '[]')) !== JSON.stringify(logs)
+              || JSON.stringify(stored(LIVE_TRIPS_KEY, '[]')) !== JSON.stringify(liveTrips)
+              || ['deletedIds', 'restoredIds'].some(field =>
+                JSON.stringify(priorMeta[field] || {}) !== JSON.stringify(appMeta[field] || {}))) {
+            return logChangeError('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาเปิดหน้าใหม่');
+          }
+          nextMeta.lastBackupAt = priorMeta.lastBackupAt ?? nextMeta.lastBackupAt;
+        } catch {
+          return logChangeError(storageError);
+        }
+        const writes = [[LOG_KEY, nextLogs]];
+        if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
+        writes.push([META_KEY, nextMeta]);
+        if (!writeWorkspaceBatch(writes)) return logChangeError(storageError);
+        appMeta = nextMeta;
+        logs = nextLogs;
+        liveTrips = nextTrips;
+        scheduleCloudSync();
         renderHistory();
         updateTodayCalc();
-        offerUndo(() => {
-          if (reopened.some((trip) => !liveTrips.includes(trip) || trip.closedShiftId)) {
-            showToast('รอบวิ่งของกะนี้ถูกลบหรือใช้กับกะอื่นแล้ว', true);
-            return false;
-          }
-          const restoredAt = restoredEntryTime(key);
-          reopened.forEach((trip) => {
-            trip.closedShiftId = target.id;
-            trip.updatedAt = restoredAt;
-          });
-          logs.push({ ...target, updatedAt: restoredAt });
-          logs.sort((a, b) => b.isoDate.localeCompare(a.isoDate) || b.id - a.id);
-          writeJSON(META_KEY, appMeta);
-          if (reopened.length > 0) writeJSON(LIVE_TRIPS_KEY, liveTrips);
-          writeJSON(LOG_KEY, logs);
-          renderHistory();
-          updateTodayCalc();
-          return true;
+        return true;
+      }
+
+      function logChangeError(message) {
+        document.dispatchEvent(new CustomEvent('vroomi:log-error', { detail: message }));
+        return false;
+      }
+
+      function deleteLogRecordById(id, target) {
+        const key = String(id);
+        return withLogLock(() => {
+          if (!logs.includes(target) || appMeta.deletedIds[key]) return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+          const reopened = liveTrips.filter(trip => String(trip.closedShiftId) === key);
+          const changedAt = Math.max(Date.now(), (Number(appMeta.restoredIds?.[key]) || 0) + 1);
+          const nextTrips = reopened.length ? liveTrips.map(trip => reopened.includes(trip)
+            ? { ...trip, closedShiftId: null, updatedAt: changedAt } : trip) : liveTrips;
+          const nextMeta = { ...appMeta, deletedIds: { ...appMeta.deletedIds, [key]: changedAt } };
+          if (!commitLogChange(logs.filter(item => item !== target), nextTrips, nextMeta)) return;
+
+          offerUndo(() => withLogLock(() => {
+            if (appMeta.deletedIds[key] !== changedAt || logs.some(item => String(item.id) === key)) {
+              return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+            }
+            const trips = reopened.map(old => liveTrips.find(trip => trip.id === old.id));
+            if (trips.some(trip => !trip || trip.closedShiftId || trip.updatedAt !== changedAt)) {
+              return logChangeError('รอบวิ่งของกะนี้ถูกลบหรือใช้กับกะอื่นแล้ว');
+            }
+            const restoredMeta = {
+              ...appMeta, deletedIds: { ...appMeta.deletedIds }, restoredIds: { ...appMeta.restoredIds }
+            };
+            const restoredAt = restoredEntryTime(key, restoredMeta);
+            const restoredTrips = trips.length ? liveTrips.map(trip => trips.includes(trip)
+              ? { ...trip, closedShiftId: target.id, updatedAt: restoredAt } : trip) : liveTrips;
+            const restoredLogs = [...logs, { ...target, updatedAt: restoredAt }];
+            restoredLogs.sort((a, b) => b.isoDate.localeCompare(a.isoDate) || b.id - a.id);
+            return commitLogChange(restoredLogs, restoredTrips, restoredMeta);
+          }));
         });
       }
 
@@ -5320,7 +5471,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const customLbl = el.inpQuickCustomLbl ? el.inpQuickCustomLbl.value.trim() : '';
         const label = (quickSelectedCat === 'อื่นๆ' && customLbl) ? customLbl : (quickSelectedCat || 'อื่นๆ');
         const isoDate = el.inpDate.value || todayISO();
-        const shortDate = formatThaiDate(isoDate);
+        const shortDate = formatThaiDate(isoDate, false);
         const nowTime = bangkokClock();
 
         const record = {
@@ -6175,6 +6326,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.inpPayout.value = '';
         const clrTipEl = document.getElementById('inp-tip');
         const clrTipDrawer = document.getElementById('tip-drawer');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         tipJarDate = el.inpDate.value;
         if (wasEditing && tipDraftBeforeEdit?.date === tipJarDate) setTipJarItems(tipDraftBeforeEdit.items, false);
         else loadTipsForDate(tipJarDate);
@@ -6246,7 +6398,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           originalKm: Number(rec.km) || 0
         };
 
-        el.editBannerText.textContent = `กำลังแก้ไขรายการวันที่ ${rec.date}`;
+        el.editBannerText.textContent = `กำลังแก้ไขรายการวันที่ ${formatShiftDate(rec)}`;
         const lockNote = document.getElementById('edit-fuel-lock-note');
         if (lockNote) {
           if (hasHistDual) {
@@ -6306,6 +6458,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderExpenseRows();
         updateTodayCalc();
         switchTab('today');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
@@ -6525,12 +6678,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function syncShareSummaryBtnLabel() {
         const isNY = isNewYear2027Window();
         if (el.shareSummaryLbl && el.shareSummaryLbl.textContent !== 'เซฟแล้ว!') {
-          el.shareSummaryLbl.textContent = isNY ? 'เซฟการ์ด 2027' : 'เซฟการ์ด';
+          el.shareSummaryLbl.textContent = isNY ? 'เซฟการ์ด 2570' : 'เซฟการ์ด';
         }
         if (el.btnShareSummary && el.btnShareSummary.firstElementChild) {
           el.btnShareSummary.firstElementChild.textContent = isNY ? '🎆' : '📸';
           el.btnShareSummary.title = isNY
-            ? 'เซฟการ์ดพิเศษปีใหม่ 2027 (กดซ้ำเพื่อสลับลายปกติได้)'
+            ? 'เซฟการ์ดพิเศษปีใหม่ 2570 (กดซ้ำเพื่อสลับลายปกติได้)'
             : 'เซฟการ์ดสรุปยอดสวยๆ (กดซ้ำเพื่อสลับลาย 3 แบบ)';
         }
       }
@@ -6545,7 +6698,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       async function exportMonthlyCardPNG() {
-        const list = getFilteredLogs();
+        const { mode, monthKey, list, label } = getHistoryPeriod();
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
         if (days.length === 0) {
@@ -6555,10 +6708,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         const now = getCardNow();
         const isNYWindow = isNewYear2027Window(now);
-        const monthThai = now.toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
-        const periodLabel = historyFilter === 'month'
-          ? `เดือน ${monthThai}`
-          : (historyFilter === '7d' ? '7 วันล่าสุด' : 'สรุปทั้งหมด');
 
         const shiftRecords = list.filter((r) => !isQuickExpenseRec(r));
         const drivingDays = days.filter((d) => d.shiftCount > 0);
@@ -6575,8 +6724,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const totalWear = days.reduce((s, d) => s + d.wear, 0);
         const avgPerDay = drivingDayCount > 0 ? totalNet / drivingDayCount : 0;
 
-        const ymPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const monthlyReality = historyFilter === 'month' ? computeMonthlyFixedReality(ymPrefix) : null;
+        const monthlyReality = mode === 'month' ? computeMonthlyFixedReality(monthKey) : null;
         const showRealityLine = Boolean(monthlyReality && monthlyReality.active);
 
         const bestDay = drivingDays.length > 0
@@ -6633,7 +6781,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               pillBg: 'rgba(255, 217, 120, 0.14)',
               pillBorder: 'rgba(255, 217, 120, 0.44)',
               pillFg: '#ffe294',
-              pillText: `🎆 ${vehicleCleanLabel} • ${periodLabel}`,
+              pillText: `🎆 ${vehicleCleanLabel} • ${label}`,
               titleFg: '#9aa8c7',
               netPosFg: '#62e5b2',
               netNegFg: '#ff8a7d',
@@ -6661,7 +6809,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               pillBg: '#ffefe3',
               pillBorder: '#f4c6a4',
               pillFg: '#c2542d',
-              pillText: `🛵 ${vehicleCleanLabel} • ${periodLabel}`,
+              pillText: `🛵 ${vehicleCleanLabel} • ${label}`,
               titleFg: '#8c6954',
               netPosFg: '#358f68',
               netNegFg: '#e05d4e',
@@ -6689,7 +6837,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 pillBg: 'rgba(72, 209, 160, 0.16)',
                 pillBorder: 'rgba(94, 224, 178, 0.42)',
                 pillFg: '#7ff0c6',
-                pillText: `⚡ ${vehicleCleanLabel} • ${periodLabel}`,
+                pillText: `⚡ ${vehicleCleanLabel} • ${label}`,
                 titleFg: '#8fa6c2',
                 netPosFg: '#5de2ad',
                 netNegFg: '#ff8a7d',
@@ -6716,7 +6864,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 pillBg: '#eaf4fe',
                 pillBorder: '#b8d7f5',
                 pillFg: '#2b6699',
-                pillText: `🚗 ${vehicleCleanLabel} • ${periodLabel}`,
+                pillText: `🚗 ${vehicleCleanLabel} • ${label}`,
                 titleFg: '#647687',
                 netPosFg: '#358f68',
                 netNegFg: '#e05d4e',
@@ -7034,18 +7182,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
         try {
           const link = document.createElement('a');
           const styleSuffix = theme.isNY2027 ? '-ny2027' : `-s${styleIdx + 1}`;
-          link.download = `vroomi-summary-${historyFilter === 'month' ? ymPrefix : historyFilter}${styleSuffix}.png`;
+          link.download = `vroomi-summary-${mode === 'month' ? monthKey : mode}${styleSuffix}.png`;
           link.href = c.toDataURL('image/png');
           link.click();
           if (el.shareSummaryLbl) {
             el.shareSummaryLbl.textContent = 'เซฟแล้ว!';
             setTimeout(() => {
-              el.shareSummaryLbl.textContent = isNewYear2027Window() ? 'เซฟการ์ด 2027' : 'เซฟการ์ด';
+              el.shareSummaryLbl.textContent = isNewYear2027Window() ? 'เซฟการ์ด 2570' : 'เซฟการ์ด';
               syncShareSummaryBtnLabel();
             }, 2000);
           }
           showToast(theme.isNY2027
-            ? 'เซฟการ์ดพิเศษปีใหม่ 2027 แล้ว! 🎆 กดอีกครั้งเพื่อสลับลายปกติได้นะ'
+            ? 'เซฟการ์ดพิเศษปีใหม่ 2570 แล้ว! 🎆 กดอีกครั้งเพื่อสลับลายปกติได้นะ'
             : `เซฟการ์ดลายที่ ${styleIdx + 1}/3 แล้ว กดอีกครั้งเพื่อสลับลาย 📸`);
         } catch {
           showToast('แคปหน้าจอแชร์ลงกลุ่มได้เลยครับ');
@@ -7071,7 +7219,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return;
         }
         const daysAgo = Math.floor((Date.now() - appMeta.lastBackupAt) / (1000 * 60 * 60 * 24));
-        const dStr = new Date(appMeta.lastBackupAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+        const dStr = formatThaiDate(bangkokNow(appMeta.lastBackupAt).toISOString().slice(0, 10));
         if (daysAgo >= 7) {
           el.backupStatusLine.textContent = `สำรองล่าสุด ${dStr} (${daysAgo} วันที่แล้ว) — แนะนำสำรองเพิ่ม`;
           el.backupStatusLine.className = 'text-[11px] text-[#b45309] font-semibold mt-0.5';
@@ -7081,22 +7229,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      function getFilteredLogs() {
-        const now = localCalendarToday();
-        const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
+      function calendarMonthKey() {
+        return `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}`;
+      }
 
-        return logs.filter((r) => {
-          if (historyFilter === 'all') return true;
-          const iso = r.isoDate || todayISO();
-          if (historyFilter === 'month') return iso.startsWith(curYM);
-          if (historyFilter === '7d') {
-            const parts = iso.split('-').map(Number);
-            if (parts.length !== 3) return true;
-            return new Date(parts[0], parts[1] - 1, parts[2]).getTime() >= sevenDaysAgo;
-          }
+      function getHistoryPeriod() {
+        const mode = historyFilter;
+        const today = todayISO();
+        const monthKey = calendarMonthKey();
+        const weekStart = addCalendarDays(today, -6);
+        const includes = (iso) => {
+          if (mode === 'month') return iso.startsWith(monthKey + '-');
+          if (mode === '7d') return iso >= weekStart && iso <= today;
           return true;
-        });
+        };
+        const list = logs.filter((r) => includes(r.isoDate || today));
+        let label = 'ทั้งหมด';
+        if (mode === 'month') {
+          label = formatThaiMonth(calViewYear, calViewMonth);
+        } else if (mode === '7d') {
+          label = `7 วันล่าสุด · ${formatThaiDateRange(weekStart, today)}`;
+        } else if (list.length) {
+          const dates = list.map((r) => r.isoDate || today).sort();
+          label += ` · ${formatThaiDateRange(dates[0], dates.at(-1))}`;
+        }
+        return { mode, monthKey, includes, list, label };
       }
 
       // ==========================================
@@ -7189,6 +7346,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         setEntryKind('shift');
         updateTodayCalc();
         switchTab('today');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         showToast(`พร้อมจดยอดวันที่ ${formatThaiDate(iso)}`);
       }
@@ -7304,17 +7462,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
               </button>
             </div>
             ${receiptHtml}
-            <div class="flex items-center gap-2 pt-1">
+            <div class="calendar-actions">
               <button id="btn-cal-add-shift" type="button"
                 class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
                 + เพิ่มกะวันนั้น
               </button>
-              ${info.shifts.length === 1 ? `
-                <button id="btn-cal-edit-shift" type="button"
-                  class="py-1.5 px-3 rounded-xl bg-white border border-[#e7ded0] text-[#5a4e43] text-[11px] font-bold cursor-pointer">
-                  ✏️ แก้ไข
-                </button>
-              ` : ''}
+              ${info.shifts.length === 1 ? shiftActions(info.shifts[0], true) : ''}
             </div>
           `;
         } else if (isRest) {
@@ -7381,10 +7534,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (addBtn) {
           addBtn.addEventListener('click', () => jumpToLogDate(iso));
         }
-        const editBtn = document.getElementById('btn-cal-edit-shift');
-        if (editBtn && info && info.shifts && info.shifts[0]) {
-          editBtn.addEventListener('click', () => startEditRecord(info.shifts[0]));
-        }
+        bindLogActions(el.calDayDetail);
         const markRestBtn = document.getElementById('btn-cal-mark-rest');
         if (markRestBtn) {
           markRestBtn.addEventListener('click', () => {
@@ -7408,21 +7558,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      function renderWeeklyComparison() {
+      function renderWeeklyComparison(dayMap) {
         if (!el.weeklyCompareWrap || !el.weeklyCompareBars) return;
-        const year = calViewYear;
-        const month = calViewMonth;
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-        const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
-        const dayMap = aggregateByDay(monthLogs);
-        const days = Object.values(dayMap);
-
-        if (days.length === 0) {
+        if (historyFilter !== 'month' || Object.keys(dayMap).length === 0) {
           el.weeklyCompareWrap.classList.add('hidden');
           return;
         }
 
+        const year = calViewYear;
+        const month = calViewMonth;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const ymPrefix = calendarMonthKey();
         const ranges = [
           [1, 7],
           [8, 14],
@@ -7454,7 +7600,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
 
         const maxAbs = Math.max(100, ...weeks.map((w) => Math.abs(w.net)));
-        const monthShort = new Date(year, month, 1).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
+        const monthShort = formatThaiMonth(year, month, 'short');
         if (el.weeklyCompareTitle) {
           el.weeklyCompareTitle.textContent = `เทียบกำไรรายสัปดาห์ • ${monthShort}`;
         }
@@ -7474,7 +7620,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div class="space-y-1">
               <div class="flex items-center justify-between gap-2 text-[11px] tabular">
                 <span class="font-semibold text-[#5a4e43]">
-                  ${isBest ? '🔥 ' : ''}ส.${w.idx} <span class="text-[#8c7e70] font-normal">(${w.start}–${w.end})</span>
+                  ${isBest ? '🔥 ' : ''}ส.${w.idx} <span class="text-[#8c7e70] font-normal">(${formatThaiDateRange(
+                    `${ymPrefix}-${String(w.start).padStart(2, '0')}`,
+                    `${ymPrefix}-${String(w.end).padStart(2, '0')}`
+                  )})</span>
                   ${w.count > 0 ? `<span class="text-[10px] text-[#a6998c]">• ${w.count} วัน</span>` : ''}
                 </span>
                 <span class="font-bold ${netCls}">${netText}</span>
@@ -7491,9 +7640,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function renderCalendar() {
         const year = calViewYear;
         const month = calViewMonth;
-        const viewDate = new Date(year, month, 1);
-        const monthName = viewDate.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-        const shortMonth = viewDate.toLocaleDateString('th-TH', { month: 'short' });
+        const monthName = formatThaiMonth(year, month);
+        const today = todayISO();
+        btnCalCurrent.classList.toggle('hidden', calendarMonthKey() === today.slice(0, 7));
         if (currentVizMode === 'cal') {
           el.calMonthTitle.textContent = `📅 ${monthName}`;
         }
@@ -7518,8 +7667,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const firstDow = new Date(year, month, 1).getDay();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const effectiveDueDay = dueEnabled ? Math.min(config.rentalDueDay, daysInMonth) : 0;
-        const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-        const monthLogs = logs.filter((r) => (r.isoDate || '').startsWith(ymPrefix));
+        const ymPrefix = calendarMonthKey();
+        const monthLogs = logs.filter((r) => (r.isoDate || today).startsWith(ymPrefix + '-'));
         const dayMap = aggregateByDay(monthLogs);
         const monthDays = Object.values(dayMap);
         const monthNet = monthDays.reduce((s, d) => s + d.netProfit, 0);
@@ -7547,14 +7696,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
             calSumEl.textContent = `ยังไม่มีรายการวิ่ง • พัก ${monthRestCount} วัน`;
             calSumEl.className = 'font-semibold text-[#75685c] tabular';
           } else {
-            calSumEl.textContent = 'ยังไม่มีรายการเดือนนี้';
+            calSumEl.textContent = 'ยังไม่มีรายการในเดือนที่เลือก';
             calSumEl.className = 'font-semibold text-[#75685c] tabular';
           }
         }
 
         const goodThreshold = config.goalOn !== false ? (Number(config.dailyGoal) || 1000) : 600;
-        const todayStr = todayISO();
-
         el.calGrid.innerHTML = '';
 
         for (let b = 0; b < firstDow; b++) {
@@ -7571,7 +7718,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const isDue = dueEnabled && day === effectiveDueDay;
           const holName = showHol ? getThaiHoliday(iso) : null;
           const isPeak = Boolean(info && iso === peakISO);
-          const isToday = iso === todayStr;
+          const isToday = iso === today;
           const isSelected = iso === calSelectedISO;
 
           const cell = document.createElement('button');
@@ -7646,7 +7793,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               return `
                 <button type="button" data-hol-iso="${h.iso}"
                   class="cal-hol-chip px-2 py-1 rounded-lg border text-[10.5px] cursor-pointer transition tabular ${activeCls}">
-                  <span class="font-bold text-[#eb7a6b]">${h.day} ${shortMonth}</span> • ${escapeHtml(h.name)}
+                  <span class="font-bold text-[#eb7a6b]">${formatThaiDate(h.iso)}</span> • ${escapeHtml(h.name)}
                 </button>
               `;
             }).join('');
@@ -7665,7 +7812,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         // Keep Weekly Comparison in Chart tab synced to viewed calendar month
-        renderWeeklyComparison();
+        renderWeeklyComparison(dayMap);
       }
 
       function renderInsights(dayMap) {
@@ -7715,7 +7862,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.costStackedBar.innerHTML = '';
           el.costLegend.innerHTML = '<div class="col-span-2 text-center text-[#a6998c]">ยังไม่มีข้อมูลต้นทุนในช่วงเวลานี้</div>';
           if (el.costExtraSublist) el.costExtraSublist.classList.add('hidden');
-          renderWeeklyComparison();
           return;
         }
 
@@ -7727,7 +7873,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div class="flex-1 flex flex-col items-center justify-end h-full gap-1 min-w-0">
               <div class="text-[10px] font-bold text-[#75685c] tabular">${Math.round(d.netProfit)}</div>
               <div class="w-full max-w-[30px] rounded-t-xl transition-all" style="height:${pct}%; background:${color}; opacity:0.9;"></div>
-              <div class="text-[9px] text-[#a6998c] truncate max-w-full">${formatThaiDate(d.isoDate)}</div>
+              <div class="text-[9px] text-[#75685c] text-center leading-tight">${formatThaiDate(d.isoDate)}</div>
             </div>
           `;
         }).join('');
@@ -7827,7 +7973,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
             el.costExtraSublist.classList.add('hidden');
           }
         }
-        renderWeeklyComparison();
       }
 
       function computeMonthlyFixedReality(ymPrefix) {
@@ -7879,9 +8024,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function renderMonthlyInstallmentCard() {
         syncShareSummaryBtnLabel();
         if (!el.monthlyInstallmentCard) return;
-        const now = new Date();
-        const ymPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const r = historyFilter === 'month' ? computeMonthlyFixedReality(ymPrefix) : { active: false };
+        const now = localCalendarToday();
+        const isCurrentMonth = calendarMonthKey() === todayISO().slice(0, 7);
+        const r = historyFilter === 'month' ? computeMonthlyFixedReality(calendarMonthKey()) : { active: false };
         el.monthlyInstallmentCard.classList.toggle('hidden', !r.active);
         if (!r.active) return;
 
@@ -7892,7 +8037,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         const fixedTitle = (r.monthlyInstTarget > 0 && r.monthlyTaxTarget > 0)
           ? 'ค่างวด+ประกัน'
-          : (r.monthlyInstTarget > 0 ? 'ค่างวดเดือนนี้' : 'ภาษี/ประกันเดือนนี้');
+          : (r.monthlyInstTarget > 0 ? 'ค่างวดรายเดือน' : 'ภาษี/ประกันรายเดือน');
 
         if (el.instTitleLbl) el.instTitleLbl.textContent = `${fixedTitle} (${r.drivenDays} วัน)`;
         if (el.instRatioLbl) {
@@ -7926,7 +8071,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         if (el.instTrueNetLbl) {
-          el.instTrueNetLbl.textContent = r.isBreakEven ? 'หักครบเดือน เหลือจริง' : 'ยอดประจำเดือนนี้';
+          el.instTrueNetLbl.textContent = r.isBreakEven ? 'หักครบเดือน เหลือจริง' : 'ยอดประจำเดือน';
         }
         if (el.instTrueNet) {
           if (r.isBreakEven) {
@@ -7940,35 +8085,33 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (el.instTrueNetSub) {
           el.instTrueNetSub.textContent = r.isBreakEven
             ? 'กำไรล้วนๆ เข้ากระเป๋า'
-            : (r.drivenDays > 0 ? 'ถึงจะจ่ายครบทั้งเดือน' : 'ยังไม่ได้ออกวิ่งเดือนนี้');
+            : (r.drivenDays > 0 ? 'ถึงจะจ่ายครบทั้งเดือน' : 'ยังไม่ได้ออกวิ่งในเดือนที่เลือก');
         }
 
         if (el.instStatusLeft) {
           let dueNote = '';
           let isDueToday = false;
-          if (r.hasMonthlyInst && effectiveDueDay > 0) {
+          if (isCurrentMonth && r.hasMonthlyInst && effectiveDueDay > 0) {
             const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             let dueDate = new Date(now.getFullYear(), now.getMonth(), effectiveDueDay);
-            let rolledNext = false;
             if (dueDate < todayMid) {
               const daysInNextMonth = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
               dueDate = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(rawDueDay, daysInNextMonth));
-              rolledNext = true;
             }
             const diffDays = Math.round((dueDate - todayMid) / 86400000);
             if (diffDays === 0) {
               dueNote = ' • วันนี้วันจ่ายงวด!';
               isDueToday = true;
-            } else if (rolledNext) {
-              const nextM = dueDate.toLocaleDateString('th-TH', { month: 'short' });
-              dueNote = ` • จ่ายงวด ${dueDate.getDate()} ${nextM} (อีก ${diffDays} วัน)`;
             } else {
-              dueNote = ` • จ่ายงวดวันที่ ${effectiveDueDay} (อีก ${diffDays} วัน)`;
+              const dueLabel = dueDate.toLocaleDateString(THAI_DATE_LOCALE, {
+                day: 'numeric', month: 'short', year: 'numeric'
+              });
+              dueNote = ` • จ่ายงวด ${dueLabel} (อีก ${diffDays} วัน)`;
             }
           }
 
           if (r.isBreakEven) {
-            el.instStatusLeft.textContent = `🎉 จ่ายครบเดือนนี้แล้ว! ที่เหลือคือกำไรล้วนๆ${dueNote}`;
+            el.instStatusLeft.textContent = `🎉 จ่ายครบเดือนที่เลือกแล้ว! ที่เหลือคือกำไรล้วนๆ${dueNote}`;
             el.instStatusLeft.className = 'font-bold text-[#489b75] min-w-0 leading-snug';
           } else if (r.drivenDays === 0) {
             el.instStatusLeft.textContent = `เริ่มจดวันวิ่งแรก เดี๋ยวคำนวณให้ว่าต้องวิ่งอีกกี่วัน${dueNote}`;
@@ -8088,35 +8231,45 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       // END PLUS002 COACH UI
 
+      function shiftActions(record, calendar = false) {
+        const id = escapeHtml(record.id);
+        return `<div class="shift-actions">
+          <button type="button" ${calendar ? 'id="btn-cal-edit-shift"' : ''} data-edit="${id}">✏️ แก้ไข</button>
+          <button type="button" ${calendar ? 'id="btn-cal-delete-shift"' : ''} data-del="${id}">🗑️ ลบ</button>
+        </div>`;
+      }
+
+      function bindLogActions(container) {
+        container.querySelectorAll('[data-edit], [data-del]').forEach((btn) => {
+          btn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (btn.hasAttribute('data-del')) {
+              btn.focus({ preventScroll: true });
+              return confirmLogDelete(btn.dataset.del);
+            }
+            const record = logs.find(item => String(item.id) === btn.dataset.edit);
+            if (record) startEditRecord(record);
+          });
+        });
+      }
+
       function renderHistory() {
         renderBackupStatus();
-        const list = getFilteredLogs();
+        const { includes, list, label } = getHistoryPeriod();
         if (PLUS_PREVIEW && document.getElementById('plus-coach').open) renderPlusCoach(list);
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
 
-        const periodNames = { '7d': '7 วันล่าสุด', month: 'เดือนนี้', all: 'ทั้งหมด' };
-        el.sumPeriodLbl.textContent = `กำไรสุทธิจริง (${periodNames[historyFilter]})`;
+        el.sumPeriodLbl.textContent = `กำไรสุทธิจริง (${label})`;
 
         const shiftRecords = list.filter((r) => !isQuickExpenseRec(r));
         const quickExpRecords = list.filter((r) => isQuickExpenseRec(r));
         const drivingDayCount = days.filter((d) => d.shiftCount > 0).length;
 
         // Count rest days matching active filter (excluding days that have real logs)
-        const nowH = localCalendarToday();
-        const curYMH = `${nowH.getFullYear()}-${String(nowH.getMonth() + 1).padStart(2, '0')}`;
-        const sevenDaysAgoH = new Date(nowH.getFullYear(), nowH.getMonth(), nowH.getDate() - 6).getTime();
-        const restDayCount = Object.keys(config.restDays || {}).filter((iso) => {
-          if (!config.restDays[iso] || dayMap[iso]) return false;
-          if (historyFilter === 'all') return true;
-          if (historyFilter === 'month') return iso.startsWith(curYMH + '-');
-          if (historyFilter === '7d') {
-            const p = iso.split('-').map(Number);
-            if (p.length !== 3) return false;
-            return new Date(p[0], p[1] - 1, p[2]).getTime() >= sevenDaysAgoH;
-          }
-          return false;
-        }).length;
+        const restDayCount = Object.keys(config.restDays || {}).filter(
+          (iso) => config.restDays[iso] && !dayMap[iso] && includes(iso)
+        ).length;
 
         const totalNet = days.reduce((s, d) => s + d.netProfit, 0);
         const totalCash = days.reduce((s, d) => s + d.cashFlow, 0);
@@ -8154,7 +8307,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderInsights(dayMap);
         renderCalendar();
         renderCharts(dayMap);
-        if (typeof renderTimeInsights === "function") renderTimeInsights();
+        renderTimeInsights(list);
 
         if (list.length === 0) {
           el.historyList.innerHTML = 'ยังไม่มีรายการบันทึกในช่วงเวลานี้ ลองกรอกยอดหน้า “จดวันนี้” แล้วกดบันทึกดูนะ';
@@ -8357,14 +8510,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             .map((r) => `<div class="text-[11px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2.5 py-1.5 border border-[#efe8dc] leading-snug">📝 ${escapeHtml(r.note)}</div>`)
             .join('');
 
-          const singleActionsHtml = isSingleShift ? `
-            <div class="flex items-center justify-end gap-2 pt-1">
-              <button type="button" data-edit="${escapeHtml(singleRec.id)}" class="px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:border-[#489b75] cursor-pointer">✏️ แก้ไข</button>
-              <button type="button" data-del="${escapeHtml(singleRec.id)}" class="px-2.5 py-1 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#a6998c] hover:text-[#eb7a6b] hover:border-[#eb7a6b] cursor-pointer">✕ ลบ</button>
-            </div>
-          ` : '';
+          const singleActionsHtml = isSingleShift ? shiftActions(singleRec) : '';
 
-          const dateHeaderLabel = isSingleShift && singleRec.date ? singleRec.date : formatThaiDate(d.isoDate);
+          const dateHeaderLabel = singleRec ? formatShiftDate(singleRec, d.isoDate) : formatThaiDate(d.isoDate);
 
           return `
             <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5">
@@ -8442,34 +8590,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           });
         });
 
-        el.historyList.querySelectorAll('[data-edit]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = btn.getAttribute('data-edit');
-            const found = logs.find((item) => String(item.id) === String(id));
-            if (found) startEditRecord(found);
-          });
-        });
-
-        el.historyList.querySelectorAll('[data-del]').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = btn.getAttribute('data-del');
-            const target = logs.find((item) => String(item.id) === String(id));
-            const isExp = target && isQuickExpenseRec(target);
-            const expItem = (isExp && Array.isArray(target.extraItems) && target.extraItems[0]) ? target.extraItems[0] : null;
-            const title = isExp ? 'ลบรายจ่ายนี้ใช่ไหม?' : 'ลบกะนี้ใช่ไหม?';
-            const desc = target
-              ? (isExp
-                ? `${expItem ? expItem.label : 'รายจ่าย'} (-฿${fmt(target.extra)}) วันที่ ${formatThaiDate(target.isoDate)}\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`
-                : `กะวันที่ ${formatThaiDate(target.isoDate)} • ยอดรับ ฿${fmt(target.payout)}\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`)
-              : 'ต้องการลบรายการนี้ใช่ไหม?';
-            openConfirm(title, desc, 'ลบเลย', '#eb7a6b', () => {
-              deleteLogRecordById(id);
-              showToast(isExp ? 'ลบรายจ่ายแล้ว' : 'ลบกะเรียบร้อยแล้ว');
-            });
-          });
-        });
+        bindLogActions(el.historyList);
       }
 
       // ==========================================
@@ -8836,26 +8957,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       const btnCalPrev = document.getElementById('btn-cal-prev');
       const btnCalNext = document.getElementById('btn-cal-next');
-      if (btnCalPrev) {
-        btnCalPrev.addEventListener('click', () => {
-          calSelectedISO = null;
-          calDetailExpanded = false;
-          calViewMonth -= 1;
-          if (calViewMonth < 0) { calViewMonth = 11; calViewYear -= 1; }
+      const btnCalCurrent = document.getElementById('btn-cal-current');
+
+      function setCalendarMonth(date) {
+        calViewYear = date.getFullYear();
+        calViewMonth = date.getMonth();
+        calSelectedISO = null;
+        calDetailExpanded = false;
+        if (historyFilter === 'month') {
+          historyPageLimit = HISTORY_INITIAL_DAYS;
+          renderHistory();
+        } else {
           renderCalendar();
-        });
+        }
       }
-      if (btnCalNext) {
-        btnCalNext.addEventListener('click', () => {
-          const maxCalYear = bangkokNow().getUTCFullYear() + 1;
-          if (calViewYear > maxCalYear || (calViewYear === maxCalYear && calViewMonth >= 11)) return;
-          calSelectedISO = null;
-          calDetailExpanded = false;
-          calViewMonth += 1;
-          if (calViewMonth > 11) { calViewMonth = 0; calViewYear += 1; }
-          renderCalendar();
-        });
-      }
+
+      btnCalPrev.addEventListener('click', () => setCalendarMonth(new Date(calViewYear, calViewMonth - 1, 1)));
+      btnCalNext.addEventListener('click', () => {
+        if (!btnCalNext.disabled) setCalendarMonth(new Date(calViewYear, calViewMonth + 1, 1));
+      });
+      btnCalCurrent.addEventListener('click', () => {
+        setCalendarMonth(localCalendarToday());
+        btnCalPrev.focus();
+      });
 
       if (el.btnToggleHolidays) {
         el.btnToggleHolidays.addEventListener('click', () => {
@@ -9301,7 +9425,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function executeSaveTodayShift() {
         const isoDate = el.inpDate.value || todayISO();
-        const shortDate = formatThaiDate(isoDate);
+        const shortDate = formatThaiDate(isoDate, false);
         const nowTime = bangkokClock();
         const cleanedExtras = extraExpenses
           .filter((x) => (parseFloat(x.amount) || 0) > 0)
@@ -11763,8 +11887,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const calNav = document.getElementById('cal-nav-wrap');
         if (calNav) calNav.classList.toggle('hidden', mode !== 'cal');
         if (mode === 'cal') {
-          const viewDate = new Date(calViewYear, calViewMonth, 1);
-          el.calMonthTitle.textContent = '📅 ' + viewDate.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+          el.calMonthTitle.textContent = '📅 ' + formatThaiMonth(calViewYear, calViewMonth);
         } else if (mode === 'chart') {
           el.calMonthTitle.textContent = 'กราฟแนวโน้มและสัดส่วนต้นทุน';
         } else {
@@ -11805,15 +11928,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           : `อิงค่าประมาณ ${shownRate}`;
       }
 
-      function renderTimeInsights() {
-        // Weekly hours (last 7 days)
-        const now = localCalendarToday();
-        const sevenAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
-        const recent7 = logs.filter((r) => {
-          const p = (r.isoDate || '').split('-').map(Number);
-          if (p.length !== 3) return false;
-          return new Date(p[0], p[1] - 1, p[2]).getTime() >= sevenAgo;
-        });
+      function renderTimeInsights(list = getHistoryPeriod().list) {
+        // Keep the driving-health advisory on its explicitly labeled rolling week.
+        const today = todayISO();
+        const weekStart = addCalendarDays(today, -6);
+        const recent7 = logs.filter((r) => r.isoDate >= weekStart && r.isoDate <= today);
         const weekHours = recent7.reduce((s, r) => s + (Number(r.hours) || 0), 0);
 
         const careCard = document.getElementById('time-care-card');
@@ -11844,8 +11963,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           careDesc.textContent = 'ลองใส่ “ชั่วโมงที่วิ่ง” ในหน้าจดวันนี้ เพื่อให้ Vroomi วิเคราะห์วันทองและเตือนพักผ่อนให้ครับ';
         }
 
-        const days = aggregateByDay(logs);
-        const timed = logs.filter((r) => !isQuickExpenseRec(r) && Number(r.hours) > 0 && Number.isFinite(Number(r.hours)));
+        careDesc.textContent += ` (${formatThaiDateRange(weekStart, today)})`;
+
+        const days = aggregateByDay(list);
+        const timed = list.filter((r) => !isQuickExpenseRec(r) && Number(r.hours) > 0 && Number.isFinite(Number(r.hours)));
         const dayBarsEl = document.getElementById('time-day-bars');
         const platGridEl = document.getElementById('time-plat-grid');
         document.getElementById('time-plat-note').classList.toggle('hidden', !timed.length);
@@ -13317,7 +13438,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('plus-history-actions').classList.remove('hidden');
         document.getElementById('plus-coach-open').addEventListener('click', () => {
           if (!workspaceActive()) return;
-          renderPlusCoach(getFilteredLogs());
+          renderPlusCoach(getHistoryPeriod().list);
           coachDialog.showModal();
         });
         document.getElementById('plus-print-open').addEventListener('click', () => {
@@ -13333,8 +13454,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('plus-print-button').addEventListener('click',printPlusReport);
         window.addEventListener('beforeprint',()=>{if(!workspaceActive())clearPlusReport();});
         window.addEventListener('afterprint',clearPlusReport);
-        document.getElementById('plus-tax-rate').addEventListener('change', () => renderPlusCoach(getFilteredLogs()));
-        document.getElementById('plus-tax-custom').addEventListener('input', () => renderPlusCoach(getFilteredLogs()));
+        document.getElementById('plus-tax-rate').addEventListener('change', () => renderPlusCoach(getHistoryPeriod().list));
+        document.getElementById('plus-tax-custom').addEventListener('input', () => renderPlusCoach(getHistoryPeriod().list));
       }
       // Init
       restoreShiftDraft();
@@ -13352,6 +13473,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
       updateTodayCalc();
       renderHistory();
       renderFuelLogbook();
+      // Use the existing panels for the installed app shortcuts. Today is the default.
+      const shortcut = new URLSearchParams(location.search).get('shortcut');
+      if (shortcut === 'summary') switchTab('history');
+      if (shortcut === 'fuel') {
+        switchTab('tools');
+        document.getElementById('driver-vehicle-open').click();
+        switchSubToolV13('fuellog');
+      }
       checkInAppBrowser();
       fetchLiveOilPrices();
       initCloudSync();
@@ -13409,8 +13538,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div id="vdp-days-grid" class="grid grid-cols-7 gap-1 tabular mb-4"></div>
 
       <!-- Footer Actions -->
-      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#e7ded0]">
-        <button id="vdp-btn-clear" type="button" class="px-3 py-2 rounded-xl text-xs font-bold text-[#eb7a6b] cursor-pointer">ล้างวันที่</button>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#e7ded0]">
+        <button id="vdp-btn-clear" hidden type="button" class="px-3 py-2 rounded-xl text-xs font-bold text-[#eb7a6b] cursor-pointer">ล้างวันที่</button>
         <div class="flex items-center gap-2">
           <button id="vdp-btn-cancel" type="button" class="vdp-quick-btn px-4 py-2 text-xs">ยกเลิก</button>
           <button id="vdp-btn-confirm" type="button" class="px-5 py-2 rounded-xl bg-[#489b75] text-white text-xs font-bold cursor-pointer shadow-sm">ตกลง</button>
@@ -13643,6 +13772,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let undoTimer = null;
       let undoTick = null;
       let pendingUndo = null;
+      let undoDeadline = 0;
 
       const temporaryPrefs = new Map();
 
@@ -13664,7 +13794,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
-      function showUndoBar(label, isRestoreConfirm) {
+      function showUndoBar(label, messageOnly) {
         const bar = document.getElementById('vroomi-undo-bar');
         const msg = document.getElementById('vroomi-undo-msg');
         const btn = document.getElementById('btn-vroomi-undo');
@@ -13674,7 +13804,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         clearTimeout(undoTimer);
         clearInterval(undoTick);
 
-        if (isRestoreConfirm) {
+        if (messageOnly) {
           msg.textContent = label || 'กู้คืนรายการกลับมาแล้ว!';
           btn.style.display = 'none';
           prog.style.transition = 'none';
@@ -13682,7 +13812,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
           bar.classList.add('show');
           undoTimer = setTimeout(() => {
             bar.classList.remove('show');
-            setTimeout(() => { btn.style.display = ''; }, 260);
           }, 2000);
           return;
         }
@@ -13716,14 +13845,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       document.addEventListener('vroomi:undo-available', (event) => {
         pendingUndo = event.detail;
+        undoDeadline = performance.now() + 5000;
         showUndoBar('ลบรายการแล้ว • กดเลิกทำได้ภายใน 5 วิ', false);
+      });
+
+      document.addEventListener('vroomi:log-error', (event) => {
+        pendingUndo = null;
+        showUndoBar(event.detail, true);
       });
 
       const btnUndo = document.getElementById('btn-vroomi-undo');
       if (btnUndo) {
-        btnUndo.addEventListener('click', () => {
-          if (!pendingUndo || !pendingUndo()) return;
+        btnUndo.addEventListener('click', async () => {
+          if (!pendingUndo || performance.now() >= undoDeadline) return;
+          const undo = pendingUndo;
           pendingUndo = null;
+          if (!await undo() || pendingUndo) return;
           showUndoBar('✓ กู้คืนรายการกลับมาแล้ว!', true);
         });
       }
@@ -13791,16 +13928,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (iso === dpPickedISO) cls.push('selected');
           cells += `<button type="button" class="${cls.join(' ')}" data-vdp-iso="${iso}">${d}</button>`;
         }
+        const refocusDay = grid.contains(document.activeElement);
         grid.innerHTML = cells;
+        if (refocusDay) grid.querySelector('.selected')?.focus({ preventScroll: true });
       }
 
       function openVroomiDatePicker(inp) {
-        dpActiveInput = inp;
         const backdrop = document.getElementById('vroomi-dp-backdrop');
         const sub = document.getElementById('vdp-subtitle');
         const qRow = document.getElementById('vdp-quick-row');
         const btnClear = document.getElementById('vdp-btn-clear');
         if (!backdrop || !sub || !qRow) return;
+        dpActiveInput = inp;
 
         const isExpiry = inp.id === 'care-prb-date' || inp.id === 'care-tax-date' || inp.id === 'care-ins-date' || inp.id === 'care-gas-date';
         sub.textContent = inp.id === 'care-ins-date'
@@ -13810,7 +13949,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             : (inp.id === 'care-tax-date'
               ? 'วันหมดอายุภาษีรถประจำปี (ป้ายวงกลม)'
               : (inp.id === 'care-gas-date' ? 'วันหมดอายุใบรับรองตรวจถังแก๊ส (ตรอ.แก๊ส)' : 'เลือกวันที่บันทึกยอด')));
-        if (btnClear) btnClear.style.visibility = isExpiry ? 'visible' : 'hidden';
+        if (btnClear) btnClear.hidden = !isExpiry;
 
         const base = parseISO(inp.value) || pickerToday();
         dpPickedISO = inp.value || toISO(base);
@@ -13832,16 +13971,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         renderDPGrid();
         backdrop.classList.add('open');
+        document.getElementById('vdp-btn-close').focus({ preventScroll: true });
       }
 
       function closeVroomiDatePicker() {
         const backdrop = document.getElementById('vroomi-dp-backdrop');
-        if (backdrop) backdrop.classList.remove('open');
+        const trigger = dpActiveInput?._vdpTrigger;
         dpActiveInput = null;
+        backdrop?.classList.remove('open');
+        document.getElementById('vdp-btn-clear').hidden = true;
+        trigger?.focus({ preventScroll: true });
       }
 
       function commitDatePicker(val) {
-        if (!dpActiveInput) return;
+        if (!dpActiveInput || (!val && dpActiveInput.id === 'inp-date')) return;
         dpActiveInput.value = val;
         syncDateTriggerLabel(dpActiveInput);
         dpActiveInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -13881,6 +14024,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (e.target === backdrop) closeVroomiDatePicker();
           });
         }
+        backdrop?.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') closeVroomiDatePicker();
+          if (event.key !== 'Tab') return;
+          const first = document.getElementById('vdp-btn-close');
+          const last = document.getElementById('vdp-btn-confirm');
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        });
         document.getElementById('vdp-btn-close')?.addEventListener('click', closeVroomiDatePicker);
         document.getElementById('vdp-btn-cancel')?.addEventListener('click', closeVroomiDatePicker);
         document.getElementById('vdp-btn-clear')?.addEventListener('click', () => commitDatePicker(''));
@@ -14800,26 +14953,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const mo = new MutationObserver(() => {
             const rawText = (elNode.textContent || '').trim();
             const targetVal = parseBaht(rawText);
-            if (targetVal === null) return;
             if (rafId !== null) cancelAnimationFrame(rafId);
             rafId = null;
             const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             const showSaved = elId === 'hero-net' && elNode.classList.contains('vroomi-net-just-saved');
             elNode.classList.remove('vroomi-net-just-saved');
-            if (reduced || (!showSaved && targetVal === currentVal)) { currentVal = targetVal; return; }
-
-            const startVal = showSaved ? 0 : currentVal;
-            const diff = targetVal - startVal;
-            const duration = 380;
-            let t0 = null;
+            if (targetVal === null) return;
+            const duration = showSaved && !reduced ? 160 : 0;
+            if (duration === 0 || targetVal === 0) {
+              // The producer already wrote the exact formatted text. Leave it untouched.
+              currentVal = targetVal;
+              return;
+            }
+            currentVal = 0;
+            setSafeText(formatLikeTarget(currentVal, rawText));
+            const t0 = performance.now();
 
             function step(now) {
-              if (t0 === null) t0 = now;
               const p = Math.max(0, Math.min(1, (now - t0) / duration));
               const ease = 1 - Math.pow(1 - p, 3); // smooth cubic ease-out
-              const v = Math.round(startVal + diff * ease);
-              currentVal = v;
-              setSafeText(p >= 1 ? rawText : formatLikeTarget(v, rawText));
+              currentVal = Math.round(targetVal * ease);
+              setSafeText(p >= 1 ? rawText : formatLikeTarget(currentVal, rawText));
               if (p < 1) {
                 rafId = requestAnimationFrame(step);
               } else {

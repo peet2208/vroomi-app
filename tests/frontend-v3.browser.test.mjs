@@ -441,3 +441,42 @@ test('Hotspots opens driving directions for both airports and a verified event',
   assert.equal(await page.locator('#driver-hotspots-open').evaluate(el => document.activeElement === el),true);
   assert.deepEqual(errors,[]);
 });
+
+test('Installed shortcuts open the requested panels without exposing Care or Plus', async t => {
+  const manifest = JSON.parse(await readFile(new URL('manifest.json', publicRoot), 'utf8'));
+  const panels = new Map([
+    ['/?shortcut=today', '#view-today'],
+    ['/?shortcut=summary', '#view-history [data-filter="month"].active'],
+    ['/?shortcut=fuel', '#sub-panel-fuellog']
+  ]);
+  assert.deepEqual(manifest.shortcuts.map(s => s.url), [...panels.keys()]);
+  for (const [url, panel] of panels) {
+    const {page, errors} = await openFixture(t, {query:new URL(url, origin).search});
+    await page.locator(panel).waitFor({state:'visible'});
+    assert.equal(await page.locator('a[href="/care"], a[href*="vroomi-care"]').count(), 0);
+    assert.equal(await page.locator('#plus-history-actions').isVisible(), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+test('Plus Coach tracks calendar months and the all-time filter, including tax changes', async t => {
+  const {page, errors} = await openFixture(t, {
+    query:'?shortcut=summary&plus=preview',
+    storage:{vroomi_logs_v1:[record(2), record(1, {
+      isoDate:'2026-11-30', payout:600, net:495, cashFlow:495
+    })]}
+  });
+  for (const [selector, amount] of [[null,395], ['#btn-cal-prev',495], ['[data-filter="all"]',890]]) {
+    if (selector) await page.locator(selector).click();
+    assert.equal(await page.locator('#sum-total-net').textContent(), '฿'+amount);
+    await page.locator('#plus-coach-open').click();
+    if (!await page.locator('#plus-tax-rate').isVisible()) {
+      await page.locator('#plus-coach .plus-tax-box summary').click();
+    }
+    await page.locator('#plus-tax-rate').selectOption('50');
+    assert.equal(await page.locator('#plus-coach-metrics .plus-metric-value').last().textContent(), '฿'+amount);
+    await page.keyboard.press('Escape');
+  }
+  assert.deepEqual(errors, []);
+});

@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "notes": "ไม่มีข้อมูลเที่ยวบินสดในไฟล์ตัวอย่าง และไม่ควรตีความช่วงพีคเป็นจำนวนเที่ยวบินจริง",
+  "dataType": "seasonal_reference",
+  "disclaimerTh": "ข้อมูลช่วงเวลาแนะนำจากตารางบินประจำฤดูกาล ไม่ใช่ข้อมูลเที่ยวบินแบบเรียลไทม์ เวลาและจำนวนเที่ยวบินอาจเปลี่ยนแปลงได้",
+  "lastReviewedDate": "2026-12-12",
+  "peakTimeStatus": "legacy_indicative_unverified",
+  "peakTimeNoteTh": "ช่วงเวลา peaks คงจากไฟล์ตัวอย่างเดิมเพื่อรองรับหน้า V3 ยังไม่ได้เทียบยืนยันกับตาราง CAAT W26 จึงไม่ใช่สถิติขาเข้าที่ตรวจสอบแล้ว",
+  "seasonalTimetableSource": null,
   "airports": [
     {
       "id": "BKK",
@@ -9,7 +15,26 @@
         "07:00–10:00",
         "15:00–18:00",
         "21:00–00:00"
-      ]
+      ],
+      "peakPeriods": [
+        {
+          "labelTh": "เช้า",
+          "time": "07:00–10:00"
+        },
+        {
+          "labelTh": "บ่าย",
+          "time": "15:00–18:00"
+        },
+        {
+          "labelTh": "ดึก",
+          "time": "21:00–00:00"
+        }
+      ],
+      "waitingPointTh": "จุดพักรถหรือคิวรถรับจ้างที่สนามบินอนุญาตเท่านั้น",
+      "adviceTh": "เช็กกติกาจุดรับผู้โดยสารก่อนเข้า อย่าจอดรอริมทางหรือหน้าประตู",
+      "location": "Suvarnabhumi Airport, Bang Phli, Samut Prakan, Thailand",
+      "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=Suvarnabhumi%20Airport%2C%20Bang%20Phli%2C%20Samut%20Prakan%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "peakHoursVerified": false
     },
     {
       "id": "DMK",
@@ -18,8 +43,82 @@
         "06:00–09:00",
         "12:00–15:00",
         "19:00–22:00"
-      ]
+      ],
+      "peakPeriods": [
+        {
+          "labelTh": "เช้า",
+          "time": "06:00–09:00"
+        },
+        {
+          "labelTh": "บ่าย",
+          "time": "12:00–15:00"
+        },
+        {
+          "labelTh": "ดึก",
+          "time": "19:00–22:00"
+        }
+      ],
+      "waitingPointTh": "พื้นที่พักรถหรือจุดรอรับงานที่สนามบินกำหนด",
+      "adviceTh": "ตรวจจุดรับของอาคารผู้โดยสารให้ตรง และเลี่ยงจอดแช่บนไหล่ทาง",
+      "location": "Don Mueang International Airport, Don Mueang, Bangkok, Thailand",
+      "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=Don%20Mueang%20International%20Airport%2C%20Don%20Mueang%2C%20Bangkok%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "peakHoursVerified": false
     }
   ],
-  "events": []
+  "events": [],
+  "venues": [
+    {
+      "id": "IMPACT",
+      "name": "อิมแพ็ค เมืองทองธานี",
+      "nameEn": "IMPACT Muang Thong Thani",
+      "type": "venue_reference",
+      "province": "นนทบุรี",
+      "addressTh": "ถนนป๊อปปูล่า ตำบลบ้านใหม่ อำเภอปากเกร็ด จังหวัดนนทบุรี 11120",
+      "location": "IMPACT Arena, Popular Road, Ban Mai, Pak Kret, Nonthaburi 11120, Thailand",
+      "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=IMPACT%20Arena%2C%20Popular%20Road%2C%20Ban%20Mai%2C%20Pak%20Kret%2C%20Nonthaburi%2011120%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "adviceTh": "เช็กอาคารจัดงานให้ตรง และรอในจุดที่อนุญาต",
+      "referenceUrl": "https://www.impact.co.th/en/",
+      "verifiedEvent": false
+    },
+    {
+      "id": "BITEC",
+      "name": "ไบเทค บางนา",
+      "nameEn": "BITEC Bangna",
+      "type": "venue_reference",
+      "province": "กรุงเทพมหานคร",
+      "addressTh": "88 ถนนเทพรัตน แขวงบางนาใต้ เขตบางนา กรุงเทพมหานคร 10260",
+      "location": "BITEC, 88 Debaratna Road, Bang Na Tai, Bangkok 10260, Thailand",
+      "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=BITEC%2C%2088%20Debaratna%20Road%2C%20Bang%20Na%20Tai%2C%20Bangkok%2010260%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "adviceTh": "ดูประตูทางเข้าตามอาคารงาน และรับส่งในจุดที่กำหนด",
+      "referenceUrl": "https://www.bitec.co.th/th/contact",
+      "verifiedEvent": false
+    },
+    {
+      "id": "QSNCC",
+      "name": "ศูนย์การประชุมแห่งชาติสิริกิติ์",
+      "nameEn": "Queen Sirikit National Convention Center",
+      "type": "venue_reference",
+      "province": "กรุงเทพมหานคร",
+      "addressTh": "60 ถนนรัชดาภิเษก แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110",
+      "location": "Queen Sirikit National Convention Center, 60 Ratchadaphisek Road, Bangkok 10110, Thailand",
+      "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=Queen%20Sirikit%20National%20Convention%20Center%2C%2060%20Ratchadaphisek%20Road%2C%20Bangkok%2010110%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "adviceTh": "เช็กจุดรับส่งก่อนเข้าพื้นที่ และเผื่อเวลารถติด",
+      "referenceUrl": "https://www.qsncc.com/en/visit/how-to-get-here/",
+      "verifiedEvent": false
+    },
+    {
+      "id": "RAJAMANGALA",
+      "name": "ราชมังคลากีฬาสถาน",
+      "nameEn": "Rajamangala National Stadium",
+      "type": "venue_reference",
+      "province": "กรุงเทพมหานคร",
+      "addressTh": "286 ถนนรามคำแหง แขวงหัวหมาก เขตบางกะปิ กรุงเทพมหานคร 10240",
+      "location": "Rajamangala National Stadium, 286 Ramkhamhaeng Road, Hua Mak, Bangkok 10240, Thailand",
+      "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=Rajamangala%20National%20Stadium%2C%20286%20Ramkhamhaeng%20Road%2C%20Hua%20Mak%2C%20Bangkok%2010240%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "adviceTh": "ดูประกาศปิดถนนวันจัดงาน และรับผู้โดยสารในจุดที่อนุญาต",
+      "referenceUrl": "https://www.sat.or.th/",
+      "verifiedEvent": false
+    }
+  ],
+  "eventDisplayRuleTh": "แสดงกิจกรรมเฉพาะเมื่อมีชื่อ สถานที่ วันที่วันนี้หรือพรุ่งนี้ เวลาเลิก HH:mm และ verified=true ที่ตรวจสอบแหล่งข้อมูลแล้วเท่านั้น รายชื่อ venues เป็นเพียงข้อมูลสถานที่ ไม่ใช่รายการจัดงาน"
 }

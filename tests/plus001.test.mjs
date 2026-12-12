@@ -51,9 +51,11 @@ async function runPlus001Tests(html,baseline){
   return results;
 }
 const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-// Compare the free functionality against the V2.5.2 Stage 1 parent.
+// Keep the exact V2.5.2 Stage 1 contract except for V2.5.3's explicit short-date argument.
 import {execFileSync} from 'node:child_process';
-const baseline=execFileSync('git',['show','d78f1c61a85a349673fb118d2101caf91c58b5fd:public/index.html'],{encoding:'utf8',maxBuffer:4*1024*1024});
+const baseline=execFileSync('git',['show','d78f1c61a85a349673fb118d2101caf91c58b5fd:public/index.html'],{encoding:'utf8',maxBuffer:4*1024*1024})
+  .replace('normalized.shortDate = formatThaiDate(iso);','normalized.shortDate = formatThaiDate(iso, false);')
+  .replace('const shortDate = formatThaiDate(isoDate);','const shortDate = formatThaiDate(isoDate, false);');
 const results=await runPlus001Tests(html,baseline);
 for(const r of results)console.log((r.pass?'PASS ':'FAIL ')+r.name+(r.error?' — '+r.error:''));
 console.log(results.filter(r=>r.pass).length+'/'+results.length+' passed');
