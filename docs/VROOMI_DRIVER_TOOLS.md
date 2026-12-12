@@ -20,3 +20,11 @@ Reviewed the seven changed files from `1bc1f0e` against their GitHub blob SHAs. 
 - Browser fixtures opened route URLs for BKK, DMK, and a verified example event. The visible Chrome preview also opened the real BKK route in Google Maps. The included data still has no live arrival feed or current event records.
 - Chrome was left on the Tools tab at mobile width with synthetic examples. This was a mobile UX inspection without a participant study.
 - Cloudflare showed `main` as the production branch. No production deployment, migration, database use, or change to `main` or `backup/v2.5.2-production`.
+
+## 2B-2 · Customer offer · 2026-12-12 ICT
+
+The commit adding this section on `feature/v3-unified-base` includes `public/index.html` and `tests/frontend-v3.browser.test.mjs`. The existing quote and clipboard workflow remains the default. The second mode takes the customer's total offer, doubles only the one-way distance for a round trip and subtracts energy (including the configured gas/petrol blend), configured wear and one toll/parking total. It leaves shifts, daily snapshots and vehicle preferences alone.
+
+- Compare the unrounded margin against ฿2 and ฿5 per km. Below ฿5, target costs plus ฿5/km and round up by ฿50 for targets under ฿1,000 or ฿100 from ฿1,000. Empty return is a reminder only for one-way trips above 40 km.
+- Local RC2 checks passed 403/403 with synthetic data. This includes 342 Trust/SQLite/Plus checks, 37 Node integration, tools and Chromium tests, 23 loopback browser scenarios and CSP verification. Three new Chromium cases cover the offer, reminder and dual-fuel calculation.
+- Next check text scaling on the same sheets. Real-device acceptance and release approval remain pending. No production access or deployment.

@@ -552,3 +552,89 @@ for (const cfg of [
     assert.deepEqual(errors,[]);
   });
 }
+
+test('Customer offer uses exact 2/5 thresholds, rounds counter up and preserves the original quote', async t => {
+  const {page,errors} = await openFixture(t, {storage:{
+    vroomi_cfg_v1:{price:35,eff:14,wearRate:1.5,includeWear:false}, vroomi_logs_v1:[record(100)]
+  }});
+  const field = id => page.locator('#driver-' + id);
+  const snapshot = () => page.evaluate(() => ['vroomi_cfg_v1','vroomi_logs_v1'].map(k => localStorage.getItem(k)));
+  const before = await snapshot();
+  await page.click('#tab-btn-tools');
+  await field('fare-open').click();
+  await field('fare-km').fill('100');
+  await field('fare-extra').fill('12');
+  await field('fare-profit').fill('300');
+  assert.equal(await field('fare-total').innerText(), '฿712');
+  await field('offer-mode').click();
+  assert.equal(await field('fare-copy').isVisible(), false);
+  assert.equal(await field('fare-profit').isVisible(), false);
+  assert.equal(await field('offer-results').isVisible(), false);
+  for (const [offer,level,counter] of [['912','green',null], ['911.99','yellow','฿950'],
+    ['612','yellow','฿950'], ['611.99','red','฿950'], ['400','red','฿950']]) {
+    await field('offer-price').fill(offer);
+    assert.equal(await field('offer-verdict').getAttribute('data-level'),level);
+    assert.equal(await field('counter').isVisible(),!!counter);
+    if (counter) assert.equal(await field('counter-price').innerText(),counter);
+    if (offer === '911.99') assert.equal(await field('offer-average').innerText(),'< 5.00');
+  }
+  assert.equal(await field('offer-net').innerText(),'-฿12.00');
+  assert.equal(await field('offer-average').innerText(),'-0.12');
+  await field('fare-return').click();
+  assert.equal(await field('counter-price').innerText(),'฿1,900');
+  assert.equal(await field('offer-net').innerText(),'-฿412.00');
+  assert.equal(await field('offer-average').innerText(),'-2.06');
+  await field('fare-extra').fill('0');
+  assert.equal(await field('counter-price').innerText(),'฿1,800');
+  await field('fare-oneway').click();
+  assert.equal(await field('counter-price').innerText(),'฿900');
+  for (const invalid of ['-1','']) {
+    await field('offer-price').fill(invalid);
+    assert.equal(await field('offer-results').isVisible(),false);
+  }
+  await field('quote-mode').click();
+  assert.equal(await field('fare-total').innerText(),'฿700');
+  assert.ok(await field('fare-copy').isEnabled());
+  assert.deepEqual(await snapshot(),before);
+  assert.deepEqual(errors,[]);
+});
+
+test('Empty-return reminder only appears above 40 km for a one-way offer', async t => {
+  const {page,errors} = await openFixture(t);
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-fare-open');
+  const note = page.locator('#driver-return-note');
+  await page.fill('#driver-fare-km','41');
+  assert.equal(await note.isVisible(),false);
+  await page.click('#driver-offer-mode');
+  await page.fill('#driver-offer-price','350');
+  for (const [km,visible] of [['0',false],['39.9',false],['40',false],['40.1',true]]) {
+    await page.fill('#driver-fare-km',km);
+    assert.equal(await note.isVisible(),visible);
+    assert.equal(await page.isVisible('#driver-offer-results'),km !== '0');
+  }
+  await page.click('#driver-fare-return');
+  assert.equal(await note.isVisible(),false);
+  await page.click('#driver-fare-oneway');
+  assert.ok(await note.isVisible());
+  await page.click('#driver-quote-mode');
+  assert.equal(await note.isVisible(),false);
+  assert.deepEqual(errors,[]);
+});
+
+test('Customer offer uses the current dual-fuel blend and charges wear once', async t => {
+  const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{
+    fuelId:'lpg',price:15.8,manualPrice:true,eff:10,dualFuelOn:true,secondaryFuelId:'g95',
+    secondaryPct:20,secondaryEff:12,includeWear:true,wearRate:0.5
+  }}});
+  await page.fill('#inp-payout','600');
+  await page.fill('#inp-km','100');
+  const {energyCost} = await page.evaluate(() => window.__VROOMI_LAST_CALC__);
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-fare-open');
+  await page.click('#driver-offer-mode');
+  await page.fill('#driver-offer-price','600');
+  await page.fill('#driver-fare-km','100');
+  assert.equal(await page.innerText('#driver-offer-net'),'฿' + (600 - energyCost - 50).toFixed(2));
+  assert.deepEqual(errors,[]);
+});

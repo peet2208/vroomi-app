@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-8LcDFSjBfj+13mBTxr7xeaQ/M2MPD/KxEYjoiMjpFUU=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-B2nB32pkf9Y67RaiKm3og759lU4LabRxRMVA5gdwq94=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1490,6 +1490,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
     @media (min-width: 640px) { .driver-tool-sheet { border-radius: 28px; } }
     .driver-dialog-close { min-width: 48px; }
     .driver-map-link { padding: .875rem 1rem; min-height: 48px; }
+    #driver-fare-dialog .fare-modes { background: #e9e2d7; padding: 4px; border-radius: 16px; }
+    .fare-modes button { color: #514335; border-radius: 12px; font-weight: 600; }
+    .fare-modes button[aria-pressed="true"] { background: #24583f; color: white; }
+    #driver-fare-dialog [hidden] { display: none; }
+    #driver-fare-dialog .driver-tool-sheet { overflow-wrap: anywhere; }
+    #driver-offer-card { background: #fff; color: #382f25; }
+    #driver-offer-verdict { border-radius: 12px; padding: .5rem; font-weight: 700; text-align: center; }
+    #driver-offer-verdict[data-level="green"] { color: #20553d; background: #e3f5ea; }
+    #driver-offer-verdict[data-level="yellow"], #driver-return-note { color: #73420c; background: #fff1cf; }
+    #driver-offer-verdict[data-level="red"] { color: #942f27; background: #ffe9e5; }
+    #driver-counter { border-top: 1px solid #c8bbab; padding-top: .625rem; }
+    body.dark-mode #driver-offer-card { background: #302922; color: #faf7f2; }
+    body.dark-mode .fare-modes button[aria-pressed="true"] { background: #17392e; }
     #driver-fare-total { color: #246b4e; margin: .5rem 0; }
     #driver-fare-dialog #driver-fare-copy { min-height: 56px; }
     .first-log, #fuel-mode-warning {
@@ -2886,11 +2899,33 @@ body:not(.dark-mode) #vroomi-preview-bar {
   <div id="driver-fare-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-fare-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
     <div class="driver-tool-sheet bg-[#faf7f2] w-full max-w-md overflow-y-auto p-5 space-y-4">
       <div class="flex justify-between items-center"><h2 id="driver-fare-title" class="text-xl font-bold">🧮 คิดราคางานเหมา</h2><button class="driver-dialog-close text-xl bg-white rounded-full min-w-12 min-h-12" aria-label="ปิด">✕</button></div>
-      <label class="block text-base font-semibold">ระยะทาง (กม.)<input id="driver-fare-km" type="number" min="0" step="0.1" inputmode="decimal" placeholder="เช่น 100" class="soft-input w-full p-4 mt-2 rounded-2xl text-xl"/></label>
+      <div class="fare-modes grid grid-cols-2 gap-1" role="group" aria-label="โหมดคิดราคางานเหมา">
+        <button type="button" id="driver-quote-mode" aria-pressed="true">ตั้งราคาเสนอ</button>
+        <button type="button" id="driver-offer-mode" aria-pressed="false">ลูกค้าเสนอมา</button>
+      </div>
+      <label hidden class="block text-base font-semibold">ราคาที่ลูกค้าเสนอ (บาท)
+        <input id="driver-offer-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="เช่น 850" class="soft-input w-full p-4 mt-2 rounded-2xl text-xl"/>
+      </label>
+      <label class="block text-base font-semibold"><span id="driver-distance-label">ระยะทาง (กม.)</span><input id="driver-fare-km" type="number" min="0" step="0.1" inputmode="decimal" placeholder="เช่น 100" class="soft-input w-full p-4 mt-2 rounded-2xl text-xl"/></label>
       <div class="grid grid-cols-2 gap-2"><button id="driver-fare-oneway" aria-pressed="true" class="driver-fare-trip min-h-12 bg-[#489b75] text-white font-bold rounded-xl">เที่ยวเดียว</button><button id="driver-fare-return" aria-pressed="false" class="driver-fare-trip min-h-12 bg-white font-bold rounded-xl">ไป-กลับ</button></div>
+      <p id="driver-return-note" hidden role="status" class="rounded-xl p-3 text-sm">⚠️ เผื่อค่าน้ำมันและเวลาตีรถเปล่าขากลับด้วยนะครับ</p>
       <label class="block text-base font-semibold">ค่าทางด่วน / จอดรถ (บาท)<input id="driver-fare-extra" type="number" min="0" step="1" inputmode="decimal" placeholder="ไม่มี ใส่ 0" value="0" class="soft-input w-full p-4 mt-2 rounded-2xl text-xl"/></label>
       <label class="block text-base font-semibold">กำไรที่อยากได้ (บาท)<input id="driver-fare-profit" type="number" min="0" step="1" inputmode="decimal" placeholder="เช่น 500" class="soft-input w-full p-4 mt-2 rounded-2xl text-xl"/></label>
       <div class="rounded-3xl p-4 bg-[#eaf5ef] border border-[#cde6d8]" aria-live="polite"><div class="text-base font-bold">ราคาที่ควรเสนอให้ลูกค้า</div><div id="driver-fare-total" class="text-3xl font-bold text-[#246b4e] my-2">—</div><div id="driver-fare-breakdown" class="text-base space-y-2"></div></div>
+      <div id="driver-offer-card" hidden class="rounded-3xl p-4 space-y-3" aria-live="polite" aria-atomic="true">
+        <p id="driver-offer-hint">กรอกราคาและระยะทางเพื่อดูความคุ้มค่า</p>
+        <div id="driver-offer-results" hidden class="space-y-2">
+          <div id="driver-offer-verdict"></div>
+          <div class="font-semibold">กำไรสุทธิเข้ากระเป๋าจริง (บาท)</div>
+          <div id="driver-offer-net" class="text-3xl font-bold tabular"></div>
+          <div>กำไรเฉลี่ย <strong id="driver-offer-average"></strong> บาท/กม.</div>
+          <div id="driver-counter" hidden>
+            <div class="font-bold">ราคาต่อรองแนะนำ <span id="driver-counter-price" class="text-xl"></span></div>
+            <div class="text-sm">เพื่อให้เหลืออย่างน้อย 5 บาท/กม.</div>
+          </div>
+          <p id="driver-offer-costs" class="text-sm"></p>
+        </div>
+      </div>
       <p class="text-sm text-[#75685c]">คิดจากค่าพลังงานและค่าเสื่อมที่ตั้งไว้ ยังไม่รวมค่ารถเปล่าไปจุดรับ เวลารอ หรือค่าธรรมเนียมอื่น</p>
       <button id="driver-fare-copy" type="button" class="btn-sage w-full min-h-14 rounded-2xl text-lg font-bold" disabled>📋 คัดลอกราคาไปส่ง LINE</button>
     </div>
@@ -8920,9 +8955,85 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const text=el.value.trim();const n=Number(text);
           return text!=='' && Number.isFinite(n) && n>=0 ? n : null;
         };
+        let checkingOffer = false;
+        const offerPrice = byId('driver-offer-price');
+        const amount = n => n.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+        function checkOffer(km, extra, price, eff, wear) {
+          const offer = valid(offerPrice);
+          const hint = byId('driver-offer-hint');
+          const results = byId('driver-offer-results');
+          results.hidden = true;
+          hint.hidden = false;
+          hint.textContent = 'กรอกราคา ระยะทาง และค่าใช้จ่ายให้ครบ';
+          byId('driver-return-note').hidden = returnTrip || !(km > 40);
+          if (!(km > 0) || extra === null || offer === null) return;
+          if (![price, eff, wear].every(Number.isFinite) || price < 0 || eff <= 0 || wear < 0) {
+            hint.textContent = 'ตรวจสอบราคาพลังงาน อัตราสิ้นเปลือง และค่าเสื่อมในตั้งค่ารถ';
+            return;
+          }
+          const distance = km * (returnTrip ? 2 : 1);
+          let energy = distance / eff * price;
+          if (isDualFuelActive()) {
+            const petrolKm = distance * Math.max(5, Math.min(50, Number(config.secondaryPct) || 10)) / 100;
+            const petrolPrice = Math.max(0, Number(getSecondaryFuelMeta(config.secondaryFuelId).price) || 38.19);
+            energy = (distance - petrolKm) / eff * price + petrolKm / Math.max(1, Number(config.secondaryEff) || 14) * petrolPrice;
+          }
+          const wearCost = distance * wear;
+          const costs = energy + wearCost + extra;
+          const net = offer - costs;
+          const average = net / distance;
+          const target = costs + 5 * distance;
+          if (!Number.isFinite(average) || !Number.isFinite(target) || Math.max(target, offer) > 100000000) {
+            hint.textContent = 'จำนวนเงินสูงเกินไป';
+            return;
+          }
+          // Compare total amounts before display rounding. Ignore floating point noise at exact boundaries.
+          const tolerance = Number.EPSILON * Math.max(offer, target) * 4;
+          const green = offer + tolerance >= target;
+          const yellow = offer + tolerance >= costs + 2 * distance;
+          const verdict = byId('driver-offer-verdict');
+          verdict.dataset.level = green ? 'green' : yellow ? 'yellow' : 'red';
+          verdict.textContent = green ? '🟢 คุ้มมาก / รับได้เลย' :
+            yellow ? '🟡 พอวิ่งได้ / ลองต่อรองเพิ่ม' : '🔴 ไม่คุ้ม / เสี่ยงเข้าเนื้อ';
+          byId('driver-offer-net').textContent = (net < -tolerance ? '-฿' : '฿') + amount(Math.abs(net));
+          const rounded = amount(average);
+          const belowThreshold = (!green && rounded === amount(5)) || (!yellow && rounded === amount(2));
+          byId('driver-offer-average').textContent = (belowThreshold ? '< ' : '') + rounded;
+          byId('driver-counter').hidden = green;
+          if (!green) {
+            const step = target < 1000 ? 50 : 100;
+            byId('driver-counter-price').textContent = '฿' + money(Math.ceil((target - tolerance) / step) * step);
+          }
+          byId('driver-offer-costs').textContent = 'รวม ' + distance.toLocaleString('th-TH') + ' กม. • หักค่าพลังงาน ฿' +
+            amount(energy) + ' • ค่าเสื่อมรถ ฿' + amount(wearCost) + ' • ทางด่วน / จอดรถ ฿' + amount(extra);
+          hint.hidden = true;
+          results.hidden = false;
+        }
+
+        function setFareMode(reverse) {
+          checkingOffer = reverse;
+          byId('driver-quote-mode').setAttribute('aria-pressed', String(!reverse));
+          byId('driver-offer-mode').setAttribute('aria-pressed', String(reverse));
+          offerPrice.parentElement.hidden = !reverse;
+          byId('driver-offer-card').hidden = !reverse;
+          byId('driver-fare-profit').parentElement.hidden = reverse;
+          byId('driver-fare-total').parentElement.hidden = reverse;
+          byId('driver-fare-copy').hidden = reverse;
+          byId('driver-return-note').hidden = true;
+          byId('driver-distance-label').textContent = reverse ? 'ระยะทางต่อเที่ยว (กม.)' : 'ระยะทาง (กม.)';
+          calcFare();
+        }
+        byId('driver-quote-mode').addEventListener('click', () => setFareMode(false));
+        byId('driver-offer-mode').addEventListener('click', () => setFareMode(true));
+        offerPrice.addEventListener('input', calcFare);
         function calcFare(){
           const km=valid(byId('driver-fare-km')),extra=valid(byId('driver-fare-extra')),profit=valid(byId('driver-fare-profit'));
           const price=Number(config.price),eff=Number(config.eff),wear=Number(config.wearRate);
+          if (checkingOffer) {
+            lastQuote = null;
+            return checkOffer(km, extra, price, eff, wear);
+          }
           const okay=km!==null && km>0 && extra!==null && profit!==null && price>=0 && Number.isFinite(price) && eff>0 && Number.isFinite(eff) && wear>=0 && Number.isFinite(wear);
           const totalEl=byId('driver-fare-total'),details=byId('driver-fare-breakdown');
           details.replaceChildren();byId('driver-fare-copy').disabled=!okay;lastQuote=null;
