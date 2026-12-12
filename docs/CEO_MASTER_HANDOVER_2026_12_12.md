@@ -9,7 +9,7 @@
 | D | [`docs/FEATURE_INVENTORY.md`](./FEATURE_INVENTORY.md) | [`2faddbf2f7`](https://github.com/peet2208/vroomi-app/commit/2faddbf2f789c9e566c149bf238279e73805b2e3) | สารบัญฟีเจอร์และสถานะ V2/V3 |
 | D | [`docs/BACKLOG_ACTIVATION_2027.md`](./BACKLOG_ACTIVATION_2027.md) | [`ef7b41d89f`](https://github.com/peet2208/vroomi-app/commit/ef7b41d89fe1b46dc0f58a9b48bc8273aa009ffd) | มติ SW-001–007, KPI และ First-Log |
 | D | [`public/data/driver-tips.json`](../public/data/driver-tips.json) | [`3192244497`](https://github.com/peet2208/vroomi-app/commit/319224449785e21d6c3dc4c9ea4aa59ff3a3bc94) | ทริคคนขับ 30 ข้อ (ยังไม่ผูกหน้า UI) |
-| F | [`public/vroomi-care.html`](../public/vroomi-care.html) | [`bf4c4dfd96`](https://github.com/peet2208/vroomi-app/commit/bf4c4dfd9679b0ad5f109554795caa3b2e4c34f7) | หน้า Care สาธิต รอ AIA อนุมัติ |
+| F | [`public/vroomi-care.html`](./drafts/vroomi-care.html) | [`bf4c4dfd96`](https://github.com/peet2208/vroomi-app/commit/bf4c4dfd9679b0ad5f109554795caa3b2e4c34f7) | หน้า Care สาธิต รอ AIA อนุมัติ |
 | F | [`docs/ANTIGRAVITY_RUNBOOK_V254.md`](./ANTIGRAVITY_RUNBOOK_V254.md) | [`315f12c64b`](https://github.com/peet2208/vroomi-app/commit/315f12c64bf797315a418140785f0adc839b7f00) | คู่มือ P0 Hotfix 5 QA, CSP/SW, Chrome UAT, Merge |
 | F | [`public/data/hotspots.json`](../public/data/hotspots.json) | [`12db4c8b77`](https://github.com/peet2208/vroomi-app/commit/12db4c8b77a861646b7b710ed9981dd638bef00e) | สนามบิน BKK/DMK, สถานที่ 4 แห่ง, คำเตือนแหล่งข้อมูล; commit แรก 197902ed |
 | F | [`scripts/update-hotspots.mjs`](../scripts/update-hotspots.mjs) | [`7a56c846ce`](https://github.com/peet2208/vroomi-app/commit/7a56c846ce30550ff59ff5086b39be920e161c4f) | Preserve metadata/สถานที่; รองรับ dry-run |

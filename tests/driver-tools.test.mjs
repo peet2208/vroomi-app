@@ -25,3 +25,15 @@ test('daily processor removes outdated or unverified source data',()=>{
   assert.match(source,/e\.verified\s*===\s*true/);
   assert.equal(json.events.length,0);
 });
+
+test('AUD-04 keeps Care outside the static asset directory and app navigation', async () => {
+  const read = path => readFile(new URL('../' + path, import.meta.url),'utf8');
+  assert.match(await read('wrangler.toml'),/directory\s*=\s*"\.\/public"/);
+  assert.match(await read('docs/drafts/vroomi-care.html'),/Vroomi/i);
+  for (const path of ['vroomi-care.html','care.html','care/index.html']) {
+    await assert.rejects(read('public/' + path), {code:'ENOENT'});
+  }
+  for (const source of [html,await read('public/sw.js'),await read('public/manifest.json')]) {
+    assert.doesNotMatch(source,/\/(?:vroomi-care\.html|care)(?:["'?#/]|$)/);
+  }
+});
