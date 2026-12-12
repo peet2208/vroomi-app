@@ -638,3 +638,132 @@ test('Customer offer uses the current dual-fuel blend and charges wear once', as
   assert.equal(await page.innerText('#driver-offer-net'),'฿' + (600 - energyCost - 50).toFixed(2));
   assert.deepEqual(errors,[]);
 });
+
+async function checkMobileLayout(page, screen) {
+  const problems = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const problems = [];
+    if (document.documentElement.scrollWidth > innerWidth) problems.push('page');
+    const controls = document.querySelectorAll('button,input,.cozy-card,.driver-tool-sheet,#modal-vehicle-scroll,#shift-amounts label,.plus-dialog[open],[data-oil-fuel] span');
+    for (const el of controls) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;
+      const outside = r.left < -1 || r.right > innerWidth + 1;
+      // The mascot has an intentionally offset energy badge.
+      const clipped = el.id !== 'btn-mascot-tap' && (el.scrollWidth > el.clientWidth + 1 ||
+        (el.matches('button') && el.scrollHeight > el.clientHeight + 1));
+      if (outside || clipped) problems.push(el.id || el.className || el.tagName);
+    }
+    for (const row of document.querySelectorAll('nav,.liquid-group,.fare-modes,[role="group"],#shift-amounts,#driver-tools-home > div')) {
+      const children = [...row.children].filter(el => el.offsetWidth && !el.matches('.liquid-indicator'));
+      for (let i = 0; i < children.length; ++i) {
+        const a = children[i].getBoundingClientRect();
+        for (const sibling of children.slice(i+1)) {
+          const b = sibling.getBoundingClientRect();
+          if (Math.min(a.right,b.right) > Math.max(a.left,b.left)+1 &&
+              Math.min(a.bottom,b.bottom) > Math.max(a.top,b.top)+1) problems.push('overlap ' + sibling.id);
+        }
+      }
+    }
+    return problems;
+  });
+  assert.deepEqual(problems,[],screen + ' ' + problems.join(', '));
+}
+
+for (const width of [375,382,390]) {
+  for (const [size,scale] of [['sm',1],['md',1.1],['lg',1.18]]) {
+    test('Font setting ' + size + ' persists and fits ' + width + 'px across screens and dialogs', async t => {
+      const {page,errors} = await openFixture(t,{query:width === 382 ? '?plus=preview' : '',viewport:{width,height:812},storage:{
+        vroomi_cfg_v1:{eff:14,customKey:'keep'}, vroomi_logs_v1:[record(815)]
+      }});
+      const font = selector => page.locator(selector).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      const history = await page.evaluate(() => localStorage.vroomi_logs_v1);
+      await page.click('#btn-open-vehicle');
+      const choice = page.locator('[data-font-sz="' + size + '"]');
+      await choice.click();
+      assert.equal(await choice.getAttribute('aria-pressed'),'true');
+      assert.equal(await font('html'),16 * scale);
+      assert.ok(Math.abs(await font('#modal-vehicle h2') - 18 * scale) < .01);
+      await checkMobileLayout(page,'settings');
+      await page.reload();
+      await page.waitForSelector('html.vroomi-font-' + size);
+      const config = await page.evaluate(() => JSON.parse(localStorage.vroomi_cfg_v1));
+      assert.equal(config.fontScale,size);
+      assert.equal(config.customKey,'keep');
+      assert.equal(config.eff,14);
+      assert.equal(await page.evaluate(() => localStorage.vroomi_logs_v1),history);
+      assert.ok(Math.abs(await font('#tab-btn-today') - 11 * scale) < .01);
+      await checkMobileLayout(page,'today');
+      await page.click('#btn-timer-start');
+      await page.click('#btn-timer-pause');
+      await checkMobileLayout(page,'paused timer');
+      await page.click('#btn-timer-stop');
+      await page.click('#mode-btn-bill');
+      await checkMobileLayout(page,'bill');
+      await page.click('#entry-kind-quick');
+      await checkMobileLayout(page,'quick');
+      await page.click('#tab-btn-history');
+      await checkMobileLayout(page,'summary');
+      if (width === 382) {
+        for (const id of ['plus-coach-open','plus-print-open']) {
+          await page.click('#' + id);
+          await checkMobileLayout(page,id);
+          await page.keyboard.press('Escape');
+        }
+      }
+      await page.click('#tab-btn-tools');
+      await checkMobileLayout(page,'tools');
+      await page.click('#driver-fare-open');
+      assert.ok(Math.abs(await font('#driver-fare-title') - 20 * scale) < .01);
+      await checkMobileLayout(page,'quote');
+      await page.click('#driver-offer-mode');
+      await page.fill('#driver-offer-price','600');
+      await page.fill('#driver-fare-km','100');
+      await checkMobileLayout(page,'offer');
+      await page.keyboard.press('Escape');
+      await page.click('#driver-hotspots-open');
+      await checkMobileLayout(page,'hotspots');
+      await page.keyboard.press('Escape');
+      await page.click('#driver-vehicle-open');
+      for (const panel of ['oil','fuellog','care','sos']) {
+        await page.click('#sub-btn-' + panel);
+        await checkMobileLayout(page,panel);
+      }
+      assert.deepEqual(errors,[]);
+    });
+  }
+}
+
+test('Legacy device font is a read-only fallback and malformed settings use normal size', async t => {
+  const {page} = await openFixture(t,{storage:{vroomi_font_size_v1:'md'}});
+  await page.waitForSelector('html.vroomi-font-md');
+  await page.click('#btn-open-vehicle');
+  await page.click('[data-font-sz="lg"]');
+  assert.equal(await page.evaluate(() => localStorage.vroomi_font_size_v1),'md');
+  await page.evaluate(() => localStorage.vroomi_cfg_v1 = JSON.stringify({fontScale:'unexpected'}));
+  await page.reload();
+  await page.waitForSelector('html.vroomi-font-sm');
+});
+
+test('Account font reacts to cloud reads and sends an owner-scoped preference edit', async t => {
+  let revision = 100;
+  const {page,errors} = await openFixture(t,{api:(request,url) => {
+    if (url.pathname === '/api/me') return {json:{configured:true,loggedIn:true,user:{id:'A',sub:'A'}}};
+    if (url.pathname !== '/api/sync') return;
+    const payload = request.method() === 'GET' ? {config:{fontScale:'lg',eff:13}} : request.postDataJSON().payload;
+    return {json:{ok:true,accountId:'A',owner:'A',payload,updatedAt:++revision,conflicts:[]}};
+  }});
+  await page.waitForSelector('html.vroomi-font-lg');
+  await page.click('#btn-open-vehicle');
+  const sent = page.waitForRequest(req => req.url().endsWith('/api/sync') && req.method() === 'POST' &&
+    req.postDataJSON().payload.config.fontScale === 'md');
+  await page.click('[data-font-sz="md"]');
+  const request = await sent;
+  assert.equal(request.headers()['x-vroomi-owner'],'A');
+  const body = request.postDataJSON();
+  assert.equal(body.payload.config.eff,13);
+  assert.deepEqual(body.edits.find(edit => edit.path[1] === 'fontScale'),{
+    path:['config','fontScale'],from:{present:true,value:'lg'},to:{present:true,value:'md'}
+  });
+  assert.deepEqual(errors,[]);
+});

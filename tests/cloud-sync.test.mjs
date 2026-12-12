@@ -431,3 +431,23 @@ test('campaign links redirect to the guide while counting only eligible opens by
   await pending.at(-1);
   assert.equal(warn.mock.callCount(), 1);
 });
+
+test('Font preferences survive legacy writes without changing vehicle fields or history', async () => {
+  const { sync } = fixture();
+  const original = {config:{eff:14, price:35}, logs:[ledger(814)]};
+  await sync('POST', v24(original));
+  const history = (await sync()).payload.logs;
+  let previous = noSlot;
+  for (const size of ['md','lg','sm']) {
+    const {updatedAt} = await sync();
+    const result = await sync('POST', v25(updatedAt, {}, [
+      {path:['config','fontScale'],from:previous,to:slot(size)}
+    ]));
+    assert.deepEqual(result.conflicts,[]);
+    await sync('POST', v24(original));
+    const {payload} = await sync();
+    assert.deepEqual(payload.config,{...original.config,fontScale:size});
+    assert.deepEqual(payload.logs,history);
+    previous = slot(size);
+  }
+});

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-B2nB32pkf9Y67RaiKm3og759lU4LabRxRMVA5gdwq94=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-kcs7CzRvY29mtoliY41Mhxu6lrNQhMX/6UEmLYcnOuo=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -171,14 +171,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
     .cal-cell {
       position: relative;
-      height: 46px;
+      min-height: 2.875rem;
       border-radius: 11px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
-      font-size: 11px;
+      font-size: 0.6875rem;
       cursor: pointer;
       transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease;
     }
@@ -193,7 +193,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
 
     .cal-mini {
-      font-size: 9px;
+      font-size: 0.5625rem;
       line-height: 1;
       font-weight: 700;
       letter-spacing: -0.02em;
@@ -451,7 +451,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       right: -8px;
       padding: 2px 7px;
       border-radius: 9999px;
-      font-size: 9.5px;
+      font-size: 0.59375rem;
       font-weight: 800;
       line-height: 1.2;
       white-space: nowrap;
@@ -482,7 +482,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       position: absolute;
       top: 4px;
       left: 50%;
-      font-size: 16px;
+      font-size: 1rem;
       line-height: 1;
       pointer-events: none;
       z-index: 20;
@@ -685,82 +685,48 @@ body:not(.dark-mode) #vroomi-preview-bar {
       transform-origin: left center;
     }
 
-    /* 6. Selective Font Size Accessibility Scaling (Locks html=16px so padding/gaps/header NEVER overflow!) */
-    html.vroomi-font-sm,
-    html.vroomi-font-md,
-    html.vroomi-font-lg {
-      font-size: 16px;
+    /* Scale the root once, including dialogs and generated content outside main. */
+    html { --font-scale: 1; }
+    html.vroomi-font-md { --font-scale: 1.1; }
+    html.vroomi-font-lg { --font-scale: 1.18; }
+    @media screen {
+      html { font-size: calc(100% * var(--font-scale)); }
+      /* Match the bundled Tailwind pixel utilities to their normal 16px-root sizes. */
+      .text-\[8px\] { font-size: 0.5rem; }
+      .text-\[9px\] { font-size: 0.5625rem; }
+      .text-\[9\.5px\] { font-size: 0.59375rem; }
+      .text-\[10px\] { font-size: 0.625rem; }
+      .text-\[10\.5px\] { font-size: 0.65625rem; }
+      .text-\[11px\] { font-size: 0.6875rem; }
+      .text-\[11\.5px\] { font-size: 0.71875rem; }
+      .text-\[12\.5px\] { font-size: 0.78125rem; }
+      .text-\[13px\] { font-size: 0.8125rem; }
+      .text-\[14px\] { font-size: 0.875rem; }
     }
-
-    /* Scale ONLY readable content text & inputs inside main + modals, NEVER header nav or tight pill bars */
-    html.vroomi-font-md main .text-\[10px\],
-    html.vroomi-font-md [id^="modal-"] .text-\[10px\]   { font-size: 11px !important; }
-    html.vroomi-font-md main .text-\[10\.5px\],
-    html.vroomi-font-md [id^="modal-"] .text-\[10\.5px\]{ font-size: 11.5px !important; }
-    html.vroomi-font-md main .text-\[11px\],
-    html.vroomi-font-md [id^="modal-"] .text-\[11px\]   { font-size: 12px !important; }
-    html.vroomi-font-md main .text-\[11\.5px\],
-    html.vroomi-font-md [id^="modal-"] .text-\[11\.5px\]{ font-size: 12.5px !important; }
-    html.vroomi-font-md main .text-xs,
-    html.vroomi-font-md [id^="modal-"] .text-xs           { font-size: 13.5px !important; }
-    html.vroomi-font-md main .text-sm,
-    html.vroomi-font-md [id^="modal-"] .text-sm           { font-size: 15.5px !important; }
-    html.vroomi-font-md main .text-base,
-    html.vroomi-font-md [id^="modal-"] .text-base         { font-size: 17.5px !important; }
-    html.vroomi-font-md main .text-lg                     { font-size: 20px !important; }
-    html.vroomi-font-md main .text-xl                     { font-size: 22px !important; }
-    html.vroomi-font-md main .text-2xl                    { font-size: 26px !important; }
-    html.vroomi-font-md main input[type="number"],
-    html.vroomi-font-md main input[type="text"]           { font-size: 1.08em; }
-
-    html.vroomi-font-lg main .text-\[10px\],
-    html.vroomi-font-lg [id^="modal-"] .text-\[10px\]   { font-size: 12px !important; }
-    html.vroomi-font-lg main .text-\[10\.5px\],
-    html.vroomi-font-lg [id^="modal-"] .text-\[10\.5px\]{ font-size: 12.5px !important; }
-    html.vroomi-font-lg main .text-\[11px\],
-    html.vroomi-font-lg [id^="modal-"] .text-\[11px\]   { font-size: 13px !important; }
-    html.vroomi-font-lg main .text-\[11\.5px\],
-    html.vroomi-font-lg [id^="modal-"] .text-\[11\.5px\]{ font-size: 13.5px !important; }
-    html.vroomi-font-lg main .text-xs,
-    html.vroomi-font-lg [id^="modal-"] .text-xs           { font-size: 14.5px !important; }
-    html.vroomi-font-lg main .text-sm,
-    html.vroomi-font-lg [id^="modal-"] .text-sm           { font-size: 16.5px !important; }
-    html.vroomi-font-lg main .text-base,
-    html.vroomi-font-lg [id^="modal-"] .text-base         { font-size: 19px !important; }
-    html.vroomi-font-lg main .text-lg                     { font-size: 21.5px !important; }
-    html.vroomi-font-lg main .text-xl                     { font-size: 24px !important; }
-    html.vroomi-font-lg main .text-2xl                    { font-size: 28px !important; }
-    html.vroomi-font-lg main input[type="number"],
-    html.vroomi-font-lg main input[type="text"]           { font-size: 1.15em; }
-
-    /* Clamp tight horizontal controls (3-col buttons, segmented bars, chips) so they NEVER overflow */
-    html.vroomi-font-md .liquid-group > button,
-    html.vroomi-font-lg .liquid-group > button {
-      font-size: 12px !important;
-      padding-left: 8px !important;
-      padding-right: 8px !important;
-    }
-    html.vroomi-font-md .font-size-chip,
-    html.vroomi-font-lg .font-size-chip {
-      font-size: 12.5px !important;
-    }
-    html.vroomi-font-md main,
-    html.vroomi-font-lg main {
-      overflow-x: hidden;
-    }
-    html.vroomi-font-md .cozy-card,
-    html.vroomi-font-lg .cozy-card {
-      overflow-wrap: anywhere;
+    @media (max-width: 440px) {
+      /* Leave room for Thai labels as the text grows. */
+      body > .max-w-md { padding-inline: 16px; }
+      .cozy-card.p-5 { padding-inline: min(1.25rem, 20px); }
+      #shift-amounts > div > .h-6 { height: auto; min-height: 1.5rem; flex-wrap: wrap; }
+      #shift-amounts label, #driver-vehicle-legacy .filter-pill { white-space: normal; }
+      #timer-active-row, [data-oil-fuel] > div > .flex { flex-wrap: wrap; }
+      #timer-active-row > div { min-width: max-content; }
+      #shift-amounts input { padding-inline: .5rem; }
+      header.flex { flex-wrap: wrap; gap: .5rem; }
+      header nav[aria-label="สลับหน้า"] { flex: 1 0 auto; }
+      header nav .pill-tab { flex: 1; white-space: nowrap; }
+      .cozy-card, [id^="modal-"], .driver-tool-sheet { overflow-wrap: anywhere; }
     }
 
     .font-size-chip {
+      min-height: 44px;
       transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.14s ease;
     }
     .font-size-chip:active {
       transform: scale(0.95);
     }
-    .font-size-chip.active {
-      background: #489b75 !important;
+    .font-size-chip.active, body.dark-mode .font-size-chip.active {
+      background: #24583f !important;
       color: #ffffff !important;
       border-color: #489b75 !important;
       box-shadow: 0 2px 8px rgba(72, 155, 117, 0.35);
@@ -784,7 +750,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       background: #faf7f2;
       border: 1px solid #e7ded0;
       color: #2e261f;
-      font-size: 12px;
+      font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
       transition: border-color 0.18s ease, transform 0.14s ease, background-color 0.18s ease;
@@ -844,7 +810,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 13px;
+      font-size: 0.8125rem;
       font-weight: 600;
       cursor: pointer;
       transition: background-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
@@ -865,7 +831,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .vdp-quick-btn {
       padding: 6px 10px;
       border-radius: 12px;
-      font-size: 11px;
+      font-size: 0.6875rem;
       font-weight: 700;
       background: #efe9df;
       color: #5a4e43;
@@ -939,7 +905,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .vps-chip {
       padding: 6px 11px;
       border-radius: 12px;
-      font-size: 11px;
+      font-size: 0.6875rem;
       font-weight: 700;
       background: #efe9df;
       color: #5a4e43;
@@ -1069,7 +1035,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     /* 11. 7-Day Smart Rating Popup Modal */
     .vrate-star {
-      font-size: 32px;
+      font-size: 2rem;
       line-height: 1;
       cursor: pointer;
       filter: grayscale(1) opacity(0.35);
@@ -1201,7 +1167,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     .shift-actions button {
       padding: 8px 14px;
-      font-size: 14px;
+      font-size: 0.875rem;
       color: #44392e;
       background: #faf7f2;
       border: 1px solid #bcab99;
@@ -3244,15 +3210,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <div class="pt-2 border-t border-[#f0e9de] space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-xs font-semibold text-[#2e261f]">ขนาดตัวอักษร (อ่านง่ายตอนขับรถ)</div>
-              <div class="text-[11px] text-[#75685c]">ปรับใหญ่ขึ้นได้ทันที ไม่ต้องเพ่งหน้าจอ</div>
+              <div class="text-xs font-semibold text-[#2e261f]">ขนาดตัวอักษร</div>
+              <div class="text-[11px] text-[#75685c]">ปรับและบันทึกทันทีทุกหน้า</div>
             </div>
             <span id="cfg-font-lbl" class="text-[11px] font-bold text-[#489b75]">ปกติ</span>
           </div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" data-font-sz="sm" class="font-size-chip active py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] cursor-pointer">Aa ปกติ</button>
-            <button type="button" data-font-sz="md" class="font-size-chip py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-sm font-bold text-[#5a4e43] cursor-pointer">Aa+ ใหญ่</button>
-            <button type="button" data-font-sz="lg" class="font-size-chip py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-base font-bold text-[#5a4e43] cursor-pointer">Aa++ ใหญ่พิเศษ</button>
+          <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="ขนาดตัวอักษร">
+            <button type="button" data-font-sz="sm" class="font-size-chip active py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] cursor-pointer">ปกติ</button>
+            <button type="button" data-font-sz="md" class="font-size-chip py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-sm font-bold text-[#5a4e43] cursor-pointer">ใหญ่</button>
+            <button type="button" data-font-sz="lg" class="font-size-chip py-2 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-base font-bold text-[#5a4e43] cursor-pointer">ใหญ่มาก</button>
           </div>
         </div>
 
@@ -3906,6 +3872,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
         lastPlatform: '',
         ...readJSON(CFG_KEY, {})
       };
+      // Read the old device preference only as a fallback. New choices belong to the active workspace.
+      const fontLabels = { sm: 'ปกติ', md: 'ใหญ่', lg: 'ใหญ่มาก' };
+      const fontButtons = document.querySelectorAll('.font-size-chip');
+      function applyFontScale() {
+        const saved = config.fontScale ?? safeGet('vroomi_font_size_v1');
+        const size = typeof saved === 'string' && Object.hasOwn(fontLabels, saved) ? saved : 'sm';
+        for (const key of Object.keys(fontLabels)) {
+          document.documentElement.classList.toggle('vroomi-font-' + key, key === size);
+        }
+        document.getElementById('cfg-font-lbl').textContent = fontLabels[size];
+        fontButtons.forEach(button => {
+          const active = button.dataset.fontSz === size;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+      }
+      fontButtons.forEach(button => button.addEventListener('click', () => {
+        const fontScale = button.dataset.fontSz;
+        // Avoid turning default vehicle values or unsaved edits into sync changes.
+        if (!writeJSON(CFG_KEY, { ...readJSON(CFG_KEY, {}), fontScale })) return;
+        config.fontScale = fontScale;
+        applyFontScale();
+        button.scrollIntoView({ block: 'nearest' });
+      }));
+
       if (!config.restDays || typeof config.restDays !== 'object' || Array.isArray(config.restDays)) {
         config.restDays = {};
       }
@@ -5666,6 +5657,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderVehiclePill() {
+        // Shared refresh after startup, backup restore, account import and cloud sync.
+        applyFontScale();
         renderHeaderVehicleIcon();
         renderPlatformChips();
         renderQuickExpenseCats();
@@ -13030,7 +13023,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div class="min-w-0">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-3 h-3 rounded-full shrink-0" style="background:${item.color}"></span>
-                  <span class="text-xs sm:text-sm font-bold text-[#2e261f] truncate">${meta.name}</span>
+                  <span class="text-xs sm:text-sm font-bold text-[#2e261f]">${meta.name}</span>
                   ${isMyFuel ? '<span class="px-1.5 py-0.5 rounded bg-[#eaf5ef] text-[#276348] text-[9.5px] font-bold shrink-0">รถคุณ</span>' : ''}
                   ${isMySec ? '<span class="px-1.5 py-0.5 rounded bg-[#eef4fc] text-[#3567a3] text-[9.5px] font-bold shrink-0">น้ำมันเสริม</span>' : ''}
                 </div>
@@ -13979,40 +13972,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
-      // --- 3. Font Size Accessibility Switcher (Delegated Click — Always Works!) ---
-      const FONT_KEY = 'vroomi_font_size_v1';
-      const FONT_LABELS = { sm: 'ปกติ', md: 'ใหญ่ (+10%)', lg: 'ใหญ่พิเศษ (+18%)' };
-
-      function applyFontSize(sz) {
-        const clean = ['sm', 'md', 'lg'].includes(sz) ? sz : 'sm';
-        document.documentElement.classList.remove('vroomi-font-sm', 'vroomi-font-md', 'vroomi-font-lg');
-        document.documentElement.classList.add('vroomi-font-' + clean);
-        const lbl = document.getElementById('cfg-font-lbl');
-        if (lbl) lbl.textContent = FONT_LABELS[clean];
-        document.querySelectorAll('.font-size-chip').forEach((b) => {
-          b.classList.toggle('active', b.getAttribute('data-font-sz') === clean);
-        });
-        try {
-          localStorage.setItem(FONT_KEY, clean);
-        } catch {}
-        setTimeout(syncAllLiquidTabs, 60);
-      }
-
-      function setupFontSwitcher() {
-        let saved = 'sm';
-        try {
-          saved = localStorage.getItem(FONT_KEY) || 'sm';
-        } catch {}
-        applyFontSize(saved);
-
-        document.addEventListener('click', (e) => {
-          const btn = e.target && e.target.closest ? e.target.closest('.font-size-chip') : null;
-          if (!btn) return;
-          e.preventDefault();
-          applyFontSize(btn.getAttribute('data-font-sz') || 'sm');
-        });
-      }
-
       // --- 4. Floating 5-Second Undo Countdown Bar (In-Place Restore, ZERO location.reload!) ---
       let undoTimer = null;
       let undoTick = null;
@@ -14147,7 +14106,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!inp || !inp._vdpTrigger) return;
         const ph = inp.id === 'inp-date' ? 'เลือกวันที่' : 'ตั้งวันหมดอายุ';
         const txt = formatThaiDateChip(inp.value, ph);
-        inp._vdpTrigger.innerHTML = `<span>📅</span><span>${txt}</span><span style="opacity:0.6;font-size:10px;">▾</span>`;
+        inp._vdpTrigger.innerHTML = `<span>📅</span><span>${txt}</span><span style="opacity:0.6;font-size:.625rem;">▾</span>`;
       }
 
       function renderDPGrid() {
@@ -15060,7 +15019,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function initAll() {
         setupAllLiquidTabs();
         setupAccordions();
-        setupFontSwitcher();
         setupCustomDatePickers();
         setupPosterStudio();
         setupInstallmentFlipCard();

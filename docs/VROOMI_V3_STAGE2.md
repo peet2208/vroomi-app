@@ -29,3 +29,19 @@ Set `VROOMI_CHROME` to a Chrome executable when using an installed browser inste
 On 2026-12-11 ICT, the local gate passed 362/362 checks with Node 24, Python SQLite, and Google Chrome. It covered 240 Trust and SQLite checks, 102 Plus checks, 13 Worker integration checks, six Chrome scenarios, and one CSP check. Chrome verified the two JSON restore and edit paths, A4 PDF output, account isolation and import, consent and deletion with backup, and the protected V2.5.2 tools and illustrations.
 
 The older `tests/browser-regression.py` uses an actual loopback server for its service-worker lifecycle checks. Run it in an environment that allows those connections. Real OAuth and D1, rollout and recovery, and release approval remain staging gates. This branch receives no production deployment or migration.
+
+## 2B-2 · Global font scaling · 2026-12-12 ICT
+
+The commit adding this section on `feature/v3-unified-base` updates `public/index.html`, `tests/cloud-sync.test.mjs` and `tests/frontend-v3.browser.test.mjs`. The settings buttons immediately save `config.fontScale` through the scoped settings writer. Values `sm`, `md` and `lg` correspond to 100%, 110% and 118% on screen. A missing field falls back to the existing device preference without rewriting old settings. The app refreshes the root size on restore, import and remote merge. No data migration or new service worker release.
+
+Local RC2 gate passed **415/415**. This includes 240 Trust/SQLite, 102 Plus, 14 Worker integration, 4 driver tools, 31 Chromium fixture tests, 23 loopback browser scenarios and one CSP check. The browser matrix covered 375, 382 and 390 CSS pixels at all three sizes, with Plus preview at 382. The Worker fixture verified compatibility with legacy writes. For the loopback run, export `public/index.html` and `public/sw.js` with `git show` for each pair below and pass the paths to `python tests/browser-regression.py`.
+
+| Argument pair | Revision |
+| --- | --- |
+| `--legacy-index`, `--legacy-sw` | `188d2ca` |
+| `--v252-index`, `--v252-sw` | `ecfc4d4` |
+| `--v253-index`, `--v253-sw` | `c5b50b9` |
+| `--v254-index`, `--v254-sw` | `55a4605a` |
+| `--rc1-index`, `--rc1-sw` | `a47509c` |
+
+Next verify large text on physical phones and account sync on isolated staging when approved. No production access, OAuth login, migration or deployment.
