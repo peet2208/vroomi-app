@@ -242,7 +242,8 @@ test('Privacy Center starts consent off and uses typed deletion after offering a
   let granted = false;
   let deleted = false;
   const ledger = [record(815)];
-  const {page,errors} = await openFixture(t,{api:(request,url) => {
+  const storage = {'vroomi_first_log_dismissed:account:A':'1','vroomi_first_log_dismissed:account:B':'1'};
+  const {page,errors} = await openFixture(t,{storage,api:(request,url) => {
     if (url.pathname === '/api/me') return {json:{configured:true,loggedIn,user:loggedIn?{id:'A',sub:'A'}:null}};
     if (url.pathname === '/api/oil-prices') return;
     if (request.headers()['x-vroomi-owner'] !== 'A') return {status:409,json:{ok:false,error:'account_changed'}};
@@ -292,6 +293,8 @@ test('Privacy Center starts consent off and uses typed deletion after offering a
   await reloaded;
   await page.waitForFunction(() => document.querySelector('#inp-date')?.value && localStorage.getItem('vroomi_trust_active_v1') === 'guest');
   assert.equal(deleted,true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_first_log_dismissed:account:A')),null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_first_log_dismissed:account:B')),'1');
   assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_trust_scope_v1:account:A:vroomi_logs_v1')),null);
   assert.deepEqual(errors,[]);
 });
@@ -480,3 +483,72 @@ test('Plus Coach tracks calendar months and the all-time filter, including tax c
   }
   assert.deepEqual(errors, []);
 });
+
+test('First-log banner dismissal survives reload without hiding the hint or creating history', async t => {
+  const {page,errors} = await openFixture(t);
+  await page.click('#first-log-dismiss');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#first-log-hint');
+  assert.equal(await page.isVisible('#first-log-banner'),false);
+  assert.equal(await page.isVisible('#first-log-example'),true);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_logs_v1') || '[]').length),0);
+  assert.deepEqual(errors,[]);
+});
+
+test('First-log preview restores a bill draft, tip and original calculation in Plus preview', async t => {
+  const {page,errors} = await openFixture(t,{query:'?plus=preview'});
+  await page.click('#mode-btn-bill');
+  await page.fill('#inp-payout','751.25');
+  await page.fill('#inp-bill','175');
+  await page.click('#btn-toggle-tip');
+  await page.fill('#inp-tip','22');
+  await page.click('#btn-tip-add-custom');
+  const snapshot = () => page.evaluate(() => ({
+    calc:window.__VROOMI_LAST_CALC__, draft:sessionStorage.getItem('vroomi_shift_form_v2'),
+    tips:localStorage.getItem('vroomi_tip_draft_v1')
+  }));
+  const before = await snapshot();
+  assert.equal(before.calc.tip,22);
+  assert.equal(before.calc.energyCost,175);
+  await page.click('#first-log-example');
+  const sample = await snapshot();
+  assert.equal(sample.calc.tip,0);
+  assert.equal(sample.draft,before.draft);
+  assert.equal(sample.tips,before.tips);
+  await page.click('#first-log-example');
+  assert.deepEqual(await snapshot(),before);
+  assert.equal(await page.isVisible('#inp-bill'),true);
+  await page.click('#first-log-example');
+  await page.click('#entry-kind-quick');
+  await page.click('#entry-kind-shift');
+  assert.deepEqual(await snapshot(),before);
+  assert.deepEqual(errors,[]);
+});
+
+for (const cfg of [
+  {fuelId:'ev_home',price:4.5,eff:6},
+  {fuelId:'lpg',price:15.8,eff:10,dualFuelOn:true,secondaryFuelId:'g95',secondaryPct:10}
+]) {
+  test('Repeated sample matches a manually entered shift with wear and rent for ' + cfg.fuelId, async t => {
+    const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{
+      ...cfg,manualPrice:true,includeWear:true,wearRate:0.5,rentalOn:true,rentalAmt:150
+    }}});
+    const calc = () => page.evaluate(() => window.__VROOMI_LAST_CALC__);
+    await page.click('#first-log-example');
+    const sample = await calc();
+    assert.equal(sample.dayRental,150);
+    assert.equal(sample.wearCost,50);
+    assert.equal(sample.payout,600);
+    assert.equal(sample.km,100);
+    assert.ok(sample.energyCost > 0);
+    await page.click('#first-log-example');
+    await page.click('#first-log-example');
+    assert.deepEqual(await calc(),sample);
+    await page.click('#first-log-example');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('vroomi_shift_form_v2')),null);
+    await page.fill('#inp-payout','600');
+    await page.fill('#inp-km','100');
+    assert.deepEqual(await calc(),sample);
+    assert.deepEqual(errors,[]);
+  });
+}

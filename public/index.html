@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0-rc1">
+  <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-W/HVDz70WlVD2jMluQMncRmSTmMiahLVqXTx85D2OrM=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-8LcDFSjBfj+13mBTxr7xeaQ/M2MPD/KxEYjoiMjpFUU=' 'sha256-XR3CFBxumMAqetWcEbOGo340mJDjgkVCpJyRIH/oHsY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1492,6 +1492,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .driver-map-link { padding: .875rem 1rem; min-height: 48px; }
     #driver-fare-total { color: #246b4e; margin: .5rem 0; }
     #driver-fare-dialog #driver-fare-copy { min-height: 56px; }
+    .first-log, #fuel-mode-warning {
+      font-size: .9375rem; line-height: 1.5; color: #493821; background: #fff6e4;
+      padding: .5rem .75rem; border-radius: 14px; overflow-wrap: anywhere;
+    }
+    .first-log { color: #204e39; background: #edf7ef; }
+    #first-log-banner:not([hidden]) { display: flex; align-items: center; gap: .25rem; }
+    .first-log button { min-height: 44px; min-width: 44px; font-weight: 600; border-radius: 12px; }
+    #first-log-yesterday { text-align: left; }
+    #first-log-yesterday span { text-decoration: underline; text-underline-offset: 3px; }
+    #first-log-example { margin-top: .4rem; width: 100%; background: #24583f; color: white; }
+    #first-log-result { display: block; font-weight: 600; }
+    #first-log-result strong { display: block; font-size: 1.125rem; }
+    body.dark-mode .first-log { color: #dcfce7; background: #17392e; }
+    body.dark-mode #first-log-example { color: #103322; background: #bef1cf; }
+    body.dark-mode #fuel-mode-warning { color: #ffe8b8; background: #392d1d; }
+    /* The read-only example exposes only the two sample amounts and the exit button. */
+    .showing-example #goal-section, .showing-example #hero-mood-msg,
+    .showing-example #hero-delight-badges,
+    .showing-example #shift-entry-panel > :not(#first-log-guide, #shift-amounts),
+    .showing-example #btn-toggle-odo, .showing-example #field-bill-wrap { display: none !important; }
+    .showing-example #field-km-wrap { display: block !important; }
   </style>
 </head>
 
@@ -1733,6 +1754,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </button>
         </div>
 
+        <div id="first-log-banner" class="first-log" hidden>
+          <button id="first-log-yesterday" type="button">ยังไม่ได้เริ่มกะวันนี้? <span>ลองจดยอดเมื่อวาน</span>ดูก่อนก็ได้นะ</button>
+          <button id="first-log-dismiss" type="button" aria-label="ปิดคำแนะนำจดยอดเมื่อวาน">✕</button>
+        </div>
+
         <!-- Shared Date Row -->
         <div class="flex items-center justify-between gap-2 text-xs">
           <label for="inp-date" id="lbl-inp-date" class="text-[#75685c] font-medium">วันที่ของรอบวิ่ง</label>
@@ -1751,6 +1777,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
 
+          <div id="first-log-guide" class="first-log" hidden>
+            <p id="first-log-hint">เริ่มง่ายๆ กรอกแค่ รายรับ + ระยะทาง (กม.) แล้วกดบันทึกได้เลย</p>
+            <output id="first-log-result" aria-live="polite"></output>
+            <button id="first-log-example" type="button">✨ ลองดูตัวอย่าง 1 กะ</button>
+          </div>
+
           <!-- Fuel Mode Switcher (Auto Distance vs Refuel Bill) -->
           <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-semibold">
             <button id="mode-btn-auto" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
@@ -1761,11 +1793,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </button>
           </div>
 
+          <p id="fuel-mode-warning">💡 แนะนำเลือกใช้วิธีใดวิธีหนึ่งต่อเนื่อง ไม่สลับข้ามวัน เพื่อป้องกันการนับค่าน้ำมันซ้ำซ้อน</p>
+
           <!-- Dynamic Vehicle-Aware Platform Chips -->
           <div id="platform-chips-wrap" class="flex flex-wrap items-center gap-1.5"></div>
 
           <!-- Main 2 Fields -->
-          <div class="grid grid-cols-2 gap-3">
+          <div id="shift-amounts" class="grid grid-cols-2 gap-3">
             <div class="min-w-0">
               <div class="h-6 flex items-center mb-1.5">
                 <label for="inp-payout" class="text-xs font-semibold text-[#5a4e43] whitespace-nowrap truncate">
@@ -4541,6 +4575,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderHeroDelightBadges(isoDate, previewFullDayNet, hasLiveDraft) {
+        if (exampleDraft) return renderExampleResult();
         if (!el.heroDelightBadges) return;
         const m = computeDriverMilestones(isoDate);
         const pills = [];
@@ -4753,6 +4788,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       let draftFuelId = config.fuelId;
       let currentCalc = null;
+      let exampleDraft = null;
+      const firstLogDismissKey = 'vroomi_first_log_dismissed:' + scope;
+      let firstLogDismissed = safeGet(firstLogDismissKey) === '1';
 
       function getFuelMeta(id) {
         return FUEL_OPTIONS.find((f) => f.id === id) || FUEL_OPTIONS[0];
@@ -5059,8 +5097,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function setEntryKind(kind) {
+        clearShiftExample();
         entryKind = kind === 'quick' ? 'quick' : 'shift';
         const isQuick = entryKind === 'quick';
+        renderFirstLog();
         if (el.entryKindShift) el.entryKindShift.classList.toggle('active', !isQuick);
         if (el.entryKindQuick) el.entryKindQuick.classList.toggle('active', isQuick);
         if (el.shiftEntryPanel) el.shiftEntryPanel.classList.toggle('hidden', isQuick);
@@ -5751,6 +5791,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function openVehicleModal() {
+        clearShiftExample();
         draftFuelId = config.fuelId;
         window.__vroomiDraftEnergyCat = String(draftFuelId).startsWith('ev') ? 'ev' : ((draftFuelId === 'lpg' || draftFuelId === 'ngv') ? 'gas' : 'oil');
         draftDualSec = config.secondaryFuelId || 'g95';
@@ -6466,6 +6507,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // 10. Export Shareable Cozy PNG Card (Itemized Expenses + Dynamic Height!)
       // ==========================================
       function exportShiftCardPNG() {
+        if (exampleDraft) return;
         const isoDate = el.inpDate.value || todayISO();
         const hasDraft = currentCalc && (currentCalc.payout > 0 || currentCalc.km > 0 || currentCalc.energyCost > 0);
         let cardData = null;
@@ -8254,6 +8296,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderHistory() {
+        renderFirstLog();
         renderBackupStatus();
         const { includes, list, label } = getHistoryPeriod();
         if (PLUS_PREVIEW && document.getElementById('plus-coach').open) renderPlusCoach(list);
@@ -8912,6 +8955,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       })();
 
       function switchTab(name) {
+        clearShiftExample();
         const tbTools = document.getElementById('tab-btn-tools');
         const vTools = document.getElementById('view-tools');
         el.tabBtnToday.classList.toggle('active', name === 'today');
@@ -8933,6 +8977,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       el.btnCancelEdit.addEventListener('click', clearEntryForm);
       el.inpDate.addEventListener('change', () => {
+        clearShiftExample();
         if (!editingId) loadTipsForDate(el.inpDate.value || todayISO());
         if (pendingTripIds.length > 0) {
           pendingTripIds = [];
@@ -9424,6 +9469,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       });
 
       function executeSaveTodayShift() {
+        if (exampleDraft) return;
         const isoDate = el.inpDate.value || todayISO();
         const shortDate = formatThaiDate(isoDate, false);
         const nowTime = bangkokClock();
@@ -9594,6 +9640,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       el.btnSaveToday.addEventListener('click', () => {
+        if (exampleDraft) return;
         clearSaveConfirmation();
         const isoDate = el.inpDate.value || todayISO();
         if (editingId) {
@@ -9909,6 +9956,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       // Override 3-tab switching cleanly
       function switchMainTab(name) {
+        clearShiftExample();
         el.tabBtnToday.classList.toggle('active', name === 'today');
         el.tabBtnHistory.classList.toggle('active', name === 'history');
         tabBtnTools.classList.toggle('active', name === 'tools');
@@ -11339,6 +11387,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderCloudSyncUI() {
+        renderFirstLog();
         const btn = document.getElementById('btn-google-sync');
         const headerBtn = document.getElementById('btn-header-sync');
         const headerDot = document.getElementById('header-sync-dot');
@@ -11522,6 +11571,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if(safeGet(TRUST_ACTIVE)===ownerScope && !safeSet(TRUST_ACTIVE,'guest'))cleanupOK=false;
           workspaceInvalid=true;syncReady=false;cloudUser=null;
           try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
+          try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
           for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
             try{localStorage.removeItem(key);}catch{cleanupOK=false;}
           }
@@ -13235,6 +13285,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       window.__VROOMI_GET_POSTER_DATA__ = function(mode = 'shift') {
+        if (exampleDraft && mode !== 'oil') return null;
         const meta = getFuelMeta(config.fuelId);
         const isMoto = config.vehicleType === 'moto';
         const common = {
@@ -13294,6 +13345,87 @@ body:not(.dark-mode) #vroomi-preview-bar {
           || SHIFT_INPUTS.some((id) => id !== 'inp-odo-start' && document.getElementById(id)?.value));
       }
 
+      function canShowFirstLog() {
+        return logs.length === 0 && !editingId && entryKind === 'shift' && workspaceActive()
+          && (!scope.startsWith('account:') || syncReady);
+      }
+
+      function renderFirstLog() {
+        const show = canShowFirstLog();
+        if (!show) clearShiftExample();
+        document.getElementById('first-log-banner').hidden = !show || firstLogDismissed || !!exampleDraft;
+        document.getElementById('first-log-guide').hidden = !show;
+      }
+
+      document.getElementById('first-log-dismiss').addEventListener('click', () => {
+        firstLogDismissed = true;
+        safeSet(firstLogDismissKey, '1');
+        renderFirstLog();
+      });
+      document.getElementById('first-log-yesterday').addEventListener('click', () => {
+        if (!canShowFirstLog() || exampleDraft) return;
+        if (shiftHasInput()) {
+          showToast('มีร่างอยู่แล้ว เปลี่ยนวันที่ได้ที่ช่องวันที่ของรอบวิ่ง');
+          return;
+        }
+        el.inpDate.value = addCalendarDays(todayISO(), -1);
+        el.inpDate.dispatchEvent(new Event('change', { bubbles: true }));
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+      });
+
+      const exampleButton = document.getElementById('first-log-example');
+      const exampleResult = document.getElementById('first-log-result');
+      const exampleLabel = exampleButton.textContent;
+      function clearShiftExample() {
+        if (!exampleDraft) return;
+        const draft = exampleDraft;
+        exampleDraft = null;
+        for (const [input, value] of draft.fields) input.value = value;
+        ({ entryMode, dualShiftOverride, extraExpenses, tipJarItems } = draft);
+        el.viewToday.classList.remove('showing-example');
+        el.inpPayout.readOnly = el.inpKm.readOnly = false;
+        document.getElementById('first-log-hint').hidden = false;
+        exampleResult.replaceChildren();
+        exampleButton.textContent = exampleLabel;
+        document.getElementById('first-log-banner').hidden = !canShowFirstLog() || firstLogDismissed;
+        setEntryMode(entryMode);
+      }
+
+      exampleButton.addEventListener('click', () => {
+        if (exampleDraft) return clearShiftExample();
+        if (!canShowFirstLog()) return;
+        // Preserve the actual draft before displaying sample numbers. No synthetic input events.
+        if (!writeShiftDraft() && shiftHasInput()) {
+          showToast('เก็บร่างไม่ได้ กรุณาจดกะนี้ให้เสร็จก่อน', true);
+          return;
+        }
+        const inputs = [el.inpPayout, el.inpKm, el.inpEffOverride, el.inpHours, el.inpMins, document.getElementById('inp-tip')];
+        exampleDraft = { fields: inputs.map(input => [input, input.value]), entryMode, dualShiftOverride, extraExpenses, tipJarItems };
+        for (const input of inputs) input.value = '';
+        el.inpPayout.value = '600';
+        el.inpKm.value = '100';
+        extraExpenses = [];
+        tipJarItems = [];
+        dualShiftOverride = 'blend';
+        el.viewToday.classList.add('showing-example');
+        el.inpPayout.readOnly = el.inpKm.readOnly = true;
+        document.getElementById('first-log-hint').hidden = true;
+        exampleButton.textContent = 'ล้างตัวอย่างและกลับไปจดเอง';
+        renderFirstLog();
+        setEntryMode('auto');
+      });
+
+      function renderExampleResult() {
+        el.heroNetTitle.textContent = 'กำไรสุทธิตัวอย่าง • ไม่บันทึก';
+        const baht = n => Math.round(n).toLocaleString('th-TH') + ' บาท';
+        const net = document.createElement('strong');
+        net.textContent = 'กำไรสุทธิตัวอย่าง ' + baht(currentCalc.displayNet);
+        exampleResult.replaceChildren(net,
+          'ตัวอย่างตามการตั้งค่ารถของคุณ • ไม่บันทึก', document.createElement('br'),
+          'ค่าพลังงาน ' + baht(currentCalc.energyCost) + ' • เงินเหลือ ' + baht(currentCalc.displayCash)
+          + ' • ค่าเสื่อม ' + baht(currentCalc.wearCost));
+      }
+
       function readShiftDraft() {
         try {
           const draft = JSON.parse(sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)));
@@ -13303,6 +13435,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function writeShiftDraft() {
         if (editingId || !workspaceActive()) return false;
+        if (exampleDraft) return true; // The real draft was saved before entering preview.
         try {
           if (!shiftHasInput()) {
             sessionStorage.removeItem(workspaceKey(scope, SHIFT_DRAFT_KEY));
@@ -13365,6 +13498,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const today = todayISO();
         if (today === draftWorkDate || refreshingDate) return;
         refreshingDate = true;
+        clearShiftExample();
         const previousDefault = draftWorkDate;
         draftWorkDate = today;
         if (!shiftHasInput() && el.inpDate.value === previousDefault && !getOpenLiveTrips(previousDefault).length) {

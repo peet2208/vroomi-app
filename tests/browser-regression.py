@@ -3,7 +3,7 @@
 Install Playwright for Python and run from the patched repo. Pass the V2.4 file
 paths exported from the baseline commit to exercise the real upgrade path.
 Use --v252-index/--v252-sw and --v253-index/--v253-sw, --v254-index/--v254-sw with the corresponding
-release files for monthly-summary and V2.5.3 two-tab upgrade checks.
+release files for monthly-summary and two-tab upgrade checks. Use --rc1-index/--rc1-sw for V3 RC1.
 """
 import argparse
 import csv
@@ -325,19 +325,25 @@ def run_cloud_client(browser, legacy_html, legacy_sw, mobile):
                         sync_requests=[],force_conflict=True)
         page,errors=boot(browser,url,mobile=mobile)
         expect(page.locator('#header-sync-dot')).to_be_visible()
-        assert fixtures['sync_requests']==[]
+        expect(page.locator('#first-log-example')).to_be_visible()
+        click(page, 'first-log-example')
+        click(page, 'first-log-example')
+        assert fixtures['sync_requests']==[] and not fixtures['cloud_payload']['logs']
         change(page,'inp-payout',625.5)
         change(page,'inp-km',35)
         click(page,'btn-save-today')
         key = ACCOUNT+'meta_v1'
         wait_until_true(page, f'JSON.parse(localStorage.getItem("{key}"))?.lastBackupAt')
         assert [post['baseUpdatedAt'] for post in fixtures['sync_requests'][:2]]==[101,102]
-        assert fixtures['cloud_payload']['logs'][0]['payout']==625.5
+        assert [r['payout'] for r in fixtures['cloud_payload']['logs']] == [625.5]
+        expect(page.locator('#first-log-guide')).to_be_hidden()
         # A browser already bound to another Google account cannot post its local data.
         count=len(fixtures['sync_requests'])
         other,e=boot(browser,url,{K+'sync_settings_v2':{'owner':'different-account','edits':{}},
             K+'logs_v1':[{'id':9001,'isoDate':'2026-12-11','payout':999}]},mobile=mobile)
         expect(other.locator('#header-sync-dot')).to_be_visible()
+        wait_until_true(other, f'JSON.parse(localStorage.getItem("{ACCOUNT}logs_v1"))?.length === 1')
+        expect(other.locator('#first-log-guide')).to_be_hidden()
         click(other,'btn-header-sync')
         expect(other.locator('#trust-recover-legacy')).to_be_hidden()
         assert len(fixtures['sync_requests'])==count and state(other,K+'logs_v1')[0]['payout']==999
@@ -374,10 +380,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc1'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc2'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0-rc1", "vroomi-assets-v3.0.0", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
@@ -386,21 +392,21 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        if source == '2.5.4':
-            assert 'vroomi-shell-v2.5.4' in names
-        elif source == '2.5.3':
-            assert 'vroomi-shell-v2.5.3' not in names
+        if source == '3.0.0-rc1':
+            assert 'vroomi-shell-v3.0.0-rc1' in names
+        elif source in ('2.5.3', '2.5.4'):
+            assert 'vroomi-shell-v' + source not in names
         else:
             assert 'vroomi-static-v2.4.0' in names
-        assert {"vroomi-shell-v3.0.0-rc1", "vroomi-assets-v2.5.4",
+        assert {"vroomi-shell-v3.0.0-rc2", "vroomi-assets-v3.0.0-rc1",
                 "vroomi-assets-v3.0.0", "unrelated-cache"}.issubset(names), names
-        assert names.isdisjoint({"vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
+        assert names.isdisjoint({"vroomi-assets-v2.5.4", "vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         fixtures['disconnect'] = True
         if mobile:
             old.context.set_offline(True)
         new.reload(wait_until='domcontentloaded')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc1'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc2'
         assert new.locator('#inp-payout').input_value()=='712.35'
         # Guarded requests bypass the worker. Legacy probes get an explicit,
         # non-cacheable failure when the origin is offline.
@@ -417,7 +423,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         }''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print(f'PASS real V{source} → V3 RC1 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print(f'PASS real V{source} → V3 RC2 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
 
 
 def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
@@ -449,8 +455,8 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         with page.expect_navigation(wait_until='domcontentloaded'):
             click(page, 'vroomi-update-now')
         wait_until_true(page, "document.querySelector('#inp-date')?.value")
-        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0-rc1')
-        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0-rc1') && !keys.includes('vroomi-shell-v2.5.2'))")
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0-rc2')
+        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0-rc2') && !keys.includes('vroomi-shell-v2.5.2'))")
 
     def verify_month(page, label, expected_dates):
         expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
@@ -1021,6 +1027,96 @@ def run_hotfix_dates(browser, mobile, downloads):
     print('PASS edit dates, saved snapshots, picker focus and all Car Care close paths', 'mobile' if mobile else 'desktop', flush=True)
 
 
+def contrast_ratios(buttons):
+    return buttons.evaluate_all(r"""buttons => {
+        const shield = getComputedStyle(document.querySelector('#vroomi-night-shield'));
+        const rgb = s => s.match(/[\d.]+/g).map(Number);
+        const overlay = rgb(shield.backgroundColor);
+        const alpha = overlay[3] * Number(shield.opacity);
+        if (shield.pointerEvents !== 'none') throw Error('shield blocks taps');
+        function luminance(css) {
+            const color = rgb(css);
+            if (color.length !== 3) throw Error('expected opaque color: ' + css);
+            return color.reduce((sum, value, i) => {
+                const v = (value * (1-alpha) + overlay[i] * alpha) / 255;
+                const linear = v <= .04045 ? v / 12.92 : ((v+.055)/1.055)**2.4;
+                return sum + linear * [.2126, .7152, .0722][i];
+            }, 0);
+        }
+        return buttons.map(button => {
+            const style = getComputedStyle(button);
+            const a = luminance(style.color), b = luminance(style.backgroundColor);
+            return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        });
+    }""")
+
+
+def run_first_log(browser, mobile, downloads):
+    with serve(None, None) as (url, _):
+        page, errors = boot(browser, url, when=(2026, 12, 31, 18), mobile=mobile)
+        controls = page.locator('#first-log-banner, #first-log-hint, #first-log-example')
+        assert controls.count() == 3 and all(c.is_visible() for c in controls.all())
+        click(page, 'first-log-yesterday')
+        expect(page.locator('#inp-date')).to_have_value('2026-12-31')
+        expect(page.locator('#inp-date + button')).to_contain_text('31 ธ.ค. 2569')
+        change(page, 'inp-date', '2027-01-01')
+        click(page, 'first-log-example')
+        expect(page.locator('#inp-payout')).to_have_value('600')
+        expect(page.locator('#inp-km')).to_have_value('100')
+        expect(page.locator('#inp-payout')).not_to_be_editable()
+        expect(page.locator('#first-log-result')).to_contain_text('กำไรสุทธิตัวอย่าง 327 บาท')
+        expect(page.locator('#btn-save-today')).to_be_hidden()
+        assert page.evaluate('window.__VROOMI_GET_POSTER_DATA__()') is None
+        page.evaluate("document.querySelector('#btn-save-today').click()")
+        assert not state(page, K+'logs_v1')
+        assert page.evaluate("sessionStorage.getItem('vroomi_shift_form_v2')") is None
+        if downloads:
+            page.locator('#shift-entry-panel').screenshot(path=downloads / 'first-log-preview.png')
+        click(page, 'first-log-example')
+        for name in ['inp-payout', 'inp-km']:
+            expect(page.locator('#'+name)).to_have_value('')
+            expect(page.locator('#'+name)).to_be_editable()
+        assert not page.evaluate('window.__VROOMI_LAST_CALC__.hasInput')
+        change(page, 'inp-payout', 813)
+        click(page, 'first-log-yesterday')
+        expect(page.locator('#inp-date')).to_have_value('2027-01-01')
+        click(page, 'first-log-example')
+        page.reload(wait_until='domcontentloaded')
+        expect(page.locator('#inp-payout')).to_have_value('813')
+        expect(page.locator('#inp-km')).to_have_value('')
+        assert not state(page, K+'logs_v1')
+        change(page, 'inp-km', 40)
+        click(page, 'btn-save-today')
+        assert all(c.is_hidden() for c in controls.all())
+        assert [r['payout'] for r in state(page, K+'logs_v1')] == [813]
+        page.reload(wait_until='domcontentloaded')
+        wait_until_true(page, "document.querySelector('#inp-date')?.value")
+        assert all(c.is_hidden() for c in controls.all())
+        print('PASS first log, Bangkok year boundary, draft reload, sample isolation, clear and real save', flush=True)
+
+        warning = page.locator('#fuel-mode-warning')
+        expect(warning).to_have_text('💡 แนะนำเลือกใช้วิธีใดวิธีหนึ่งต่อเนื่อง ไม่สลับข้ามวัน เพื่อป้องกันการนับค่าน้ำมันซ้ำซ้อน')
+        page.set_viewport_size(dict(width=320, height=780))
+        page.evaluate("document.documentElement.className='vroomi-font-lg'")
+        ratios = []
+        for mode, button in [('light','mode-btn-auto'), ('shield','mode-btn-bill')]:
+            click(page, button)
+            page.evaluate("""dark => {
+                document.body.classList.toggle('dark-mode', dark);
+                document.body.classList.toggle('eye-shield-on', dark);
+            }""", mode == 'shield')
+            page.wait_for_timeout(550)
+            expect(warning).to_be_visible()
+            assert warning.evaluate('el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight')
+            ratios.extend(contrast_ratios(warning))
+            if downloads:
+                warning.screenshot(path=downloads / f'fuel-warning-{mode}.png')
+        assert min(ratios) >= 4.5, ratios
+        assert not errors, errors
+        page.context.close()
+        print(f'PASS fuel mode warning at 320px, light + Eye Shield min {min(ratios):.2f}:1', flush=True)
+
+
 def run_hotfix_controls(browser, mobile, downloads):
     with serve(None, None) as (url, _):
         row = dict(id=1, isoDate='2026-12-11', payout=500, km=40, energyCost=100, cashFlow=400, net=400)
@@ -1039,27 +1135,7 @@ def run_hotfix_controls(browser, mobile, downloads):
             for index in [0, 1, 2, 4, 5, 3]:
                 buttons.nth(index).click()
                 expect(buttons.nth(index)).to_have_class(re.compile(r'\bactive\b'))
-                ratios.extend(buttons.evaluate_all(r"""buttons => {
-                    const shield = getComputedStyle(document.querySelector('#vroomi-night-shield'));
-                    const rgb = s => s.match(/[\d.]+/g).map(Number);
-                    const overlay = rgb(shield.backgroundColor);
-                    const alpha = overlay[3] * Number(shield.opacity);
-                    if (shield.pointerEvents !== 'none') throw Error('shield blocks taps');
-                    function luminance(css) {
-                        const color = rgb(css);
-                        if (color.length !== 3) throw Error('expected opaque color: ' + css);
-                        return color.reduce((sum, value, i) => {
-                            const v = (value * (1-alpha) + overlay[i] * alpha) / 255;
-                            const linear = v <= .04045 ? v / 12.92 : ((v+.055)/1.055)**2.4;
-                            return sum + linear * [.2126, .7152, .0722][i];
-                        }, 0);
-                    }
-                    return buttons.map(button => {
-                        const style = getComputedStyle(button);
-                        const a = luminance(style.color), b = luminance(style.backgroundColor);
-                        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-                    });
-                }"""))
+                ratios.extend(contrast_ratios(buttons))
             if downloads:
                 page.locator('#view-history > .cozy-card').first.screenshot(path=downloads / f'controls-{mode}.png')
         assert min(ratios) >= 4.5, min(ratios)
@@ -1294,6 +1370,8 @@ if __name__ == '__main__':
     parser.add_argument('--v253-sw', type=Path)
     parser.add_argument('--v254-index', type=Path)
     parser.add_argument('--v254-sw', type=Path)
+    parser.add_argument('--rc1-index', type=Path)
+    parser.add_argument('--rc1-sw', type=Path)
     parser.add_argument('--summary-only', action='store_true')
     parser.add_argument('--webkit',action='store_true')
     parser.add_argument('--downloads',type=Path)
@@ -1325,6 +1403,10 @@ if __name__ == '__main__':
             if args.v254_index and args.v254_sw:
                 run_upgrade(browser, args.v254_index.read_bytes(), args.v254_sw.read_bytes(),
                             mobile=not args.webkit, source='2.5.4')
+            if args.rc1_index and args.rc1_sw:
+                run_upgrade(browser, args.rc1_index.read_bytes(), args.rc1_sw.read_bytes(),
+                            mobile=not args.webkit, source='3.0.0-rc1')
+        run_first_log(browser, mobile=not args.webkit, downloads=args.downloads)
         run_hotfix_dates(browser, mobile=False, downloads=args.downloads)
         if not args.webkit:
             run_hotfix_dates(browser, mobile=True, downloads=args.downloads)
