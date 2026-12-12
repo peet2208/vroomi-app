@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname } from 'node:path';
@@ -1361,7 +1362,7 @@ test('Prefab: failed write never confirms movement or shows rest', async t => {
   assert.equal((await readCfg(page)).pocketEntries,undefined);
 });
 
-function wellnessMetrics() {
+function wellnessMetrics(selector = ".wellness, .wellness *:not(svg,svg *)") {
   const rgb = s => s.match(/[\d.]+/g).map(Number);
   const shield = getComputedStyle(document.querySelector('#vroomi-night-shield'));
   const overlay = rgb(shield.backgroundColor);
@@ -1372,7 +1373,7 @@ function wellnessMetrics() {
   },0);
   const issues = [];
   const ratios = [];
-  for (const el of document.querySelectorAll('.wellness, .wellness *:not(svg,svg *)')) {
+  for (const el of document.querySelectorAll(selector)) {
     const box = el.getBoundingClientRect();
     if (!box.width || !box.height) continue;
     if (box.left < 0 || box.right > innerWidth || (el.clientWidth && el.scrollWidth>el.clientWidth+1)) issues.push(el.id || el.tagName);
@@ -1493,3 +1494,246 @@ test('Prefab: account B can receive a reminder independently from A, no Guest or
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vroomi_trust_scope_v1:account:B:vroomi_cfg_v1')).restShownDay),day);
   assert.deepEqual(errors,[]);
 });
+
+test('Batch 2 EX-052 private preview, download and share have identical PNG bytes independent of money and PII',async t=>{
+  const secret='Somchai secret@example.invalid กข1234 13.7563,100.5018';
+  const {page,errors}=await openFixture(t,{storage:{vroomi_logs_v1:[record(901,{payout:91234,note:secret,
+    platform:secret,plate:secret,gps:secret,name:secret,email:secret,fuelId:secret})]},init:()=>{
+    const proto=CanvasRenderingContext2D.prototype, draw=proto.fillText;
+    window.drawn=[];
+    proto.fillText=function(text,...args){
+      if (this.canvas.width===1080) window.drawn.push(String(text));
+      return draw.call(this,text,...args);
+    };
+    navigator.canShare=()=>true;
+    navigator.share=async data=>{window.shared=URL.createObjectURL(data.files[0]);};
+  }});
+  const ready=()=>page.waitForSelector('#vps-btn-download:enabled');
+  const bytes=async shared=>Buffer.from(await page.evaluate(async fromShare=>{
+    const url=fromShare?window.shared:document.querySelector('#vps-preview-img').src;
+    return Array.from(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+  },shared));
+  await page.click('#btn-share-card');
+  await ready();
+  assert.match(await page.evaluate(()=>window.drawn.join(' ')),/91,234/);
+  assert.doesNotMatch(await page.evaluate(()=>window.drawn.join(' ')),/Somchai|@|กข1234|13\.7563/);
+  const toggle=page.getByRole('switch',{name:'ซ่อนยอดเงินก่อนแชร์'});
+  await page.evaluate(()=>{ window.drawn=[]; });
+  await toggle.click();
+  await ready();
+  assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  assert.deepEqual(await page.evaluate(()=>Object.keys(__VROOMI_GET_POSTER_DATA__()).sort()),
+    ['dateIso','fuelName','km','mascots','totalHrs']);
+  const png=await bytes(false);
+  assert.equal(png.subarray(1,4).toString(),'PNG');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#vps-btn-download')]);
+  assert.deepEqual(await readFile(await download.path()),png);
+  await page.click('#vps-btn-share-file');
+  await page.waitForFunction(()=>window.shared);
+  assert.deepEqual(await bytes(true),png);
+  for (const theme of ['special','dark','light']) {
+    await page.click('[data-vps-theme="'+theme+'"]');
+    await page.click('#vps-tog-ratio');
+    await ready();
+    await page.click('#vps-tog-ratio');
+    await ready();
+  }
+  assert.match(await page.evaluate(()=>window.drawn.join(' ')),/••••/);
+  assert.doesNotMatch(await page.evaluate(()=>window.drawn.join(' ')),/฿|91,234|Somchai|@|กข1234|13\.7563/);
+  await page.click('#vps-close');
+  await page.fill('#inp-km','30');
+  await page.fill('#inp-hours','2');
+  await page.fill('#inp-payout','1');
+  await page.click('#btn-share-card');
+  await page.evaluate(()=>{
+    const button=document.querySelector('#vps-tog-privacy');
+    button.click(); button.click();
+    if (!document.querySelector('#vps-btn-download').disabled) throw Error('Stale image still available');
+  });
+  await ready();
+  // Same non-financial fields and theme, opposite financial outcome.
+  const masked=await bytes(false);
+  await page.click('#vps-close');
+  await page.fill('#inp-payout','77777');
+  await page.click('#btn-share-card');
+  await ready();
+  assert.ok(masked.equals(await bytes(false)));
+  assert.deepEqual(errors,[]);
+});
+
+test('Batch 2 EX-053 local matched shifts follow period, adjustable assumptions and empty state',async t=>{
+  const {page,errors}=await openFixture(t,{query:'?shortcut=summary',storage:{vroomi_logs_v1:[
+    record(902,{km:65,energyCost:100}),record(903,{km:65,energyCost:150,mode:'bill'}),
+    record(904,{km:0,energyCost:330}),record(905,{km:50,energyCost:null}),record(906,{entryType:'expense'}),
+    record(907,{isoDate:'2026-11-30',km:0,energyCost:250})]}});
+  const requests=[];
+  page.on('request',req=>requests.push(req.url()));
+  const stored=()=>page.evaluate(()=>[localStorage.vroomi_cfg_v1,localStorage.vroomi_logs_v1]);
+  const original=await stored();
+  await page.click('#ev-comparison summary');
+  await page.waitForSelector('#ev-rate');
+  assert.match(await page.textContent('#ev-coverage'),/2 จาก 4 กะ รวม 130 กม./);
+  assert.equal(await page.textContent('#ev-current'),'฿250');
+  assert.equal(await page.textContent('#ev-estimate'),'฿90');
+  assert.equal(await page.textContent('#ev-difference'),'EV ถูกกว่า ฿160');
+  await page.fill('#ev-eff','5.2');
+  await page.fill('#ev-rate','10');
+  assert.match(await page.textContent('#ev-difference'),/เท่ากัน/);
+  await page.fill('#ev-rate','11');
+  assert.equal(await page.textContent('#ev-difference'),'EV แพงกว่า ฿25');
+  for (const value of ['','0','-1']) {
+    await page.fill('#ev-eff',value);
+    assert.equal(await page.textContent('#ev-estimate'),'—');
+    assert.doesNotMatch(await page.textContent('#ev-difference'),/฿|NaN|Infinity/);
+  }
+  assert.deepEqual(await stored(),original);
+  assert.deepEqual(requests.filter(url=>url.includes('/api/')),[]);
+  await page.click('#btn-cal-prev');
+  assert.equal(await page.isVisible('#ev-panel'),false);
+  assert.match(await page.innerText('#ev-comparison'),/กะเดียวกัน/);
+  assert.doesNotMatch(await page.innerText('#ev-comparison'),/฿|kWh/);
+  assert.deepEqual(errors,[]);
+});
+
+test('Batch 2 paid-off with tax, prior month and explicit financing after reload',async t=>{
+  const {page,errors}=await openFixture(t,{query:'?shortcut=summary',storage:{
+    vroomi_cfg_v1:{...monthlyConfig,rentalDueDay:20,taxInsOn:true,taxPrbYr:0,taxRegYr:0,taxInsYr:12000},
+    vroomi_logs_v1:[novemberShift,record(908,{net:3000,cashFlow:3000,payout:3105})],
+    vroomi_daily_fixed_v1:{[day]:333},vroomi_daily_tax_v1:{[day]:33}
+  }});
+  await saveInstallment(page,0);
+  await page.reload();
+  const cfg=await page.evaluate(()=>JSON.parse(localStorage.vroomi_cfg_v1));
+  assert.deepEqual([cfg.rentalOn,cfg.rentalMonthlyAmt,cfg.rentalAmt,cfg.rentalDueDay],[false,0,0,0]);
+  assert.equal(cfg.monthlyFixedByMonth['2026-11'].monthlyInstTarget,10000);
+  assert.match(await page.textContent('#inst-title-lbl'),/ภาษี\/ประกันรายเดือน/);
+  assert.equal(await page.textContent('#inst-back-total'),'฿1,000/เดือน');
+  assert.equal(await page.locator('#inst-split-rental-lbl').evaluate(el=>el.hidden),true);
+  assert.equal(await page.isVisible('#btn-toggle-due-inline'),false);
+  assert.match(await page.textContent('#inst-ratio-lbl'),/จ่ายครบแล้ว/);
+  await page.click('#btn-open-vehicle');
+  assert.equal(await page.isChecked('#cfg-rental-on'),false);
+  await page.check('#cfg-rental-on');
+  assert.equal(await page.inputValue('#cfg-rental-monthly-amt'),'0');
+  await page.fill('#cfg-rental-monthly-amt','9000');
+  await page.click('#btn-save-vehicle');
+  await page.reload();
+  assert.equal(await page.textContent('#inst-back-total'),'฿10,000/เดือน');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.vroomi_cfg_v1).installmentPaidOff),false);
+  assert.deepEqual(errors,[]);
+});
+
+test('Batch 2 monthly switch off survives stale revision retry, legacy cloud and account reload',async t=>{
+  let revision=100, attempts=0;
+  const old={config:{...monthlyConfig,rentalDueDay:15},logs:[novemberShift]};
+  const {page,errors}=await openFixture(t,{query:'?shortcut=summary',api:(req,url)=>{
+    if (url.pathname==='/api/me') return {json:{configured:true,loggedIn:true,user:{id:'A',sub:'A'}}};
+    if (url.pathname!=='/api/sync') return;
+    const payload=req.method()==='POST'?req.postDataJSON().payload:old;
+    if (payload.config?.installmentPaidOff && ++attempts===1) {
+      return {status:409,json:{ok:false,error:'stale_revision',owner:'A',updatedAt:++revision,payload:old}};
+    }
+    return {json:{ok:true,owner:'A',accountId:'A',updatedAt:++revision,payload,conflicts:[]}};
+  }});
+  await page.waitForSelector('#monthly-installment-card');
+  await page.click('#btn-open-vehicle');
+  await page.uncheck('#cfg-rental-on');
+  const saved=page.waitForResponse(res=>res.url().endsWith('/api/sync') && res.ok() && attempts>=2);
+  await page.click('#btn-save-vehicle');
+  await saved;
+  await page.reload();
+  await page.waitForSelector('#tab-btn-history');
+  await page.click('#btn-open-vehicle');
+  assert.equal(await page.isChecked('#cfg-rental-on'),false);
+  const cfg=await page.evaluate(()=>JSON.parse(localStorage.getItem('vroomi_trust_scope_v1:account:A:vroomi_cfg_v1')));
+  assert.equal(cfg.installmentPaidOff,true);
+  assert.equal(cfg.rentalAmt,0);
+  assert.equal(await page.isVisible('#monthly-installment-card'),false);
+  assert.deepEqual(errors,[]);
+});
+
+test('Batch 2 A4 annual selector, chosen interval, creation and ledger dates use BE in all six periods',async t=>{
+  const {page,errors}=await openFixture(t,{query:'?plus=preview',storage:{vroomi_logs_v1:[
+    record(909,{isoDate:'2025-01-01'}),record(910,{isoDate:'2025-12-31'}),record(911)]}});
+  await page.click('#tab-btn-history');
+  await page.evaluate(()=>{window.print=()=>{};});
+  for (const period of ['year','month','all','7d','6m','12m']) {
+    await page.click('#plus-print-open');
+    await page.selectOption('#plus-print-period',period);
+    if (period==='year') {
+      assert.equal(await page.textContent('#plus-print-year option:checked'),'2569');
+      await page.selectOption('#plus-print-year',{label:'2568'});
+      assert.equal(await page.inputValue('#plus-print-year'),'2025');
+    }
+    await page.click('#plus-print-button');
+    const text=await page.textContent('#plus-print-sheet');
+    assert.match(text,/วันที่สร้างรายงาน: 11 ธ.ค. 2569/);
+    assert.doesNotMatch(text,/ค\.ศ\.|202[56]|311[12]/);
+    if (period==='year') {
+      assert.match(text,/ปี พ\.ศ\. 2568 \| 1 ม.ค. 2568 – 31 ธ.ค. 2568/);
+      assert.match(text,/วันที่คุณจดไว้: 1 ม.ค. 2568 – 31 ธ.ค. 2568/);
+      assert.match(text,/2 รายการ · 2 กะ/);
+    }
+    const pdf=await page.pdf({preferCSSPageSize:true,displayHeaderFooter:false});
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+    const parsed=spawnSync('pdftotext',['-','-'],{input:pdf,encoding:'utf8'});
+    if (parsed.error?.code==='ENOENT') t.diagnostic('Install Poppler to also inspect embedded PDF text');
+    else {
+      assert.equal(parsed.status,0);
+      assert.match(parsed.stdout,/2569/);
+      if (period==='year') assert.ok(parsed.stdout.split('2568').length>=6);
+      assert.doesNotMatch(parsed.stdout,/202[56]|311[12]/);
+    }
+    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    if (await page.isVisible('#plus-print-dialog')) await page.keyboard.press('Escape');
+  }
+  assert.deepEqual(errors,[]);
+});
+
+for (const size of ['sm','md','lg']) {
+  test('Batch 2 mobile Poster, EV and BE controls, shield and motion '+size,async t=>{
+    const {page,errors}=await openFixture(t,{query:'?plus=preview',storage:{
+      vroomi_logs_v1:[record(912)],vroomi_cfg_v1:{fontScale:size,...monthlyConfig}
+    }});
+    await page.addStyleTag({content:'#vroomi-night-shield {transition:none!important}'});
+    let min=Infinity;
+    async function check(selector) {
+      for (const width of [360,375,382,390]) {
+        await page.setViewportSize({width,height:810});
+        for (const theme of ['light','dark','shield']) {
+          await page.evaluate(theme=>{
+            document.body.classList.toggle('dark-mode',theme!=='light');
+            document.body.classList.toggle('eye-shield-on',theme==='shield');
+          },theme);
+          for (const reducedMotion of ['reduce','no-preference']) {
+            await page.emulateMedia({reducedMotion});
+            const m=await page.evaluate(wellnessMetrics,selector);
+            const context=[selector,width,theme,reducedMotion].join(' ');
+            assert.equal(m.alpha>0,theme==='shield');
+            assert.equal(m.scale,{sm:'16px',md:'17.6px',lg:'18.88px'}[size]);
+            assert.deepEqual(m.issues,[],context);
+            assert.ok(m.contrast>=7,context+' '+m.contrast);
+            min=Math.min(min,m.contrast);
+            if (reducedMotion==='reduce' && selector.includes('vps')) {
+              assert.equal(await page.locator('#vps-tog-privacy').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
+            }
+          }
+        }
+      }
+    }
+    await page.click('#btn-share-card');
+    await page.click('#vps-tog-privacy');
+    await page.waitForSelector('#vps-btn-download:enabled');
+    await check('#vroomi-poster-sheet, #vroomi-poster-sheet button, #vps-title, #vps-sub, #vps-save-hint');
+    await page.click('#vps-close');
+    await page.click('#tab-btn-history');
+    await page.click('#ev-comparison summary');
+    await page.waitForSelector('#ev-rate');
+    await check('#ev-comparison, #ev-comparison *');
+    await page.click('#plus-print-open');
+    await page.selectOption('#plus-print-period','year');
+    await check('#plus-print-dialog, #plus-print-dialog :is(h2,label,button,p,select)');
+    t.diagnostic('Lowest measured contrast '+min.toFixed(2)+':1');
+    assert.deepEqual(errors,[]);
+  });
+}

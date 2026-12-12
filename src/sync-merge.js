@@ -263,6 +263,12 @@ export function mergeSyncPayload(stored, request, now) {
       writeSlot(result, edit.path, current);
     }
   }
+  // An older client can edit individual rental fields without knowing about payoff.
+  // Only an explicit re-enable clears the marker through the normal revision check.
+  if (result.config?.installmentPaidOff === true) {
+    result.config = { ...result.config, rentalMode:'monthly', rentalOn:false,
+      rentalMonthlyAmt:0, rentalAmt:0, rentalDueDay:0 };
+  }
   if (Object.keys(settingsDeletes).length > 0) result.settingsDeletes = settingsDeletes;
   else delete result.settingsDeletes;
   return { payload: result, conflicts, changed: !sameValue(stored, result) };

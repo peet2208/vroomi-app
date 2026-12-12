@@ -502,3 +502,24 @@ test('Prefab: account config keeps life fields, latest Thai nudge day and distin
   assert.deepEqual(result.lifeGoal,lifeGoal);
   assert.equal(result.dailyGoal,1000);
 });
+
+test('Batch 2 payoff survives old snapshots and partial edits, explicit new installment still works',async()=>{
+  const {sync}=fixture();
+  const initial={rentalMode:'monthly',rentalOn:true,rentalAmt:200,rentalMonthlyAmt:6000,rentalDueDay:5};
+  const snapshots={dailyFixed:{[day]:200},dailyTax:{[day]:15},logs:[ledger(844)]};
+  await sync('POST',v25((await sync()).updatedAt,{config:initial,...snapshots}));
+  const post=async edits=>sync('POST',v25((await sync()).updatedAt,{},edits));
+  const edit=(key,from,to)=>({path:['config',key],from:from===undefined?noSlot:slot(from),to:slot(to)});
+  const off=await post([edit('installmentPaidOff',undefined,true)]);
+  const paid={installmentPaidOff:true,rentalMode:'monthly',rentalOn:false,rentalMonthlyAmt:0,rentalAmt:0,rentalDueDay:0};
+  assert.deepEqual(off.payload.config,paid);
+  await sync('POST',v24({config:initial}));
+  await post([edit('rentalOn',false,true),edit('rentalMonthlyAmt',0,6000)]);
+  const {payload}=await sync();
+  assert.deepEqual(payload.config,paid);
+  for (const key of Object.keys(snapshots)) assert.deepEqual(payload[key],snapshots[key]);
+  const next=await post([edit('installmentPaidOff',true,false),edit('rentalOn',false,true),
+    edit('rentalMonthlyAmt',0,9000),edit('rentalAmt',0,300)]);
+  assert.equal(next.payload.config.rentalOn,true);
+  assert.equal(next.payload.config.rentalMonthlyAmt,9000);
+});

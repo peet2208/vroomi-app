@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-4VqnY+NhwZJs5czfmLRt1pWaJIcHRpC0C7y1XyIPEdA=' 'sha256-Yv3/iaYh0g6gSN20AVWc8iTd2tzaloQ6fu/BiBzFmjo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ZQNbWWiAwpIADgcxSl1NIE1U4waHmuj1XAcb20HpkZc=' 'sha256-3z2TgzkZzGgppEmHreaIX3uVSEsoG96hPjJUEai2Y2M=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -922,6 +922,53 @@ body:not(.dark-mode) #vroomi-preview-bar {
       background: #2b2621;
       color: #d6cdc2;
       border-color: #3c352e;
+    }
+    #ev-comparison .soft-input, #plus-print-dialog .soft-input, #vroomi-poster-sheet button {
+      transition-property: border-color, box-shadow;
+    }
+    #ev-comparison [hidden], #vroomi-poster-sheet [hidden] { display: none !important; }
+    #vroomi-poster-sheet :is(button,#vps-title,#vps-sub,#vps-save-hint) {
+      color: var(--ink-main) !important;
+      font-size: .875rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    #vroomi-poster-sheet button {
+      min-height: 2.875rem;
+      min-width: 0;
+      padding-inline: .375rem;
+      background: var(--bg-cream);
+      border: 1.5px solid var(--border-warm);
+    }
+    #vroomi-poster-sheet #vps-close { min-width: 2.875rem; font-size: 1.25rem; }
+    #vroomi-poster-sheet :is(.vps-chip.active,#vps-btn-download) {
+      background: var(--sage-soft) !important;
+      border-color: var(--sage) !important;
+    }
+    #vroomi-poster-sheet button:focus-visible { outline: .125rem solid var(--ink-main); outline-offset: .125rem; }
+    #vroomi-poster-sheet #vps-tog-privacy {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-inline: .75rem;
+      width: 100%;
+      font-size: 1rem;
+    }
+    #vps-tog-privacy span { display: flex; align-items: center; gap: .4rem; }
+    #vps-tog-privacy span::after {
+      content: "";
+      width: 2.4rem;
+      height: 1.4rem;
+      border: .1rem solid currentColor;
+      border-radius: 2rem;
+      background: radial-gradient(circle at 27% 50%, currentColor .43rem, transparent .46rem);
+    }
+    #vps-tog-privacy[aria-checked="true"] span::after {
+      background: radial-gradient(circle at 73% 50%, currentColor .43rem, transparent .46rem);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #vroomi-poster-backdrop, #vroomi-poster-sheet, #vroomi-poster-sheet button,
+      #ev-comparison .soft-input, #plus-print-dialog .soft-input { transition: none !important; }
     }
     /* 9. Silky Floating 3D Purple Installment Card (Apple Wallet Lift + Light Sweep) */
     .inst-flip-scene {
@@ -2344,7 +2391,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               </div>
 
               <div id="inst-back-celebrate" class="hidden p-3 rounded-xl bg-[#e8f5ee] border border-[#b7e1c9] text-center space-y-1">
-                <div class="text-sm font-extrabold text-[#276348]">🎉 ปิดงวดครบ 100% แล้ว!</div>
+                <div class="text-sm font-extrabold text-[#276348]">🎉 ครบยอดประจำเดือนแล้ว!</div>
                 <div class="text-[11px] text-[#358260]">วันที่เหลือของเดือนนี้คือกำไรล้วนๆ เข้ากระเป๋าเลยครับ</div>
               </div>
 
@@ -2508,6 +2555,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
         </div>
       </div>
+
+      <details class="cozy-card wellness" id="ev-comparison">
+        <summary>⚡ วิ่งเท่านี้ ถ้าใช้รถ EV ล่ะ?</summary>
+        <div class="well-stack tabular">
+          <strong id="ev-period"></strong>
+          <p id="ev-coverage"></p>
+          <div class="well-stack" id="ev-panel" hidden>
+            <div class="well-note" aria-live="polite" aria-atomic="true">
+              <div class="well-row">ค่าพลังงานที่จดไว้ <b id="ev-current"></b></div>
+              <div class="well-row">ค่าไฟ EV โดยประมาณ <b id="ev-estimate"></b></div>
+              <strong id="ev-difference"></strong>
+            </div>
+            <p>เริ่มจากตัวอย่างชาร์จบ้านของ Vroomi ปรับตามบิลและรถที่สนใจได้ ค่านี้ใช้เทียบในหน้านี้เท่านั้น</p>
+            <label>ค่าไฟ (บาท/หน่วย)
+              <input id="ev-rate" class="soft-input" type="number" inputmode="decimal" min="0" step="any">
+            </label>
+            <label>ไฟ 1 หน่วย วิ่งได้กี่ กม. (กม./kWh)
+              <input id="ev-eff" class="soft-input" type="number" inputmode="decimal" min="0" step="any">
+            </label>
+            <p class="well-small">ระยะทาง ÷ กม.ต่อหน่วย × ค่าไฟต่อหน่วย เทียบเฉพาะพลังงาน ยอดที่จดไว้อาจมาจากการคำนวณตามระยะทาง ไม่รวมค่างวด ประกันและค่าดูแลรถ ค่าใช้จ่ายจริงอาจต่างออกไป</p>
+          </div>
+        </div>
+      </details>
 
       <details class="cozy-card wellness" id="smart-pocket">
         <summary>🫙 แบ่งเงินหลังเลิกงาน</summary>
@@ -3335,6 +3405,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
             <!-- Monthly Installment Input (Single Field — No Day Guessing!) -->
             <div id="cfg-rental-monthly-box" class="hidden space-y-2">
+              <p class="well-small">ผ่อนหมดแล้ว? ใส่ 0 แล้วบันทึกเพื่อปิดค่างวด กะเดิมยังเก็บยอดเดิมไว้</p>
               <div class="relative flex items-center">
                 <input id="cfg-rental-monthly-amt" type="number" inputmode="numeric" step="500" min="0" placeholder="เช่น 12000"
                   class="soft-input no-spin w-full rounded-xl px-3 pr-16 py-2 text-sm font-bold tabular" />
@@ -3803,8 +3874,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </label>
         <input id="plus-print-month" type="hidden">
       </div>
-      <label id="plus-print-year-wrap" class="hidden">ปี ค.ศ. (เว้นไว้ใช้ปีนี้)
-        <input id="plus-print-year" type="text" inputmode="numeric" maxlength="4" placeholder="เช่น 2026" class="soft-input">
+      <label id="plus-print-year-wrap" class="hidden">ปี พ.ศ.
+        <select id="plus-print-year" class="soft-input"></select>
       </label>
       <button id="plus-print-button" type="button" class="plus-action">พิมพ์ A4 / บันทึก PDF</button>
       <p id="plus-print-status" class="plus-muted" role="status">เลือกบันทึกเป็น PDF ในหน้าต่างพิมพ์ถ้าเครื่องรองรับ ไฟล์อยู่ในเครื่องของคุณ</p>
@@ -4161,6 +4232,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         lastPlatform: '',
         ...readJSON(CFG_KEY, {})
       };
+      // Older saves lack a payoff marker. Keep an explicit zero across reloads and partial syncs.
+      function normalizeInstallment(cfg) {
+        if (cfg.installmentPaidOff === true || (cfg.rentalMode === 'monthly' &&
+            (cfg.rentalOn === false || cfg.rentalMonthlyAmt === 0))) {
+          Object.assign(cfg, {installmentPaidOff:true, rentalMode:'monthly', rentalOn:false,
+            rentalMonthlyAmt:0, rentalAmt:0, rentalDueDay:0});
+        }
+      }
+      normalizeInstallment(config);
       // Read the old device preference only as a fallback. New choices belong to the active workspace.
       const fontLabels = { sm: 'ปกติ', md: 'ใหญ่', lg: 'ใหญ่มาก' };
       const fontButtons = document.querySelectorAll('.font-size-chip');
@@ -4527,12 +4607,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const value=month||today.slice(0,7);
           if(!/^\d{4}-\d{2}$/.test(value)||!coachDate(value+'-01')||value<'1900-01'||value>today.slice(0,7))return null;
           const yy=Number(value.slice(0,4)),mm=Number(value.slice(5,7)),end=endMonth(yy,mm);
-          return {label:'รายเดือน '+value,start:value+'-01',end:end>today?today:end};
+          return {label:'เดือน '+value.slice(5)+' ปี พ.ศ. '+(yy+543),start:value+'-01',end:end>today?today:end};
         }
         if(period==='year'){
           const value=year||today.slice(0,4);
           if(!/^\d{4}$/.test(value)||Number(value)<1900||Number(value)>y)return null;
-          return {label:'รายปีปฏิทิน ค.ศ. '+value,start:value+'-01-01',end:Number(value)===y?today:value+'-12-31'};
+          return {label:'ปี พ.ศ. '+(Number(value)+543),start:value+'-01-01',end:Number(value)===y?today:value+'-12-31'};
         }
         return null;
       }
@@ -4567,10 +4647,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       // BEGIN PLUS003 PRINT UI
       function formatPlusReportDate(iso, part = 'date') {
-        const options = {year:'numeric',timeZone:'UTC'};
-        if (part === 'month') options.month = 'long';
-        if (part === 'date') Object.assign(options,{month:'short',day:'numeric'});
-        return new Intl.DateTimeFormat('th-TH-u-ca-buddhist',options).format(new Date(iso+'T00:00:00Z'));
+        // Keep selection and filtering in ISO. Convert the year once at the print boundary.
+        const year = Number(iso.slice(0,4)) + 543;
+        const options = {month:part === 'month' ? 'long' : 'short',timeZone:'UTC'};
+        const month = new Intl.DateTimeFormat('th-TH',options).format(new Date(iso+'T00:00:00Z'));
+        return (part === 'month' ? '' : Number(iso.slice(8,10))+' ') + month + ' ' + year;
       }
 
       function syncPlusReportMonth(today) {
@@ -4586,13 +4667,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           month.value = currentMonth;
         }
-        if (year.options[0]?.value !== currentYear) {
-          const selected = year.value || currentYear;
-          year.replaceChildren();
+        for (const select of [year, document.getElementById('plus-print-year')]) {
+          if (select.options[0]?.value === currentYear) continue;
+          const selected = select.value || currentYear;
+          select.replaceChildren();
           for (let number = Number(currentYear); number >= 1900; number--) {
-            year.add(new Option(String(number+543),String(number)));
+            select.add(new Option(String(number+543),String(number)));
           }
-          year.value = selected;
+          select.value = selected;
         }
         for (const option of month.options) option.disabled = year.value === currentYear && option.value > currentMonth;
         if (month.selectedOptions[0]?.disabled) month.value = currentMonth;
@@ -4624,8 +4706,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           add('h1','Vroomi | สรุปรายได้และค่าใช้จ่าย');
           add('p','ข้อมูลนี้มาจากการจดของคุณเอง ไม่ใช่เอกสารรับรองจากธนาคารหรือกรมสรรพากร และใช้รับรองรายได้ ภาษี หรือเครดิตไม่ได้');
           const dateRange = (start,end) => formatPlusReportDate(start)+' – '+formatPlusReportDate(end);
-          const label = period==='month' ? formatPlusReportDate(range.start,'month')
-            : period==='year' ? 'ปี '+formatPlusReportDate(range.start,'year') : r.filter;
+          const label = period === 'month' ? formatPlusReportDate(range.start,'month') : r.filter;
           add('p','ช่วงที่เลือก: '+label+' | '+(range.start?dateRange(range.start,range.end):'ทุกวันที่บันทึก'));
           add('p','วันที่สร้างรายงาน: '+formatPlusReportDate(today));
           add('p','วันที่คุณจดไว้: '+(r.first?dateRange(r.first,r.last):'ไม่มีข้อมูล'));
@@ -6129,9 +6210,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.cfgGoal.value = config.dailyGoal || 1000;
         el.cfgGoalWrap.classList.toggle('hidden', !el.cfgGoalOn.checked);
         el.cfgRentalOn.checked = Boolean(config.rentalOn);
-        el.cfgRentalAmt.value = config.rentalAmt || 500;
+        el.cfgRentalAmt.value = config.rentalAmt ?? 500;
         if (el.cfgRentalMonthlyAmt) {
-          el.cfgRentalMonthlyAmt.value = config.rentalMonthlyAmt ?? Math.round((config.rentalAmt || 400) * 30);
+          el.cfgRentalMonthlyAmt.value = config.rentalMonthlyAmt ?? Math.round((config.rentalAmt ?? 400) * 30);
         }
         if (el.cfgRentalDueDay) {
           el.cfgRentalDueDay.value = config.rentalDueDay > 0 ? String(config.rentalDueDay) : '';
@@ -8368,7 +8449,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function computeMonthlyFixedReality(ymPrefix) {
-        const saved = config.monthlyFixedByMonth?.[ymPrefix];
+        const saved = ymPrefix < todayISO().slice(0, 7) && config.monthlyFixedByMonth?.[ymPrefix];
         const { monthlyInstTarget, monthlyTaxTarget } = validMonthlyTargets(saved) ? saved : monthlyTargets(config);
         const hasMonthlyInst = monthlyInstTarget > 0;
         const totalMonthlyFixed = monthlyInstTarget + monthlyTaxTarget;
@@ -8420,6 +8501,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const isCurrentMonth = calendarMonthKey() === todayISO().slice(0, 7);
         const r = historyFilter === 'month' ? computeMonthlyFixedReality(calendarMonthKey()) : { active: false };
         el.monthlyInstallmentCard.classList.toggle('hidden', !r.active);
+        const card = el.monthlyInstallmentCard;
+        card.dataset.installment = String(r.monthlyInstTarget || 0);
+        card.dataset.insurance = String(r.monthlyTaxTarget || 0);
+        card.dataset.remaining = String(r.remainingToBreakEven || 0);
+        if (!r.active) document.getElementById('inst-flip-inner')?.classList.remove('is-flipped');
         if (!r.active) return;
 
         const fmt = (n) => Math.round(n).toLocaleString();
@@ -8531,6 +8617,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const val = parseInt(btn.getAttribute('data-due-quick'), 10) || 0;
           btn.classList.toggle('active', rawDueDay > 0 && val === rawDueDay);
         });
+        card.dispatchEvent(new Event('vroomi:monthly-summary'));
       }
 
       // BEGIN PLUS002 COACH UI
@@ -8921,6 +9008,63 @@ body:not(.dark-mode) #vroomi-preview-bar {
           renderPocket();
         }
       });
+      // EX-053. Never pair a distance with a cost from a different shift or fuel receipt.
+      function evSample(rows, today) {
+        const seen = new Set();
+        let shifts = 0, used = 0, km = 0, cost = 0;
+        for (const row of rows) {
+          if (!row || row.entryType === 'expense' || !coachDate(row.isoDate) || row.isoDate > today) continue;
+          if (row.id != null && seen.has(String(row.id))) continue;
+          if (row.id != null) seen.add(String(row.id));
+          shifts++;
+          const distance = coachNumber(row.km, 0);
+          const energy = coachNumber(row.energyCost, 0);
+          if (!distance || !energy) continue;
+          used++;
+          km += distance;
+          cost += energy;
+        }
+        return {shifts, used, km, current:toSatang(cost)};
+      }
+
+      function evEstimate(km, rate, efficiency) {
+        if (![km, rate, efficiency].every(n => Number.isFinite(n) && n > 0)) return null;
+        const estimate = toSatang(km / efficiency * rate);
+        return Number.isSafeInteger(estimate) ? estimate : null;
+      }
+
+      const evCard = well('ev-comparison');
+      const evRate = well('ev-rate'), evEff = well('ev-eff');
+      const homeExample = FUEL_OPTIONS.find(f => f.id === 'ev_home');
+      evRate.value = homeExample.price.toFixed(2);
+      evEff.value = homeExample.defaultEff;
+      let evData;
+      function renderEvEstimate() {
+        if (!evData || !evCard.open) return;
+        const estimate = evEstimate(evData.km, evRate.valueAsNumber, evEff.valueAsNumber);
+        well('ev-estimate').textContent = estimate === null ? '—' : bahtText(estimate);
+        const delta = estimate === null ? null : estimate - evData.current;
+        well('ev-difference').textContent = estimate === null ? 'ใส่ค่าไฟและระยะทางต่อหน่วยให้มากกว่าศูนย์เพื่อเทียบ'
+          : delta === 0 ? 'ค่าพลังงานเท่ากัน'
+          : 'EV ' + (delta < 0 ? 'ถูกกว่า ' : 'แพงกว่า ') + bahtText(Math.abs(delta));
+      }
+      function renderEvComparison(period) {
+        if (!evCard.open) return;
+        evData = evSample(period.list, todayISO());
+        const {shifts, used, km, current} = evData;
+        well('ev-period').textContent = period.label;
+        const enough = used > 0 && current > 0 && Number.isSafeInteger(current);
+        well('ev-panel').hidden = !enough;
+        well('ev-coverage').textContent = enough
+          ? 'ใช้ ' + used + ' จาก ' + shifts + ' กะ รวม ' + km.toLocaleString('th-TH') + ' กม.'
+          : 'ลองจดระยะทางและค่าพลังงานให้ครบในกะเดียวกัน แล้วกลับมาเทียบได้เลย';
+        well('ev-current').textContent = enough ? bahtText(current) : '';
+        if (enough) renderEvEstimate();
+        else well('ev-estimate').textContent = well('ev-difference').textContent = '';
+      }
+      evCard.addEventListener('toggle', () => { if (evCard.open) renderEvComparison(getHistoryPeriod()); });
+      evCard.addEventListener('input', renderEvEstimate);
+
       function renderHistory() {
         refreshLifeGoal();
         renderPocket();
@@ -8928,6 +9072,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderBackupStatus();
         const { includes, list, label } = getHistoryPeriod();
         if (PLUS_PREVIEW && document.getElementById('plus-coach').open) renderPlusCoach(list);
+        renderEvComparison({list, label});
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
 
@@ -10104,6 +10249,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           taxInsYr: nextTaxIns,
           confirmBeforeSave: Boolean(chkConfirmSave && chkConfirmSave.checked)
         };
+        if (config.installmentPaidOff && nextConfig.rentalOn &&
+            (nextRentalMode === 'daily' || nextMonthlyAmt > 0)) nextConfig.installmentPaidOff = false;
+        normalizeInstallment(nextConfig);
         preserveMonthlyTargets(config, nextConfig, logs);
         if (nextOdoVal > 0) nextConfig.lastOdo = nextOdoVal;
         // Store both the new settings and prior targets in the same scoped JSON write.
@@ -11985,6 +12133,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           mergePocketState(settings.config, remote.config);
           const cloudSettings = settings.config;
           for (const edit of Object.values(syncSettings.edits)) applyFieldSlot(settings, edit.path, edit.to);
+          normalizeInstallment(settings.config);
           // Keep offline snapshots through revision retries. A saved cloud month wins a collision.
           preserveMonthlyTargets(config, settings.config, localHistory);
           // A retry can reveal older shifts not yet on this device when the installment changed.
@@ -14111,7 +14260,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }))];
       }
 
-      window.__VROOMI_GET_POSTER_DATA__ = function(mode = 'shift') {
+      // EX-052: the shift renderer only receives known display fields, never the ledger.
+      function shiftPosterView(row, hideAmounts) {
+        const safe = {
+          dateIso: coachDate(row.dateIso) ? row.dateIso : todayISO(),
+          km: coachNumber(row.km, 0) || 0, totalHrs: coachNumber(row.totalHrs, 0) || 0,
+          fuelName: FUEL_OPTIONS.some(f => (f.short || f.name) === row.fuelName) || row.fuelName === 'หลายชนิด'
+            ? row.fuelName : '—',
+          mascots: row.mascots === MOTO_MASCOT_SRCS ? MOTO_MASCOT_SRCS : MASCOT_SRCS
+        };
+        if (hideAmounts) return safe;
+        safe.source = row.source === 'form' ? 'form' : 'day';
+        safe.platform = ['หลายแอป','Grab','Bolt','LINE MAN','Taxi','อื่นๆ'].includes(row.platform) ? row.platform : '';
+        safe.goalOn = row.goalOn === true;
+        for (const key of ['goalAmt','payout','tip','energyCost','extra','rentalCost','taxCost','wearCost','cashFlow','netProfit']) {
+          safe[key] = coachNumber(row[key]) ?? 0;
+        }
+        return safe;
+      }
+
+      window.__VROOMI_CAN_SHARE__ = workspaceActive;
+      window.__VROOMI_GET_POSTER_DATA__ = function(mode = 'shift', hideAmounts = document.getElementById('vps-tog-privacy')?.getAttribute('aria-checked') === 'true') {
+        if (!workspaceActive()) return null;
         if (exampleDraft && mode !== 'oil') return null;
         const meta = getFuelMeta(config.fuelId);
         const isMoto = config.vehicleType === 'moto';
@@ -14135,23 +14305,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const selected = cardPlatforms([{ platform: selectedPlatform, tripItems: getOpenLiveTrips(dateIso)
             .filter((t) => pendingTripIds.includes(String(t.id))) }]);
           const formFuel = getFuelMeta(c.fuelId);
-          return { ...common, ...goal, source: 'form', dateIso, platform: selected.length > 1 ? 'หลายแอป' : selected[0] || '',
+          return shiftPosterView({ mascots: common.mascots, ...goal, source: 'form', dateIso, platform: selected.length > 1 ? 'หลายแอป' : selected[0] || '',
             km: c.km, totalHrs: c.hours, fuelName: formFuel.short || formFuel.name,
             payout: c.payout, tip: c.tip, energyCost: c.energyCost, extra: c.extra + c.quickExpAppliedHere,
-            rentalCost: c.dayRental, taxCost: c.dayTax, wearCost: c.wearCost, cashFlow: c.displayCash, netProfit: c.displayNet };
+            rentalCost: c.dayRental, taxCost: c.dayTax, wearCost: c.wearCost, cashFlow: c.displayCash, netProfit: c.displayNet }, hideAmounts);
         }
         const day = aggregateByDay(logs.filter((r) => r.isoDate === dateIso))[dateIso];
         if (!day?.shiftCount) return null;
         const platforms = cardPlatforms(day.shifts);
         const fuelIds = new Set(day.shifts.map((r) => r.fuelId).filter(Boolean));
         const savedFuel = fuelIds.size === 1 && FUEL_OPTIONS.find((f) => fuelIds.has(f.id));
-        return { ...common, ...goal, source: 'day', dateIso, platform: platforms.length > 1 ? 'หลายแอป' : platforms[0] || '',
+        return shiftPosterView({ mascots: common.mascots, ...goal, source: 'day', dateIso, platform: platforms.length > 1 ? 'หลายแอป' : platforms[0] || '',
           km: day.km, totalHrs: day.hours,
           fuelName: savedFuel ? (savedFuel.short || savedFuel.name) : (fuelIds.size > 1 ? 'หลายชนิด' : '—'),
           payout: day.shifts.reduce((sum, r) => sum + (Number(r.payout) || 0), 0),
           tip: day.shifts.reduce((sum, r) => sum + (Number(r.tip) || 0), 0),
           energyCost: day.energy, extra: day.extra, rentalCost: day.fixed, taxCost: day.taxIns,
-          wearCost: day.wear, cashFlow: day.cashFlow, netProfit: day.netProfit };
+          wearCost: day.wear, cashFlow: day.cashFlow, netProfit: day.netProfit }, hideAmounts);
       };
 
       window.addEventListener('vroomi:empty-card', () => {
@@ -14554,12 +14724,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <button type="button" data-vps-theme="light" class="vps-theme-btn vps-chip text-center">☀️ โทนสว่าง</button>
         <button type="button" data-vps-theme="special" class="vps-theme-btn vps-chip text-center">🧶 โหมดพิเศษ</button>
       </div>
-      <!-- Quick Options Row (Balanced 3-Button Grid) -->
-      <div class="grid grid-cols-3 gap-1.5 mb-3">
-        <button id="vps-tog-mascot" type="button" class="vps-chip active text-center truncate">🚗 มีมาสคอต</button>
-        <button id="vps-tog-privacy" type="button" class="vps-chip text-center truncate">👁️ แสดงครบ</button>
-        <button id="vps-tog-ratio" type="button" class="vps-chip text-center truncate">📐 โพสต์ 4:5</button>
+      <div class="grid grid-cols-2 gap-1.5 mb-2">
+        <button id="vps-tog-mascot" type="button" class="vps-chip active">🚗 มีมาสคอต</button>
+        <button id="vps-tog-ratio" type="button" class="vps-chip">📐 โพสต์ 4:5</button>
       </div>
+      <button id="vps-tog-privacy" type="button" role="switch" aria-checked="false" class="vps-chip mb-3">
+        ซ่อนยอดเงินก่อนแชร์ <span aria-hidden="true">ปิด</span>
+      </button>
 
       <!-- Rendered 4:5 Poster Image Preview (Long-pressable on Mobile!) -->
       <div class="rounded-2xl overflow-hidden border border-[#e7ded0] bg-[#14110f] mb-3 shadow-md">
@@ -15125,7 +15296,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!blob || !blob.size) throw new Error('Empty poster image');
         const url = URL.createObjectURL(blob);
         const image = await loadImgAsync(url);
-        if (!image || epoch !== cardRenderEpoch) {
+        if (!image || epoch !== cardRenderEpoch || !window.__VROOMI_CAN_SHARE__()) {
           URL.revokeObjectURL(url);
           if (!image) throw new Error('Cannot decode poster image');
           return;
@@ -15259,9 +15430,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       async function drawEditorialPoster(epoch) {
         const filename = `vroomi-${vpsMode}-${vpsTheme}.png`;
         const isShift = vpsMode === 'shift';
-        const data = window.__VROOMI_GET_POSTER_DATA__(vpsMode);
-        if (!data) throw new Error('No poster data');
         const hideAmounts = isShift && vpsPrivacy;
+        const data = window.__VROOMI_GET_POSTER_DATA__(vpsMode, hideAmounts);
+        if (!data) throw new Error('No poster data');
 
         const isStory = vpsRatio === '9:16';
         const W = 1080, H = isStory ? 1920 : 1350;
@@ -15363,7 +15534,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (isShift) {
           // ===== SHIFT EDITORIAL POSTER =====
           const isLoss = !hideAmounts && data.netProfit < 0;
-          const isGoalHit = data.goalOn && data.netProfit >= data.goalAmt;
+          const isGoalHit = !hideAmounts && data.goalOn && data.netProfit >= data.goalAmt;
           const accent = isLoss ? coral : sageBright;
 
           // Hero Card
@@ -15376,8 +15547,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           // Big Hero Net Profit (Now 100% live from updateTodayCalc!)
           ctx.fillStyle = accent;
           ctx.font = `900 116px ${fontMain}`;
-          const profit = fmtBahtPlain(data.netProfit);
-          ctx.fillText(hideAmounts ? '••••' : (data.netProfit > 0 ? '+' + profit : profit), 108, 454, W - 216);
+          const profit = hideAmounts ? '••••' : (data.netProfit > 0 ? '+' : '') + fmtBahtPlain(data.netProfit);
+          ctx.fillText(profit, 108, 454, W - 216);
 
           // Mood / Status Pill
           let statusText = '✓ ปิดกะเรียบร้อย • หักต้นทุนจริงครบแล้ว';
@@ -15397,8 +15568,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           // 3 KPI Tiles
           const tileY = 636, tileH = 166, gap = 22;
           const tileW = (W - 128 - gap * 2) / 3;
-          const perKm = data.km > 0 ? (data.netProfit / data.km) : 0;
-          const perHr = data.totalHrs > 0 ? (data.netProfit / data.totalHrs) : 0;
+          const perKm = !hideAmounts && data.km > 0 ? (data.netProfit / data.km) : 0;
+          const perHr = !hideAmounts && data.totalHrs > 0 ? (data.netProfit / data.totalHrs) : 0;
           const kpis = [
             { lbl: 'ระยะทางวิ่ง', val: `${Math.round(data.km)} กม.` },
             { lbl: 'เฉลี่ยต่อกม.', val: hideAmounts ? '••••' : (data.km > 0 ? fmtBahtPlain(perKm) : '—') },
@@ -15426,11 +15597,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           const energyLabel = data.fuelName === '—' ? 'พลังงาน' : `พลังงาน (${data.fuelName})`;
           const rows = [
-            { k: data.tip > 0 && !hideAmounts ? 'ยอดรับรวมทิป' : 'ยอดรับรวม', n: data.payout + data.tip, c: ink },
-            { k: energyLabel, n: -data.energyCost, c: coral },
-            { k: 'ค่าเสื่อมรถ + รายจ่ายเพิ่ม', n: -(data.wearCost + data.extra), c: coral },
-            { k: 'ค่าเช่า / ค่างวด + ภาษี / ประกัน', n: -(data.rentalCost + data.taxCost), c: coral }
+            { k: !hideAmounts && data.tip > 0 ? 'ยอดรับรวมทิป' : 'ยอดรับรวม', c: ink },
+            { k: energyLabel, c: coral },
+            { k: 'ค่าเสื่อมรถ + รายจ่ายเพิ่ม', c: coral },
+            { k: 'ค่าเช่า / ค่างวด + ภาษี / ประกัน', c: coral }
           ];
+          const amounts = hideAmounts ? null : [data.payout + data.tip, -data.energyCost,
+            -(data.wearCost + data.extra), -(data.rentalCost + data.taxCost)];
 
           rows.forEach((r, i) => {
             const ry = 950 + i * 54;
@@ -15439,7 +15612,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             ctx.fillText(r.k, 108, ry);
             ctx.fillStyle = r.c;
             ctx.font = `800 28px ${fontMain}`;
-            const amount = hideAmounts ? '••••' : fmtBahtPlain(r.n);
+            const amount = hideAmounts ? '••••' : fmtBahtPlain(amounts[i]);
             const tw = ctx.measureText(amount).width;
             ctx.fillText(amount, W - 108 - tw, ry);
           });
@@ -15567,9 +15740,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           bMascot.classList.toggle('active', vpsMascot);
         }
         if (bPriv) {
-          bPriv.classList.toggle('opacity-40', vpsMode !== 'shift');
-          bPriv.disabled = vpsMode !== 'shift';
-          bPriv.textContent = vpsPrivacy ? '🙈 ซ่อนยอดแล้ว' : '👁️ แสดงครบ';
+          bPriv.hidden = bPriv.disabled = vpsMode !== 'shift';
+          bPriv.setAttribute('aria-checked', String(vpsPrivacy && !bPriv.hidden));
+          bPriv.querySelector('span').textContent = vpsPrivacy ? 'เปิด' : 'ปิด';
           bPriv.classList.toggle('active', vpsPrivacy && vpsMode === 'shift');
         }
         const bRatio = document.getElementById('vps-tog-ratio');
@@ -15586,7 +15759,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function openPosterStudio(mode) {
-        if (mode === 'shift' && !window.__VROOMI_GET_POSTER_DATA__('shift')) {
+        if (mode === 'shift' && !window.__VROOMI_GET_POSTER_DATA__('shift', vpsPrivacy)) {
           window.dispatchEvent(new Event('vroomi:empty-card'));
           return;
         }
@@ -15648,7 +15821,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           renderEditorialPoster();
         });
         posterDownload.addEventListener('click', () => {
-          if (!posterOutput) return;
+          if (!posterOutput || !window.__VROOMI_CAN_SHARE__()) return;
           const a = document.createElement('a');
           if (!('download' in a)) {
             posterHint.textContent = 'แตะค้างที่รูป หรือกดแชร์รูปเพื่อบันทึกบนมือถือ';
@@ -15661,7 +15834,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           a.remove();
         });
         posterShare.addEventListener('click', async () => {
-          if (!posterOutput || !canSharePoster(posterOutput.file)) return;
+          if (!posterOutput || !window.__VROOMI_CAN_SHARE__() || !canSharePoster(posterOutput.file)) return;
           try {
             const files = [posterOutput.file];
             const shareData = { files, url: GUIDE_URL };
@@ -15674,22 +15847,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       // --- 7. 3D Flip Purple Installment Card Controller ---
       function updateInstallmentBackFace() {
-        const ratioTxt = (document.getElementById('inst-ratio-lbl')?.textContent || '').trim();
-        const breakdownTxt = (document.getElementById('inst-fixed-breakdown')?.textContent || '').trim();
+        const card = document.getElementById('monthly-installment-card');
+        if (!card || card.classList.contains('hidden')) return;
+        // Both faces use the same targets even when the front reads “จ่ายครบแล้ว”.
+        const rentalMonthly = Number(card.dataset.installment);
+        const taxMonthly = Number(card.dataset.insurance);
+        const total = rentalMonthly + taxMonthly;
+        const remaining = Number(card.dataset.remaining);
         const statusTxt = (document.getElementById('inst-status-left')?.textContent || '').trim();
         const dueBtnTxt = (document.getElementById('btn-toggle-due-inline')?.textContent || '').trim();
-
-        // Parse collected / total from "฿4,687 / ฿13,012"
-        const nums = (ratioTxt.match(/[0-9,]+/g) || []).map((s) => Number(s.replace(/,/g, '')) || 0);
-        const collected = nums[0] || 0;
-        const total = nums[1] || 0;
-        const remaining = Math.max(0, total - collected);
-
-        // Parse rental vs tax from breakdownTxt "รายจ่ายประจำเดือน ฿13,012 (ค่างวด ฿12,000 + ภาษี/ประกัน ฿1,012)"
-        const mRent = breakdownTxt.match(/ค่างวด\s*฿([0-9,]+)/);
-        const mTax = breakdownTxt.match(/ภาษี\/ประกัน\s*฿([0-9,]+)/);
-        const rentalMonthly = mRent ? (Number(mRent[1].replace(/,/g, '')) || 0) : total;
-        const taxMonthly = mTax ? (Number(mTax[1].replace(/,/g, '')) || 0) : Math.max(0, total - rentalMonthly);
 
         // Parse days left before due date from statusTxt "(อีก 16 วัน)" or default remaining days of month
         const mDaysLeft = statusTxt.match(/อีก\s*(\d+)\s*วัน/);
@@ -15701,7 +15867,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const mDueDay = dueBtnTxt.match(/(\d+)/);
         const backTitle = document.getElementById('inst-back-title');
         if (backTitle) {
-          backTitle.textContent = mDueDay
+          backTitle.textContent = !rentalMonthly ? 'แผนเก็บค่าภาษี/ประกัน' : mDueDay
             ? `แผนปิดงวดก่อนวันที่ ${mDueDay[1]} (อีก ${daysLeft} วัน)`
             : `แผนปิดงวดเดือนนี้ (เหลือ ${daysLeft} วัน)`;
         }
@@ -15741,6 +15907,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (elTot) elTot.textContent = `฿${total.toLocaleString()}/เดือน`;
         if (elRBar) elRBar.style.width = rentPct + '%';
         if (elTBar) elTBar.style.width = taxPct + '%';
+        if (elRLbl) elRLbl.hidden = !rentalMonthly;
+        if (elTLbl) elTLbl.hidden = !taxMonthly;
         if (elRLbl) elRLbl.textContent = `● ค่างวด ฿${rentalMonthly.toLocaleString()} (${rentPct}%)`;
         if (elTLbl) elTLbl.textContent = `● ภาษี/ประกัน ฿${taxMonthly.toLocaleString()} (${taxPct}%)`;
       }
@@ -15764,6 +15932,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           inner.classList.toggle('is-flipped');
         });
+        document.getElementById('monthly-installment-card')?.addEventListener('vroomi:monthly-summary', updateInstallmentBackFace);
         updateInstallmentBackFace();
       }
 

@@ -71,3 +71,80 @@ test('AUD-08 raw charter costs match the automatic shift engine before rounding'
     }
   }
 });
+
+// Batch 2 exercises the exact inline helpers used by the offline page.
+function batch2Helpers() {
+  const part = (start, end) => {
+    const i = html.indexOf(start), j = html.indexOf(end, i);
+    assert.ok(i >= 0 && j > i, start);
+    return html.slice(i,j);
+  };
+  return new Function(
+    "const MASCOT_SRCS={idle:'local'}, MOTO_MASCOT_SRCS={}, FUEL_OPTIONS=[{short:'G95'}];" +
+    part('function coachNumber(', 'function coachRatio(') +
+    part('const toSatang =','const bahtText =') +
+    part('function evSample(', 'const evCard =') +
+    part('function shiftPosterView(', 'window.__VROOMI_CAN_SHARE__ =') +
+    part('function normalizeInstallment(', 'normalizeInstallment(config);') +
+    part('function plusReportRange(', 'function plusReportSelection(') +
+    part('function formatPlusReportDate(', 'function syncPlusReportMonth(') +
+    'return {evSample,evEstimate,shiftPosterView,normalizeInstallment,plusReportRange,formatPlusReportDate};'
+  )();
+}
+test('Batch 2 EX-052 hidden projection excludes all money, goal and free text before render',()=>{
+  const {shiftPosterView} = batch2Helpers();
+  const row = {dateIso:'2026-12-11',km:30,totalHrs:2,fuelName:'G95',netProfit:935,
+    tip:37,payout:1100,taxCost:98,goalAmt:1000,goalOn:true,platform:'untrusted',note:'untrusted'};
+  const view = shiftPosterView(row,true);
+  assert.deepEqual(view,{dateIso:row.dateIso,km:30,totalHrs:2,fuelName:'G95',mascots:{idle:'local'}});
+  assert.deepEqual(shiftPosterView({...row,netProfit:-500,tip:0,goalOn:false},true),view);
+  assert.equal(shiftPosterView(row,false).netProfit,935);
+});
+test('Batch 2 EX-052 hostile imported labels and images never enter either view',()=>{
+  const {shiftPosterView} = batch2Helpers();
+  for (const hide of [true,false]) {
+    const row = {dateIso:'2026-12-11',name:'secret',email:'secret',plate:'secret',gps:'secret',
+      km:'secret',fuelName:'secret',platform:'secret',mascots:{idle:'secret'},payout:'secret'};
+    assert.doesNotMatch(JSON.stringify(shiftPosterView(row,hide)),/secret/);
+  }
+});
+test('Batch 2 EX-053 never matches unpaired km and energy, duplicates, expenses or future records',()=>{
+  const {evSample} = batch2Helpers();
+  const today='2026-12-11', row={isoDate:today,km:65,energyCost:85.25};
+  const invalid=[{...row,km:null},{...row,energyCost:''},{...row,km:-1},{...row,energyCost:0},
+    {...row,entryType:'expense'},{...row,isoDate:'2026-12-12'},{...row,isoDate:'2026-02-30'}];
+  assert.equal(evSample(invalid,today).used,0);
+  assert.deepEqual(evSample([...invalid,{id:1,...row},{id:'1',...row},{id:2,...row}],today),
+    {shifts:6,used:2,km:130,current:17050});
+});
+test('Batch 2 EX-053 estimates in satang, rejects incomplete and non-finite assumptions',()=>{
+  const {evEstimate} = batch2Helpers();
+  assert.equal(evEstimate(130,4.5,6.5),9000);
+  assert.equal(evEstimate(100,4.5,6.5),6923);
+  for (const n of [0,-1,NaN,Infinity,null,'']) {
+    assert.equal(evEstimate(130,n,6),null);
+    assert.equal(evEstimate(130,4,n),null);
+  }
+});
+test('Batch 2 paid-off and legacy zero normalize without resetting tax, history or daily rental',()=>{
+  const {normalizeInstallment} = batch2Helpers();
+  for (const extra of [{installmentPaidOff:true},{rentalMonthlyAmt:0},{rentalOn:false}]) {
+    const cfg={rentalMode:'monthly',rentalOn:true,rentalMonthlyAmt:6000,rentalAmt:200,
+      taxInsOn:true,monthlyFixedByMonth:{past:1},...extra};
+    normalizeInstallment(cfg);
+    assert.deepEqual([cfg.rentalOn,cfg.rentalAmt,cfg.rentalMonthlyAmt,cfg.rentalDueDay,cfg.taxInsOn,cfg.monthlyFixedByMonth],
+      [false,0,0,0,true,{past:1}]);
+  }
+  const daily={rentalOn:true,rentalMode:'daily',rentalMonthlyAmt:0,rentalAmt:500};
+  normalizeInstallment(daily);
+  assert.equal(daily.rentalAmt,500);
+});
+test('Batch 2 PDF Gregorian boundaries, Buddhist Era labels including leap day and rollover',()=>{
+  const {plusReportRange,formatPlusReportDate} = batch2Helpers();
+  assert.deepEqual(plusReportRange('year','2026-01-01','','2025'),
+    {start:'2025-01-01',end:'2025-12-31',label:'ปี พ.ศ. 2568'});
+  assert.equal(plusReportRange('year','2026-01-01','','2569'),null);
+  assert.equal(formatPlusReportDate('2024-02-29'),'29 ก.พ. 2567');
+  assert.equal(formatPlusReportDate('2026-01-01','month'),'มกราคม 2569');
+  assert.match(plusReportRange('month','2026-01-01').label,/2569/);
+});
