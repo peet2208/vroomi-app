@@ -382,3 +382,60 @@ test('campaign links redirect to the guide while counting only eligible opens by
   await pending.at(-1);
   assert.equal(warn.mock.callCount(), 1);
 });
+
+// AUD-03: intercept all outgoing requests and inspect the entire Telegram payload.
+function feedbackFixture(t) {
+  const alerts = [], rows = [];
+  const result = {success:true,meta:{last_row_id:42}};
+  const {env} = fixture();
+  env.TELEGRAM_BOT_TOKEN = 'fixture';
+  env.TELEGRAM_CHAT_ID = 'fixture-chat';
+  env.DB = {prepare(sql) {
+    if (sql.includes('CREATE TABLE')) return {async run() {}};
+    assert.match(sql,/INSERT INTO feedback/);
+    return {bind(...row) {return {async run() {rows.push(row); return result;}};}};
+  }};
+  t.mock.method(globalThis,'fetch',async (url, options) => {
+    alerts.push({url,body:JSON.parse(options.body)});
+    return new Response('{}');
+  });
+  const send = (category, signedIn = false) => worker.fetch(new Request(origin + '/api/feedback',{
+    method:'POST',headers:{'User-Agent':'private-device',...(signedIn ? {Cookie:cookie} : {})},
+    body:JSON.stringify({category,message:'private-message',contact:'private-contact',
+      meta:{screen:'private-screen'},createdAt:1,id:999})
+  }),env,{});
+  return {env,send,alerts,rows,result};
+}
+
+test('AUD-03 only case number, fixed category and server time leave the Worker', async t => {
+  const {send,alerts,rows} = feedbackFixture(t);
+  for (const [category,label] of [['bug','🐛 แจ้งบั๊ก / ปัญหา'],['feature','💡 เสนอฟีเจอร์'],
+    ['private-category','💬 ติชมทั่วไป'],['constructor','💬 ติชมทั่วไป']]) {
+    const signedIn = category === 'bug';
+    assert.equal((await send(category,signedIn)).status,200);
+    const [,message,contact,meta,email,time] = rows.at(-1);
+    assert.equal(email,signedIn ? account.email : '');
+    assert.equal(message,'private-message');
+    assert.equal(contact,'private-contact');
+    assert.match(meta,/private-device/);
+    assert.ok(time > 1);
+    const timestamp = new Date(time).toLocaleString('th-TH',{
+      timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'
+    });
+    assert.deepEqual(alerts.at(-1),{url:'https://api.telegram.org/botfixture/sendMessage',
+      body:{chat_id:'fixture-chat',text:`📣 Vroomi Feedback #42\nประเภท: ${label}\nเวลา: ${timestamp}`}});
+  }
+  assert.equal(alerts.length,4);
+});
+
+test('AUD-03 no notification or false success without a durable numbered case', async t => {
+  const {env,send,alerts,result} = feedbackFixture(t);
+  result.success = false;
+  assert.equal((await send('bug')).status,503);
+  result.success = true;
+  result.meta.last_row_id = 'private-id';
+  assert.equal((await send('bug')).status,503);
+  delete env.DB;
+  assert.equal((await send('bug')).status,503);
+  assert.deepEqual(alerts,[]);
+});

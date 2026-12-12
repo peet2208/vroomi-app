@@ -560,41 +560,20 @@ async function ensureFeedbackTable(db) {
   feedbackTableReady = true;
 }
 
-async function notifyTelegramFeedback(env, record) {
+// TRUST-001: notification accepts only server-generated case metadata, never a feedback record.
+async function notifyTelegramFeedback(env, id, category, createdAt) {
   if (!env || !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-  const catLabel = FEEDBACK_CATEGORIES[record.category] || record.category;
-  const timeStr = new Date(record.createdAt).toLocaleString('th-TH', {
-    timeZone: 'Asia/Bangkok',
-    dateStyle: 'medium',
-    timeStyle: 'short'
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(createdAt) ||
+      createdAt <= 0 || createdAt > 8640000000000000) return;
+  const catLabel = Object.hasOwn(FEEDBACK_CATEGORIES, category) ? FEEDBACK_CATEGORIES[category] : FEEDBACK_CATEGORIES.other;
+  const timeStr = new Date(createdAt).toLocaleString('th-TH', {
+    timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short'
   });
-
-  const metaBits = [];
-  if (record.metaObj.version) metaBits.push(record.metaObj.version);
-  if (record.metaObj.vehicleType) metaBits.push(record.metaObj.vehicleType === 'moto' ? 'มอเตอร์ไซค์' : 'รถยนต์');
-  if (record.metaObj.darkMode !== undefined) metaBits.push(record.metaObj.darkMode ? 'Dark' : 'Light');
-  if (record.metaObj.screen) metaBits.push(record.metaObj.screen);
-
-  const lines = [
-    `📣 Vroomi Feedback #${record.id || '-'}`,
-    `ประเภท: ${catLabel}`,
-    `เวลา: ${timeStr}`,
-    '',
-    record.message
-  ];
-  if (record.contact) lines.push('', `ช่องทางติดต่อ: ${record.contact}`);
-  if (record.userEmail) lines.push(`บัญชี Google: ${record.userEmail}`);
-  if (metaBits.length > 0) lines.push(`ข้อมูลเครื่อง: ${metaBits.join(' • ')}`);
-  if (record.metaObj.ua) lines.push(`UA: ${String(record.metaObj.ua).slice(0, 140)}`);
-
-  const tgUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const text = '📣 Vroomi Feedback #' + id + '\nประเภท: ' + catLabel + '\nเวลา: ' + timeStr;
+  const tgUrl = 'https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage';
   await fetchWithTimeout(tgUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text: lines.join('\n')
-    })
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text})
   });
 }
 
@@ -624,7 +603,7 @@ async function handleFeedbackPost(request, env, ctx) {
     return jsonRes({ ok: true, id: 0 });
   }
 
-  const category = typeof body.category === 'string' && FEEDBACK_CATEGORIES[body.category]
+  const category = typeof body.category === 'string' && Object.hasOwn(FEEDBACK_CATEGORIES, body.category)
     ? body.category
     : 'other';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
@@ -655,38 +634,24 @@ async function handleFeedbackPost(request, env, ctx) {
   } catch { /* ignore session errors for guest feedback */ }
 
   const createdAt = Date.now();
-  const hasDB = Boolean(env && env.DB);
-  const hasTg = Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
-
-  if (!hasDB && !hasTg) {
-    return jsonRes({ ok: false, error: 'feedback_not_configured' }, 503);
+  // AUD-03: only a durable case may trigger a metadata-only alert.
+  if (!env?.DB) return jsonRes({ ok: false, error: 'feedback_not_configured' }, 503);
+  let insertedId;
+  try {
+    await ensureFeedbackTable(env.DB);
+    const res = await env.DB.prepare(
+      `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(category, message, contact, metaJson, userEmail, createdAt).run();
+    insertedId = res?.meta?.last_row_id;
+    if (!res?.success || !Number.isSafeInteger(insertedId) || insertedId <= 0) throw Error('feedback_write_failed');
+  } catch {
+    feedbackTableReady = false;
+    return jsonRes({ ok: false, error: 'db_error' }, 503);
   }
 
-  let insertedId = 0;
-  if (hasDB) {
-    try {
-      await ensureFeedbackTable(env.DB);
-      const res = await env.DB.prepare(
-        `INSERT INTO feedback (category, message, contact, meta, user_email, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).bind(category, message, contact, metaJson, userEmail, createdAt).run();
-      insertedId = (res && res.meta && res.meta.last_row_id) ? res.meta.last_row_id : 0;
-    } catch {
-      feedbackTableReady = false;
-      if (!hasTg) return jsonRes({ ok: false, error: 'db_error' }, 500);
-    }
-  }
-
-  if (hasTg) {
-    const tgTask = notifyTelegramFeedback(env, {
-      id: insertedId,
-      category,
-      message,
-      contact,
-      userEmail,
-      metaObj,
-      createdAt
-    }).catch(() => {});
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    const tgTask = notifyTelegramFeedback(env, insertedId, category, createdAt).catch(() => {});
     if (ctx && typeof ctx.waitUntil === 'function') {
       ctx.waitUntil(tgTask);
     } else {
