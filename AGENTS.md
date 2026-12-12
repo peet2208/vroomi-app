@@ -8,6 +8,15 @@ Frozen Sprint 02 source: feature/vroomi-sprint02-plus-engine at 6bdaa7e (do not 
 Frozen Sprint 01 branch: feature/vroomi-trust-sprint01 (8/8 CEO accepted, Pending Batch UAT; do not edit)
 
 ## Mandatory for every agent (Codex, ChatGPT, Google Antigravity and others)
+
+### Mandatory roadmap and design-system preflight — CEO directive 2026-12-12
+
+- Before starting **every task**, including read-only audits, planning, documentation, development and any UI design or edit, read [docs/VROOMI_MASTER_ROADMAP.md](docs/VROOMI_MASTER_ROADMAP.md) and [docs/VROOMI_DESIGN_SYSTEM.md](docs/VROOMI_DESIGN_SYSTEM.md), in addition to AGENTS.md and the existing required documents. Use the latest applicable versions from the authorized branch; never assume cached chat context replaces this preflight.
+- The Master Roadmap is the current reference for CEO decisions, branch scope, priorities, backlog and release gates. Historical branch directives below are not standing permission to restart old work. If scope is unclear, documents are unavailable, or instructions conflict, HOLD affected work and report to the CEO; do not switch or modify branches without authorization.
+- The Design System is a mandatory UI and theme lock. Before any UI work, verify the existing source and reuse its Cozy brand, color tokens, typography and font scaling, component styles, mobile layout, Eye Shield/dark mode, mascot and icon rules. Preserve the 10-second logging workflow. **Do not design, introduce or replace a theme or parallel design system without explicit prior CEO approval.**
+- At handoff, report the roadmap/design-system revisions read and, for UI work, the actual Design QA evidence and any deviations. Do not claim compliance or test PASS without evidence.
+- Production remains LOCKED. These instructions do not authorize code changes, main edits, merge, migration, deployment, payment activation or development of deferred backlog items. The CEO confirms no Auto-deploy for this AGENTS.md documentation-only commit; no release permission is granted.
+
 Read this file, docs/VROOMI_TRUST_SPRINT01.md, and docs/VROOMI_PLUS_SPRINT02.md before editing. Do not assume previous chat context is accurate. Inspect actual branch, git status, commits and source. Do not overwrite another agent's uncommitted changes. Coordinate one writer per task; commit small changes; record tests and handoff. This file is a shared instruction document, not a guarantee that any external AI auto-loads it.
 Keep UI Thai, mobile-first and the current 10-second logging workflow. Preserve existing free functions, history, export, guest/offline mode and both existing origins (vroomi.app and vroomi-app.peet2208.workers.dev). Browser storage is origin-specific; do not redirect old guest users, clear localStorage, or silently copy data between accounts/origins.
 Do not use actual user records, tokens, secrets or production DB contents in AI prompts, logs, fixtures or commits. Use synthetic test data only.
