@@ -2,7 +2,46 @@
 
 อัปเดต 12 ธันวาคม 2569 (Asia/Bangkok) · เจ้าของการตัดสินใจคือ CEO · **Production LOCKED**
 
-Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็นแหล่งอ้างอิงกลางสำหรับสถานะรุ่น ลำดับงาน และเงื่อนไขเปิดใช้ ก่อนแก้โค้ดให้อ่าน [AGENTS.md](../AGENTS.md) และตรวจ branch กับ commit จริงทุกครั้ง เมื่อ CEO เปลี่ยนลำดับงานหรืออนุมัติการปล่อยรุ่น ให้ปรับตารางและบันทึกหลักฐานในไฟล์นี้
+GPT, Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็นแหล่งอ้างอิงกลางสำหรับสถานะรุ่น ลำดับงาน และเงื่อนไขเปิดใช้ ก่อนแก้โค้ดให้อ่าน [AGENTS.md](../AGENTS.md) และตรวจ branch กับ commit จริงทุกครั้ง เมื่อ CEO เปลี่ยนลำดับงานหรืออนุมัติการปล่อยรุ่น ให้ปรับตารางและบันทึกหลักฐานในไฟล์นี้
+
+## Vroomi 4-Wave Release Sequence Map (Pre-Monetization → Plus → Scale)
+
+**มติ CEO · 12 ธันวาคม 2569** ให้ GPT, Codex, Antigravity และทีม AI ทุกตัวใช้ลำดับนี้เป็นหลัก หากลำดับในบันทึกเดิมต่างกัน ให้ยึดหมวดนี้และคงข้อกำหนดด้านความปลอดภัย การตรวจรับ และสิทธิผู้ใช้เดิม
+
+**ขณะนี้อยู่ที่ Wave 1 · Production LOCKED 🔒 · V3 Code Freeze ที่ `fd86f4ef`** ห้ามเริ่มเขียนฟีเจอร์ V3 เพิ่ม จนกว่าจะปล่อย V2.5.4 สำเร็จ เริ่มวัดผล Growth และเริ่มทดสอบภาพตัวอย่าง EX-074 กับคนขับจริง เมื่อครบทั้งสามข้อให้เสนอผลต่อ CEO และรอคำสั่งก่อนกลับมาพัฒนา การล็อกแผนครั้งนี้ไม่อนุมัติให้แก้โค้ดหรือการตั้งค่า, Merge, Deploy หรือเปิดรับเงิน
+
+### Wave 1 — ฐานแน่นและไว้ใจได้ · V2.5.4 · Immediate Release
+
+เป้าหมายคือรักษาคนขับจริงทั้ง **72 คน** ให้จดยอดได้ลื่น เสถียร และไว้ใจได้ 100%
+
+1. ปิด **AUD-01** ก่อน UAT โดยให้ Antigravity แยก Staging D1 ใน `wrangler.toml` บนเครื่อง Local และยืนยันว่าไม่เชื่อมกับ Production D1
+2. ทดสอบ `patch/v2.5.4-qa-hotfix` ที่ `55055c97` ตาม [คู่มือ QA](ANTIGRAVITY_RUNBOOK_V254.md) ครอบคลุมจุดแก้ QA ทั้ง 5 จุด, Eye Shield และ AUD-03 ที่ตัดข้อมูลระบุตัวบุคคล (PII) ออกจาก Telegram
+3. ปล่อย V2.5.4 เมื่อผ่านการตรวจรับบน Staging แยก, Risk & Audit และได้รับอนุมัติปล่อยจาก CEO แล้วเท่านั้น
+
+### Wave 2 — ติดมือ + แชร์แบบมีวัตถุประสงค์ · V3.0 Free + V3.0.1 Growth
+
+**เป้าหมาย 72 → 300–500+ Active Drivers** ให้คนขับอยากกลับมาจดทุกวันและเลือกแชร์เรื่องที่เป็นประโยชน์กับตัวเอง
+
+- **Retention · V3.0 Free** เริ่มจดครั้งแรกด้วย First-Log Activation และเข้าใช้งานผ่าน PWA Shortcuts ใช้ Smart Pocket กับกระปุก Vroom 2.5D SVG, Life Goal Planner และ Rest Nudge ที่ 8 ชั่วโมงทำงานที่บันทึก ร่วมกับ Reverse Charter Calculator, Global Font Scaling และจุดแก้ค่างวดกับปี พ.ศ. ใน PDF จาก Batch 2 (`fd86f4ef`)
+- **Purposeful Sharing · EX-052** คนขับแชร์ความภูมิใจได้โดยซ่อนยอดเงินก่อนสร้างภาพ
+- **Purposeful Sharing · EX-053** ใช้ระยะทางและค่าพลังงานที่จดจริงเทียบน้ำมันกับ EV เพื่อถามความเห็นและแลกเปลี่ยนข้อมูลในกลุ่มคนขับ
+- **หัวหอก Organic Growth · V3.0.1** “Vroomi — ทุกบาทที่เติม” พร้อม Personal Top 3 ของผู้ใช้เอง (EX-066–EX-075) ยังคงเป็น Backlog ฟรีหลัง V3.0 ผ่านการตรวจรับ ต้องทดสอบภาพตัวอย่างจากข้อมูลสมมติกับคนขับจริง **10–20 คน** แบบสมัครใจให้ครบตาม EX-074 ก่อนเขียนโค้ด Energy Card
+
+**เกณฑ์ข้ามไป Wave 3 ต้องผ่านทั้งสองข้อ** มี **300–500+ Active Drivers** และผ่านการทดสอบความเต็มใจจ่าย **฿249/ปี** กับคนขับจริง ยอดสมัครอย่างเดียวไม่เพียงพอ ต้องนำผลให้ CEO พิจารณาก่อนเริ่ม Plus ตาม EX-046
+
+### Wave 3 — เวอร์ชันเก็บเงินต้นทุน Cloud ส่วนเพิ่ม ฿0 · Vroomi Plus Phase 1 · ฿249/ปี
+
+ตาม EX-037–EX-046 ให้สร้างรายงาน PDF บนอุปกรณ์ผู้ใช้ โดยตั้งเป้า **ต้นทุน Cloud ส่วนเพิ่ม ฿0** เฟสแรกจำกัดที่ Smart Ledger อ้างอิงประกาศฯ 161, Income Passport PDF และ Tax Center Checklist
+
+- ให้นักบัญชีที่เชี่ยวชาญภาษีตรวจหลักเกณฑ์ แบบฟอร์ม และคำเตือนก่อนเปิดใช้ (EX-043)
+- เมื่อสมาชิกหมดอายุ ห้ามล็อกข้อมูลเก่า คงประวัติ ฟีเจอร์ฟรี และสิทธิส่งออกเดิม (EX-044)
+- เลื่อน Cloud R2 Receipt Vault, OCR และ Payment Gateway ออกไปก่อน ราคาเป้าหมายยังต้องได้รับอนุมัติก่อนเปิดขาย
+
+### Wave 4 — สเกลยาวและรายได้เสริม · 1,000+ Active Drivers
+
+วาง V3.1 Adaptive Experience (EX-031–EX-036), Care Weather & PM2.5 แจ้งเตือน 1 บรรทัดจาก Open-Meteo, เก็บบิลซ่อมรถ และ Multi-App ผ่านปุ่ม `+ เพิ่มยอดอีกแอป` ไว้ในระยะนี้
+
+**Vroomi Care** ให้ซ่อน `/care` จนมี **1,000+ Active Drivers** ผู้รับผิดชอบสอบผ่านและได้รับใบอนุญาตนายหน้าประกันวินาศภัย และได้รับอนุมัติจาก AIA Compliance ครบถ้วนตาม [Care-First Gate](#care-first-gate) แยกบริการประกันออกจาก Plus โดยสิ้นเชิงตามกรอบมาตรา 79/2
 
 ## สถานะรุ่นและลำดับงาน
 
@@ -10,14 +49,15 @@ Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็น�
 | --- | --- | --- | --- |
 | Production | V2.5.3 | `patch/v2.5.3-monthly-summary` · `c5b50b9` | **LOCKED** คงรุ่นปัจจุบันไว้ |
 | Rollback | V2.5.2 | `backup/v2.5.2-production` · `ecfc4d4` | สำรองสำหรับกู้คืน ห้ามเขียนทับ |
-| P0 | V2.5.4 QA Hotfix | `patch/v2.5.4-qa-hotfix` · `55a4605a` → `55055c97` | **Ready for Local UAT & Deploy** ตรวจรับในเครื่องก่อน รออนุมัติปล่อยแยกต่างหากตาม [คู่มือ QA](ANTIGRAVITY_RUNBOOK_V254.md) |
-| V3.0 Staged Base | V3 Unified Base | `feature/v3-unified-base` · `v3.0.0-rc2` ฐาน `f95221fa` | รวมคิว 2B-2 บนสาขานี้ ชะลอการปล่อยจนฐานผู้ใช้โต |
+| P0 | V2.5.4 QA Hotfix | `patch/v2.5.4-qa-hotfix` · `55a4605a` → `55055c97` | **Wave 1 · รอปิด AUD-01 ก่อน UAT** รออนุมัติปล่อยแยกต่างหากตาม [คู่มือ QA](ANTIGRAVITY_RUNBOOK_V254.md) |
+| V3.0 Staged Base | V3 Unified Base | `feature/v3-unified-base` · `v3.0.0-rc2` ฐาน `f95221fa` | Wave 2 · V3 Code Freeze ที่ `fd86f4ef` รอตรวจรับและอนุมัติ |
 | V3 Prefab 1 | Smart Pocket + Vroom | EX-047–051, EX-056–060 | พัฒนารอไว้บน `feature/v3-unified-base` แล้ว · รอ UAT |
 | V3 Prefab 1 | Life Goal Planner | `VROOMI-GOAL-001` · EX-026–030 | พัฒนารอไว้บน `feature/v3-unified-base` แล้ว · รอ UAT |
 | V3 Prefab 1 | Rest Nudge 8 ชม. | EX-054, EX-061–063 | พัฒนารอไว้บน `feature/v3-unified-base` แล้ว · รอ UAT |
-| V3 Prefab 2 | ซ่อนยอดก่อนแชร์ · เทียบ EV · แก้ค่างวดและ PDF | EX-052, EX-053 · ฐาน `01cd7e03` | พัฒนารอไว้บน `feature/v3-unified-base` แล้ว · รอ UAT |
-| V3.0.1 Growth | Energy Card — ทุกบาทที่เติม | EX-066–EX-075 | **Backlog · ฟรี** หลัง V3.0 ผ่านการตรวจรับ; คง Prefab Batch 1 Freeze ไม่เริ่มโค้ด |
-| V3.1 | รายการพิจารณา | ยังไม่กำหนดรุ่นปล่อย | รอจัดลำดับและอนุมัติ |
+| V3 Prefab 2 | ซ่อนยอดก่อนแชร์ · เทียบ EV · แก้ค่างวดและ PDF | EX-052, EX-053 · `fd86f4ef` | พัฒนารอไว้บน `feature/v3-unified-base` แล้ว · รอ UAT |
+| V3.0.1 Growth | Energy Card — ทุกบาทที่เติม | EX-066–EX-075 | Wave 2 · Backlog ฟรี รอ V3.0 ผ่านการตรวจรับและทดสอบภาพตาม EX-074 ก่อนเริ่มโค้ด |
+| Plus Phase 1 | Tax & Income Passport | EX-037–EX-046 | Wave 3 · รอผ่านเกณฑ์ผู้ใช้จริงและความเต็มใจจ่าย ฿249/ปี |
+| V3.1 | Adaptive Experience และงานขยายฐาน | EX-031–EX-036 | Wave 4 · 1,000+ Active Drivers รออนุมัติ |
 
 การผ่านเทสต์ในเครื่องยังต้องตามด้วยการตรวจรับใน staging แยก, Risk & Audit และคำอนุมัติจาก CEO สำหรับ merge และ deploy ห้ามเปลี่ยน `main` หรือ Production ในคิวนี้
 
@@ -65,7 +105,7 @@ Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็น�
 
 ## Care-First Gate
 
-**ซ่อนเมนู `/care` ต่อไป** จนฐานผู้ใช้ถึง 1,000 คนขึ้นไป ผู้รับผิดชอบสอบผ่านและได้รับใบอนุญาตนายหน้าประกันวินาศภัย และผ่านการตรวจ AIA Compliance ครบทุกข้อ ดู [รายการตรวจ Care](CARE_AIA_COMPLIANCE_CHECKLIST.md)
+**ซ่อนเมนู `/care` ต่อไป** จนมี 1,000+ Active Drivers ผู้รับผิดชอบสอบผ่านและได้รับใบอนุญาตนายหน้าประกันวินาศภัย และผ่านการตรวจ AIA Compliance ครบทุกข้อ ดู [รายการตรวจ Care](CARE_AIA_COMPLIANCE_CHECKLIST.md)
 
 - แยกบริการประกันออกจากสมาชิก ฿249/ปี โดยสิ้นเชิงตามกรอบมาตรา 79/2 ที่กำหนดให้ทีมตรวจสอบก่อนเปิดใช้
 - ใช้แนวทาง PDPA แบบ Inbound-only ให้ผู้ใช้เริ่มติดต่อเอง ห้ามนำข้อมูลจดกะหรือ Google Sync ไปเสนอขาย
@@ -197,7 +237,7 @@ Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็น�
 
 **CEO อนุมัติครบ 10 มติ พร้อมเงื่อนไขเพิ่มเติม — Backlog เท่านั้น · ฟรี · Production LOCKED 🔒**
 
-ชื่อชั่วคราวภาษาไทย **“Vroomi — ทุกบาทที่เติม”** (Energy Card) สรุปค่าพลังงานที่บันทึกไว้เป็นภาพ PNG สำหรับผู้ใช้เลือกเซฟ/แชร์เอง เพื่อสร้าง Organic Growth. สถานะตาม CEO: 72 Active Drivers, V2.5.4 เตรียมปล่อย, V3 Prefab Batch 1 Freeze. ไม่แทรกงานใน V2.5.4 หรือ V3.0 และไม่ถือว่ามติครั้งนี้อนุมัติเริ่ม implementation.
+ชื่อชั่วคราวภาษาไทย **“Vroomi — ทุกบาทที่เติม”** (Energy Card) สรุปค่าพลังงานที่บันทึกไว้เป็นภาพ PNG สำหรับผู้ใช้เลือกเซฟ/แชร์เอง เพื่อสร้าง Organic Growth. สถานะเมื่ออนุมัติ Backlog เดิมคือ 72 Active Drivers, V2.5.4 เตรียมปล่อย และ V3 Prefab Batch 1 Freeze. ไม่แทรกงานใน V2.5.4 หรือ V3.0 และไม่ถือว่ามติครั้งนี้อนุมัติเริ่ม implementation.
 
 | มติ | ขอบเขตที่ CEO อนุมัติ |
 | --- | --- |
@@ -210,7 +250,7 @@ Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็น�
 | EX-072 | ชื่อชั่วคราว “Vroomi — ทุกบาทที่เติม”; คำคมกวน ๆ ตลกจี้เส้น ภาษาคนขับ ไม่ดูถูก/ซ้ำเติม/แข่งยอดเติม; ปุ่มสุ่มเปลี่ยนคำคมใน Preview |
 | EX-073 | Client-side PNG 100%, ใช้ Poster Engine เดิม; เฟสแรก 4:5, ไม่เพิ่ม Cloud rendering, เป้าหมายต้นทุน Cloud ส่วนเพิ่ม ฿0 |
 | EX-074 | ทดลองความต้องการกับคนขับจริง 10–20 คนก่อนพัฒนา; ใช้ภาพสมมติและการตอบแบบสมัครใจ ไม่เพิ่ม analytics รายบุคคล |
-| EX-075 | คง V2.5.4 เป็นงานหลัก, V3 Prefab Batch 1 Freeze และ Production LOCKED; ต้องมีคำสั่ง CEO ใหม่ก่อนเขียนโค้ดหรือปล่อยรุ่น |
+| EX-075 | คง V2.5.4 เป็นงานหลัก, V3 Code Freeze (ปัจจุบันถึง `fd86f4ef`) และ Production LOCKED โดยต้องมีคำสั่ง CEO ใหม่ก่อนเขียนโค้ดหรือปล่อยรุ่น |
 
 ### Data contract — EX-068/069/070 (Auto-Fallback)
 
@@ -245,4 +285,4 @@ Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็น�
 
 - ทดลองกับคนขับจริง 10–20 คนจากฐาน 72 Active Drivers ตาม CEO โดยใช้ข้อมูลสมมติ/แบบสอบถามสมัครใจ: เป้าหมายเบื้องต้นอยากแชร์ ≥50%, ทดลองแชร์จริงโดยสมัครใจ ≥20%, เข้าใจแหล่งยอด ≥90%, ข้อมูลรั่ว 0; ไม่อ้างผลสำเร็จหากยังไม่ได้ทดลองและไม่อ้างว่า viral แน่นอน. ไม่เพิ่ม analytics เฉพาะบุคคลหรือ Cloud cost เพื่อวัดผลในเฟสแรก.
 - UAT ต้องครอบคลุมทั้งสองแหล่งผ่าน/ผ่านเพียงแหล่งเดียว/ไม่ผ่านทั้งคู่, 0/ต่ำกว่า/เท่ากับเกณฑ์, วันซ้ำ, เปลี่ยนสัปดาห์เดือนปี, ปีข้อมูลไม่ครบ, รายการลบ/แก้/ซ้ำ, ข้อมูลเก่าไม่ทราบชนิด, เปลี่ยนรถและ dual fuel, Top 3 แบรนด์/วัน/เดือน, ties/ไม่ครบ 3, สาขาและข้อความอิสระเสี่ยง PII, สลับแหล่งและสุ่มคำคม, ซ่อนยอดทุกตำแหน่งใน PNG, สลับบัญชี/Guest/Offline, การแชร์ล้มเหลว/download fallback, Design QA และ performance บนมือถือจริง; ตรวจว่าไม่เปลี่ยนสูตร/ข้อมูลต้นทางหรือเส้นทางจดเดิม.
-- **Release dependency:** V2.5.4 stability และ growth ยังมาก่อน; V3.0 ต้องผ่าน Batch UAT, isolated staging, Risk & Audit และ CEO release gate. รักษา V3 Prefab Batch 1 Freeze. Energy Card V3.0.1 ยังเป็น Backlog, ไม่เปลี่ยน Plus ฿249/ปี หรือ Growth Gate เดิม 300–500+ คนขับจริง. CEO อนุมัติอัปเดต Roadmap ไฟล์เดียวบน feature/v3-unified-base เท่านั้น; ห้ามเขียน Source Code, แก้ Design System/AGENTS.md, main/branch อื่น, merge, migration หรือ deploy. **Production LOCKED 🔒**.
+- **Release dependency:** V2.5.4 stability และ growth ยังมาก่อน; V3.0 ต้องผ่าน Batch UAT, isolated staging, Risk & Audit และ CEO release gate. คง V3 Code Freeze ที่ `fd86f4ef` ตามแผน 4 Wave. Energy Card V3.0.1 ยังเป็น Backlog, ไม่เปลี่ยน Plus ฿249/ปี หรือ Growth Gate เดิม 300–500+ คนขับจริง. CEO อนุมัติอัปเดต Roadmap ไฟล์เดียวบน feature/v3-unified-base เท่านั้น; ห้ามเขียน Source Code, แก้ Design System/AGENTS.md, main/branch อื่น, merge, migration หรือ deploy. **Production LOCKED 🔒**.
