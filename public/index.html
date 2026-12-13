@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc3">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ehTglClBRZ2vcka24GsuyOc0LEU5cPEPgdzuv958Wcc=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-DcdtzTpCRVnmIwmXLOWwLml7iRjcXOeFPSI6cp32WjM=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -5433,14 +5433,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function getDayRental(isoDate, includePreview) {
-        if (dailyFixed[isoDate] !== undefined) return Number(dailyFixed[isoDate]) || 0;
-        if (includePreview && !hasSavedShift(isoDate) && config.rentalOn) return Number(config.rentalAmt) || 0;
-        return 0;
+        if (hasSavedShift(isoDate)) {
+          return dailyFixed[isoDate] !== undefined ? (Number(dailyFixed[isoDate]) || 0) : 0;
+        }
+        return includePreview && config.rentalOn ? (Number(config.rentalAmt) || 0) : 0;
       }
 
       function getDayTax(isoDate, includePreview) {
-        if (dailyTax[isoDate] !== undefined) return Number(dailyTax[isoDate]) || 0;
-        return includePreview && !hasSavedShift(isoDate) ? getConfigDailyTax() : 0;
+        if (hasSavedShift(isoDate)) {
+          return dailyTax[isoDate] !== undefined ? (Number(dailyTax[isoDate]) || 0) : 0;
+        }
+        return includePreview ? getConfigDailyTax() : 0;
       }
 
       function createRecordId() {
@@ -6026,7 +6029,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           .catch(() => logChangeError('ดำเนินการไม่ได้ กรุณาตรวจสอบประวัติอีกครั้ง'));
       }
 
-      function commitLogChange(nextLogs, nextTrips, nextMeta) {
+      function commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed = dailyFixed, nextTax = dailyTax) {
         if (!workspaceActive()) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
         const storageError = 'บันทึกการเปลี่ยนแปลงไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
         try {
@@ -6044,11 +6047,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         const writes = [[LOG_KEY, nextLogs]];
         if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
+        if (nextFixed !== dailyFixed) writes.push([DAILY_FIXED_KEY, nextFixed]);
+        if (nextTax !== dailyTax) writes.push([DAILY_TAX_KEY, nextTax]);
         writes.push([META_KEY, nextMeta]);
         if (!writeWorkspaceBatch(writes)) return logChangeError(storageError);
         appMeta = nextMeta;
         logs = nextLogs;
         liveTrips = nextTrips;
+        dailyFixed = nextFixed;
+        dailyTax = nextTax;
         scheduleCloudSync();
         renderHistory();
         updateTodayCalc();
@@ -6069,7 +6076,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const nextTrips = reopened.length ? liveTrips.map(trip => reopened.includes(trip)
             ? { ...trip, closedShiftId: null, updatedAt: changedAt } : trip) : liveTrips;
           const nextMeta = { ...appMeta, deletedIds: { ...appMeta.deletedIds, [key]: changedAt } };
-          if (!commitLogChange(logs.filter(item => item !== target), nextTrips, nextMeta)) return;
+          const nextLogs = logs.filter(item => item !== target);
+          const dayIso = target.isoDate;
+          const hasRemainingShift = !!dayIso && nextLogs.some((r) => r.isoDate === dayIso && !isQuickExpenseRec(r));
+          const removedFixed = !hasRemainingShift && dayIso && Object.prototype.hasOwnProperty.call(dailyFixed, dayIso)
+            ? dailyFixed[dayIso] : undefined;
+          const removedTax = !hasRemainingShift && dayIso && Object.prototype.hasOwnProperty.call(dailyTax, dayIso)
+            ? dailyTax[dayIso] : undefined;
+          let nextFixed = dailyFixed;
+          if (removedFixed !== undefined) {
+            nextFixed = { ...dailyFixed };
+            delete nextFixed[dayIso];
+          }
+          let nextTax = dailyTax;
+          if (removedTax !== undefined) {
+            nextTax = { ...dailyTax };
+            delete nextTax[dayIso];
+          }
+          if (!commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed, nextTax)) return;
 
           offerUndo(() => withLogLock(() => {
             if (appMeta.deletedIds[key] !== changedAt || logs.some(item => String(item.id) === key)) {
@@ -6087,7 +6111,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
               ? { ...trip, closedShiftId: target.id, updatedAt: restoredAt } : trip) : liveTrips;
             const restoredLogs = [...logs, { ...target, updatedAt: restoredAt }];
             restoredLogs.sort((a, b) => b.isoDate.localeCompare(a.isoDate) || b.id - a.id);
-            return commitLogChange(restoredLogs, restoredTrips, restoredMeta);
+            const restoredFixed = removedFixed !== undefined && dayIso && dailyFixed[dayIso] === undefined
+              ? { ...dailyFixed, [dayIso]: removedFixed } : dailyFixed;
+            const restoredTax = removedTax !== undefined && dayIso && dailyTax[dayIso] === undefined
+              ? { ...dailyTax, [dayIso]: removedTax } : dailyTax;
+            return commitLogChange(restoredLogs, restoredTrips, restoredMeta, restoredFixed, restoredTax);
           }));
         });
       }
@@ -10876,14 +10904,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
 
         // Persist the type with the shift so switching vehicles cannot turn rent into savings.
+        const isFirstShiftOfDay = !hasSavedShift(isoDate);
         const recordedKind = logs.find(r => r.isoDate === isoDate && !isQuickExpenseRec(r) && r.fixedKind)?.fixedKind;
         if (recordedKind) record.fixedKind = recordedKind;
-        else if (dailyFixed[isoDate] === undefined) record.fixedKind = config.rentalMode === 'monthly' ? 'monthly' : 'daily';
+        else if (isFirstShiftOfDay || dailyFixed[isoDate] === undefined) record.fixedKind = config.rentalMode === 'monthly' ? 'monthly' : 'daily';
         else delete record.fixedKind;
         const nextLogs = editingId ? logs.map((r) => r.id === editingId ? record : r) : [record, ...logs];
         nextLogs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
-        const nextFixed = dailyFixed[isoDate] === undefined ? { ...dailyFixed, [isoDate]: getDayRental(isoDate, true) } : dailyFixed;
-        const nextTax = dailyTax[isoDate] === undefined ? { ...dailyTax, [isoDate]: getDayTax(isoDate, true) } : dailyTax;
+        const nextFixed = (isFirstShiftOfDay || dailyFixed[isoDate] === undefined)
+          ? { ...dailyFixed, [isoDate]: getDayRental(isoDate, true) } : dailyFixed;
+        const nextTax = (isFirstShiftOfDay || dailyTax[isoDate] === undefined)
+          ? { ...dailyTax, [isoDate]: getDayTax(isoDate, true) } : dailyTax;
         const nextTrips = !editingId && openTrips.length ? liveTrips.map((trip) =>
           openTrips.includes(trip) ? { ...trip, closedShiftId: recId, updatedAt: record.updatedAt } : trip) : liveTrips;
         const writes = [];
@@ -11100,6 +11131,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             writeJSON(META_KEY, appMeta);
             const removedShifts = new Set(logs.map((r) => String(r.id)));
             logs = [];
+            dailyFixed = {};
+            dailyTax = {};
             let reopenedTrips = false;
             liveTrips.forEach((trip) => {
               if (!removedShifts.has(String(trip.closedShiftId))) return;
@@ -11108,6 +11141,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
               reopenedTrips = true;
             });
             if (reopenedTrips) writeJSON(LIVE_TRIPS_KEY, liveTrips);
+            writeJSON(DAILY_FIXED_KEY, dailyFixed);
+            writeJSON(DAILY_TAX_KEY, dailyTax);
             writeJSON(LOG_KEY, logs);
             renderHistory();
             updateTodayCalc();

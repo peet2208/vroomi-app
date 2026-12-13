@@ -2350,3 +2350,79 @@ test('Pocket: a withdrawal between group review and save rejects both compensati
   assert.equal(Object.keys(entries).length,3);
   assert.ok(!Object.keys(entries).some(k=>k.startsWith('undo_')));
 });
+
+test('Deleting all shifts on a day clears stale zero rental/tax snapshots so re-logging deducts new installment and tax', async t => {
+  const pastDay = '2026-12-10';
+  const {page, errors} = await openFixture(t, {
+    storage: {
+      vroomi_cfg_v1: { rentalOn: false, rentalAmt: 0, rentalMonthlyAmt: 0, taxInsOn: false, taxPrbYr: 0, taxRegYr: 0, taxInsYr: 0 },
+      vroomi_logs_v1: [record(701, { isoDate: pastDay, payout: 1000, net: 895, cashFlow: 895 })],
+      vroomi_daily_fixed_v1: { [pastDay]: 250 },
+      vroomi_daily_tax_v1: { [pastDay]: 20 }
+    }
+  });
+
+  // 1. Log a shift on today with rental & tax OFF
+  await page.fill('#inp-payout', '1000');
+  await page.fill('#inp-km', '10');
+  await page.click('#btn-save-today');
+  if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
+  await page.waitForFunction((d) => JSON.parse(localStorage.vroomi_logs_v1 || '[]').some(r => r.isoDate === d), day);
+
+  const afterFirst = await page.evaluate(() => ({
+    fixed: JSON.parse(localStorage.vroomi_daily_fixed_v1 || '{}'),
+    tax: JSON.parse(localStorage.vroomi_daily_tax_v1 || '{}'),
+    logs: JSON.parse(localStorage.vroomi_logs_v1 || '[]')
+  }));
+  assert.equal(afterFirst.fixed[day], 0);
+  assert.equal(afterFirst.tax[day], 0);
+  const firstId = afterFirst.logs.find(r => r.isoDate === day).id;
+
+  // 2. Delete today's shift and verify orphan snapshots for today are removed while pastDay stays intact
+  await page.click('#tab-btn-history');
+  await page.click(`[data-del="${firstId}"]`);
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction((d) => !JSON.parse(localStorage.vroomi_logs_v1 || '[]').some(r => r.isoDate === d), day);
+
+  const afterDelete = await page.evaluate(() => ({
+    fixed: JSON.parse(localStorage.vroomi_daily_fixed_v1 || '{}'),
+    tax: JSON.parse(localStorage.vroomi_daily_tax_v1 || '{}')
+  }));
+  assert.equal(Object.prototype.hasOwnProperty.call(afterDelete.fixed, day), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(afterDelete.tax, day), false);
+  assert.equal(afterDelete.fixed[pastDay], 250);
+  assert.equal(afterDelete.tax[pastDay], 20);
+
+  // 3. Enable monthly installment (9,000/mo => 300/day) and tax/insurance (3,650/yr => 10/day) in Settings
+  await page.click('#btn-open-vehicle');
+  await page.check('#cfg-rental-on');
+  await page.click('#cfg-rental-mode-monthly');
+  await page.fill('#cfg-rental-monthly-amt', '9000');
+  await page.check('#cfg-tax-on');
+  await page.fill('#cfg-tax-prb', '0');
+  await page.fill('#cfg-tax-reg', '0');
+  await page.fill('#cfg-tax-ins', '3650');
+  await page.click('#btn-save-vehicle');
+  await page.waitForSelector('#modal-vehicle', { state: 'hidden' });
+
+  // 4. Re-log a new shift on the same day and confirm installment & tax are freshly captured and deducted
+  await page.click('#tab-btn-today');
+  await page.fill('#inp-payout', '1000');
+  await page.fill('#inp-km', '10');
+  await page.click('#btn-save-today');
+  if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
+  await page.waitForFunction((d) => JSON.parse(localStorage.vroomi_logs_v1 || '[]').some(r => r.isoDate === d), day);
+
+  const afterRelog = await page.evaluate(() => ({
+    fixed: JSON.parse(localStorage.vroomi_daily_fixed_v1 || '{}'),
+    tax: JSON.parse(localStorage.vroomi_daily_tax_v1 || '{}'),
+    logs: JSON.parse(localStorage.vroomi_logs_v1 || '[]')
+  }));
+  assert.equal(afterRelog.fixed[day], 300);
+  assert.equal(afterRelog.tax[day], 10);
+  assert.equal(afterRelog.logs.find(r => r.isoDate === day).fixedKind, 'monthly');
+  // Past day with saved shift must remain completely untouched
+  assert.equal(afterRelog.fixed[pastDay], 250);
+  assert.equal(afterRelog.tax[pastDay], 20);
+  assert.deepEqual(errors, []);
+});
