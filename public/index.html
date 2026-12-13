@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-DUmIHzmS7NWPn8uQRfQ9hMA5lb5uqMnIK5CRnX3h30I=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-2y9Uf3ztAnlXggbPhii/IQz9vecMDfvbi/E0uvArTzM=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -8979,11 +8979,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const percent = Math.floor(actual * 10000 / target) / 100;
         return {level, full, label:(actual > 0 && percent === 0 ? '<0.01' : percent) + '%' + (full ? ' • ครบตามแผน' : ' ของแผน')};
       }
-      // Optional local square WebP (192–320px). A missing image must never block the offline SVG.
+      // Optional local square WebP (192–512px). A missing image must never block the offline SVG.
       const jarPicture = well('jar-picture');
       jarPicture.addEventListener('load', () => {
         const w = jarPicture.naturalWidth, h = jarPicture.naturalHeight;
-        jarPicture.hidden = w !== h || w < 192 || w > 320;
+        jarPicture.hidden = w !== h || w < 192 || w > 512;
       });
       jarPicture.addEventListener('error', () => { jarPicture.hidden = true; });
       const jarSlot = jarArt.closest('.jar-slot');
@@ -9011,13 +9011,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const progress = jarProgress(actual, target);
         well('pocket-status').textContent = progress.label;
         jarArt.dataset.level = progress.level;
-        // Keep the empty or unknown state as SVG so artwork never implies a deposit.
-        const level = actual > 0 && target > 0 ? ['low','medium','full'][progress.level - 1] : '';
+        const level = actual > 0 && target > 0 ? ['low','medium','full'][progress.level - 1] : 'empty';
         if (level !== jarPicture.dataset.level) {
           jarPicture.hidden = true;
           jarPicture.dataset.level = level;
-          if (level) jarPicture.src = '/illustrations/pocket-jar-' + level + '.webp';
-          else jarPicture.removeAttribute('src');
+          jarPicture.src = '/illustrations/pocket-jar-' + level + '.webp';
         }
         jarArt.classList.toggle('funded', actual > 0);
         jarArt.classList.toggle('full', progress.full);

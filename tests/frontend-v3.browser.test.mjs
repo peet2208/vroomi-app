@@ -185,7 +185,7 @@ test('V2.5.2 tools, three Poster themes, multi-app trips, Undo, timer, tips and 
   assert.equal(await page.locator('#sub-btn-care').evaluate(el => el.classList.contains('active')),true);
   assert.equal(await page.locator('#cfg-eye-shield-on').count(),1);
   const names = (await readdir(new URL('illustrations/',publicRoot)))
-    .filter(name=>!/^pocket-jar-(low|medium|full)\.webp$/.test(name));
+    .filter(name=>!/^pocket-jar-(empty|low|medium|full)\.webp$/.test(name));
   assert.equal(names.length,16);
   const loaded = await page.evaluate(files => Promise.all(files.map(name => new Promise(resolve => {
     const img = new Image();
@@ -1211,10 +1211,13 @@ test('Prefab: SVG byte budget and exact boundaries including fractional values a
   const html = await readFile(new URL('index.html',publicRoot),'utf8');
   const sizes = [/<div class="jar-slot"[\s\S]*?ยอดแนะนำสะสม/,/\/\* Vroom motion \*\/[\s\S]*?\/\* End Vroom motion \*\//,
     /function jarProgress[\s\S]*?function readPocket/].map(re => Buffer.byteLength(html.match(re)[0]));
-  const assets = (await readdir(new URL('illustrations/',publicRoot))).filter(name=>/^pocket-jar-(low|medium|full)\.webp$/.test(name));
-  for (const file of assets) sizes.push((await readFile(new URL('illustrations/'+file,publicRoot))).length);
-  t.diagnostic('Raw jar markup / motion CSS / controller / optional WebP bytes: '+sizes.join(' / '));
-  assert.ok(sizes.reduce((a,b) => a+b) <= 30000);
+  const assets = (await readdir(new URL('illustrations/',publicRoot))).filter(name=>/^pocket-jar-(empty|low|medium|full)\.webp$/.test(name));
+  const webpSizes = [];
+  for (const file of assets) webpSizes.push((await readFile(new URL('illustrations/'+file,publicRoot))).length);
+  t.diagnostic('Raw jar markup / motion CSS / controller bytes: '+sizes.join(' / ')+' | HD WebP bytes: '+webpSizes.join(' / '));
+  assert.ok(sizes.reduce((a,b) => a+b,0) <= 15000);
+  assert.equal(webpSizes.length,4);
+  assert.ok(webpSizes.every(n => n <= 30000) && webpSizes.reduce((a,b) => a+b,0) <= 100000);
   const {page} = await openFixture(t,{storage:pocketSeed});
   await openPocket(page);
   for (const [amount,level] of [[0,1],[30,1],[30.01,2],[31,2],[75,2],[75.01,3],[76,3],[99,3],[99.99,3],[100,3],[125,3]]) {
@@ -1894,6 +1897,7 @@ test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing'
     ? route.fulfill({status:404,body:''})
     : route.fulfill({contentType:'image/webp',headers:{'cache-control':'no-store'},body:Buffer.from(webp,'base64')}));
   await openPocket(page);
+  await page.waitForSelector('#jar-picture[src$="jar-empty.webp"]:visible');
   const box=()=>page.locator('.jar-slot').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
   const initial=await box();
   assert.ok(initial[0]===initial[1] && initial[0]>0);
