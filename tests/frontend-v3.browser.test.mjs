@@ -1588,8 +1588,14 @@ test('Batch 2 EX-052 private preview, download and share have identical PNG byte
     await page.click('#vps-tog-ratio');
     await ready();
   }
-  assert.match(await page.evaluate(()=>window.drawn.join(' ')),/••••/);
-  assert.doesNotMatch(await page.evaluate(()=>window.drawn.join(' ')),/฿|91,234|Somchai|@|กข1234|13\.7563/);
+  const hiddenDrawn = await page.evaluate(()=>window.drawn.join(' '));
+  assert.match(hiddenDrawn,/สรุปความขยันรอบนี้/);
+  assert.match(hiddenDrawn,/บันทึกครบ • ซ่อนตัวเลขเงิน/);
+  assert.match(hiddenDrawn,/ระยะทางวิ่ง/);
+  assert.match(hiddenDrawn,/เวลาวิ่งงาน/);
+  assert.match(hiddenDrawn,/จำนวนรอบวิ่ง/);
+  assert.match(hiddenDrawn,/โหมดซ่อนยอดเงินสำหรับแชร์/);
+  assert.doesNotMatch(hiddenDrawn,/••••|฿|91,234|Somchai|@|กข1234|13\.7563/);
   await page.click('#vps-close');
   await page.fill('#inp-km','30');
   await page.fill('#inp-hours','2');
@@ -3098,6 +3104,96 @@ test('TASK 04 & 05D Responsive + Visual: vehicle card copy, 44px SOS touch targe
   assert.equal(await page.locator('#dot-card-vehicle').getAttribute('data-severity'), 'urgent');
   assert.deepEqual(errors, []);
 });
+
+test('UX Polish: Poster Studio hide-money hustle mode shows non-financial stats across themes/ratios with zero ฿ leak and meta[name="theme-color"] syncs Light/Dark', async t => {
+  const { page, errors } = await openFixture(t, {
+    storage: {
+      vroomi_cfg_v1: { vehicleType: 'car', fuelId: 'e20' },
+      vroomi_logs_v1: [record(950, { payout: 2450, tip: 120, km: 132, hours: 6.5, fuelId: 'e20' })]
+    },
+    init: () => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const origFillText = proto.fillText;
+      window.__posterTexts = [];
+      proto.fillText = function(text, ...args) {
+        if (this.canvas.width === 1080) window.__posterTexts.push(String(text));
+        return origFillText.call(this, text, ...args);
+      };
+    }
+  });
+
+  // 1. Verify meta[name="theme-color"] matches Light (#faf7f2) / Dark (#1b1815) on load and on toggle
+  const readThemeState = () => page.evaluate(() => ({
+    isDark: document.body.classList.contains('dark-mode'),
+    themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
+  }));
+  const initialTheme = await readThemeState();
+  assert.equal(initialTheme.themeColor, initialTheme.isDark ? '#1b1815' : '#faf7f2');
+
+  await page.click('#btn-dark-toggle');
+  const toggledOnce = await readThemeState();
+  assert.equal(toggledOnce.isDark, !initialTheme.isDark);
+  assert.equal(toggledOnce.themeColor, toggledOnce.isDark ? '#1b1815' : '#faf7f2');
+
+  await page.click('#btn-dark-toggle');
+  const toggledTwice = await readThemeState();
+  assert.equal(toggledTwice.isDark, initialTheme.isDark);
+  assert.equal(toggledTwice.themeColor, toggledTwice.isDark ? '#1b1815' : '#faf7f2');
+
+  // 2. Verify Poster Studio full mode remains intact and hide-money mode switches to hustle-sharing mode
+  const ready = () => page.waitForSelector('#vps-btn-download:enabled');
+  await page.click('#btn-share-card');
+  await ready();
+  const fullText = await page.evaluate(() => window.__posterTexts.join(' | '));
+  assert.match(fullText, /กำไรสุทธิเข้ากระเป๋าจริง/);
+  assert.match(fullText, /฿/);
+
+  const privacyToggle = page.getByRole('switch', { name: 'ซ่อนยอดเงินก่อนแชร์' });
+  await page.evaluate(() => { window.__posterTexts = []; });
+  await privacyToggle.click();
+  await ready();
+  assert.equal(await privacyToggle.getAttribute('aria-checked'), 'true');
+
+  for (const theme of ['dark', 'light', 'special']) {
+    for (const toggleRatio of [false, true]) {
+      await page.evaluate(() => { window.__posterTexts = []; });
+      if (toggleRatio) {
+        await page.click('#vps-tog-ratio');
+      } else {
+        await page.click(`[data-vps-theme="${theme}"]`);
+      }
+      await ready();
+      const text = await page.evaluate(() => window.__posterTexts.join(' | '));
+      assert.match(text, /สรุปความขยันรอบนี้/, `missing hustle hero header for ${theme} ratioToggle=${toggleRatio}`);
+      assert.match(text, /132 กม\./, `missing distance for ${theme}`);
+      assert.match(text, /6\.5 ชม\./, `missing hours for ${theme}`);
+      assert.match(text, /1 กะ/, `missing shift count for ${theme}`);
+      assert.match(text, /รถยนต์ • E20/, `missing vehicle/energy summary for ${theme}`);
+      assert.match(text, /จดบันทึกครบทุกต้นทุน/, `missing cost-recorded status for ${theme}`);
+      assert.match(text, /โหมดซ่อนยอดเงินสำหรับแชร์/, `missing privacy mode footer for ${theme}`);
+      assert.doesNotMatch(text, /฿|••••|2,450|2,570/, `leaked money or dots for ${theme}`);
+    }
+    // Reset ratio back to 4:5 for next theme
+    await page.click('#vps-tog-ratio');
+    await ready();
+  }
+
+  // 3. Fallback when km = 0 and hours = 0 shows shift count in Hero, never ฿ or ••••
+  await page.click('#vps-close');
+  await page.fill('#inp-payout', '1800');
+  await page.fill('#inp-km', '0');
+  await page.fill('#inp-hours', '0');
+  await page.evaluate(() => { window.__posterTexts = []; });
+  await page.click('#btn-share-card');
+  await ready();
+  const zeroKmText = await page.evaluate(() => window.__posterTexts.join(' | '));
+  assert.match(zeroKmText, /สรุปความขยันรอบนี้/);
+  assert.match(zeroKmText, /1 กะ/);
+  assert.doesNotMatch(zeroKmText, /฿|••••|1,800/);
+
+  assert.deepEqual(errors, []);
+});
+
 
 
 

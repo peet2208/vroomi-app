@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-+Yq3dkqwZ9LRRQhNc2aElIalj1h1c8Mm9IRcSdOTofg=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-l4n+0OPJYbkDBymDnkNdNiAX1H6V5EZRh5/7rx7bwsw=' 'sha256-e8pUtj3pRekV5IijwVYxrjfuwwfEx4nYNxGhbti6ZMM=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
-  <meta name="theme-color" content="#489b75">
+  <meta name="theme-color" content="#faf7f2">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -12206,6 +12206,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function applyDarkMode(isDark) {
         document.body.classList.toggle('dark-mode', isDark);
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+          themeMeta.setAttribute('content', isDark ? '#1b1815' : '#faf7f2');
+        }
         if (btnDarkToggle) {
           btnDarkToggle.textContent = isDark ? '☀️' : '🌙';
           btnDarkToggle.title = isDark
@@ -16877,9 +16881,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         // Top Brand Pill
         const pillText = isSpecial
-          ? (!isShift ? '🧶 VROOMI SPECIAL • ราคาน้ำมัน' : '🧶 VROOMI SPECIAL • สรุปยอดวิ่ง')
-          : (!isShift ? 'VROOMI  •  ราคาน้ำมันวันนี้' : 'VROOMI  •  สรุปยอดวิ่งวันนี้');
-        roundRectPath(ctx, 64, 58, isSpecial ? 460 : 375, 54, 27);
+          ? (!isShift ? '🧶 VROOMI SPECIAL • ราคาน้ำมัน' : (hideAmounts ? '🧶 VROOMI SPECIAL • แชร์ความขยัน' : '🧶 VROOMI SPECIAL • สรุปยอดวิ่ง'))
+          : (!isShift ? 'VROOMI  •  ราคาน้ำมันวันนี้' : (hideAmounts ? 'VROOMI  •  แชร์ความขยันวันนี้' : 'VROOMI  •  สรุปยอดวิ่งวันนี้'));
+        roundRectPath(ctx, 64, 58, isSpecial ? 480 : (hideAmounts ? 415 : 375), 54, 27);
         ctx.fillStyle = isDark ? '#28362e' : (isSpecial ? '#fffcf6' : '#e6f4ec');
         ctx.fill();
         if (isSpecial) {
@@ -16930,82 +16934,155 @@ body:not(.dark-mode) #vroomi-preview-bar {
           // Hero Card
           drawStitchedCard(ctx, 64, 244, W - 128, 360, 40, cardBg, cardBorder, isSpecial);
 
-          ctx.fillStyle = muted;
-          ctx.font = `700 28px ${fontMain}`;
-          ctx.fillText('กำไรสุทธิเข้ากระเป๋าจริง', 112, 314);
+          if (hideAmounts) {
+            // Hustle-sharing mode (zero money/currency/dots, deterministic & privacy-safe)
+            const kmRounded = Math.round(data.km || 0);
+            const kmLabel = `${kmRounded.toLocaleString('th-TH')} กม.`;
+            const hrsVal = Number(data.totalHrs) || 0;
+            const hrsText = hrsVal > 0
+              ? `${(Number.isInteger(hrsVal) ? String(hrsVal) : hrsVal.toFixed(1).replace(/\.0$/, ''))} ชม.`
+              : '—';
+            const shiftCountLabel = '1 กะ';
+            const heroValue = kmRounded > 0 ? kmLabel : (hrsVal > 0 ? hrsText : shiftCountLabel);
 
-          // Big Hero Net Profit (Now 100% live from updateTodayCalc!)
-          ctx.fillStyle = accent;
-          ctx.font = `900 116px ${fontMain}`;
-          const profit = hideAmounts ? '••••' : (data.netProfit > 0 ? '+' : '') + fmtBahtPlain(data.netProfit);
-          ctx.fillText(profit, 108, 454, W - 216);
-
-          // Mood / Status Pill
-          let statusText = '✓ ปิดกะเรียบร้อย • หักต้นทุนจริงครบแล้ว';
-          if (hideAmounts) statusText = 'ซ่อนตัวเลขสำหรับแชร์';
-          else if (data.source === 'form') statusText = 'คำนวณจากยอดที่กรอก';
-          else if (isLoss) statusText = 'วันนี้ขาดทุนสุทธิ • พักหายใจแล้วลุยใหม่พรุ่งนี้';
-          else if (isGoalHit) statusText = '🔥 ปิดกะทะลุเป้าหมายวันนี้แล้ว!';
-          roundRectPath(ctx, 112, 498, 690, 56, 28);
-          ctx.fillStyle = isLoss
-            ? (isDark ? '#3a2220' : '#fdecea')
-            : (isDark ? '#22332a' : '#e8f5ee');
-          ctx.fill();
-          ctx.fillStyle = accent;
-          ctx.font = `700 25px ${fontMain}`;
-          ctx.fillText(statusText, 140, 534);
-
-          // 3 KPI Tiles
-          const tileY = 636, tileH = 166, gap = 22;
-          const tileW = (W - 128 - gap * 2) / 3;
-          const perKm = !hideAmounts && data.km > 0 ? (data.netProfit / data.km) : 0;
-          const perHr = !hideAmounts && data.totalHrs > 0 ? (data.netProfit / data.totalHrs) : 0;
-          const kpis = [
-            { lbl: 'ระยะทางวิ่ง', val: `${Math.round(data.km)} กม.` },
-            { lbl: 'เฉลี่ยต่อกม.', val: hideAmounts ? '••••' : (data.km > 0 ? fmtBahtPlain(perKm) : '—') },
-            data.totalHrs > 0
-              ? { lbl: 'เฉลี่ยต่อชั่วโมง', val: hideAmounts ? '••••' : fmtBahtPlain(perHr) }
-              : { lbl: 'เชื้อเพลิง', val: data.fuelName }
-          ];
-          kpis.forEach((k, idx) => {
-            const tx = 64 + idx * (tileW + gap);
-            drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, isSpecial);
             ctx.fillStyle = muted;
-            ctx.font = `600 24px ${fontMain}`;
-            ctx.fillText(k.lbl, tx + 28, tileY + 56);
-            ctx.fillStyle = ink;
-            ctx.font = `800 42px ${fontMain}`;
-            ctx.fillText(k.val, tx + 28, tileY + 122, tileW - 56);
-          });
+            ctx.font = `700 28px ${fontMain}`;
+            ctx.fillText('สรุปความขยันรอบนี้', 112, 314);
 
-          // Breakdown Card (Full vs Privacy Mode)
-          drawStitchedCard(ctx, 64, 834, W - 128, 336, 36, cardBg, cardBorder, isSpecial);
+            ctx.fillStyle = accent;
+            ctx.font = `900 116px ${fontMain}`;
+            ctx.fillText(heroValue, 108, 454, W - 216);
 
-          ctx.fillStyle = muted;
-          ctx.font = `700 24px ${fontMain}`;
-          ctx.fillText(hideAmounts ? 'รายละเอียดรายรับ – ต้นทุน • ซ่อนตัวเลข' : 'รายละเอียดรายรับ – ต้นทุนจริง', 108, 902);
+            roundRectPath(ctx, 112, 498, 690, 56, 28);
+            ctx.fillStyle = isDark ? '#22332a' : '#e8f5ee';
+            ctx.fill();
+            ctx.fillStyle = accent;
+            ctx.font = `700 25px ${fontMain}`;
+            ctx.fillText('บันทึกครบ • ซ่อนตัวเลขเงิน', 140, 534);
 
-          const energyLabel = data.fuelName === '—' ? 'พลังงาน' : `พลังงาน (${data.fuelName})`;
-          const rows = [
-            { k: !hideAmounts && data.tip > 0 ? 'ยอดรับรวมทิป' : 'ยอดรับรวม', c: ink },
-            { k: energyLabel, c: coral },
-            { k: 'ค่าเสื่อมรถ + รายจ่ายเพิ่ม', c: coral },
-            { k: 'ค่าเช่า / ค่างวด + ภาษี / ประกัน', c: coral }
-          ];
-          const amounts = hideAmounts ? null : [data.payout + data.tip, -data.energyCost,
-            -(data.wearCost + data.extra), -(data.rentalCost + data.taxCost)];
+            // 3 Non-financial KPI Tiles
+            const tileY = 636, tileH = 166, gap = 22;
+            const tileW = (W - 128 - gap * 2) / 3;
+            const kpis = [
+              { lbl: 'ระยะทางวิ่ง', val: kmLabel },
+              { lbl: 'เวลาวิ่งงาน', val: hrsText },
+              { lbl: 'จำนวนรอบวิ่ง', val: shiftCountLabel }
+            ];
+            kpis.forEach((k, idx) => {
+              const tx = 64 + idx * (tileW + gap);
+              drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, isSpecial);
+              ctx.fillStyle = muted;
+              ctx.font = `600 24px ${fontMain}`;
+              ctx.fillText(k.lbl, tx + 28, tileY + 56);
+              ctx.fillStyle = ink;
+              ctx.font = `800 42px ${fontMain}`;
+              ctx.fillText(k.val, tx + 28, tileY + 122, tileW - 56);
+            });
 
-          rows.forEach((r, i) => {
-            const ry = 950 + i * 54;
+            // 3-Row Hustle Summary Card (No money, no ••••)
+            drawStitchedCard(ctx, 64, 834, W - 128, 336, 36, cardBg, cardBorder, isSpecial);
+
             ctx.fillStyle = muted;
-            ctx.font = `600 26px ${fontMain}`;
-            ctx.fillText(r.k, 108, ry);
-            ctx.fillStyle = r.c;
-            ctx.font = `800 28px ${fontMain}`;
-            const amount = hideAmounts ? '••••' : fmtBahtPlain(amounts[i]);
-            const tw = ctx.measureText(amount).width;
-            ctx.fillText(amount, W - 108 - tw, ry);
-          });
+            ctx.font = `700 24px ${fontMain}`;
+            ctx.fillText('สรุปรอบวิ่ง • โหมดแชร์ความขยัน', 108, 902);
+
+            const isMotoCard = Boolean(data.mascots && String(data.mascots.idle || '').includes('45f951e31efc'));
+            const vehicleName = isMotoCard ? 'มอเตอร์ไซค์' : 'รถยนต์';
+            const vehicleEnergy = data.fuelName && data.fuelName !== '—'
+              ? `${vehicleName} • ${data.fuelName}`
+              : vehicleName;
+            const hustleRows = [
+              { k: 'พาหนะ / พลังงาน', v: vehicleEnergy, c: ink },
+              { k: 'สถานะการบันทึก', v: 'จดบันทึกครบทุกต้นทุน', c: sageBright },
+              { k: 'ความเป็นส่วนตัว', v: 'โหมดซ่อนยอดเงินสำหรับแชร์', c: muted }
+            ];
+            hustleRows.forEach((r, i) => {
+              const ry = 966 + i * 64;
+              ctx.fillStyle = muted;
+              ctx.font = `600 26px ${fontMain}`;
+              ctx.fillText(r.k, 108, ry);
+              ctx.fillStyle = r.c;
+              ctx.font = `800 27px ${fontMain}`;
+              const tw = ctx.measureText(r.v).width;
+              ctx.fillText(r.v, W - 108 - tw, ry);
+            });
+          } else {
+            ctx.fillStyle = muted;
+            ctx.font = `700 28px ${fontMain}`;
+            ctx.fillText('กำไรสุทธิเข้ากระเป๋าจริง', 112, 314);
+
+            // Big Hero Net Profit (Now 100% live from updateTodayCalc!)
+            ctx.fillStyle = accent;
+            ctx.font = `900 116px ${fontMain}`;
+            const profit = (data.netProfit > 0 ? '+' : '') + fmtBahtPlain(data.netProfit);
+            ctx.fillText(profit, 108, 454, W - 216);
+
+            // Mood / Status Pill
+            let statusText = '✓ ปิดกะเรียบร้อย • หักต้นทุนจริงครบแล้ว';
+            if (data.source === 'form') statusText = 'คำนวณจากยอดที่กรอก';
+            else if (isLoss) statusText = 'วันนี้ขาดทุนสุทธิ • พักหายใจแล้วลุยใหม่พรุ่งนี้';
+            else if (isGoalHit) statusText = '🔥 ปิดกะทะลุเป้าหมายวันนี้แล้ว!';
+            roundRectPath(ctx, 112, 498, 690, 56, 28);
+            ctx.fillStyle = isLoss
+              ? (isDark ? '#3a2220' : '#fdecea')
+              : (isDark ? '#22332a' : '#e8f5ee');
+            ctx.fill();
+            ctx.fillStyle = accent;
+            ctx.font = `700 25px ${fontMain}`;
+            ctx.fillText(statusText, 140, 534);
+
+            // 3 KPI Tiles
+            const tileY = 636, tileH = 166, gap = 22;
+            const tileW = (W - 128 - gap * 2) / 3;
+            const perKm = data.km > 0 ? (data.netProfit / data.km) : 0;
+            const perHr = data.totalHrs > 0 ? (data.netProfit / data.totalHrs) : 0;
+            const kpis = [
+              { lbl: 'ระยะทางวิ่ง', val: `${Math.round(data.km)} กม.` },
+              { lbl: 'เฉลี่ยต่อกม.', val: data.km > 0 ? fmtBahtPlain(perKm) : '—' },
+              data.totalHrs > 0
+                ? { lbl: 'เฉลี่ยต่อชั่วโมง', val: fmtBahtPlain(perHr) }
+                : { lbl: 'เชื้อเพลิง', val: data.fuelName }
+            ];
+            kpis.forEach((k, idx) => {
+              const tx = 64 + idx * (tileW + gap);
+              drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, isSpecial);
+              ctx.fillStyle = muted;
+              ctx.font = `600 24px ${fontMain}`;
+              ctx.fillText(k.lbl, tx + 28, tileY + 56);
+              ctx.fillStyle = ink;
+              ctx.font = `800 42px ${fontMain}`;
+              ctx.fillText(k.val, tx + 28, tileY + 122, tileW - 56);
+            });
+
+            // Breakdown Card (Full Mode)
+            drawStitchedCard(ctx, 64, 834, W - 128, 336, 36, cardBg, cardBorder, isSpecial);
+
+            ctx.fillStyle = muted;
+            ctx.font = `700 24px ${fontMain}`;
+            ctx.fillText('รายละเอียดรายรับ – ต้นทุนจริง', 108, 902);
+
+            const energyLabel = data.fuelName === '—' ? 'พลังงาน' : `พลังงาน (${data.fuelName})`;
+            const rows = [
+              { k: data.tip > 0 ? 'ยอดรับรวมทิป' : 'ยอดรับรวม', c: ink },
+              { k: energyLabel, c: coral },
+              { k: 'ค่าเสื่อมรถ + รายจ่ายเพิ่ม', c: coral },
+              { k: 'ค่าเช่า / ค่างวด + ภาษี / ประกัน', c: coral }
+            ];
+            const amounts = [data.payout + data.tip, -data.energyCost,
+              -(data.wearCost + data.extra), -(data.rentalCost + data.taxCost)];
+
+            rows.forEach((r, i) => {
+              const ry = 950 + i * 54;
+              ctx.fillStyle = muted;
+              ctx.font = `600 26px ${fontMain}`;
+              ctx.fillText(r.k, 108, ry);
+              ctx.fillStyle = r.c;
+              ctx.font = `800 28px ${fontMain}`;
+              const amount = fmtBahtPlain(amounts[i]);
+              const tw = ctx.measureText(amount).width;
+              ctx.fillText(amount, W - 108 - tw, ry);
+            });
+          }
         } else {
           // ===== DAILY OIL PRICE NEWS POSTER =====
           const tDiff = (data.oilForecast && data.oilForecast.tomorrowDiff) || {};
