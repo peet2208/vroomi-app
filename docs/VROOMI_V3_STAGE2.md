@@ -82,3 +82,40 @@ Final local run on synthetic fixtures passed 438/438 checks. Trust, Plus and SQL
 - App blob `fdb1394d23410e024ff757965e6cf6f20d360bcf`. Inline CSP hashes are `sha256-ZQNbWWiAwpIADgcxSl1NIE1U4waHmuj1XAcb20HpkZc=` and `sha256-3z2TgzkZzGgppEmHreaIX3uVSEsoG96hPjJUEai2Y2M=`.
 - Local synthetic suite passed **477/477** on Node 24 and Chromium 158. The original 462 passed alongside 15 new cases (6 unit, 1 Worker sync and 8 browser). Totals were Trust including SQLite 240, Plus 102, Worker sync 17, tools and helpers 12, Chromium 82, loopback regression 23 and CSP 1. TRUST-003 passed 58/58. No skipped Node cases.
 - Physical UAT remains open for Android and iOS PWA sharing, long-press saving, Thai decimal keyboards, print pagination, browser-supplied date headers and footers, and two-device sync with an older client on isolated staging. Keep AUD-01, privacy review, Risk & Audit and CEO release gates in place. Production is locked. No deployment, OAuth, schema change or Energy Card work.
+
+## Wave 2 Modern Minimal · WP2-001–007 · 13 ธันวาคม 2569
+
+พัฒนาใน `feature/v3-modern-minimal-polish` เท่านั้น อ้างอิง commit ที่เพิ่มหัวข้อนี้ โดยมี parent `3987ad98e0afd0be7df8e9fed2a0361e3bd3f779` ตรวจแล้วว่าโค้ดแอปตรงกับ `fd86f4ef` ก่อนเริ่ม อ่าน AGENTS ที่ `0dc359b4`, Master Roadmap ที่ `7f94d72f` และ Design System ที่ `79065374` บนฐานดังกล่าว
+
+### สิ่งที่เปลี่ยนใน public/index.html
+
+- WP2-001 และ 006 เดิมตัวบอกแท็บเริ่มที่ซ้าย เปิด transition ไว้ตั้งแต่แรก และรอเฟรมถัดไปเพื่อวัดปุ่ม การเปิดหน้าที่ซ่อนอยู่และทางลัดที่เลือกแท็บหลังเริ่มแอปจึงเห็นการเลื่อนผิดจังหวะ ตอนนี้จัดตำแหน่งก่อนแสดง ใช้ 200 ms เมื่อผู้ใช้เลือกแท็บ ปิดการเลื่อนเมื่อเปิดใช้ reduced motion และวัดใหม่เมื่อฟอนต์หรือขนาดปุ่มเปลี่ยน ทั้งสองแถบสรุปใช้พื้นครีม ปุ่มลอย และ aria-pressed
+- WP2-002 และ 003 เครื่องมือเรียงสี่การ์ดและแผนชีวิตเต็มแถว เปิดเทียบ EV เป็นหน้าต่างตามช่วงที่เลือกในสรุปยอด แผนชีวิตแสดงหน่วยรายเดือนและปรับเป็นหนึ่งคอลัมน์ตามพื้นที่ ซ่อนเมนูเก็บบิลตามคำสั่งโดยคง Roadmap
+- WP2-004 เดิมหน้าหลักและแถบสะสมคำนวณซ้ำ ส่วนกระปุกปัดเป็นสตางค์แล้วแสดงทศนิยมได้ และหน้าหลักกลับเป็นศูนย์เมื่อโหลดใหม่ ตอนนี้ใช้ netProfit จาก aggregateByDay และ wholeBaht ร่วมกันเมื่อดูยอดที่บันทึกแล้ว รวมสองกะ ฿801.50 แสดง ฿802 ตรงกัน เมื่อขาด ฿100 กระปุกแสดงเหลือ ฿0 และระบุส่วนขาด ฿100 คงการพรีวิวกะที่กำลังกรอกและยอดเก็บถอนจริงละเอียดถึงสตางค์
+- WP2-005 รองรับภาพโปร่งใส 320×320 ที่ public/illustrations/pocket-jar-{low,medium,full}.webp โดยใช้ระดับเดิม เก็บ SVG กรณีไม่มีเงินเก็บ ไม่มีเป้า ภาพหาย หรือขนาดผิด ทดสอบด้วย WebP สังเคราะห์ในเบราว์เซอร์ ยังไม่มีไฟล์ภาพจริงในชุดนี้
+- WP2-007 โหมดมอเตอร์ไซค์ใช้เวลาตัวอย่าง 07:00–09:00, 11:00–13:30 และ 17:00–20:00 พร้อมคำกำกับว่าเป็นค่าประมาณ ไม่เรียกข้อมูลสนามบิน เมื่อกลับเป็นรถยนต์ใช้ข้อมูลเดิม
+
+### หลักฐานตรวจรับในเครื่อง
+
+ชุดทดสอบข้อมูลจำลอง Node 24.24, Chromium 149 และ Python SQLite ผ่าน **485/485** ไม่มีรายการข้าม ใช้คำสั่งหัวข้อ Run locally โดยเพิ่ม tests/driver-tools.test.mjs ใน node --test ใช้ tests/browser-regression.py กับไฟล์ห้ารุ่นตามตารางด้านบน ทดสอบ Plus เทียบต้นฉบับ Stage 1 โดยใช้ tests/daily-display-fixture.mjs ระบุบรรทัดแสดงผลที่เปลี่ยนโดยตรงใน tests/plus001.test.mjs และ tests/plus002.test.mjs คงการตรวจสูตรเดิม ส่วน tests/frontend-v3.browser.test.mjs เพิ่มเคส WP2 จำนวน 8 เคส รวมอยู่ใน 90 เคสของ Chromium แล้ว
+
+| ชุด | ผ่าน | ไม่ผ่าน |
+| --- | ---: | ---: |
+| TRUST รวม WebCrypto และ SQLite | 240 | 0 |
+| Plus | 102 | 0 |
+| Cloud Sync จำลอง | 17 | 0 |
+| เครื่องมือและฟังก์ชันคำนวณ | 12 | 0 |
+| Chromium รวม WP2 | 90 | 0 |
+| Browser Regression ผ่าน loopback | 23 | 0 |
+| Inline CSP | 1 | 0 |
+
+ที่ 360/375/382/390 px ทดสอบอักษร 100/110/118% โหมดสว่าง มืด และ Eye Shield พร้อมตรวจ reduced motion ปุ่มสรุปทั้งหกมีพื้นที่แตะอย่างน้อย 48×48 px คอนทราสต์ต่ำสุด 7.54:1 กลุ่มกระปุกและแผนชีวิตต่ำสุด 9.24:1 การป้อนข้อมูลและบันทึกอัตโนมัติใช้ 73–122 ms ไม่รวมเวลาพิมพ์ของคนขับ
+
+| ภาพหน้าจอจำลอง 360 px อักษร 118% | ก่อน | หลัง |
+| --- | --- | --- |
+| สรุปยอด | [เดิม](qa/wp2/beforehistory.png) | [ปุ่มลอย](qa/wp2/finalhistory.png) |
+| เครื่องมือมอเตอร์ไซค์ | [เดิม](qa/wp2/beforetools.png) | [สี่การ์ดและแผนชีวิต](qa/wp2/finaltools.png) |
+
+[ตัวอย่างงานชุกวันนี้ใน Eye Shield ที่ 390 px](qa/wp2/motoshield.png)
+
+ขั้นถัดไปเมื่อตรวจรับรุ่น ทดสอบ Android และ iOS PWA บนเครื่องจริง รวมคีย์บอร์ด การเปิดผ่านไอคอน และการซิงก์สองเครื่องใน Staging ที่แยกแล้ว ตรวจภาพจริงและงบ 30 KB เมื่อมีไฟล์ ตรวจการตั้งค่า Auto-deploy ภายนอกกับเจ้าของระบบก่อนปล่อย ไม่พบ workflow ที่สั่ง deploy จากสาขานี้ ไม่มีการเรียก Wrangler, OAuth, deploy, migration หรือ merge คง Production LOCKED และรอ Risk & Audit กับมติ CEO ก่อนปล่อย

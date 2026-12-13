@@ -1045,7 +1045,12 @@ def contrast_ratios(buttons):
         }
         return buttons.map(button => {
             const style = getComputedStyle(button);
-            const a = luminance(style.color), b = luminance(style.backgroundColor);
+            let surface = button;
+            if (button.matches('.history-track.liquid-ready .filter-pill')) {
+                surface = button.classList.contains('active')
+                    ? button.parentElement.querySelector('.liquid-indicator') : button.parentElement;
+            }
+            const a = luminance(style.color), b = luminance(getComputedStyle(surface).backgroundColor);
             return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
         });
     }""")
@@ -1138,7 +1143,7 @@ def run_hotfix_controls(browser, mobile, downloads):
                 ratios.extend(contrast_ratios(buttons))
             if downloads:
                 page.locator('#view-history > .cozy-card').first.screenshot(path=downloads / f'controls-{mode}.png')
-        assert min(ratios) >= 4.5, min(ratios)
+        assert min(ratios) >= 7, min(ratios)
         page.locator('#cal-grid .has-data').click()
         for width in [320, 360, 390, 1280]:
             page.set_viewport_size(dict(width=width, height=844))
@@ -1149,7 +1154,7 @@ def run_hotfix_controls(browser, mobile, downloads):
                 assert left['y'] == right['y'] and left['x']+left['width']+10 <= right['x'], (width, left, right)
                 assert left['x'] >= 0 and right['x']+right['width'] <= width
                 assert min(left['height'], right['height'], left['width'], right['width']) >= 44
-            assert buttons.evaluate_all('(bs) => bs.every(b => b.clientWidth >= b.scrollWidth && b.offsetHeight >= 44)')
+            assert buttons.evaluate_all('(bs) => bs.every(b => b.clientWidth >= b.scrollWidth && b.offsetHeight >= 48 && b.offsetWidth >= 48)')
             if downloads and width == 320:
                 page.locator('#cal-day-detail').screenshot(path=downloads / 'calendar-320.png')
             click(page, 'btn-cal-delete-shift')

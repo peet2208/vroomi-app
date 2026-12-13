@@ -184,7 +184,8 @@ test('V2.5.2 tools, three Poster themes, multi-app trips, Undo, timer, tips and 
   await click('sub-btn-care');
   assert.equal(await page.locator('#sub-btn-care').evaluate(el => el.classList.contains('active')),true);
   assert.equal(await page.locator('#cfg-eye-shield-on').count(),1);
-  const names = await readdir(new URL('illustrations/',publicRoot));
+  const names = (await readdir(new URL('illustrations/',publicRoot)))
+    .filter(name=>!/^pocket-jar-(low|medium|full)\.webp$/.test(name));
   assert.equal(names.length,16);
   const loaded = await page.evaluate(files => Promise.all(files.map(name => new Promise(resolve => {
     const img = new Image();
@@ -1241,6 +1242,7 @@ test('Prefab: life plan rounds up, reuses one goal, preserves old overrides, sco
     return {json:{ok:true,accountId:'A',owner:'A',payload,updatedAt:++revision,conflicts:[]}};
   }});
   await openPocket(page);
+  await page.click('#tab-btn-tools');
   await page.click('#life-goal summary');
   for (const [key,value] of Object.entries({home:6000,family:9000,utilities:1000,saving:4001,days:32})) {
     await page.fill('#life-form [name='+key+']',String(value));
@@ -1393,8 +1395,10 @@ for (const size of ['sm','md','lg']) {
     await page.waitForSelector('#rest-nudge');
     await page.addStyleTag({content:'#vroomi-night-shield, .wellness * {transition:none!important}'});
     await openPocket(page);
+    await page.click('#tab-btn-tools');
     await page.click('#life-goal summary');
     await page.fill('#life-form [name=home]','15000');
+    await page.click('#tab-btn-history');
     await page.selectOption('#pocket-jar','fixed');
     let min=Infinity;
     for (const width of [360,375,382,390]) {
@@ -1406,7 +1410,7 @@ for (const size of ['sm','md','lg']) {
         },theme);
         for (const reducedMotion of ['reduce','no-preference']) {
           await page.emulateMedia({reducedMotion});
-          for (const tab of ['today','history']) {
+          for (const tab of ['today','history','tools']) {
             await page.evaluate(tab => document.getElementById('tab-btn-'+tab).click(),tab);
             const metrics = await page.evaluate(wellnessMetrics);
             assert.equal(metrics.alpha>0,theme==='shield');
@@ -1566,11 +1570,12 @@ test('Batch 2 EX-053 local matched shifts follow period, adjustable assumptions 
     record(902,{km:65,energyCost:100}),record(903,{km:65,energyCost:150,mode:'bill'}),
     record(904,{km:0,energyCost:330}),record(905,{km:50,energyCost:null}),record(906,{entryType:'expense'}),
     record(907,{isoDate:'2026-11-30',km:0,energyCost:250})]}});
+  await page.click('#tab-btn-tools');
   const requests=[];
   page.on('request',req=>requests.push(req.url()));
   const stored=()=>page.evaluate(()=>[localStorage.vroomi_cfg_v1,localStorage.vroomi_logs_v1]);
   const original=await stored();
-  await page.click('#ev-comparison summary');
+  await page.click('#driver-ev-open');
   await page.waitForSelector('#ev-rate');
   assert.match(await page.textContent('#ev-coverage'),/2 จาก 4 กะ รวม 130 กม./);
   assert.equal(await page.textContent('#ev-current'),'฿250');
@@ -1588,7 +1593,11 @@ test('Batch 2 EX-053 local matched shifts follow period, adjustable assumptions 
   }
   assert.deepEqual(await stored(),original);
   assert.deepEqual(requests.filter(url=>url.includes('/api/')),[]);
+  await page.keyboard.press('Escape');
+  await page.click('#tab-btn-history');
   await page.click('#btn-cal-prev');
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-ev-open');
   assert.equal(await page.isVisible('#ev-panel'),false);
   assert.match(await page.innerText('#ev-comparison'),/กะเดียวกัน/);
   assert.doesNotMatch(await page.innerText('#ev-comparison'),/฿|kWh/);
@@ -1726,10 +1735,12 @@ for (const size of ['sm','md','lg']) {
     await page.waitForSelector('#vps-btn-download:enabled');
     await check('#vroomi-poster-sheet, #vroomi-poster-sheet button, #vps-title, #vps-sub, #vps-save-hint');
     await page.click('#vps-close');
-    await page.click('#tab-btn-history');
-    await page.click('#ev-comparison summary');
+    await page.click('#tab-btn-tools');
+    await page.click('#driver-ev-open');
     await page.waitForSelector('#ev-rate');
-    await check('#ev-comparison, #ev-comparison *');
+    await check('#ev-comparison .wellness, #ev-comparison .wellness *');
+    await page.click('#ev-comparison .driver-dialog-close');
+    await page.click('#tab-btn-history');
     await page.click('#plus-print-open');
     await page.selectOption('#plus-print-period','year');
     await check('#plus-print-dialog, #plus-print-dialog :is(h2,label,button,p,select)');
@@ -1737,3 +1748,200 @@ for (const size of ['sm','md','lg']) {
     assert.deepEqual(errors,[]);
   });
 }
+
+// Wave 2 — exercise the same mobile DOM and account fixtures as the release gate.
+test('WP2-001 floating history controls use both theme palettes, pressed states and 48px taps', async t => {
+  const {page,errors} = await openFixture(t,{query:'?shortcut=summary'});
+  await page.waitForSelector('.history-track.liquid-ready');
+  await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
+  const tracks = page.locator('.history-track');
+  assert.equal(await tracks.count(),2);
+  for (const width of [360,375,382,390]) {
+    await page.setViewportSize({width,height:810});
+    for (const font of ['sm','md','lg']) {
+      const metrics = await tracks.evaluateAll((rows,font) => {
+        document.documentElement.className = 'vroomi-font-'+font;
+        return rows.map(row => {
+          const buttons = [...row.querySelectorAll('button')];
+          const pill = row.querySelector('.liquid-indicator');
+          return [
+            getComputedStyle(row).backgroundColor, getComputedStyle(pill).backgroundColor,
+            getComputedStyle(row.querySelector('.active')).color,
+            getComputedStyle(row.querySelector('button:not(.active)')).color,
+            buttons.every(b => Math.min(b.offsetWidth,b.offsetHeight)>=48 &&
+              b.scrollWidth<=b.clientWidth && getComputedStyle(b).borderWidth==='0px'),
+            buttons.filter(b => b.getAttribute('aria-pressed')==='true').length
+          ];
+        });
+      },font);
+      for (const row of metrics) assert.deepEqual(row,[
+        'rgb(240, 235, 227)','rgb(255, 255, 255)','rgb(48, 83, 63)','rgb(81, 72, 63)',true,1
+      ]);
+    }
+  }
+  await page.evaluate(()=>document.body.classList.add('dark-mode','eye-shield-on'));
+  await page.click('#viz-btn-time');
+  assert.equal(await page.getAttribute('#viz-btn-time','aria-pressed'),'true');
+  assert.equal(await page.locator('.history-track .liquid-indicator').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(54, 48, 42)');
+  assert.deepEqual(errors,[]);
+});
+
+test('WP2-002 summary keeps Pocket and tools use 2×2 plus a full-width life plan', async t => {
+  const {page,errors} = await openFixture(t,{query:'?shortcut=summary'});
+  assert.deepEqual(await page.locator('#view-history .wellness').evaluateAll(ns=>ns.map(n=>n.id)),['smart-pocket']);
+  await page.click('#tab-btn-tools');
+  const grid = page.locator('#driver-tools-home > div > button');
+  assert.deepEqual(await grid.evaluateAll(ns=>ns.map(n=>n.id)),['hotspots','fare','ev','vehicle'].map(k=>'driver-'+k+'-open'));
+  assert.doesNotMatch(await page.innerText('#view-tools'),/เก็บบิลซ่อมรถ/);
+  const [a,b,c,d] = await grid.evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()));
+  assert.ok(a.x===c.x && a.y===b.y && c.y===d.y && b.x===d.x && a.right<b.x && a.bottom<c.y);
+  const life = await page.locator('#life-goal').boundingBox();
+  assert.ok(life.y>d.bottom && life.x===a.left && life.width===d.right-a.left);
+  await page.click('#driver-ev-open');
+  await page.waitForSelector('#ev-comparison');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'driver-ev-open');
+  assert.deepEqual(errors,[]);
+});
+
+test('WP2-003 monthly fields have explicit units, reflow with scale and keep typed amounts', async t => {
+  const {page} = await openFixture(t,{viewport:{width:390,height:844}});
+  await page.click('#tab-btn-tools');
+  await page.click('#life-goal summary');
+  const labels = page.locator('.life-monthly label');
+  assert.equal(await labels.count(),4);
+  for (const text of await labels.allTextContents()) assert.match(text,/บาท \/ เดือน/);
+  assert.equal(await page.locator('#life-goal summary').evaluate(e=>getComputedStyle(e,'::after').content),'"›"');
+  await page.fill('#life-form [name=home]','5150');
+  const columns = () => labels.evaluateAll(ns=>new Set(ns.map(n=>n.offsetLeft)).size);
+  assert.equal(await columns(),2);
+  await page.setViewportSize({width:320,height:844});
+  assert.equal(await columns(),1);
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>document.documentElement.className='vroomi-font-lg');
+  assert.equal(await columns(),1);
+  assert.equal(await page.inputValue('#life-form [name=home]'),'5150');
+});
+
+test('WP2-004 fractional daily net matches saved hero, strip and Pocket across two shifts', async t => {
+  const {page,errors}=await openFixture(t,{storage:{vroomi_cfg_v1:{includeWear:false,goalOn:false}}});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.click('#mode-btn-bill');
+  for (const [i,bill,expected] of [[1,'99.90','฿400'],[2,'98.60','฿802']]) {
+    await page.fill('#inp-bill',bill);
+    await saveDriving(page,500);
+    assert.equal(await page.textContent('#hero-net'),expected);
+    assert.ok((await page.textContent('#today-summary-text')).endsWith('+'+expected));
+    await page.click('#tab-btn-history');
+    if (i===1) await page.click('#smart-pocket > summary');
+    await page.waitForFunction(expected=>document.querySelector('#pocket-left').textContent===expected,expected);
+    assert.match(await page.innerText('#smart-pocket'),/คำนวณจากค่างวด ประกัน และค่าดูแลรถที่ตั้งไว้/);
+    assert.match(await page.innerText('#smart-pocket'),/เป็นยอดแนะนำ ไม่ใช่เงินออมจริง/);
+    await page.click('#tab-btn-today');
+  }
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.vroomi_logs_v1).map(r=>r.energyCost).sort()),[98.6,99.9]);
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#hero-net').textContent==='฿802');
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-left'),'฿802');
+  assert.deepEqual(errors,[]);
+});
+
+test('WP2-004 negative daily net stays a deficit and fractional snapshots are not rounded twice',async t=>{
+  const {page} = await openFixture(t,{storage:{...pocketSeed,vroomi_daily_tax_v1:{[day]:15.501}}});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.click('#mode-btn-bill');
+  await page.fill('#inp-bill','180');
+  await saveDriving(page,1);
+  assert.equal(await page.textContent('#hero-net'),'-฿100');
+  assert.match(await page.textContent('#today-summary-text'),/-฿100$/);
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-left'),'฿0');
+  assert.match(await page.textContent('#pocket-gap'),/฿100 /);
+  assert.equal(await page.textContent('#pocket-fixed'),'฿216');
+});
+
+test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing',async t=>{
+  const {page,errors}=await openFixture(t,{storage:pocketSeed});
+  const webp = await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=320;
+    return canvas.toDataURL('image/webp').split(',')[1];
+  });
+  let fail=false;
+  await page.route('**/illustrations/pocket-jar-*.webp',route=>fail
+    ? route.fulfill({status:404,body:''})
+    : route.fulfill({contentType:'image/webp',body:Buffer.from(webp,'base64')}));
+  await openPocket(page);
+  const box=()=>page.locator('.jar-slot').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
+  const initial=await box();
+  assert.ok(initial[0]===initial[1] && initial[0]>0);
+  for (const [amount,level] of [['30','low'],['45','medium'],['25','full']]) {
+    await page.fill('#pocket-amount',amount);
+    await page.click('#pocket-add');
+    await page.click('#btn-confirm-ok');
+    await page.waitForSelector('#jar-picture[src$="jar-'+level+'.webp"]:visible');
+    assert.deepEqual(await box(),initial);
+    assert.equal(await page.isVisible('#vroom-jar [data-layer=coins]'),false);
+  }
+  fail=true;
+  await page.fill('#pocket-amount','90');
+  await page.click('#pocket-take');
+  await page.click('#btn-confirm-ok');
+  await page.waitForSelector('#vroom-jar [data-layer=coins]:visible');
+  assert.equal(await page.isVisible('#jar-picture'),false);
+  assert.deepEqual(await box(),initial);
+  assert.deepEqual(errors,[]);
+});
+
+test('WP2-006 first visible frame snaps, selection slides 200ms, resize and reduced motion snap',async t=>{
+  const {page}=await openFixture(t,{query:'?shortcut=summary'});
+  const measure = () => page.evaluate(()=>[...document.querySelectorAll('.liquid-group')].filter(g=>g.offsetWidth).map(g=>{
+    const target = g.querySelector('button.active');
+    const pill=g.querySelector('.liquid-indicator');
+    const a=target.getBoundingClientRect(), b=pill.getBoundingClientRect();
+    return [Math.abs(a.left-b.left)<1 && Math.abs(a.width-b.width)<1 && Math.abs(a.top-b.top)<1,
+      pill.getAnimations().map(x=>x.effect.getTiming().duration)];
+  }));
+  await page.waitForSelector('.history-track.liquid-ready');
+  for (const row of await measure()) assert.deepEqual(row,[true,[]]);
+  const times = await page.evaluate(()=>{
+    document.querySelector('#tab-btn-tools').click();
+    return new Promise(resolve=>requestAnimationFrame(()=>resolve(document.querySelector('nav .liquid-indicator')
+      .getAnimations().map(a=>a.effect.getTiming().duration))));
+  });
+  assert.ok(times.length && times.every(n=>n===200));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.click('#tab-btn-history');
+  await page.click('[data-filter="all"]');
+  await page.setViewportSize({width:360,height:810});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  for (const row of await measure()) assert.deepEqual(row,[true,[]]);
+});
+
+test('WP2-007 rider peaks are local, car restores airports after confirmed settings change',async t=>{
+  const {page,errors}=await openFixture(t,{storage:{vroomi_cfg_v1:{vehicleType:'moto',fontScale:'lg'}},viewport:{width:360,height:800}});
+  let feeds=0;
+  page.on('request',r=>{if(r.url().endsWith('/data/hotspots.json')) feeds++;});
+  await page.click('#tab-btn-tools');
+  assert.match(await page.innerText('#driver-hotspots-open'),/มื้ออาหาร • ออฟฟิศ • ห้าง/);
+  assert.match(await page.innerText('#driver-vehicle-open'),/🏍️/);
+  assert.ok(await page.locator('#driver-vehicle-open .tool-title').evaluate(n=>
+    n.innerText==='ดูแลรถของฉัน' && n.offsetHeight<=parseFloat(getComputedStyle(n).lineHeight)+1 &&
+    n.getBoundingClientRect().right<=n.parentElement.getBoundingClientRect().right));
+  await page.click('#driver-hotspots-open');
+  assert.equal(await page.locator('#driver-hotspots-rider li:visible').count(),3);
+  assert.doesNotMatch(await page.innerText('#driver-hotspots-dialog'),/สนามบิน|เที่ยวบิน/);
+  assert.equal(feeds,0);
+  await page.keyboard.press('Escape');
+  await page.click('#btn-open-vehicle');
+  await page.click('#cfg-veh-car');
+  await page.click('#btn-save-vehicle');
+  await page.click('#btn-cf-fuel-ok');
+  assert.match(await page.innerText('#driver-vehicle-open'),/🚗/);
+  assert.match(await page.innerText('#driver-hotspots-open'),/สนามบิน • งานเลิก/);
+  await page.click('#driver-hotspots-open');
+  assert.equal(await page.locator('#driver-hotspots-air article:visible').count(),2);
+  assert.equal(await page.isVisible('#driver-hotspots-rider'),false);
+  assert.deepEqual(errors,[]);
+});

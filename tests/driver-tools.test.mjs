@@ -6,7 +6,10 @@ const source=await readFile(new URL('../scripts/update-hotspots.mjs',import.meta
 const json=JSON.parse(await readFile(new URL('../public/data/hotspots.json',import.meta.url),'utf8'));
 test('four large tool cards and existing vehicle care preserved',()=>{
   for(const id of ['driver-hotspots-open','driver-fare-open','driver-vehicle-open','driver-vehicle-legacy','sub-panel-care','care-prb-date','care-tax-date','care-ins-date'])assert.ok(html.includes('id="'+id+'"'),id);
-  assert.match(html,/เก็บบิลซ่อมรถ/);assert.match(html,/เร็วๆ นี้/);
+  const home=html.slice(html.indexOf('id="driver-tools-home"'),html.indexOf('id="driver-vehicle-legacy"'));
+  assert.doesNotMatch(home,/เก็บบิลซ่อมรถ|เร็วๆ นี้/);
+  assert.match(home,/id="driver-ev-open"/);
+  assert.match(home,/id="life-goal"/);
 });
 test('two airport summaries and event controls present',()=>{
   for(const id of ['BKK','DMK']) assert.ok(json.airports.some(a=>a.id===id));

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ZQNbWWiAwpIADgcxSl1NIE1U4waHmuj1XAcb20HpkZc=' 'sha256-3z2TgzkZzGgppEmHreaIX3uVSEsoG96hPjJUEai2Y2M=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-3jmFEpSeKGEqsX/SqibSGHTM0ARkAsuXGfA3htWzoiE=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -540,7 +540,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
   </style>
 
   <style id="vroomi-v25-micro-ux-css">
-    /* 1. Liquid Tabs Sliding Indicator (Snappy Spring Pill) */
+    /* Position before the first paint. Animate only a visible selection change. */
     .liquid-group {
       position: relative !important;
       isolation: isolate;
@@ -553,10 +553,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-radius: 12px;
       background: #ffffff;
       box-shadow: 0 3px 12px rgba(82, 63, 45, 0.16), 0 0 0 1px rgba(82, 63, 45, 0.06);
-      transition: transform 0.38s cubic-bezier(0.34, 1.25, 0.64, 1), width 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.28s ease, top 0.28s ease, opacity 0.2s ease;
+      transition: none;
       z-index: 0;
       pointer-events: none;
       will-change: transform, width;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .liquid-indicator.sliding { transition: transform 200ms ease-out, width 200ms ease-out; }
     }
     body.dark-mode .liquid-indicator {
       background: #3d362f;
@@ -1159,29 +1162,40 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body.dark-mode.eye-shield-on #vroomi-night-shield {
       opacity: 1;
     }
-    /* Keep the six history controls legible above the moving tab indicator. */
+    .history-track {
+      --track: #f0ebe3;
+      --pill: #fff;
+      --selected: #30533f;
+      --idle: #51483f;
+      background: var(--track);
+      border-radius: 2rem;
+      font-size: .8125rem;
+    }
+    body.dark-mode .history-track {
+      --track: var(--bg-cream);
+      --pill: #36302a;
+      --selected: #edfff4;
+      --idle: var(--ink-main);
+    }
     #view-history .filter-pill {
-      min-height: 44px;
-      color: #493e34;
-      background: #faf7f2;
-      border: 1px solid #baaa97;
-      transition: transform .14s ease;
+      min-height: max(48px, 3rem);
+      border: 0;
+      border-radius: 2rem;
+      color: var(--idle);
+      background: transparent;
+      transition: none;
     }
     #view-history .filter-pill.active {
-      color: white;
-      background: #24583f !important;
-      border-color: #24583f;
+      color: var(--selected) !important;
+      font-weight: 700;
     }
-    body.dark-mode #view-history .filter-pill {
-      color: #fff6e6;
-      background: #25211e;
-      border-color: #978676;
+    #view-history .history-track:not(.liquid-ready) .active,
+    #view-history .liquid-indicator {
+      background: var(--pill) !important;
+      border-radius: 2rem;
+      box-shadow: 0 2px 6px rgba(46,38,31,.14);
     }
-    body.dark-mode #view-history .filter-pill.active {
-      color: #102e21 !important;
-      background: #aaebc7 !important;
-      border-color: #d5ffe6;
-    }
+    #view-history .liquid-ready .filter-pill.active { background: transparent !important; }
     #view-history .filter-pill:focus-visible, .shift-actions button:focus-visible,
     #modal-confirm button:focus-visible, #vroomi-dp-sheet button:focus-visible {
       outline: 3px solid #1676c0;
@@ -1487,9 +1501,32 @@ body:not(.dark-mode) #vroomi-preview-bar {
 }
 </style>
   <style>
-    #driver-tools-home > div > button { min-height: 144px; }
-    #driver-hotspots-open { border-color: #cde6d8; }
-    #driver-tools-home button:disabled { background: #f3eee6; }
+    #driver-tools-home > div > button {
+      min-height: 9rem;
+      min-width: 0;
+      padding: 1rem .625rem;
+      background: var(--card-bg) !important;
+      border: 1px solid var(--border-warm);
+      color: var(--ink-main);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    #driver-tools-home .tool-title { font-size: 1rem; line-height: 1.4; }
+    #driver-tools-home .tool-note { font-size: .875rem; margin-top: .375rem; font-weight: 400; }
+    #driver-vehicle-open .tool-title { white-space: nowrap; }
+    @media (max-width: 380px) {
+      #driver-tools-home .tool-title { font-size: .9375rem; }
+    }
+    #driver-tools-home button:focus-visible { outline: 2px solid var(--ink-main); outline-offset: 2px; }
+    #driver-hotspots-rider { color: var(--ink-main); }
+    #driver-hotspots-rider li {
+      margin-top: .75rem;
+      background: var(--card-bg);
+      padding: .875rem;
+      border-radius: 1rem;
+    }
+    #driver-hotspots-rider b { display: block; }
     #driver-vehicle-back, .driver-tool-dialog button { min-height: 48px; }
     #driver-vehicle-back { color: #236a4a; }
     .driver-tool-dialog { z-index: 70; background: rgba(46, 38, 31, .55); }
@@ -1557,8 +1594,35 @@ body:not(.dark-mode) #vroomi-preview-bar {
       font-size: 1rem;
       line-height: 1.5;
     }
-    .wellness summary { list-style: revert; list-style-position: inside; }
-    .wellness summary::marker { color: var(--sage); }
+    .wellness summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+      list-style: none;
+    }
+    .wellness summary::-webkit-details-marker { display: none; }
+    .wellness summary::after {
+      content: "›";
+      flex: none;
+      width: 1em;
+      height: 1em;
+      margin-inline-end: .625rem;
+      text-align: center;
+      font-size: 1.625rem;
+      font-weight: 400;
+      line-height: 1;
+    }
+    .wellness details[open] > summary::after, details.wellness[open] > summary::after { transform: rotate(90deg); }
+    .life-monthly {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(min(100%, max(9rem, 45%)),1fr));
+      gap: .75rem;
+    }
+    .life-monthly label { display: flex; flex-direction: column; justify-content: end; min-width: 0; }
+    .life-monthly span { font-size: .8125rem; }
+    #ev-comparison .driver-tool-sheet { background: var(--card-bg); }
+    #ev-comparison .driver-dialog-close { width: auto; min-width: 48px; min-height: 48px; margin: 0; }
     .wellness button, .wellness .soft-input {
       display: block;
       width: 100%;
@@ -1598,7 +1662,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
     /* Vroom motion */
     #vroom-jar { --jar-cream: var(--bg-cream); --jar-ink: var(--ink-main); }
     body.dark-mode #vroom-jar { --jar-cream: var(--ink-main); --jar-ink: var(--bg-cream); }
-    #vroom-jar { width: 38%; flex: none; overflow: visible; }
+    .jar-slot { position: relative; flex: 0 0 38%; aspect-ratio: 1; }
+    .jar-slot > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    #vroom-jar { overflow: visible; }
+    .jar-slot img:not([hidden]) + #vroom-jar > :not(.dropping) { visibility: hidden; }
     #vroom-jar [data-layer], #vroom-jar .dropping { display: none; }
     #vroom-jar.funded [data-layer="coins"],
     #vroom-jar:is([data-level="2"],[data-level="3"]) [data-layer="notes"],
@@ -2278,7 +2345,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       <!-- Period Filter + Cozy Summary Card (Cash Flow vs Net Profit) — TOP PRIORITY -->
       <div class="cozy-card p-5">
-        <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-4">
+        <div role="group" aria-label="ช่วงสรุปยอด" class="history-track p-1 grid grid-cols-3 gap-1 font-semibold mb-4">
           <button type="button" data-filter="7d" class="filter-pill py-1.5 rounded-lg cursor-pointer">7 วันล่าสุด</button>
           <button type="button" data-filter="month" class="filter-pill active py-1.5 rounded-lg cursor-pointer">รายเดือน</button>
           <button type="button" data-filter="all" class="filter-pill py-1.5 rounded-lg cursor-pointer">ทั้งหมด</button>
@@ -2435,7 +2502,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         <!-- Calendar / Chart / Time Switcher (Dedicated Full-Width Row -> Zero Truncation!) -->
         <div class="mt-4 pt-4 border-t border-[#f0e9de]">
-          <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-3 gap-1 text-[11px] font-semibold mb-3">
+          <div role="group" aria-label="มุมมองสรุปยอด" class="history-track p-1 grid grid-cols-3 gap-1 font-semibold mb-3">
             <button id="viz-btn-cal" type="button" class="filter-pill active py-1.5 rounded-lg cursor-pointer">ปฏิทิน</button>
             <button id="viz-btn-chart" type="button" class="filter-pill py-1.5 rounded-lg cursor-pointer">กราฟ</button>
             <button id="viz-btn-time" type="button" class="filter-pill py-1.5 rounded-lg cursor-pointer">วิเคราะห์เวลา</button>
@@ -2556,29 +2623,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
       </div>
 
-      <details class="cozy-card wellness" id="ev-comparison">
-        <summary>⚡ วิ่งเท่านี้ ถ้าใช้รถ EV ล่ะ?</summary>
-        <div class="well-stack tabular">
-          <strong id="ev-period"></strong>
-          <p id="ev-coverage"></p>
-          <div class="well-stack" id="ev-panel" hidden>
-            <div class="well-note" aria-live="polite" aria-atomic="true">
-              <div class="well-row">ค่าพลังงานที่จดไว้ <b id="ev-current"></b></div>
-              <div class="well-row">ค่าไฟ EV โดยประมาณ <b id="ev-estimate"></b></div>
-              <strong id="ev-difference"></strong>
-            </div>
-            <p>เริ่มจากตัวอย่างชาร์จบ้านของ Vroomi ปรับตามบิลและรถที่สนใจได้ ค่านี้ใช้เทียบในหน้านี้เท่านั้น</p>
-            <label>ค่าไฟ (บาท/หน่วย)
-              <input id="ev-rate" class="soft-input" type="number" inputmode="decimal" min="0" step="any">
-            </label>
-            <label>ไฟ 1 หน่วย วิ่งได้กี่ กม. (กม./kWh)
-              <input id="ev-eff" class="soft-input" type="number" inputmode="decimal" min="0" step="any">
-            </label>
-            <p class="well-small">ระยะทาง ÷ กม.ต่อหน่วย × ค่าไฟต่อหน่วย เทียบเฉพาะพลังงาน ยอดที่จดไว้อาจมาจากการคำนวณตามระยะทาง ไม่รวมค่างวด ประกันและค่าดูแลรถ ค่าใช้จ่ายจริงอาจต่างออกไป</p>
-          </div>
-        </div>
-      </details>
-
       <details class="cozy-card wellness" id="smart-pocket">
         <summary>🫙 แบ่งเงินหลังเลิกงาน</summary>
         <div class="well-stack tabular">
@@ -2589,7 +2633,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <p id="pocket-rent"></p>
           </div>
           <div>
-            <strong>ยอดแนะนำให้กันไว้วันนี้</strong>
+            <strong>ยอดแนะนำให้กันไว้</strong>
+            <p class="well-small">คำนวณจากค่างวด ประกัน และค่าดูแลรถที่ตั้งไว้</p>
+            <p class="well-small">เป็นยอดแนะนำ ไม่ใช่เงินออมจริง</p>
             <div class="well-row">🏦 ค่างวด + ประกัน/ภาษี <b id="pocket-fixed"></b></div>
             <div class="well-row">🔧 ทุนดูแลรถ <b id="pocket-wear"></b></div>
           </div>
@@ -2608,6 +2654,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </select>
           </label>
           <div class="well-progress">
+            <div class="jar-slot" aria-hidden="true">
+            <img id="jar-picture" width="320" height="320" alt="" hidden>
             <svg id="vroom-jar" viewBox="0 0 140 156" aria-hidden="true" focusable="false">
               <defs>
                 <linearGradient id="jar-glass">
@@ -2664,8 +2712,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <path d="M50 17H90" stroke="var(--sage)" stroke-width="5" stroke-linecap="round"/>
               <g class="dropping"><use href="#jar-coin" transform="translate(70 16) scale(.76)"/></g>
             </svg>
+            </div>
             <div>
-              ยอดแนะนำให้กันไว้
+              ยอดแนะนำสะสม
               <b id="pocket-plan"></b>
               ยอดที่ฉันแยกเงินจริงแล้ว
               <b id="pocket-actual"></b>
@@ -2686,22 +2735,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <ul id="pocket-history"></ul>
           </details>
         </div>
-      </details>
-
-      <details class="cozy-card wellness" id="life-goal">
-        <summary>🌱 วางแผนเป้าหมายชีวิต</summary>
-        <form id="life-form" class="well-stack tabular" novalidate>
-          <p>ใส่เฉพาะค่าใช้จ่ายส่วนตัวต่อเดือน เว้นว่างได้ ไม่ต้องรวมค่างวดและต้นทุนรถ</p>
-          <label>ที่พัก (บาท)<input class="soft-input" name="home" inputmode="decimal" maxlength="13"></label>
-          <label>ค่ากินอยู่ / ครอบครัว (บาท)<input class="soft-input" name="family" inputmode="decimal" maxlength="13"></label>
-          <label>ค่าน้ำ ไฟ เน็ต (บาท)<input class="soft-input" name="utilities" inputmode="decimal" maxlength="13"></label>
-          <label>เงินออมเป้าหมาย (บาท)<input class="soft-input" name="saving" inputmode="decimal" maxlength="13"></label>
-          <label>จำนวนวันวิ่งต่อเดือน (1–31 วัน)<input class="soft-input" name="days" inputmode="numeric" maxlength="2"></label>
-          <output class="well-note" id="life-preview"></output>
-          <p>ใช้เป็นเป้ากำไรประจำวันทั้งแอป รวมถึงเงินเหลือในกระปุกที่ 3 แทนเป้าพิเศษของวันนี้ วันอื่นที่ตั้งแยกไว้ยังอยู่</p>
-          <button class="btn-sage" type="submit">ใช้เป้านี้ทั้งแอป</button>
-          <p id="life-message" role="status"></p>
-        </form>
       </details>
 
       <!-- History List -->
@@ -2789,11 +2822,44 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <h2 class="text-xl font-bold text-[#2e261f]">เครื่องมือช่วยคนขับ</h2>
         <p class="text-sm text-[#75685c]">เลือกเรื่องที่อยากใช้ได้เลย</p>
         <div class="grid grid-cols-2 gap-3">
-          <button id="driver-hotspots-open" type="button" class="min-h-[144px] p-4 text-left bg-white border-2 border-[#cde6d8] rounded-3xl shadow-sm font-bold text-[#2e261f] cursor-pointer"><span class="block text-3xl mb-3">📍</span><span class="block text-lg leading-tight">งานชุกวันนี้</span><span class="block text-sm font-normal mt-2 text-[#75685c]">สนามบิน • งานเลิก</span></button>
-          <button id="driver-fare-open" type="button" class="min-h-[144px] p-4 text-left bg-white border-2 border-[#e7ded0] rounded-3xl shadow-sm font-bold text-[#2e261f] cursor-pointer"><span class="block text-3xl mb-3">🧮</span><span class="block text-lg leading-tight">คิดราคางานเหมา</span><span class="block text-sm font-normal mt-2 text-[#75685c]">รู้ต้นทุนก่อนรับงาน</span></button>
-          <button type="button" disabled aria-disabled="true" class="min-h-[144px] p-4 text-left bg-[#f3eee6] border border-[#e7ded0] rounded-3xl font-bold text-[#75685c] opacity-80"><span class="block text-3xl mb-3">🧾</span><span class="block text-lg leading-tight">เก็บบิลซ่อมรถ</span><span class="inline-block text-sm mt-2 px-2 py-1 bg-white rounded-lg">เร็วๆ นี้</span></button>
-          <button id="driver-vehicle-open" type="button" aria-expanded="false" aria-controls="driver-vehicle-legacy" class="min-h-[144px] p-4 text-left bg-white border-2 border-[#e7ded0] rounded-3xl shadow-sm font-bold text-[#2e261f] cursor-pointer"><span class="block text-3xl mb-3">🚗</span><span class="block text-lg leading-tight">รถของฉัน &amp; ดูแลรถ</span><span class="block text-sm font-normal mt-2 text-[#75685c]">พ.ร.บ. • เตือนเช็กระยะ</span></button>
+          <button id="driver-hotspots-open" type="button" aria-haspopup="dialog" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
+            <span class="text-3xl mb-3" aria-hidden="true">📍</span>
+            <span class="tool-title">งานชุกวันนี้</span>
+            <span class="tool-note">สนามบิน • งานเลิก</span>
+          </button>
+          <button id="driver-fare-open" type="button" aria-haspopup="dialog" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
+            <span class="text-3xl mb-3" aria-hidden="true">🧮</span>
+            <span class="tool-title">คิดราคางานเหมา</span>
+            <span class="tool-note">รู้ต้นทุนก่อนรับงาน</span>
+          </button>
+          <button id="driver-ev-open" type="button" aria-haspopup="dialog" aria-controls="ev-comparison" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
+            <span class="text-3xl mb-3" aria-hidden="true">⚡</span>
+            <span class="tool-title">เทียบรถ EV</span>
+            <span class="tool-note">ลองเทียบค่าไฟ</span>
+          </button>
+          <button id="driver-vehicle-open" type="button" aria-expanded="false" aria-controls="driver-vehicle-legacy" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
+            <span class="text-3xl mb-3" aria-hidden="true">🚗</span>
+            <span class="tool-title">ดูแลรถของฉัน</span>
+            <span class="tool-note">พ.ร.บ. • เตือนเช็กระยะ</span>
+          </button>
         </div>
+        <details class="cozy-card wellness" id="life-goal">
+          <summary>🌱 วางแผนเป้าหมายชีวิต</summary>
+          <form id="life-form" class="well-stack tabular" novalidate>
+            <p>ใส่เฉพาะค่าใช้จ่ายส่วนตัวต่อเดือน เว้นว่างได้ ไม่ต้องรวมค่างวดและต้นทุนรถ</p>
+            <div class="life-monthly">
+              <label>ที่พัก <span>บาท / เดือน</span><input class="soft-input" name="home" inputmode="decimal" maxlength="13"></label>
+              <label>ค่ากินอยู่ / ครอบครัว <span>บาท / เดือน</span><input class="soft-input" name="family" inputmode="decimal" maxlength="13"></label>
+              <label>ค่าน้ำ ไฟ เน็ต <span>บาท / เดือน</span><input class="soft-input" name="utilities" inputmode="decimal" maxlength="13"></label>
+              <label>เงินออมเป้าหมาย <span>บาท / เดือน</span><input class="soft-input" name="saving" inputmode="decimal" maxlength="13"></label>
+            </div>
+            <label>จำนวนวันวิ่งต่อเดือน (1–31 วัน)<input class="soft-input" name="days" inputmode="numeric" maxlength="2"></label>
+            <output class="well-note" id="life-preview"></output>
+            <p>ใช้เป็นเป้ากำไรประจำวันทั้งแอป รวมถึงเงินเหลือในกระปุกที่ 3 แทนเป้าพิเศษของวันนี้ วันอื่นที่ตั้งแยกไว้ยังอยู่</p>
+            <button class="btn-sage" type="submit">ใช้เป้านี้ทั้งแอป</button>
+            <p id="life-message" role="status"></p>
+          </form>
+        </details>
       </div>
       <div id="driver-vehicle-legacy" class="hidden space-y-3">
         <button id="driver-vehicle-back" type="button" class="min-h-12 px-4 text-base font-bold rounded-2xl bg-[#eaf5ef] text-[#236a4a]">← กลับไปเครื่องมือ</button>
@@ -3133,13 +3199,52 @@ body:not(.dark-mode) #vroomi-preview-bar {
   </div>
 
 
+  <div id="ev-comparison" role="dialog" aria-modal="true" aria-labelledby="ev-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
+    <div class="driver-tool-sheet wellness w-full max-w-md overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h2 id="ev-title" class="text-xl font-bold">⚡ เทียบรถ EV</h2>
+        <button type="button" class="driver-dialog-close" aria-label="ปิด">✕</button>
+      </div>
+        <div class="well-stack tabular">
+          <p>ใช้ช่วงที่เลือกในหน้าสรุปยอด • <strong id="ev-period"></strong></p>
+          <p id="ev-coverage"></p>
+          <div class="well-stack" id="ev-panel" hidden>
+            <div class="well-note" aria-live="polite" aria-atomic="true">
+              <div class="well-row">ค่าพลังงานที่จดไว้ <b id="ev-current"></b></div>
+              <div class="well-row">ค่าไฟ EV โดยประมาณ <b id="ev-estimate"></b></div>
+              <strong id="ev-difference"></strong>
+            </div>
+            <p>เริ่มจากตัวอย่างชาร์จบ้านของ Vroomi ปรับตามบิลและรถที่สนใจได้ ค่านี้ใช้เทียบในหน้านี้เท่านั้น</p>
+            <label>ค่าไฟ (บาท/หน่วย)
+              <input id="ev-rate" class="soft-input" type="number" inputmode="decimal" min="0" step="any">
+            </label>
+            <label>ไฟ 1 หน่วย วิ่งได้กี่ กม. (กม./kWh)
+              <input id="ev-eff" class="soft-input" type="number" inputmode="decimal" min="0" step="any">
+            </label>
+            <p class="well-small">ระยะทาง ÷ กม.ต่อหน่วย × ค่าไฟต่อหน่วย เทียบเฉพาะพลังงาน ยอดที่จดไว้อาจมาจากการคำนวณตามระยะทาง ไม่รวมค่างวด ประกันและค่าดูแลรถ ค่าใช้จ่ายจริงอาจต่างออกไป</p>
+          </div>
+        </div>
+    </div>
+  </div>
+
   <!-- Driver hotspots: all figures with no live feed explicitly marked as estimates -->
   <div id="driver-hotspots-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-hotspots-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
     <div class="driver-tool-sheet bg-[#faf7f2] w-full max-w-md overflow-y-auto p-5">
       <div class="flex justify-between items-center mb-4"><h2 id="driver-hotspots-title" class="text-xl font-bold">📍 งานชุกวันนี้</h2><button class="driver-dialog-close text-xl bg-white rounded-full min-w-12 min-h-12" aria-label="ปิด">✕</button></div>
-      <div class="grid grid-cols-2 gap-2 mb-4"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
-      <p id="driver-hotspots-source" class="text-sm text-[#75685c] mb-3" aria-live="polite">กำลังตรวจข้อมูล…</p>
-      <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-3"></div>
+      <div id="driver-hotspots-rider" class="hidden">
+        <h3 class="text-lg font-bold">ช่วงน่าลองรับงานสำหรับไรเดอร์และวินแอป</h3>
+        <p>เวลาโดยประมาณ งานแต่ละย่านอาจต่างกัน ไม่มีข้อมูลสด</p>
+        <ul class="tabular">
+          <li><b>07:00–09:00 • ไปทำงาน</b>รับส่งแถวสถานีรถไฟฟ้าและออฟฟิศ</li>
+          <li><b>11:00–13:30 • มื้อกลางวัน</b>รับอาหารจากร้านใกล้ห้างไปส่งย่านออฟฟิศ</li>
+          <li><b>17:00–20:00 • เลิกงานและมื้อเย็น</b>รับส่งหน้าห้างหรือส่งอาหารเข้าหมู่บ้านและคอนโด</li>
+        </ul>
+      </div>
+      <div id="driver-hotspots-car">
+        <div class="grid grid-cols-2 gap-2 mb-4"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
+        <p id="driver-hotspots-source" class="text-sm text-[#75685c] mb-3" aria-live="polite">กำลังตรวจข้อมูล…</p>
+        <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-3"></div>
+      </div>
     </div>
   </div>
   <div id="driver-fare-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-fare-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
@@ -5269,25 +5374,26 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.dispatchEvent(new CustomEvent('vroomi:undo-available', { detail: undo }));
       }
 
+      // Display rounding only. Keep the ledger, goal comparisons and actual deposits at source precision.
+      const wholeBahtFormat = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 0 });
+      function wholeBaht(value) {
+        return (value <= -0.5 ? '-' : '') + '฿' + wholeBahtFormat.format(Math.abs(value));
+      }
       function getExistingDayTotals(isoDate, excludeId = null) {
-        const dayRecords = logs.filter((r) => r.isoDate === isoDate && r.id !== excludeId);
-        const drivingShifts = dayRecords.filter((r) => !isQuickExpenseRec(r));
-        const quickExpRecords = dayRecords.filter((r) => isQuickExpenseRec(r));
-        const quickExpTotal = quickExpRecords.reduce((s, r) => s + (Number(r.extra) || 0), 0);
-        const shiftCash = dayRecords.reduce((s, r) => s + (Number(r.cashFlow) || 0), 0);
-        const shiftWear = dayRecords.reduce((s, r) => s + (Number(r.wearCost) || 0), 0);
-        const shiftPayout = dayRecords.reduce((sum, r) => sum + (Number(r.payout) || 0) + (Number(r.tip) || 0), 0);
-        const shiftKm = dayRecords.reduce((s, r) => s + (Number(r.km) || 0), 0);
+        const dayRecords = logs.filter(r => r.isoDate === isoDate && r.id !== excludeId);
+        const day = aggregateByDay(dayRecords)[isoDate];
+        const quickExpRecords = day?.expenses || [];
         return {
           count: dayRecords.length,
-          shiftCount: drivingShifts.length,
+          shiftCount: day?.shiftCount || 0,
           quickExpCount: quickExpRecords.length,
-          quickExpTotal,
+          quickExpTotal: quickExpRecords.reduce((s,r) => s + (Number(r.extra) || 0), 0),
           quickExpRecords,
-          shiftCash,
-          shiftWear,
-          shiftPayout,
-          shiftKm
+          shiftCash: day?.shiftCash || 0,
+          shiftWear: day?.wear || 0,
+          shiftPayout: day?.payout || 0,
+          shiftKm: day?.km || 0,
+          netProfit: day?.netProfit || 0
         };
       }
 
@@ -6029,6 +6135,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderVehiclePill() {
+        const moto = config.vehicleType === 'moto';
+        document.querySelector('#driver-hotspots-open .tool-note').textContent =
+          moto ? 'มื้ออาหาร • ออฟฟิศ • ห้าง' : 'สนามบิน • งานเลิก';
+        document.querySelector('#driver-vehicle-open [aria-hidden]').textContent = moto ? '🏍️' : '🚗';
+        document.getElementById('driver-hotspots-rider').classList.toggle('hidden', !moto);
+        document.getElementById('driver-hotspots-car').classList.toggle('hidden', moto);
         // Shared refresh after startup, backup restore, account import and cloud sync.
         applyFontScale();
         renderHeaderVehicleIcon();
@@ -6554,14 +6666,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const strip = document.getElementById('today-summary-strip');
         if (strip) {
           if (!editingId && existingDay.shiftCount > 0) {
-            const savedRental = Number(dailyFixed[isoDate]) || 0;
-            const savedTax = Number(dailyTax[isoDate]) || 0;
-            const savedDayNet = existingDay.shiftCash - savedRental - existingDay.shiftWear - savedTax;
             const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)}`;
             const sumText = document.getElementById('today-summary-text');
             const sumSub = document.getElementById('today-summary-sub');
             const expPart = existingDay.quickExpCount > 0 ? ` • ${existingDay.quickExpCount} รายจ่าย` : '';
-            if (sumText) sumText.textContent = `${dayLabel}จดแล้ว ${existingDay.shiftCount} กะ${expPart} • สะสม ${savedDayNet < 0 ? '-' : '+'}฿${fmt(Math.abs(savedDayNet))}`;
+            if (sumText) sumText.textContent = `${dayLabel}จดแล้ว ${existingDay.shiftCount} กะ${expPart} • สะสม ${existingDay.netProfit < 0 ? '' : '+'}${wholeBaht(existingDay.netProfit)}`;
             if (sumSub) sumSub.textContent = `รับรวม ฿${fmt(existingDay.shiftPayout)}${existingDay.shiftKm > 0 ? ' • ' + Math.round(existingDay.shiftKm) + ' กม.' : ''} • แชร์การ์ดได้`;
             strip.classList.remove('hidden');
           } else {
@@ -6700,9 +6809,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.heroNet.textContent = '฿0';
           el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
           el.mascotWrap.innerHTML = getMascotSVG('idle');
-          if (lastSavedDay === isoDate && existingDay.shiftCount > 0) {
+          if (!editingId && existingDay.shiftCount > 0) {
             el.heroNetTitle.textContent = 'กำไรสุทธิที่บันทึกในวันที่เลือก';
-            el.heroNet.textContent = `${fullDayNet < 0 ? '-' : ''}฿${fmt(Math.abs(fullDayNet))}`;
+            el.heroNet.textContent = wholeBaht(existingDay.netProfit);
             el.heroNet.classList.add(fullDayNet < 0 ? 'vroomi-saved-loss' : 'vroomi-saved-gain');
             el.heroMoodMsg.textContent = `บันทึกแล้ว ${existingDay.shiftCount} กะในวันที่เลือก`;
           } else if (existingDay.shiftCount > 0) {
@@ -6717,7 +6826,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return;
         }
 
-        el.heroNet.textContent = (displayNet < 0 ? '-฿' : '฿') + fmt(Math.abs(displayNet));
+        el.heroNet.textContent = wholeBaht(displayNet);
 
         if ((goalOn && fullDayNet >= goal) || (!goalOn && displayNet >= 800)) {
           el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#489b75] tabular mt-0.5';
@@ -8807,7 +8916,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         message.textContent = 'ใช้เป้ากำไรวันละ ' + bahtText(plan.dailyGoal * 100) + ' แล้ว';
       });
 
-      // Cash before reserves already includes tips and quick expenses. Never start at netProfit.
+      // Explain the components separately. The available amount comes directly from the saved daily net.
       function pocketSplit(day) {
         if (!day) return {base:0, fixed:0, wear:0, rent:0, left:0, gap:0};
         const kind = day.shifts.find(r => r.fixedKind)?.fixedKind;
@@ -8815,8 +8924,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const base = day.shiftCash;
         const fixed = day.fixed - rent + day.taxIns;
         const wear = day.shiftCount ? day.wear : 0;
-        const left = toSatang(base - rent - fixed - wear);
-        return {base:toSatang(base), fixed:toSatang(fixed), wear:toSatang(wear), rent:toSatang(rent),
+        // Use the same saved daily profit as the hero and strip. Round only at display time.
+        const left = day.netProfit;
+        return {base, fixed, wear, rent,
           unknown:day.fixed > 0 && !kind, left:Math.max(0,left), gap:Math.max(0,-left)};
       }
       function jarProgress(actual, target) {
@@ -8826,10 +8936,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const percent = Math.floor(actual * 10000 / target) / 100;
         return {level, full, label:(actual > 0 && percent === 0 ? '<0.01' : percent) + '%' + (full ? ' • ครบตามแผน' : ' ของแผน')};
       }
+      // Optional local 320×320 WebP. A missing image must never block the offline SVG.
+      const jarPicture = well('jar-picture');
+      jarPicture.addEventListener('load', () => {
+        jarPicture.hidden = jarPicture.naturalWidth !== 320 || jarPicture.naturalHeight !== 320;
+      });
+      jarPicture.addEventListener('error', () => { jarPicture.hidden = true; });
       function drawJar(actual, target, animate) {
         const progress = jarProgress(actual, target);
         well('pocket-status').textContent = progress.label;
         jarArt.dataset.level = progress.level;
+        // Keep the empty or unknown state as SVG so artwork never implies a deposit.
+        const level = actual > 0 && target > 0 ? ['low','medium','full'][progress.level - 1] : '';
+        if (level !== jarPicture.dataset.level) {
+          jarPicture.hidden = true;
+          jarPicture.dataset.level = level;
+          if (level) jarPicture.src = '/illustrations/pocket-jar-' + level + '.webp';
+          else jarPicture.removeAttribute('src');
+        }
         jarArt.classList.toggle('funded', actual > 0);
         jarArt.classList.toggle('full', progress.full);
         if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -8858,17 +8982,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const days = aggregateByDay(logs.filter(r => isBackupDate(r.isoDate) && r.isoDate <= today));
         const now = pocketSplit(days[today]);
         const jar = pocketJar.value;
-        const splits = Object.values(days).map(pocketSplit);
-        const target = splits.reduce((sum,d) => sum + d[jar],0);
+        const splits = Object.values(days).map(day => day.isoDate === today ? now : pocketSplit(day));
+        const target = splits.reduce((sum,d) => sum + toSatang(d[jar]),0);
         const {rows,total} = readPocket(config.pocketEntries, jar);
         well('pocket-day').textContent = 'วันนี้ • ' + formatThaiDate(today) + (days[today]?.shiftCount ? '' : ' • ยังไม่มีกะ');
-        for (const key of ['base','fixed','wear','left']) well('pocket-' + key).textContent = bahtText(now[key]);
-        well('pocket-rent').textContent = now.rent ? 'หักค่าเช่ารายวัน ' + bahtText(now.rent) + ' แล้ว ไม่ต้องกันซ้ำ' :
+        for (const key of ['base','fixed','wear','left']) well('pocket-' + key).textContent = wholeBaht(now[key]);
+        well('pocket-rent').textContent = now.rent ? 'หักค่าเช่ารายวัน ' + wholeBaht(now.rent) + ' แล้ว ไม่ต้องกันซ้ำ' :
           now.unknown ? 'ยอดเก่ารวมค่าเช่าหรือค่างวด ถ้าจ่ายค่าเช่าแล้ว ไม่ต้องกันส่วนนั้นซ้ำ' : '';
         well('pocket-result').classList.toggle('short', now.gap > 0);
-        well('pocket-gap').textContent = now.gap ? 'ยังขาด ' + bahtText(now.gap) + ' วันนี้พักการเก็บได้ ไม่ต้องฝืนนะ' : '';
-        well('pocket-goal').textContent = config.goalOn === false ? '' : 'เป้ากำไรวันนี้ ' + bahtText(toSatang(getGoalForDate(today)));
-        well('pocket-plan').textContent = bahtText(target);
+        well('pocket-gap').textContent = now.gap ? 'ยังขาด ' + wholeBaht(now.gap) + ' วันนี้พักการเก็บได้ ไม่ต้องฝืนนะ' : '';
+        well('pocket-goal').textContent = config.goalOn === false ? '' : 'เป้ากำไรวันนี้ ' + wholeBaht(getGoalForDate(today));
+        well('pocket-plan').textContent = wholeBaht(target / 100);
         well('pocket-actual').textContent = bahtText(total);
         drawJar(total, target, animate);
         well('pocket-basis').textContent = jar === 'wear'
@@ -9040,7 +9164,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       evEff.value = homeExample.defaultEff;
       let evData;
       function renderEvEstimate() {
-        if (!evData || !evCard.open) return;
+        if (!evData || evCard.classList.contains('hidden')) return;
         const estimate = evEstimate(evData.km, evRate.valueAsNumber, evEff.valueAsNumber);
         well('ev-estimate').textContent = estimate === null ? '—' : bahtText(estimate);
         const delta = estimate === null ? null : estimate - evData.current;
@@ -9049,7 +9173,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           : 'EV ' + (delta < 0 ? 'ถูกกว่า ' : 'แพงกว่า ') + bahtText(Math.abs(delta));
       }
       function renderEvComparison(period) {
-        if (!evCard.open) return;
+        if (evCard.classList.contains('hidden')) return;
         evData = evSample(period.list, todayISO());
         const {shifts, used, km, current} = evData;
         well('ev-period').textContent = period.label;
@@ -9062,7 +9186,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (enough) renderEvEstimate();
         else well('ev-estimate').textContent = well('ev-difference').textContent = '';
       }
-      evCard.addEventListener('toggle', () => { if (evCard.open) renderEvComparison(getHistoryPeriod()); });
       evCard.addEventListener('input', renderEvEstimate);
 
       function renderHistory() {
@@ -9604,12 +9727,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
         byId('driver-vehicle-open').addEventListener('click', () => setVehicleOpen(true));
         byId('driver-vehicle-back').addEventListener('click', () => setVehicleOpen(false));
-        const dialogs = [byId('driver-hotspots-dialog'), byId('driver-fare-dialog')];
+        const dialogs = [byId('driver-hotspots-dialog'), byId('driver-fare-dialog'), evCard];
         let lastTrigger = null;
         const show = (dialog, trigger) => {
           lastTrigger = trigger; dialog.classList.remove('hidden');
           dialog.querySelector('.driver-dialog-close').focus();
         };
+        byId('driver-ev-open').addEventListener('click', event => {
+          show(evCard, event.currentTarget);
+          renderEvComparison(getHistoryPeriod());
+        });
         const close = dialog => { dialog.classList.add('hidden'); lastTrigger?.focus(); };
         dialogs.forEach(dialog => {
           dialog.querySelector('.driver-dialog-close').addEventListener('click', () => close(dialog));
@@ -9689,7 +9816,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         byId('driver-hotspots-air-tab').addEventListener('click',()=>setHotspotTab('air'));
         byId('driver-hotspots-events-tab').addEventListener('click',()=>setHotspotTab('events'));
         byId('driver-hotspots-open').addEventListener('click',async e=>{
-          show(byId('driver-hotspots-dialog'),e.currentTarget);setHotspotTab('air');renderHotspots(fallback);
+          show(byId('driver-hotspots-dialog'),e.currentTarget);
+          if (config.vehicleType === 'moto') return;
+          setHotspotTab('air');
+          renderHotspots(fallback);
           try {
             const response=await fetch('/data/hotspots.json',{cache:'no-store'});
             if(!response.ok)throw Error('offline');
@@ -14812,12 +14942,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
   <script id="vroomi-v25-micro-ux-js">
     (function() {
-      // --- 1. Liquid Tabs Engine (Crash-Free ID Lookup + Spring Sliding Pill) ---
+      // --- 1. Liquid tabs ---
       const liquidAnchorIds = [
         'tab-btn-today',
         'entry-kind-shift',
         'mode-btn-auto',
-        'viz-btn-cal',
         'sub-btn-oil',
         'cfg-rental-mode-daily',
         'cfg-cat-oil'
@@ -14831,48 +14960,57 @@ body:not(.dark-mode) #vroomi-preview-bar {
         ind.className = 'liquid-indicator';
         group.insertBefore(ind, group.firstChild);
 
+        let previous = null, requested = null;
+        // A shortcut can select a different tab after async workspace startup.
+        // Only a tap or keyboard activation may start a slide.
+        group.addEventListener('click', event => {
+          requested = event.target.closest('button');
+          requestAnimationFrame(() => { requested = null; });
+        }, true);
         function updatePos() {
-          const activeBtn = Array.from(group.children).find(
-            (el) => el.tagName === 'BUTTON' && el.classList.contains('active') && !el.classList.contains('hidden')
-          );
-          if (!activeBtn || activeBtn.offsetWidth === 0) {
-            ind.style.opacity = '0';
+          const active = group.querySelector(':scope > button.active:not(.hidden)');
+          if (!active?.offsetWidth) {
+            previous = null;
+            ind.hidden = true;
             return;
           }
-          group.classList.add('liquid-ready');
-          ind.style.opacity = '1';
-          ind.style.top = activeBtn.offsetTop + 'px';
-          ind.style.height = activeBtn.offsetHeight + 'px';
-          ind.style.width = activeBtn.offsetWidth + 'px';
-          ind.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+          const x = active.offsetLeft, width = active.offsetWidth;
+          // Reflows, font loading and reopening a hidden panel must snap to layout.
+          const moved = ind.style.width !== width + 'px' || ind.style.transform !== 'translateX(' + x + 'px)';
+          if (previous !== active || moved) {
+            ind.classList.toggle('sliding', previous !== null && previous !== active && requested === active);
+          }
+          ind.style.top = active.offsetTop + 'px';
+          ind.style.height = active.offsetHeight + 'px';
+          ind.style.width = width + 'px';
+          ind.style.transform = 'translateX(' + x + 'px)';
+          ind.hidden = false;
+          previous = active;
+          if (!group.classList.contains('liquid-ready')) group.classList.add('liquid-ready');
+          if (group.classList.contains('history-track')) {
+            for (const button of group.querySelectorAll('button')) {
+              button.setAttribute('aria-pressed', String(button === active));
+            }
+          }
         }
-
-        group._updateLiquid = updatePos;
-        const mo = new MutationObserver(() => requestAnimationFrame(updatePos));
-        mo.observe(group, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        const selection = new MutationObserver(updatePos);
+        for (const button of group.querySelectorAll('button')) {
+          selection.observe(button, {attributes:true, attributeFilter:['class']});
+        }
         if (window.ResizeObserver) {
-          new ResizeObserver(() => requestAnimationFrame(updatePos)).observe(group);
+          const sizes = new ResizeObserver(updatePos);
+          sizes.observe(group);
+          for (const button of group.querySelectorAll('button')) sizes.observe(button);
+        } else {
+          window.addEventListener('resize', updatePos);
+          document.fonts?.ready.then(updatePos);
         }
-        requestAnimationFrame(updatePos);
-        setTimeout(updatePos, 120);
-      }
-
-      function syncAllLiquidTabs() {
-        document.querySelectorAll('.liquid-group').forEach((g) => {
-          if (typeof g._updateLiquid === 'function') g._updateLiquid();
-        });
+        updatePos();
       }
 
       function setupAllLiquidTabs() {
-        liquidAnchorIds.forEach((id) => {
-          const btn = document.getElementById(id);
-          if (btn && btn.parentElement) initLiquidGroup(btn.parentElement);
-        });
-        // Re-sync whenever user switches tabs or opens modals
-        document.addEventListener('click', () => {
-          requestAnimationFrame(syncAllLiquidTabs);
-          setTimeout(syncAllLiquidTabs, 80);
-        });
+        liquidAnchorIds.forEach(id => initLiquidGroup(document.getElementById(id)?.parentElement));
+        document.querySelectorAll('.history-track').forEach(initLiquidGroup);
       }
 
       // --- 2. Smooth Accordion Reveal Observer ---

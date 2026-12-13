@@ -1,3 +1,4 @@
+import {withDailyDisplay} from './daily-display-fixture.mjs';
 // PLUS-002 checks: exact candidate helpers, synthetic ledger only.
 import {readFileSync} from 'node:fs';
 async function runPlus002Tests(html,baseline){
@@ -57,7 +58,7 @@ async function runPlus002Tests(html,baseline){
 import {execFileSync} from 'node:child_process';
 const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
 const baseline=execFileSync('git',['show','d78f1c61a85a349673fb118d2101caf91c58b5fd:public/index.html'],{encoding:'utf8',maxBuffer:4*1024*1024});
-const results=await runPlus002Tests(html,baseline);
+const results=await runPlus002Tests(html,withDailyDisplay(baseline));
 for(const r of results)console.log((r.pass?'PASS ':'FAIL ')+r.name+(r.error?' — '+r.error:''));
 console.log(results.filter(r=>r.pass).length+'/'+results.length+' passed');
 if(results.some(r=>!r.pass))process.exitCode=1;
