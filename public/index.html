@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-5VK9bwj1Iozvf/6Yj4eIv8Sn2+GWPznrSgBFeueZRbk=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-nrIoBzudcSyGAfhod4Y8DUsPlS2Su6ZOFlztyLkqp/Y=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1533,9 +1533,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .weather-pill.warn { background: var(--honey-soft); border-color: var(--honey); color: var(--ink-main); }
     .weather-pill.alert { background: var(--peach-soft); border-color: var(--peach); color: var(--ink-main); }
     .driver-aot-link { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.75rem; border-radius: 1rem; border: 1px solid var(--sage); background: var(--sage-soft); color: var(--ink-main); font-weight: 700; font-size: .875rem; text-decoration: none; padding: .5rem .75rem; }
-    .hotspot-badge { display: inline-flex; align-items: center; gap: .25rem; border-radius: 999px; padding: .2rem .55rem; font-size: .75rem; font-weight: 700; background: var(--sage-soft); color: var(--ink-main); border: 1px solid var(--border-warm); }
-    .hotspot-badge.today { border-color: var(--sage); }
-    .hotspot-source-link { color: var(--sage); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+    .hotspot-badge { display: inline-flex; align-items: center; gap: .2rem; border-radius: 999px; padding: .15rem .5rem; font-size: .7rem; font-weight: 700; background: var(--sage-soft); color: var(--ink-main); border: 1px solid var(--border-warm); white-space: nowrap; }
+    .hotspot-badge.today { border-color: var(--sage); background: var(--sage-soft); color: #1f5c43; }
+    body.dark-mode .hotspot-badge.today { color: #8ee0b8; }
+    .hotspot-venue-short { font-size: .75rem; font-weight: 600; color: var(--ink-muted, #75685c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hotspot-time-badge { display: inline-flex; align-items: center; gap: .2rem; border-radius: 999px; padding: .18rem .55rem; font-size: .74rem; font-weight: 800; background: var(--sage-soft); color: #1f5c43; border: 1px solid var(--sage); white-space: nowrap; text-decoration: none; }
+    .hotspot-time-badge.muted { background: var(--bg-cream); color: var(--ink-muted, #5a4e43); border-color: var(--border-warm); font-weight: 700; }
+    body.dark-mode .hotspot-time-badge { color: #8ee0b8; }
+    body.dark-mode .hotspot-time-badge.muted { background: rgba(255,255,255,.06); color: var(--ink-muted, #c9bfb3); border-color: var(--border-warm); }
+    .hotspot-event-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink-main); }
+    .hotspot-source-link { color: var(--sage); font-weight: 700; font-size: .74rem; text-decoration: underline; text-underline-offset: 2px; }
+    .hotspot-source-muted { color: var(--ink-muted, #75685c); font-size: .74rem; }
+    .driver-map-link.hotspot-nav-pill { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; padding: .35rem .8rem; min-height: 34px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #489b75; color: #fff; text-decoration: none; white-space: nowrap; }
     body.dark-mode .driver-tool-sheet { background: var(--bg-cream); color: var(--ink-main); }
     body.dark-mode #driver-hotspots-air article,
     body.dark-mode #driver-hotspots-events article,
@@ -3459,7 +3468,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div id="driver-hotspots-car">
         <div id="driver-hotspots-tabs" class="grid grid-cols-2 gap-2 mb-3"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
         <p id="driver-hotspots-source" class="text-sm text-[#75685c] mb-3" aria-live="polite">กำลังตรวจข้อมูล…</p>
-        <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-3"></div>
+        <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-2"></div>
       </div>
     </div>
   </div>
@@ -10316,7 +10325,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             loadWeatherCard(c);
           });
         }
-        function mapsLink(location, customMapsUrl) {
+        function mapsLink(location, customMapsUrl, compact = false) {
           const link = document.createElement('a');
           const safeCustom = safeHttpsUrl(customMapsUrl);
           if (safeCustom && safeCustom.startsWith('https://www.google.com/maps/dir/')) {
@@ -10327,9 +10336,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          link.className = 'driver-map-link block text-center bg-[#489b75] text-white font-bold text-base rounded-2xl';
-          link.textContent = '📍 เปิดเส้นทางใน Google Maps';
+          if (compact) {
+            link.className = 'driver-map-link hotspot-nav-pill';
+            link.textContent = '📍 นำทาง';
+          } else {
+            link.className = 'driver-map-link block text-center bg-[#489b75] text-white font-bold text-base rounded-2xl';
+            link.textContent = '📍 เปิดเส้นทางใน Google Maps';
+          }
           return link;
+        }
+        function shortHotspotVenue(venue, hall) {
+          const raw = String(venue || '').trim();
+          let short = raw
+            .replace(/^อิมแพ็ค\s*เมืองทองธานี$/i, 'อิมแพ็ค')
+            .replace(/^ศูนย์ฯ\s*สิริกิติ์\s*\(QSNCC\)$/i, 'ศูนย์ฯ สิริกิติ์')
+            .replace(/^ไบเทค\s*บางนา\s*\(BITEC\)$/i, 'ไบเทค');
+          if (!short) short = raw;
+          const h = String(hall || '').trim();
+          return h ? `${short} • ${h}` : short;
         }
         function safeNum(n) { return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null; }
         function timeValid(str) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(str || '')); }
@@ -10409,43 +10433,56 @@ body:not(.dark-mode) #vroomi-preview-bar {
             });
           if(!events.length){const p=document.createElement('p');p.className='bg-white rounded-2xl p-4 text-base';p.textContent='ยังไม่มีงานวันนี้หรือพรุ่งนี้ที่ตรวจสอบข้อมูลได้';ev.append(p);}
           for(const e of events.slice(0,20)) {
-            const card=document.createElement('article');card.className='bg-white rounded-3xl border border-[#e7ded0] p-4 space-y-2.5';
-            const badges=document.createElement('div');badges.className='flex flex-wrap items-center gap-1.5';
+            const card=document.createElement('article');card.className='hotspot-event-card bg-white rounded-2xl border border-[#e7ded0] p-3 flex flex-col gap-1.5';
             const dayTag=e.dayTag || (e.date===todayStr?'วันนี้':'พรุ่งนี้');
-            const bDay=document.createElement('span');bDay.className='hotspot-badge'+(dayTag==='วันนี้'?' today':'');bDay.textContent=dayTag;badges.append(bDay);
-            const bVenue=document.createElement('span');bVenue.className='hotspot-badge';bVenue.textContent=e.hall ? `${e.venue} • ${e.hall}` : e.venue;badges.append(bVenue);
-            card.append(badges);
+            const srcHref = safeHttpsUrl(e.sourceUrl);
 
-            const title=document.createElement('h3');title.className='text-lg font-bold leading-snug';title.textContent=e.title;card.append(title);
+            // Row 1: left = [วันนี้/พรุ่งนี้] + short venue/hall, right = prominent closing time or check-time badge
+            const row1=document.createElement('div');row1.className='flex justify-between items-center gap-2';
+            const left1=document.createElement('div');left1.className='flex items-center gap-1.5 min-w-0 flex-1';
+            const bDay=document.createElement('span');bDay.className='hotspot-badge shrink-0'+(dayTag==='วันนี้'?' today':'');bDay.textContent=dayTag;left1.append(bDay);
+            const venueEl=document.createElement('span');venueEl.className='hotspot-venue-short';venueEl.textContent=shortHotspotVenue(e.venue, e.hall);left1.append(venueEl);
+            row1.append(left1);
 
-            const timeEl=document.createElement('p');
-            if (timeValid(e.endTime)) {
-              timeEl.className='text-lg font-bold text-[#246b4e]';
-              timeEl.textContent='⏰ คาดว่าเลิก ~'+e.endTime+' น.';
+            const endMin = extractEventEndMinutes(e);
+            const endHHmm = timeValid(e.endTime) ? e.endTime : (endMin !== null ? `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}` : null);
+            if (endHHmm) {
+              const timeBadge=document.createElement('span');
+              timeBadge.className='hotspot-time-badge shrink-0';
+              timeBadge.textContent='⏰ ~'+endHHmm+' น.';
+              row1.append(timeBadge);
+            } else if (srcHref) {
+              const checkLink=document.createElement('a');
+              checkLink.href=srcHref;checkLink.target='_blank';checkLink.rel='noopener noreferrer';
+              checkLink.className='hotspot-time-badge muted shrink-0';
+              checkLink.textContent='เช็กเวลา ↗';
+              row1.append(checkLink);
             } else {
-              timeEl.className='text-sm font-bold text-[#5a4e43]';
-              timeEl.textContent='🕒 '+(e.timeNote || (dayTag+' • ตรวจเวลาที่เว็บผู้จัด'));
+              const checkBadge=document.createElement('span');
+              checkBadge.className='hotspot-time-badge muted shrink-0';
+              checkBadge.textContent='เช็กเวลา ↗';
+              row1.append(checkBadge);
             }
-            card.append(timeEl);
+            card.append(row1);
 
-            if (e.dateLabel || e.sourceName) {
-              const meta=document.createElement('p');meta.className='text-xs text-[#75685c] flex flex-wrap items-center gap-x-2 gap-y-1';
-              if (e.dateLabel) {
-                const sp=document.createElement('span');sp.textContent='📅 '+e.dateLabel;meta.append(sp);
-              }
-              const srcHref = safeHttpsUrl(e.sourceUrl);
-              if (srcHref) {
-                const sl=document.createElement('a');
-                sl.href=srcHref;sl.target='_blank';sl.rel='noopener noreferrer';sl.className='hotspot-source-link';
-                sl.textContent='ที่มา: '+(e.sourceName || 'เว็บผู้จัด')+' ↗';
-                meta.append(sl);
-              } else if (e.sourceName) {
-                const sp=document.createElement('span');sp.textContent='ที่มา: '+e.sourceName;meta.append(sp);
-              }
-              card.append(meta);
+            // Row 2: bold 2-line clamped event title
+            const title=document.createElement('h3');title.className='hotspot-event-title text-sm font-bold leading-snug line-clamp-2';title.textContent=e.title;card.append(title);
+
+            // Row 3: left = source link (no date range), right = compact nav pill
+            const row3=document.createElement('div');row3.className='flex justify-between items-center gap-2 pt-1';
+            if (srcHref) {
+              const sl=document.createElement('a');
+              sl.href=srcHref;sl.target='_blank';sl.rel='noopener noreferrer';sl.className='hotspot-source-link truncate';
+              sl.textContent='ที่มา: '+(e.sourceName || 'เว็บผู้จัด')+' ↗';
+              row3.append(sl);
+            } else if (e.sourceName) {
+              const sp=document.createElement('span');sp.className='hotspot-source-muted truncate';sp.textContent='ที่มา: '+e.sourceName;row3.append(sp);
+            } else {
+              const sp=document.createElement('span');row3.append(sp);
             }
+            row3.append(mapsLink(e.venue, e.mapsUrl, true));
+            card.append(row3);
 
-            card.append(mapsLink(e.venue, e.mapsUrl));
             ev.append(card);
           }
           if (isLiveApi && data.sourcesStatus) {

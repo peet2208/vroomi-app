@@ -2757,10 +2757,12 @@ test('Hotspots Live Weather + PM2.5 + Events: city persistence, rain warning, mo
   assert.equal(await page.locator('#driver-hotspots-events article').count(), 2);
   const eventsText = await page.textContent('#driver-hotspots-events');
   assert.match(eventsText, /งานใหญ่ไม่มีเวลาปิด/);
-  assert.match(eventsText, /จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด/);
+  assert.match(eventsText, /เช็กเวลา ↗/);
   assert.match(eventsText, /งานไบเทคมีเวลาปิด/);
-  assert.match(eventsText, /22:30/);
-  assert.match(eventsText, /ที่มา: IMPACT/);
+  assert.match(eventsText, /⏰ ~22:30 น\./);
+  assert.match(eventsText, /ที่มา: IMPACT ↗/);
+  assert.match(eventsText, /📍 นำทาง/);
+  assert.doesNotMatch(eventsText, /11 ธันวาคม 2569/);
   assert.match(await page.textContent('#driver-hotspots-source'), /IMPACT • BITEC \(2 งานวันนี้–พรุ่งนี้\)/);
 
   // Switch weather city to Chiang Mai and verify localStorage persistence
