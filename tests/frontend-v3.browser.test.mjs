@@ -2732,7 +2732,7 @@ test('Hotspots Live Weather + PM2.5 + Events: city persistence, rain warning, mo
           ],
           events: [
             { title: 'งานใหญ่ไม่มีเวลาปิด', venue: 'อิมแพ็ค เมืองทองธานี', hall: 'ชาเลนเจอร์', date: day, dayTag: 'วันนี้', dateLabel: '11 ธันวาคม 2569', endTime: null, timeNote: 'จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด', sourceName: 'IMPACT', sourceUrl: 'https://www.impact.co.th/th/visitors/event-calendar', mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=IMPACT&travelmode=driving&dir_action=navigate', verified: true },
-            { title: 'งานไบเทคมีเวลาปิด', venue: 'ไบเทค บางนา (BITEC)', hall: 'EH 101', date: day, dayTag: 'วันนี้', dateLabel: '2026-12-11', endTime: '20:30', timeNote: 'ปิดประมาณ 20:30 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', sourceUrl: 'https://www.bitec.co.th/th/event/demo', mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=BITEC&travelmode=driving&dir_action=navigate', verified: true }
+            { title: 'งานไบเทคมีเวลาปิด', venue: 'ไบเทค บางนา (BITEC)', hall: 'EH 101', date: day, dayTag: 'วันนี้', dateLabel: '2026-12-11', endTime: '22:30', timeNote: 'ปิดประมาณ 22:30 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', sourceUrl: 'https://www.bitec.co.th/th/event/demo', mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=BITEC&travelmode=driving&dir_action=navigate', verified: true }
           ],
           sourcesStatus: { IMPACT: { ok: true, count: 1 }, QSNCC: { ok: false, count: 0, error: 'timeout' }, BITEC: { ok: true, count: 1 } },
           updatedAt: '2026-12-11T15:00:00Z'
@@ -2759,9 +2759,9 @@ test('Hotspots Live Weather + PM2.5 + Events: city persistence, rain warning, mo
   assert.match(eventsText, /งานใหญ่ไม่มีเวลาปิด/);
   assert.match(eventsText, /จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด/);
   assert.match(eventsText, /งานไบเทคมีเวลาปิด/);
-  assert.match(eventsText, /20:30/);
+  assert.match(eventsText, /22:30/);
   assert.match(eventsText, /ที่มา: IMPACT/);
-  assert.match(await page.textContent('#driver-hotspots-source'), /IMPACT • BITEC/);
+  assert.match(await page.textContent('#driver-hotspots-source'), /IMPACT • BITEC \(2 งานวันนี้–พรุ่งนี้\)/);
 
   // Switch weather city to Chiang Mai and verify localStorage persistence
   await page.selectOption('#driver-weather-city', 'cnx');
@@ -2771,6 +2771,75 @@ test('Hotspots Live Weather + PM2.5 + Events: city persistence, rain warning, mo
   assert.deepEqual(weatherHits, ['bkk', 'cnx']);
   assert.deepEqual(errors, []);
 });
+
+test('Hotspots Events: hides ended events >45m past close, sorts 3 groups, updates count, and handles empty state', async t => {
+  const tomorrow = '2026-12-12';
+  let eventList = [
+    { title: 'งานพรุ่งนี้เช้า', venue: 'ไบเทค บางนา (BITEC)', date: tomorrow, dayTag: 'พรุ่งนี้', endTime: '17:00', timeNote: 'ปิดประมาณ 17:00 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', verified: true },
+    { title: 'งานวันนี้ไม่มีเวลา', venue: 'อิมแพ็ค เมืองทองธานี', date: day, dayTag: 'วันนี้', endTime: null, timeNote: 'จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด', sourceName: 'IMPACT', verified: true },
+    { title: 'งานเลิกแล้วเกิน45นาที', venue: 'ศูนย์ฯ สิริกิติ์ (QSNCC)', date: day, dayTag: 'วันนี้', endTime: '18:00', timeNote: 'ปิดประมาณ 18:00 น. (ตามเว็บผู้จัด)', sourceName: 'QSNCC', verified: true },
+    { title: 'งานเลิกจากtimeNote', venue: 'ศูนย์ฯ สิริกิติ์ (QSNCC)', date: day, dayTag: 'วันนี้', endTime: null, timeNote: 'ปิดประมาณ 18:10 น. (ตามเว็บผู้จัด)', sourceName: 'QSNCC', verified: true },
+    { title: 'งานดึก2130', venue: 'ไบเทค บางนา (BITEC)', date: day, dayTag: 'วันนี้', endTime: '21:30', timeNote: 'ปิดประมาณ 21:30 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', verified: true },
+    { title: 'งานใกล้เลิก2000', venue: 'ไบเทค บางนา (BITEC)', date: day, dayTag: 'วันนี้', endTime: '20:00', timeNote: 'ปิดประมาณ 20:00 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', verified: true },
+    { title: 'งานพอดี45นาที', venue: 'ศูนย์ฯ สิริกิติ์ (QSNCC)', date: day, dayTag: 'วันนี้', endTime: '18:15', timeNote: 'ปิดประมาณ 18:15 น. (ตามเว็บผู้จัด)', sourceName: 'QSNCC', verified: true }
+  ];
+  const api = (req, url) => {
+    if (url.pathname === '/api/weather') {
+      return { json: { ok: true, city: 'bkk', cityLabel: 'กรุงเทพฯ', tempC: 30, weatherIcon: '⛅', weatherTh: 'มีเมฆบางส่วน', rainProbNow: 10, peakRainProb6h: 20, peakRainHour: '20:00', pm25: 25, pm25LevelTh: 'ดี', source: 'Open-Meteo', updatedAt: '2026-12-11T12:00:00Z' } };
+    }
+    if (url.pathname === '/api/hotspots') {
+      return {
+        json: {
+          ok: true,
+          airports: [],
+          events: eventList,
+          sourcesStatus: { IMPACT: { ok: true, count: 1 }, QSNCC: { ok: true, count: 3 }, BITEC: { ok: true, count: 3 } },
+          updatedAt: '2026-12-11T12:00:00Z'
+        }
+      };
+    }
+  };
+
+  const { page, errors } = await openFixture(t, { api });
+  // Set Bangkok time to 19:00 (12:00 UTC)
+  await page.clock.setFixedTime(new Date('2026-12-11T12:00:00Z'));
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-hotspots-open');
+  await page.click('#driver-hotspots-events-tab');
+  await page.waitForSelector('#driver-hotspots-events article');
+
+  // At 19:00 BKK: 18:00 (+45m=18:45) and timeNote 18:10 (+45m=18:55) are hidden; 18:15 (+45m=19:00) stays.
+  const titlesAt1900 = await page.locator('#driver-hotspots-events article h3').allTextContents();
+  assert.deepEqual(titlesAt1900, [
+    'งานพอดี45นาที',
+    'งานใกล้เลิก2000',
+    'งานดึก2130',
+    'งานวันนี้ไม่มีเวลา',
+    'งานพรุ่งนี้เช้า'
+  ]);
+  assert.match(await page.textContent('#driver-hotspots-source'), /\(5 งานวันนี้–พรุ่งนี้\)/);
+
+  // Advance Bangkok time to 22:30 (15:30 UTC) and switch back to events tab -> all 3 timed today events hidden
+  await page.clock.setFixedTime(new Date('2026-12-11T15:30:00Z'));
+  await page.click('#driver-hotspots-air-tab');
+  await page.click('#driver-hotspots-events-tab');
+  const titlesAt2230 = await page.locator('#driver-hotspots-events article h3').allTextContents();
+  assert.deepEqual(titlesAt2230, ['งานวันนี้ไม่มีเวลา', 'งานพรุ่งนี้เช้า']);
+  assert.match(await page.textContent('#driver-hotspots-source'), /\(2 งานวันนี้–พรุ่งนี้\)/);
+
+  // When all events are filtered out -> shows empty state and (0 งานวันนี้–พรุ่งนี้)
+  eventList = [
+    { title: 'งานจบไปแล้ว', venue: 'ไบเทค บางนา (BITEC)', date: day, dayTag: 'วันนี้', endTime: '17:00', timeNote: 'ปิดประมาณ 17:00 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', verified: true }
+  ];
+  await page.keyboard.press('Escape');
+  await page.click('#driver-hotspots-open');
+  await page.click('#driver-hotspots-events-tab');
+  await page.waitForFunction(() => document.querySelector('#driver-hotspots-source')?.textContent.includes('(0 งานวันนี้–พรุ่งนี้)'));
+  assert.equal(await page.locator('#driver-hotspots-events article').count(), 0);
+  assert.match(await page.textContent('#driver-hotspots-events'), /ยังไม่มีงานวันนี้หรือพรุ่งนี้ที่ตรวจสอบข้อมูลได้/);
+  assert.deepEqual(errors, []);
+});
+
 
 
 

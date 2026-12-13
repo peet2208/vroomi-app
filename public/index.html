@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-UVK6610TJ0FVkYUUoLDYdEBEfyrWY2THOMzyhJLaJ1o=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-5VK9bwj1Iozvf/6Yj4eIv8Sn2+GWPznrSgBFeueZRbk=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -10358,7 +10358,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
           box.append(mapsLink(a.location || a.name));
           return box;
         }
+        function getBangkokNowMinutes() {
+          const bkk = new Date(Date.now() + 7 * 60 * 60 * 1000);
+          return bkk.getUTCHours() * 60 + bkk.getUTCMinutes();
+        }
+        function extractEventEndMinutes(e) {
+          if (timeValid(e?.endTime)) {
+            const [hh, mm] = String(e.endTime).split(':').map(Number);
+            return hh * 60 + mm;
+          }
+          const m = String(e?.timeNote || '').match(/\b([01]\d|2[0-3]):([0-5]\d)\b/);
+          if (m) return Number(m[1]) * 60 + Number(m[2]);
+          return null;
+        }
+        let lastHotspotsState = null;
         function renderHotspots(data, isLiveApi = false) {
+          lastHotspotsState = { data, isLiveApi };
           const air=byId('driver-hotspots-air'),ev=byId('driver-hotspots-events');air.replaceChildren();ev.replaceChildren();
           const airports=Array.isArray(data.airports)?data.airports:[];
           for(const def of fallback.airports) {
@@ -10367,8 +10382,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           const todayStr = todayISO(), tomorrowStr = addCalendarDays(todayStr, 1);
           const dates=[todayStr, tomorrowStr];
-          const events=(Array.isArray(data.events)?data.events:[]).filter(e=>dates.includes(e?.date) && e?.venue && e?.title && e?.verified===true && (isLiveApi || timeValid(e?.endTime) || Boolean(e?.timeNote)));
-          events.sort((a,b)=>a.date.localeCompare(b.date)||(a.endTime||'99:99').localeCompare(b.endTime||'99:99'));
+          const nowMin = getBangkokNowMinutes();
+          const GRACE_AFTER_END_MIN = 45;
+          const events=(Array.isArray(data.events)?data.events:[])
+            .filter(e => {
+              if (!dates.includes(e?.date) || !e?.venue || !e?.title || e?.verified !== true) return false;
+              if (!(isLiveApi || timeValid(e?.endTime) || Boolean(e?.timeNote))) return false;
+              const isToday = e.date === todayStr;
+              const endMin = extractEventEndMinutes(e);
+              if (isToday && endMin !== null && nowMin > endMin + GRACE_AFTER_END_MIN) return false;
+              return true;
+            })
+            .sort((a, b) => {
+              const aToday = a.date === todayStr;
+              const bToday = b.date === todayStr;
+              const aEnd = extractEventEndMinutes(a);
+              const bEnd = extractEventEndMinutes(b);
+              const aGroup = aToday ? (aEnd !== null ? 0 : 1) : 2;
+              const bGroup = bToday ? (bEnd !== null ? 0 : 1) : 2;
+              if (aGroup !== bGroup) return aGroup - bGroup;
+              if (aEnd !== null && bEnd !== null && aEnd !== bEnd) return aEnd - bEnd;
+              if (aEnd !== null && bEnd === null) return -1;
+              if (aEnd === null && bEnd !== null) return 1;
+              return String(a.venue || '').localeCompare(String(b.venue || ''), 'th')
+                || String(a.title || '').localeCompare(String(b.title || ''), 'th');
+            });
           if(!events.length){const p=document.createElement('p');p.className='bg-white rounded-2xl p-4 text-base';p.textContent='ยังไม่มีงานวันนี้หรือพรุ่งนี้ที่ตรวจสอบข้อมูลได้';ev.append(p);}
           for(const e of events.slice(0,20)) {
             const card=document.createElement('article');card.className='bg-white rounded-3xl border border-[#e7ded0] p-4 space-y-2.5';
@@ -10431,7 +10469,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         };
         byId('driver-hotspots-air-tab').addEventListener('click',()=>setHotspotTab('air'));
-        byId('driver-hotspots-events-tab').addEventListener('click',()=>setHotspotTab('events'));
+        byId('driver-hotspots-events-tab').addEventListener('click',()=>{
+          if (lastHotspotsState) renderHotspots(lastHotspotsState.data, lastHotspotsState.isLiveApi);
+          setHotspotTab('events');
+        });
         byId('driver-hotspots-open').addEventListener('click',async e=>{
           show(byId('driver-hotspots-dialog'),e.currentTarget);
           const moto = config.vehicleType === 'moto';
