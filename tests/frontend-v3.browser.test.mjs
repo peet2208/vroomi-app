@@ -1432,6 +1432,7 @@ for (const size of ['sm','md','lg']) {
 }
 test('WP2-005 Coin Drop: one sequence only on confirmed deposit, none under shield or reduced motion',async t => {
   const {page,errors} = await openFixture(t,{storage:pocketSeed});
+  await page.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({status:404,body:''}));
   await openPocket(page);
   await page.evaluate(() => {
     window.drops = [];
@@ -1891,7 +1892,7 @@ test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing'
   let fail=false;
   await page.route('**/illustrations/pocket-jar-*.webp',route=>fail
     ? route.fulfill({status:404,body:''})
-    : route.fulfill({contentType:'image/webp',body:Buffer.from(webp,'base64')}));
+    : route.fulfill({contentType:'image/webp',headers:{'cache-control':'no-store'},body:Buffer.from(webp,'base64')}));
   await openPocket(page);
   const box=()=>page.locator('.jar-slot').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
   const initial=await box();
@@ -1971,11 +1972,8 @@ for (const webp of [false,true]) {
     const {page,errors}=await openFixture(t,{viewport:{width:360,height:800},storage:{
       ...pocketSeed,vroomi_cfg_v1:{fontScale:'lg',pocketEntries:{seed:{jar:'wear',day,at:1,satang:1000}}}
     }});
-    if (webp) {
-      const data=await transparentJarFixture(page);
-      await page.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({
-        contentType:'image/webp',body:Buffer.from(data,'base64')
-      }));
+    if (!webp) {
+      await page.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({status:404,body:''}));
     }
     await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
     await openPocket(page);

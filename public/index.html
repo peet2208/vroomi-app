@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-X1o8c3UojyUpWSa7bGn7dMB29WdTaO8jo+H6aH7mq70=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-DUmIHzmS7NWPn8uQRfQ9hMA5lb5uqMnIK5CRnX3h30I=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -8979,10 +8979,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const percent = Math.floor(actual * 10000 / target) / 100;
         return {level, full, label:(actual > 0 && percent === 0 ? '<0.01' : percent) + '%' + (full ? ' • ครบตามแผน' : ' ของแผน')};
       }
-      // Optional local 320×320 WebP. A missing image must never block the offline SVG.
+      // Optional local square WebP (192–320px). A missing image must never block the offline SVG.
       const jarPicture = well('jar-picture');
       jarPicture.addEventListener('load', () => {
-        jarPicture.hidden = jarPicture.naturalWidth !== 320 || jarPicture.naturalHeight !== 320;
+        const w = jarPicture.naturalWidth, h = jarPicture.naturalHeight;
+        jarPicture.hidden = w !== h || w < 192 || w > 320;
       });
       jarPicture.addEventListener('error', () => { jarPicture.hidden = true; });
       const jarSlot = jarArt.closest('.jar-slot');
