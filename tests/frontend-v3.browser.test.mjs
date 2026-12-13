@@ -3267,6 +3267,230 @@ test('UX Polish: 7-day rating modal buttons have solid high-contrast backgrounds
   assert.deepEqual(errors, []);
 });
 
+test('WK-001..WK-010, WK-013, WK-017: Calendar Week navigation, Mon-Sun UTC+7 SSOT, 7-day chart, cross-month and tab state preservation', async t => {
+  const seedLogs = [
+    // Current week (2026-12-07..2026-12-13): net = 600 + 400 = 1000, km = 100, hrs = 5
+    record(1001, { isoDate: '2026-12-07', payout: 700, km: 60, hours: 3, energyCost: 100, extra: 0, cashFlow: 600, net: 600, platform: 'Grab' }),
+    record(1002, { isoDate: '2026-12-13', payout: 500, km: 40, hours: 2, energyCost: 100, extra: 0, cashFlow: 400, net: 400, platform: 'Bolt' }),
+    // Previous week cross-month (2026-11-30..2026-12-06): net = 900 + 300 = 1200, km = 150, hrs = 6
+    record(1003, { isoDate: '2026-11-30', payout: 1050, km: 90, hours: 4, energyCost: 150, extra: 0, cashFlow: 900, net: 900, platform: 'Grab' }),
+    record(1004, { isoDate: '2026-12-06', payout: 400, km: 60, hours: 2, energyCost: 100, extra: 0, cashFlow: 300, net: 300, platform: 'LINE MAN' }),
+    // 2 weeks ago (2026-11-23..2026-11-29): net = 250, km = 25, hrs = 1
+    record(1005, { isoDate: '2026-11-25', payout: 300, km: 25, hours: 1, energyCost: 50, extra: 0, cashFlow: 250, net: 250, platform: 'Grab' })
+  ];
+  const { page, errors } = await openFixture(t, {
+    storage: { vroomi_logs_v1: seedLogs },
+    beforeGoto: async (p) => {
+      await p.clock.setFixedTime(new Date('2026-12-13T05:00:00Z')); // 2026-12-13T12:00:00+07:00 (Sunday)
+    }
+  });
+
+  await page.click('#tab-btn-history');
+  const weekTab = page.locator('[data-filter="7d"]');
+  assert.equal((await weekTab.textContent()).trim(), 'รายสัปดาห์');
+
+  // WK-001 & WK-002: Default current week Mon-Sun
+  await weekTab.click();
+  assert.equal(await page.isVisible('#week-nav-bar'), true);
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '7–13 ธ.ค. 2569');
+  assert.equal(await page.isVisible('#week-nav-badge'), true);
+  assert.equal((await page.textContent('#week-nav-badge')).trim(), 'สัปดาห์นี้');
+  assert.equal(await page.isVisible('#btn-week-today'), false);
+  assert.equal(await page.isDisabled('#btn-week-next'), true);
+
+  // WK-005: Logic-level guard blocks future week even if called directly
+  assert.equal(await page.evaluate(() => window.__VROOMI_WEEK_CTRL__.shiftSelectedWeek(1)), false);
+  assert.equal(await page.evaluate(() => window.__VROOMI_WEEK_CTRL__.getState().selectedWeekStart), '2026-12-07');
+
+  // WK-009: Summary totals & Insight match current week (net 1,000, 2 shifts, 2 days, avg 500, 100 km, 200/hr)
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '฿1,000');
+  assert.equal((await page.textContent('#sum-count')).trim(), '2 กะ');
+  assert.equal((await page.textContent('#sum-avg')).trim(), '฿500');
+  assert.equal((await page.textContent('#sum-km')).trim(), '100 กม.');
+  assert.equal((await page.textContent('#sum-kpi3-val')).trim(), '฿200');
+  assert.match(await page.textContent('#insight-list'), /7 ธ\.ค\. 2569 \(\+฿600\)/);
+
+  // WK-003 & WK-007: Navigate to previous cross-month week (30 พ.ย. – 6 ธ.ค. 2569)
+  await page.click('#btn-week-prev');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '30 พ.ย. – 6 ธ.ค. 2569');
+  assert.equal(await page.isVisible('#week-nav-badge'), false);
+  assert.equal(await page.isVisible('#btn-week-today'), true);
+  assert.equal(await page.isDisabled('#btn-week-next'), false);
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '฿1,200');
+  assert.equal((await page.textContent('#sum-km')).trim(), '150 กม.');
+  assert.equal((await page.textContent('#sum-avg')).trim(), '฿600');
+  assert.equal((await page.textContent('#sum-kpi3-val')).trim(), '฿200');
+  assert.match(await page.textContent('#insight-list'), /30 พ\.ย\. 2569 \(\+฿900\)/);
+
+  // WK-010: Chart shows all 7 Mon-Sun days with 0 on empty days
+  await page.click('#viz-btn-chart');
+  const chartDays = await page.evaluate(() => Array.from(document.querySelectorAll('#trend-chart [data-week-day]')).map((el) => ({
+    iso: el.getAttribute('data-week-day'),
+    net: Number(el.getAttribute('data-net'))
+  })));
+  assert.deepEqual(chartDays, [
+    { iso: '2026-11-30', net: 900 },
+    { iso: '2026-12-01', net: 0 },
+    { iso: '2026-12-02', net: 0 },
+    { iso: '2026-12-03', net: 0 },
+    { iso: '2026-12-04', net: 0 },
+    { iso: '2026-12-05', net: 0 },
+    { iso: '2026-12-06', net: 300 }
+  ]);
+
+  // WK-017 & WK-013: Switching sub-tabs, period filters (month/all) and main tabs preserves selected week and keeps month/all intact
+  await page.click('#viz-btn-time');
+  assert.match(await page.textContent('#time-care-desc'), /30 พ\.ย\. – 6 ธ\.ค\. 2569/);
+  await page.click('[data-filter="month"]');
+  assert.equal(await page.isVisible('#week-nav-bar'), false);
+  // December logs: 1001 (600) + 1002 (400) + 1004 (300) = 1,300
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '฿1,300');
+  await page.click('[data-filter="all"]');
+  assert.equal(await page.isVisible('#week-nav-bar'), false);
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '฿2,450');
+  await page.click('[data-filter="7d"]');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '30 พ.ย. – 6 ธ.ค. 2569');
+  await page.click('#tab-btn-today');
+  await page.click('#tab-btn-history');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '30 พ.ย. – 6 ธ.ค. 2569');
+
+  // WK-003 (multi-step back), WK-004 (next), WK-006 (back to current week button)
+  await page.click('#btn-week-prev');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '23–29 พ.ย. 2569');
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '฿250');
+  await page.click('#btn-week-next');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '30 พ.ย. – 6 ธ.ค. 2569');
+  await page.click('#btn-week-today');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '7–13 ธ.ค. 2569');
+  assert.equal(await page.isDisabled('#btn-week-next'), true);
+  assert.deepEqual(errors, []);
+});
+
+test('WK-011, WK-012, WK-014, WK-015, WK-016, WK-018: Empty/negative week, Save Card snapshot & race guard, Light/Dark 320-390px, rollover & data integrity', async t => {
+  const seedLogs = [
+    // Cross-year week (2026-12-28..2027-01-03): net = 1,450
+    record(2001, { isoDate: '2026-12-28', payout: 1600, km: 110, hours: 5, energyCost: 150, extra: 0, cashFlow: 1450, net: 1450, platform: 'Grab' }),
+    // Negative profit week (2026-12-21..2026-12-27): net = -200
+    record(2002, { isoDate: '2026-12-22', payout: 200, km: 80, hours: 2, energyCost: 400, extra: 0, cashFlow: -200, net: -200, platform: 'Bolt' })
+    // Empty week (2026-12-14..2026-12-20): no records
+  ];
+  const { page, errors } = await openFixture(t, {
+    storage: { vroomi_logs_v1: seedLogs },
+    beforeGoto: async (p) => {
+      await p.clock.setFixedTime(new Date('2027-01-03T16:59:00Z')); // 2027-01-03T23:59:00+07:00 (Sunday night of cross-year week)
+    },
+    init: () => {
+      window.__summaryCardTexts = [];
+      const proto = CanvasRenderingContext2D.prototype;
+      const origFill = proto.fillText;
+      proto.fillText = function(text, ...args) {
+        if (this.canvas.width === 720) window.__summaryCardTexts.push(String(text));
+        return origFill.call(this, text, ...args);
+      };
+      window.__savedDownloads = [];
+      const origAnchorClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function() {
+        if (this.download) {
+          window.__savedDownloads.push({ download: this.download, href: this.href });
+          return;
+        }
+        return origAnchorClick.call(this);
+      };
+    }
+  });
+
+  const beforeLogsRaw = await page.evaluate(() => localStorage.getItem('vroomi_logs_v1'));
+  await page.click('#tab-btn-history');
+  await page.click('[data-filter="7d"]');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '28 ธ.ค. 2569 – 3 ม.ค. 2570');
+
+  // WK-011: Save Card PNG across 3 themes has weekly heading, cross-year range, and exact net profit
+  for (let themeRun = 0; themeRun < 3; themeRun++) {
+    await page.evaluate(() => { window.__summaryCardTexts = []; });
+    const prevCount = await page.evaluate(() => window.__savedDownloads.length);
+    await page.click('#btn-share-summary');
+    await page.waitForFunction((n) => window.__savedDownloads.length > n, prevCount);
+    const cardText = await page.evaluate(() => window.__summaryCardTexts.join(' | '));
+    assert.match(cardText, /สรุปยอดรายสัปดาห์/);
+    assert.match(cardText, /28 ธ\.ค\. 2569 – 3 ม\.ค\. 2570/);
+    assert.match(cardText, /฿1,450/);
+  }
+
+  // WK-018: Race condition guard — navigate week while card image is still loading; PNG must keep clicked-week snapshot
+  await page.evaluate(() => {
+    window.__summaryCardTexts = [];
+    const OrigImage = window.Image;
+    window.__releaseImg = null;
+    window.Image = class DelayedImage extends OrigImage {
+      set src(val) {
+        window.__releaseImg = () => { super.src = val; };
+      }
+    };
+  });
+  const dlBeforeRace = await page.evaluate(() => window.__savedDownloads.length);
+  await page.click('#btn-share-summary');
+  await page.waitForFunction(() => typeof window.__releaseImg === 'function');
+  // User switches to previous (negative) week while PNG is mid-render
+  await page.click('#btn-week-prev');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '21–27 ธ.ค. 2569');
+  await page.evaluate(() => window.__releaseImg());
+  await page.waitForFunction((n) => window.__savedDownloads.length > n, dlBeforeRace);
+  const raceCardText = await page.evaluate(() => window.__summaryCardTexts.join(' | '));
+  const raceDownload = await page.evaluate(() => window.__savedDownloads.at(-1).download);
+  assert.match(raceCardText, /28 ธ\.ค\. 2569 – 3 ม\.ค\. 2570/);
+  assert.match(raceCardText, /฿1,450/);
+  assert.doesNotMatch(raceCardText, /-฿200/);
+  assert.match(raceDownload, /week-2026-12-28/);
+
+  // WK-012: Negative profit week and Empty week (zero data, no NaN/Infinity, no fallback)
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '-฿200');
+  assert.equal((await page.textContent('#sum-kpi3-val')).trim(), '-฿100');
+  await page.click('#btn-week-prev');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '14–20 ธ.ค. 2569');
+  assert.equal((await page.textContent('#sum-total-net')).trim(), '฿0');
+  assert.equal((await page.textContent('#sum-avg')).trim(), '฿0');
+  assert.doesNotMatch(await page.textContent('#view-history'), /NaN|Infinity/);
+  assert.match(await page.textContent('#history-list'), /สัปดาห์นี้ยังไม่มีรายการบันทึก/);
+
+  // WK-014: Light & Dark Mode across 320px / 360px / 390px — zero horizontal overflow & >=44px touch targets
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const dark of [false, true]) {
+      await page.evaluate((d) => document.body.classList.toggle('dark-mode', d), dark);
+      const metrics = await page.evaluate(() => {
+        const prev = document.getElementById('btn-week-prev').getBoundingClientRect();
+        const next = document.getElementById('btn-week-next').getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          prevW: prev.width, prevH: prev.height,
+          nextW: next.width, nextH: next.height
+        };
+      });
+      assert.equal(metrics.overflow, false, `horizontal overflow at ${width}px dark=${dark}`);
+      assert.ok(metrics.prevW >= 44 && metrics.prevH >= 44, `prev touch target ${metrics.prevW}x${metrics.prevH} at ${width}px`);
+      assert.ok(metrics.nextW >= 44 && metrics.nextH >= 44, `next touch target ${metrics.nextW}x${metrics.nextH} at ${width}px`);
+    }
+  }
+
+  // WK-016: Midnight Monday rollover advances current week, but preserves historical week
+  await page.click('#btn-week-today');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '28 ธ.ค. 2569 – 3 ม.ค. 2570');
+  await page.clock.setFixedTime(new Date('2027-01-03T17:02:00Z')); // 2027-01-04T00:02:00+07:00 (Monday BKK)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '4–10 ม.ค. 2570');
+  // Now go back to historical week, roll over another week -> must stay on historical week
+  await page.click('#btn-week-prev');
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '28 ธ.ค. 2569 – 3 ม.ค. 2570');
+  await page.clock.setFixedTime(new Date('2027-01-10T17:05:00Z')); // 2027-01-11T00:05:00+07:00 (next Monday BKK)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal((await page.textContent('#week-nav-range')).trim(), '28 ธ.ค. 2569 – 3 ม.ค. 2570');
+
+  // WK-015: Existing stored logs untouched
+  assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_logs_v1')), beforeLogsRaw);
+  assert.deepEqual(errors, []);
+});
+
+
 
 
 

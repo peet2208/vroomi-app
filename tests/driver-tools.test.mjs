@@ -151,3 +151,57 @@ test('Batch 2 PDF Gregorian boundaries, Buddhist Era labels including leap day a
   assert.equal(formatPlusReportDate('2026-01-01','month'),'มกราคม 2569');
   assert.match(plusReportRange('month','2026-01-01').label,/2569/);
 });
+
+test('WK-002 / WK-007 / WK-008 Calendar Week UTC+7 Mon-Sun bounds, cross-month, cross-year, leap year and midnight boundary',()=>{
+  const startIdx = html.indexOf('function bangkokNow(');
+  const endIdx = html.indexOf('function bangkokClock(', startIdx);
+  const rangeStart = html.indexOf('const THAI_DATE_LOCALE =');
+  const rangeEnd = html.indexOf('function formatShiftDate(', rangeStart);
+  assert.ok(startIdx >= 0 && endIdx > startIdx && rangeStart >= 0 && rangeEnd > rangeStart);
+  const fn = new Function(
+    'function parseLocalISODate(iso){const [y,m,d]=iso.split("-").map(Number);return new Date(y,m-1,d);}' +
+    'function isBackupDate(iso){return /^\\d{4}-\\d{2}-\\d{2}$/.test(iso);}' +
+    html.slice(startIdx, endIdx) +
+    html.slice(rangeStart, rangeEnd) +
+    'return {bangkokNow,addCalendarDays,getCalendarWeekStartISO,getCalendarWeekBounds,getCurrentWeekStartISO,isIsoInWeek,formatThaiDateRange};'
+  )();
+
+  // WK-002: Mon-Sun calendar week for every weekday in 2026-12-07..2026-12-13
+  for (const d of ['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13']) {
+    assert.equal(fn.getCalendarWeekStartISO(d), '2026-12-07');
+  }
+  const sameMonth = fn.getCalendarWeekBounds('2026-12-10');
+  assert.deepEqual(sameMonth, {
+    start: '2026-12-07',
+    end: '2026-12-13',
+    endExclusive: '2026-12-14',
+    days: ['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13']
+  });
+  assert.equal(fn.formatThaiDateRange(sameMonth.start, sameMonth.end), '7–13 ธ.ค. 2569');
+
+  // WK-007: Cross-month, cross-year, and leap year
+  const crossMonth = fn.getCalendarWeekBounds('2026-12-02');
+  assert.equal(crossMonth.start, '2026-11-30');
+  assert.equal(crossMonth.end, '2026-12-06');
+  assert.equal(fn.formatThaiDateRange(crossMonth.start, crossMonth.end), '30 พ.ย. – 6 ธ.ค. 2569');
+
+  const crossYear = fn.getCalendarWeekBounds('2026-12-31');
+  assert.equal(crossYear.start, '2026-12-28');
+  assert.equal(crossYear.end, '2027-01-03');
+  assert.equal(fn.formatThaiDateRange(crossYear.start, crossYear.end), '28 ธ.ค. 2569 – 3 ม.ค. 2570');
+
+  const leapWeek = fn.getCalendarWeekBounds('2024-02-29');
+  assert.equal(leapWeek.start, '2024-02-26');
+  assert.equal(leapWeek.end, '2024-03-03');
+  assert.ok(leapWeek.days.includes('2024-02-29'));
+  assert.equal(fn.formatThaiDateRange(leapWeek.start, leapWeek.end), '26 ก.พ. – 3 มี.ค. 2567');
+
+  // WK-008: Sunday 23:59:59+07:00 vs Monday 00:00:00+07:00 and inclusive/exclusive bounds
+  assert.equal(fn.getCurrentWeekStartISO(Date.parse('2026-12-13T23:59:59+07:00')), '2026-12-07');
+  assert.equal(fn.getCurrentWeekStartISO(Date.parse('2026-12-14T00:00:00+07:00')), '2026-12-14');
+  assert.equal(fn.isIsoInWeek('2026-12-06', '2026-12-07'), false);
+  assert.equal(fn.isIsoInWeek('2026-12-07', '2026-12-07'), true);
+  assert.equal(fn.isIsoInWeek('2026-12-13', '2026-12-07'), true);
+  assert.equal(fn.isIsoInWeek('2026-12-14', '2026-12-07'), false);
+});
+
