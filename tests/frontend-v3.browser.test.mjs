@@ -20,7 +20,7 @@ const record = (id, fields = {}) => ({
   energyCost:75, extra:30, wearCost:0, cashFlow:395, net:395, ...fields
 });
 
-async function openFixture(t, { query = '', storage = {}, api, init, viewport = {width:390,height:844} } = {}) {
+async function openFixture(t, { query = '', storage = {}, api, init, viewport = {width:390,height:844}, origin: fixtureOrigin = origin, beforeGoto } = {}) {
   const context = await browser.newContext({ viewport, serviceWorkers:'block' });
   t.after(() => context.close());
   await context.addInitScript(data => {
@@ -31,7 +31,7 @@ async function openFixture(t, { query = '', storage = {}, api, init, viewport = 
   if (init) await context.addInitScript(init);
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
+    if (url.origin !== fixtureOrigin) return route.abort();
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
       const reply = await api?.(route.request(), url);
       if (reply) return route.fulfill(reply);
@@ -51,7 +51,8 @@ async function openFixture(t, { query = '', storage = {}, api, init, viewport = 
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-12-11T15:00:00Z'));
-  await page.goto(origin + '/' + query, {waitUntil:'domcontentloaded'});
+  if (beforeGoto) await beforeGoto(page);
+  await page.goto(fixtureOrigin + '/' + query, {waitUntil:'domcontentloaded'});
   try {
     await page.waitForFunction(() => document.querySelector('#inp-date')?.value, null, {timeout:5000});
   } catch (error) {
@@ -1904,8 +1905,8 @@ async function transparentJarFixture(page) {
 test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing',async t=>{
   const {page,errors}=await openFixture(t,{storage:pocketSeed});
   const webp = await transparentJarFixture(page);
-  let fail=false;
-  await page.route('**/illustrations/pocket-jar-*.webp',route=>fail
+  let failLow=false;
+  await page.route('**/illustrations/pocket-jar-*.webp',route=>failLow && route.request().url().endsWith('jar-low.webp')
     ? route.fulfill({status:404,body:''})
     : route.fulfill({contentType:'image/webp',headers:{'cache-control':'no-store'},body:Buffer.from(webp,'base64')}));
   await openPocket(page);
@@ -1922,7 +1923,14 @@ test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing'
     assert.deepEqual(await box(),initial);
     assert.equal(await page.isVisible('#vroom-jar [data-layer=coins]'),false);
   }
-  fail=true;
+  // Reload with failLow=true so Blink's per-document image list starts clean with full.webp visible,
+  // then withdraw 90 (full -> low) to verify live WebP->SVG fallback without resizing.
+  failLow=true;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => document.querySelector('#inp-date')?.value);
+  await openPocket(page);
+  await page.click('#pocket-card-wear');
+  await page.waitForSelector('#jar-picture[src$="jar-full.webp"]:visible');
   await page.fill('#pocket-amount','90');
   await page.click('#pocket-take');
   await page.click('#btn-confirm-ok');
@@ -1988,10 +1996,9 @@ for (const webp of [false,true]) {
   test('WP2-005 Coin Drop: timing, amount and stable layout on '+(webp?'WebP':'SVG fallback'),async t=>{
     const {page,errors}=await openFixture(t,{viewport:{width:360,height:800},storage:{
       ...pocketSeed,vroomi_cfg_v1:{fontScale:'lg',pocketEntries:{seed:{jar:'wear',day,at:1,satang:1000}}}
-    }});
-    if (!webp) {
-      await page.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({status:404,body:''}));
-    }
+    },beforeGoto:!webp ? async p => {
+      await p.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({status:404,body:''}));
+    } : undefined});
     await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
     await openPocket(page);
     await page.click('#pocket-card-wear');
@@ -2426,3 +2433,102 @@ test('Deleting all shifts on a day clears stale zero rental/tax snapshots so re-
   assert.equal(afterRelog.tax[pastDay], 20);
   assert.deepEqual(errors, []);
 });
+
+test('QA-001 Staging hostname hides migration banner and shows compact STAGING badge, legacy workers.dev keeps notice', async t => {
+  const staging = await openFixture(t, { origin: 'https://vroomi-app-staging.peet2208.workers.dev' });
+  assert.equal(await staging.page.isVisible('#vroomi-domain-notice'), false);
+  assert.equal(await staging.page.isVisible('#vroomi-staging-badge'), true);
+  assert.match(await staging.page.textContent('#vroomi-staging-badge'), /STAGING/);
+  assert.deepEqual(staging.errors, []);
+
+  const legacy = await openFixture(t, { origin: 'https://vroomi-app.peet2208.workers.dev' });
+  assert.equal(await legacy.page.isVisible('#vroomi-domain-notice'), true);
+  assert.equal(await legacy.page.isVisible('#vroomi-staging-badge'), false);
+  assert.deepEqual(legacy.errors, []);
+});
+
+test('QA-002 & QA-004 edit-date moves snapshots cleanly without altering other days and clear-all rolls back on storage failure', async t => {
+  const dayA = '2026-12-11';
+  const dayB = '2026-12-09';
+  const dayC = '2026-12-08';
+  const { page, errors } = await openFixture(t, {
+    storage: {
+      vroomi_cfg_v1: { rentalOn: true, rentalMode: 'monthly', rentalMonthlyAmt: 9000, rentalAmt: 300, taxInsOn: true, taxPrbYr: 0, taxRegYr: 0, taxInsYr: 3650 },
+      vroomi_logs_v1: [
+        record(711, { isoDate: dayA, payout: 1000, fixedKind: 'monthly' }),
+        record(712, { isoDate: dayC, payout: 1200, fixedKind: 'monthly' })
+      ],
+      vroomi_daily_fixed_v1: { [dayA]: 180, [dayC]: 250 },
+      vroomi_daily_tax_v1: { [dayA]: 15, [dayC]: 20 }
+    }
+  });
+
+  // 1. Edit shift 711 from Day A (only shift on Day A) to empty Day B
+  await page.click('#tab-btn-history');
+  await page.click('[data-edit="711"]');
+  await page.evaluate((d) => {
+    const inp = document.getElementById('inp-date');
+    inp.value = d;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }, dayB);
+  await page.click('#btn-save-today');
+  if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
+  await page.waitForFunction((d) => JSON.parse(localStorage.vroomi_logs_v1 || '[]').some(r => r.id === 711 && r.isoDate === d), dayB);
+
+  const afterMoveToEmpty = await page.evaluate(() => ({
+    fixed: JSON.parse(localStorage.vroomi_daily_fixed_v1 || '{}'),
+    tax: JSON.parse(localStorage.vroomi_daily_tax_v1 || '{}')
+  }));
+  assert.equal(Object.prototype.hasOwnProperty.call(afterMoveToEmpty.fixed, dayA), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(afterMoveToEmpty.tax, dayA), false);
+  assert.equal(afterMoveToEmpty.fixed[dayB], 300);
+  assert.equal(afterMoveToEmpty.tax[dayB], 10);
+  assert.equal(afterMoveToEmpty.fixed[dayC], 250);
+  assert.equal(afterMoveToEmpty.tax[dayC], 20);
+
+  // 2. Edit shift 711 from Day B onto Day C (already has shift 712 with 250/20 snapshot)
+  await page.click('#tab-btn-history');
+  await page.click('[data-edit="711"]');
+  await page.evaluate((d) => {
+    const inp = document.getElementById('inp-date');
+    inp.value = d;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }, dayC);
+  await page.click('#btn-save-today');
+  if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
+  await page.waitForFunction((d) => JSON.parse(localStorage.vroomi_logs_v1 || '[]').filter(r => r.isoDate === d).length === 2, dayC);
+
+  const afterMoveToExisting = await page.evaluate(() => ({
+    fixed: JSON.parse(localStorage.vroomi_daily_fixed_v1 || '{}'),
+    tax: JSON.parse(localStorage.vroomi_daily_tax_v1 || '{}')
+  }));
+  assert.equal(Object.prototype.hasOwnProperty.call(afterMoveToExisting.fixed, dayB), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(afterMoveToExisting.tax, dayB), false);
+  assert.equal(afterMoveToExisting.fixed[dayC], 250);
+  assert.equal(afterMoveToExisting.tax[dayC], 20);
+
+  // 3. Simulate storage-full failure during btnClearAll and verify atomic rollback
+  await page.click('#tab-btn-history');
+  await page.evaluate(() => {
+    const orig = Storage.prototype.setItem;
+    window.__origSetItem = orig;
+    Storage.prototype.setItem = function (k, v) {
+      if (String(k).includes('vroomi_logs_v1')) throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      return orig.call(this, k, v);
+    };
+  });
+  await page.click('#btn-clear-all');
+  await page.click('#btn-confirm-ok');
+  await page.evaluate(() => { Storage.prototype.setItem = window.__origSetItem; });
+
+  const afterFailedClear = await page.evaluate(() => ({
+    logs: JSON.parse(localStorage.vroomi_logs_v1 || '[]'),
+    fixed: JSON.parse(localStorage.vroomi_daily_fixed_v1 || '{}'),
+    tax: JSON.parse(localStorage.vroomi_daily_tax_v1 || '{}')
+  }));
+  assert.equal(afterFailedClear.logs.length, 2);
+  assert.equal(afterFailedClear.fixed[dayC], 250);
+  assert.equal(afterFailedClear.tax[dayC], 20);
+  assert.deepEqual(errors, []);
+});
+
