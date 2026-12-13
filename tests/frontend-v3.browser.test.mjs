@@ -313,7 +313,9 @@ test('Driver tools home opens airport sheet with two cards and safe missing-live
   await page.locator('#driver-hotspots-open').click();
   assert.equal(await page.locator('#driver-hotspots-dialog').isVisible(), true);
   assert.equal(await page.locator('#driver-hotspots-air article').count(), 2);
-  assert.match(await page.locator('#driver-hotspots-air').innerText(), /ยังไม่มีข้อมูลสด/);
+  const airOfflineText = await page.locator('#driver-hotspots-air').innerText();
+  assert.match(airOfflineText, /ช่วงพีคตอนนี้|พีคถัดไป \d{2}:\d{2}/);
+  assert.doesNotMatch(airOfflineText, /ยังไม่มีข้อมูลสด/);
   await page.locator('#driver-hotspots-events-tab').click();
   assert.match(await page.locator('#driver-hotspots-events').innerText(), /ยังไม่มีงาน/);
   await page.locator('#driver-hotspots-dialog .driver-dialog-close').click();
@@ -436,8 +438,16 @@ test('Hotspots opens driving directions for both airports and a verified event',
     await popup.close();
   };
   const airportCard = code => page.locator('#driver-hotspots-air article').filter({hasText:code});
-  assert.equal(await airportCard('BKK').locator('.driver-aot-link').getAttribute('href'),'https://suvarnabhumi.airportthai.co.th/flight');
-  assert.equal(await airportCard('DMK').locator('.driver-aot-link').getAttribute('href'),'https://donmueang.airportthai.co.th/flight');
+  assert.equal(await page.locator('#driver-weather-card label').count(), 0);
+  assert.equal(await airportCard('BKK').locator('.driver-aot-link').count(), 0);
+  assert.equal(await airportCard('DMK').locator('.driver-aot-link').count(), 0);
+  // Fixture clock is 2026-12-11T15:00:00Z = 22:00 Asia/Bangkok: BKK is inside 21:00–00:00 peak, DMK is past 19:00–22:00 -> next 06:00
+  assert.match(await airportCard('BKK').innerText(), /🟢 ช่วงพีคตอนนี้/);
+  assert.match(await airportCard('DMK').innerText(), /⏳ พีคถัดไป 06:00/);
+  assert.equal(await airportCard('BKK').locator('.airport-peak-chip').count(), 3);
+  assert.equal(await airportCard('BKK').locator('.airport-peak-chip.active').count(), 1);
+  assert.equal(await airportCard('DMK').locator('.airport-peak-chip.next').count(), 1);
+  assert.doesNotMatch(await page.locator('#driver-hotspots-air').innerText(), /ยังไม่มีข้อมูลสด|เวลาคนออก/);
   await openMap(airportCard('BKK').locator('.driver-map-link'),'สนามบินสุวรรณภูมิ');
   await openMap(airportCard('DMK').locator('.driver-map-link'),'สนามบินดอนเมือง');
   await page.locator('#driver-hotspots-events-tab').click();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-nrIoBzudcSyGAfhod4Y8DUsPlS2Su6ZOFlztyLkqp/Y=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ZIi4YwmD/euwUdY6i8mpG1fFN8fkoXDO77ByISzMqE0=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1528,11 +1528,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     #driver-hotspots-rider b { display: block; }
     #driver-weather-card { background: var(--card-bg); border: 1px solid var(--border-warm); border-radius: 1.25rem; padding: .875rem 1rem; margin-bottom: .875rem; color: var(--ink-main); }
-    #driver-weather-city { min-height: 2.25rem; border-radius: .65rem; border: 1px solid var(--border-warm); background: var(--bg-cream); color: var(--ink-main); font-size: .75rem; font-weight: 700; padding: .25rem .5rem; }
+    #driver-weather-city { flex-shrink: 0; min-height: 2.25rem; border-radius: .65rem; border: 1px solid var(--border-warm); background: var(--bg-cream); color: var(--ink-main); font-size: .78rem; font-weight: 700; padding: .25rem .55rem; }
     .weather-pill { display: inline-flex; align-items: center; gap: .3rem; border-radius: .65rem; padding: .3rem .6rem; font-size: .75rem; font-weight: 700; background: var(--bg-cream); border: 1px solid var(--border-warm); color: var(--ink-main); }
     .weather-pill.warn { background: var(--honey-soft); border-color: var(--honey); color: var(--ink-main); }
     .weather-pill.alert { background: var(--peach-soft); border-color: var(--peach); color: var(--ink-main); }
-    .driver-aot-link { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.75rem; border-radius: 1rem; border: 1px solid var(--sage); background: var(--sage-soft); color: var(--ink-main); font-weight: 700; font-size: .875rem; text-decoration: none; padding: .5rem .75rem; }
+    .airport-status-badge { display: inline-flex; align-items: center; gap: .2rem; border-radius: 999px; padding: .2rem .55rem; font-size: .72rem; font-weight: 800; white-space: nowrap; border: 1px solid var(--border-warm); }
+    .airport-status-badge.live { background: #e3f5ea; border-color: var(--sage); color: #1f5c43; }
+    .airport-status-badge.next { background: var(--bg-cream); border-color: var(--border-warm); color: var(--ink-muted, #5a4e43); }
+    body.dark-mode .airport-status-badge.live { background: rgba(72, 155, 117, .22); border-color: var(--sage); color: #8ee0b8; }
+    body.dark-mode .airport-status-badge.next { background: rgba(255, 255, 255, .07); border-color: var(--border-warm); color: var(--ink-muted, #c9bfb3); }
+    .airport-peak-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem; border-radius: .75rem; padding: .35rem .25rem; background: var(--bg-cream); border: 1px solid var(--border-warm); color: var(--ink-muted, #5a4e43); text-align: center; line-height: 1.25; }
+    .airport-peak-chip b { font-size: .72rem; font-weight: 800; color: var(--ink-main); }
+    .airport-peak-chip span { font-size: .68rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .airport-peak-chip.active { background: #e3f5ea; border-color: var(--sage); color: #1f5c43; }
+    .airport-peak-chip.active b { color: #1f5c43; }
+    .airport-peak-chip.next { background: var(--honey-soft); border-color: var(--honey); color: var(--ink-main); }
+    body.dark-mode .airport-peak-chip { background: rgba(255, 255, 255, .04); border-color: var(--border-warm); color: var(--ink-muted, #c9bfb3); }
+    body.dark-mode .airport-peak-chip.active { background: rgba(72, 155, 117, .22); border-color: var(--sage); color: #8ee0b8; }
+    body.dark-mode .airport-peak-chip.active b { color: #8ee0b8; }
+    body.dark-mode .airport-peak-chip.next { background: rgba(242, 180, 77, .16); border-color: var(--honey); color: #ffd98a; }
+    body.dark-mode .airport-peak-chip.next b { color: #ffd98a; }
+    .airport-pickup-tip { color: var(--ink-muted, #5a4e43); font-size: .74rem; font-weight: 600; }
+    body.dark-mode .airport-pickup-tip { color: var(--ink-muted, #c9bfb3); }
     .hotspot-badge { display: inline-flex; align-items: center; gap: .2rem; border-radius: 999px; padding: .15rem .5rem; font-size: .7rem; font-weight: 700; background: var(--sage-soft); color: var(--ink-main); border: 1px solid var(--border-warm); white-space: nowrap; }
     .hotspot-badge.today { border-color: var(--sage); background: var(--sage-soft); color: #1f5c43; }
     body.dark-mode .hotspot-badge.today { color: #8ee0b8; }
@@ -3442,7 +3459,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div id="driver-weather-sub" class="text-xs text-[#75685c] leading-snug">ที่มา: Open-Meteo</div>
             </div>
           </div>
-          <label class="sr-only" for="driver-weather-city">เลือกจังหวัด</label>
           <select id="driver-weather-city" aria-label="เลือกจังหวัด">
             <option value="bkk">กทม.</option>
             <option value="cnx">เชียงใหม่</option>
@@ -3468,7 +3484,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div id="driver-hotspots-car">
         <div id="driver-hotspots-tabs" class="grid grid-cols-2 gap-2 mb-3"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
         <p id="driver-hotspots-source" class="text-sm text-[#75685c] mb-3" aria-live="polite">กำลังตรวจข้อมูล…</p>
-        <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-2"></div>
+        <div id="driver-hotspots-air" class="space-y-2.5"></div><div id="driver-hotspots-events" class="hidden space-y-2"></div>
       </div>
     </div>
   </div>
@@ -10234,8 +10250,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
         const fallback = {
           airports: [
-            {id:'BKK',name:'สุวรรณภูมิ',location:'สนามบินสุวรรณภูมิ',peaks:['07:00–10:00','15:00–18:00','21:00–00:00'],liveFlightUrl:'https://suvarnabhumi.airportthai.co.th/flight'},
-            {id:'DMK',name:'ดอนเมือง',location:'สนามบินดอนเมือง',peaks:['06:00–09:00','12:00–15:00','19:00–22:00'],liveFlightUrl:'https://donmueang.airportthai.co.th/flight'}
+            {id:'BKK',name:'สุวรรณภูมิ',location:'สนามบินสุวรรณภูมิ',peaks:['07:00–10:00','15:00–18:00','21:00–00:00'],pickupTip:'จุดรับแอปฯ ชั้น 1 ประตู 4 / คิว Public Taxi'},
+            {id:'DMK',name:'ดอนเมือง',location:'สนามบินดอนเมือง',peaks:['06:00–09:00','12:00–15:00','19:00–22:00'],pickupTip:'จุดรับผู้โดยสาร อาคาร 1–2 ชั้น 1 (ประตู 5–8)'}
           ], events:[]
         };
         const WEATHER_CITY_KEY = 'vroomi_weather_city_v1';
@@ -10357,34 +10373,87 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         function safeNum(n) { return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null; }
         function timeValid(str) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(str || '')); }
-        function cardAir(a, fromFeed) {
-          const live = fromFeed && safeNum(a.arrivalsNextHour) !== null && a.updatedAt && (Date.now()-Date.parse(a.updatedAt) < 90*60*1000) && Date.parse(a.updatedAt) <= Date.now()+5*60*1000;
-          const arrivals = live ? a.arrivalsNextHour : null;
-          const level = arrivals === null ? '⚪ ยังไม่มีข้อมูลสด' : arrivals >= 25 ? '🔥 งานแน่นมาก' : arrivals >= 10 ? '🟡 ปานกลาง' : '⚪ เงียบ';
-          const peak = Array.isArray(a.peaks) ? a.peaks.filter(x=>/^([01]\d|2[0-3]):[0-5]\d–([01]\d|2[0-3]):[0-5]\d$/.test(x)).slice(0,3) : [];
-          const box = document.createElement('article');
-          box.className='bg-white rounded-3xl border border-[#e7ded0] p-4 space-y-3';
-          const title=document.createElement('h3'); title.className='font-bold text-xl';title.textContent=a.name+' ('+a.id+')';box.append(title);
-          const status=document.createElement('p'); status.className='text-lg font-bold'; status.textContent=level;box.append(status);
-          const info=document.createElement('p'); info.className='text-base';info.textContent=live ? 'ขาเข้า 1 ชม. ข้างหน้า '+arrivals+' เที่ยว' : 'เที่ยวบิน 1 ชม. ข้างหน้า: ยังไม่มีข้อมูลสด';box.append(info);
-          const crowd=document.createElement('p');crowd.className='text-base';crowd.textContent=live && timeValid(a.crowdFrom) ? 'คนอาจเริ่มออกประมาณ '+a.crowdFrom+' น.' : 'เวลาคนออก: ยังประเมินไม่ได้';box.append(crowd);
-          const peakText=document.createElement('p');peakText.className='text-sm text-[#75685c]';peakText.textContent='ช่วงที่มักมีคนเยอะ (ประมาณการ): '+(peak.length?peak.join(' • '):'ยังไม่มีข้อมูล');box.append(peakText);
-          const aotUrl = safeHttpsUrl(a.liveFlightUrl);
-          if (aotUrl) {
-            const aot = document.createElement('a');
-            aot.href = aotUrl;
-            aot.target = '_blank';
-            aot.rel = 'noopener noreferrer';
-            aot.className = 'driver-aot-link';
-            aot.textContent = '✈️ เช็กไฟลต์ขาเข้าสด (AOT) ↗';
-            box.append(aot);
-          }
-          box.append(mapsLink(a.location || a.name));
-          return box;
-        }
         function getBangkokNowMinutes() {
           const bkk = new Date(Date.now() + 7 * 60 * 60 * 1000);
           return bkk.getUTCHours() * 60 + bkk.getUTCMinutes();
+        }
+        function parseAirportPeaks(peaks) {
+          const raw = Array.isArray(peaks) ? peaks.filter(x => /^([01]\d|2[0-3]):[0-5]\d–([01]\d|2[0-3]):[0-5]\d$/.test(x)).slice(0, 3) : [];
+          return raw.map((range, idx) => {
+            const [startStr, endStr] = range.split('–');
+            const [sH, sM] = startStr.split(':').map(Number);
+            const [eH, eM] = endStr.split(':').map(Number);
+            const startMin = sH * 60 + sM;
+            const endMin = (eH === 0 && eM === 0) ? 1440 : (eH * 60 + eM);
+            const label = idx === 0 || startMin < 11 * 60 ? 'เช้า' : (idx === 1 || startMin < 18 * 60 ? 'บ่าย' : 'ดึก');
+            return { label, range, startStr, startMin, endMin };
+          });
+        }
+        function cardAir(a) {
+          const slots = parseAirportPeaks(a.peaks);
+          const nowMin = getBangkokNowMinutes();
+          let activeIdx = -1;
+          let nextIdx = -1;
+          for (let i = 0; i < slots.length; i++) {
+            if (nowMin >= slots[i].startMin && nowMin < slots[i].endMin) { activeIdx = i; break; }
+          }
+          if (activeIdx === -1 && slots.length) {
+            nextIdx = slots.findIndex(s => s.startMin > nowMin);
+            if (nextIdx === -1) nextIdx = 0;
+          }
+
+          const box = document.createElement('article');
+          box.className = 'hotspot-air-card bg-white rounded-2xl border border-[#e7ded0] p-3 flex flex-col gap-2';
+
+          // Row 1: left = airport name (code), right = live peak status badge
+          const row1 = document.createElement('div');
+          row1.className = 'flex justify-between items-center gap-2';
+          const title = document.createElement('h3');
+          title.className = 'font-bold text-base leading-snug truncate';
+          title.textContent = a.name + ' (' + a.id + ')';
+          row1.append(title);
+
+          const badge = document.createElement('span');
+          if (activeIdx !== -1) {
+            badge.className = 'airport-status-badge live shrink-0';
+            badge.textContent = '🟢 ช่วงพีคตอนนี้';
+          } else if (nextIdx !== -1) {
+            badge.className = 'airport-status-badge next shrink-0';
+            badge.textContent = '⏳ พีคถัดไป ' + slots[nextIdx].startStr;
+          } else {
+            badge.className = 'airport-status-badge next shrink-0';
+            badge.textContent = '⏳ ช่วงเวลาทั่วไป';
+          }
+          row1.append(badge);
+          box.append(row1);
+
+          // Row 2: 3 peak time chips (เช้า / บ่าย / ดึก) with active or next highlight
+          if (slots.length) {
+            const row2 = document.createElement('div');
+            row2.className = 'grid grid-cols-3 gap-1.5';
+            slots.forEach((slot, idx) => {
+              const chip = document.createElement('div');
+              chip.className = 'airport-peak-chip' + (idx === activeIdx ? ' active' : (idx === nextIdx ? ' next' : ''));
+              const b = document.createElement('b');
+              b.textContent = slot.label;
+              const sp = document.createElement('span');
+              sp.textContent = slot.range;
+              chip.append(b, sp);
+              row2.append(chip);
+            });
+            box.append(row2);
+          }
+
+          // Row 3: left = concise pickup tip, right = compact nav pill
+          const row3 = document.createElement('div');
+          row3.className = 'flex justify-between items-center gap-2 pt-0.5';
+          const tip = document.createElement('p');
+          tip.className = 'airport-pickup-tip truncate min-w-0 flex-1';
+          tip.textContent = '🚕 ' + (a.pickupTip || 'จุดรับผู้โดยสารขาเข้า');
+          row3.append(tip, mapsLink(a.location || a.name, null, true));
+          box.append(row3);
+
+          return box;
         }
         function extractEventEndMinutes(e) {
           if (timeValid(e?.endTime)) {
@@ -10402,7 +10471,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const airports=Array.isArray(data.airports)?data.airports:[];
           for(const def of fallback.airports) {
             const item=airports.find(x=>x?.id===def.id);
-            air.append(cardAir({...def,...(item || {}),name:def.name,location:def.location,peaks:Array.isArray(item?.peaks) && item.peaks.length?item.peaks:def.peaks,liveFlightUrl:item?.liveFlightUrl || def.liveFlightUrl},Boolean(item)));
+            air.append(cardAir({...def,...(item || {}),name:def.name,location:def.location,pickupTip:def.pickupTip,peaks:Array.isArray(item?.peaks) && item.peaks.length?item.peaks:def.peaks}));
           }
           const todayStr = todayISO(), tomorrowStr = addCalendarDays(todayStr, 1);
           const dates=[todayStr, tomorrowStr];
@@ -10505,7 +10574,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             const el=byId(id); el.setAttribute('aria-pressed',String(sel));el.classList.toggle('bg-[#489b75]',sel);el.classList.toggle('text-white',sel);el.classList.toggle('bg-white',!sel);el.classList.toggle('text-[#2e261f]',!sel);
           }
         };
-        byId('driver-hotspots-air-tab').addEventListener('click',()=>setHotspotTab('air'));
+        byId('driver-hotspots-air-tab').addEventListener('click',()=>{
+          if (lastHotspotsState) renderHotspots(lastHotspotsState.data, lastHotspotsState.isLiveApi);
+          setHotspotTab('air');
+        });
         byId('driver-hotspots-events-tab').addEventListener('click',()=>{
           if (lastHotspotsState) renderHotspots(lastHotspotsState.data, lastHotspotsState.isLiveApi);
           setHotspotTab('events');

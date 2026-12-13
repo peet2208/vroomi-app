@@ -14,7 +14,7 @@ test('four large tool cards and existing vehicle care preserved',()=>{
 test('two airport summaries and event controls present',()=>{
   for(const id of ['BKK','DMK']) assert.ok(json.airports.some(a=>a.id===id));
   for(const id of ['driver-hotspots-air','driver-hotspots-events','driver-hotspots-source'])assert.ok(html.includes('id="'+id+'"'));
-  assert.match(html,/ยังไม่มีข้อมูลสด/);assert.match(html,/คาดว่าเลิก/);
+  assert.match(html,/ช่วงพีคตอนนี้/);assert.match(html,/พีคถัดไป/);assert.match(html,/เช็กเวลา ↗/);
 });
 test('charter fare uses vehicle config without changing stored shifts',()=>{
   assert.match(html,/Number\(config\.price\)/);
