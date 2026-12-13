@@ -3194,6 +3194,80 @@ test('UX Polish: Poster Studio hide-money hustle mode shows non-financial stats 
   assert.deepEqual(errors, []);
 });
 
+test('UX Polish: 7-day rating modal buttons have solid high-contrast backgrounds in Light and Dark Mode', async t => {
+  const { page, errors } = await openFixture(t, {});
+
+  // Open 7-day rating modal directly and test both 1-3 star (#vrate-branch-improve) and 4-5 star (#vrate-branch-happy)
+  await page.evaluate(() => {
+    document.getElementById('modal-rate-7d')?.classList.remove('hidden');
+  });
+
+  const inspectButton = (selector) => page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const parseRgb = (str) => {
+      const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+    };
+    const relLum = ({ r, g, b }) => {
+      const ch = [r, g, b].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+    const bg = parseRgb(cs.backgroundColor);
+    const fg = parseRgb(cs.color);
+    let contrast = 0;
+    if (bg && fg && bg.a > 0) {
+      const l1 = Math.max(relLum(bg), relLum(fg));
+      const l2 = Math.min(relLum(bg), relLum(fg));
+      contrast = (l1 + 0.05) / (l2 + 0.05);
+    }
+    return {
+      backgroundColor: cs.backgroundColor,
+      backgroundImage: cs.backgroundImage,
+      color: cs.color,
+      alpha: bg ? bg.a : 0,
+      contrast
+    };
+  }, selector);
+
+  // Trigger 2-star branch (#vrate-branch-improve)
+  await page.click('#vrate-stars-row button[data-star="2"]');
+  assert.equal(await page.isVisible('#vrate-branch-improve'), true);
+
+  for (const dark of [false, true]) {
+    await page.evaluate((d) => document.body.classList.toggle('dark-mode', d), dark);
+
+    const fb = await inspectButton('#btn-rate-to-feedback');
+    assert.ok(fb && fb.alpha === 1, `feedback button transparent in dark=${dark}`);
+    assert.equal(fb.backgroundColor, dark ? 'rgb(74, 64, 54)' : 'rgb(56, 49, 42)');
+    assert.equal(fb.color, 'rgb(255, 255, 255)');
+    assert.ok(fb.contrast >= 7, `feedback button contrast ${fb.contrast.toFixed(2)} < 7 in dark=${dark}`);
+
+    const line = await inspectButton('#btn-rate-to-line');
+    assert.ok(line && line.alpha === 1, `LINE button transparent in dark=${dark}`);
+    assert.equal(line.backgroundColor, 'rgb(4, 133, 56)');
+    assert.equal(line.color, 'rgb(255, 255, 255)');
+    assert.ok(line.contrast >= 4.5, `LINE button contrast ${line.contrast.toFixed(2)} < 4.5 in dark=${dark}`);
+  }
+
+  // Trigger 5-star branch (#vrate-branch-happy) and verify #btn-rate-to-coffee also has non-transparent fill
+  await page.click('#vrate-stars-row button[data-star="5"]');
+  assert.equal(await page.isVisible('#vrate-branch-happy'), true);
+  for (const dark of [false, true]) {
+    await page.evaluate((d) => document.body.classList.toggle('dark-mode', d), dark);
+    const coffee = await inspectButton('#btn-rate-to-coffee');
+    assert.ok(coffee && (coffee.alpha === 1 || coffee.backgroundImage !== 'none'), `coffee button missing background in dark=${dark}`);
+  }
+
+  assert.deepEqual(errors, []);
+});
+
+
 
 
 

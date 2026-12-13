@@ -1103,6 +1103,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: #352f29 !important;
       color: #f5efe7 !important;
     }
+    #btn-rate-to-feedback {
+      background-color: #38312a !important;
+      border: 1px solid #5a4e43 !important;
+      color: #ffffff !important;
+    }
+    body.dark-mode #btn-rate-to-feedback {
+      background-color: #4a4036 !important;
+      border-color: #6d5f52 !important;
+      color: #ffffff !important;
+    }
+    #vrate-branch-improve .vrate-btn-line {
+      background-color: #048538 !important;
+      border: 1px solid #036c2d !important;
+      color: #ffffff !important;
+      text-decoration: none;
+    }
+    body.dark-mode #vrate-branch-improve .vrate-btn-line {
+      background-color: #048538 !important;
+      border-color: #06a947 !important;
+      color: #ffffff !important;
+    }
     /* 12. Motion UI Polish from Reference Video (#02 Morph Submit + #03 Cascade List) */
     #btn-save-today {
       position: relative;
@@ -16184,8 +16205,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           class="w-full py-3 rounded-2xl bg-[#38312a] border border-[#5a4e43] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
           <span>💬 บอกจุดที่อยากให้ปรับปรุง</span>
         </button>
-        <a href="https://lin.ee/759yQP1" target="_blank" rel="noopener noreferrer"
-          class="w-full py-2.5 rounded-2xl bg-[#06C755] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
+        <a id="btn-rate-to-line" href="https://lin.ee/759yQP1" target="_blank" rel="noopener noreferrer"
+          class="vrate-btn-line w-full py-2.5 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
           <span>💚 ทัก LINE Official หาพีทโดยตรง</span>
         </a>
         <button id="btn-rate-improve-skip" type="button"
