@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-CCrYYrK/3HibduVVj2TV/PpdUofZZ89vfryEYerVCns=' 'sha256-2T3dEZbYLIdbM8zed1sTvmVAJQiTWGR0Lsccn7kmr+U=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-E7kNbh/dHHADwkQSoklXB/+44czxY2/kYBD66j3HhG0=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1754,6 +1754,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #vroomi-staging-badge { display: flex; align-items: center; gap: .5rem; margin-bottom: .625rem; padding: .375rem .75rem; border-radius: .875rem; border: 1px solid var(--honey); background: var(--honey-soft); color: var(--ink-main); font-size: .75rem; line-height: 1.3; }
     #vroomi-staging-badge[hidden] { display: none; }
     #vroomi-staging-badge .staging-pill { padding: .125rem .45rem; border-radius: .45rem; background: var(--honey); color: #2e261f; font-size: .6875rem; font-weight: 800; letter-spacing: .04em; flex-shrink: 0; }
+    #fl-period-insights > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.75rem; }
+    #fl-period-insights > summary::-webkit-details-marker { display: none; }
+    #fl-period-insights > summary .fl-ins-chev { transition: transform .2s ease; color: var(--ink-soft); font-size: .875rem; flex-shrink: 0; }
+    #fl-period-insights[open] > summary .fl-ins-chev { transform: rotate(180deg); }
+    .fl-period-btn { min-height: 2.75rem; border-radius: .75rem; border: 1px solid var(--border-warm); background: var(--bg-cream); color: var(--ink-main); font-size: .75rem; font-weight: 700; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+    .fl-period-btn.active { background: var(--sage-soft); border-color: var(--sage); color: var(--ink-main); box-shadow: inset 0 0 0 1px var(--sage); }
+    #vroomi-energy-backdrop { position: fixed; inset: 0; z-index: 122; background: rgba(24, 19, 15, 0.76); backdrop-filter: blur(5px); display: none; align-items: flex-end; justify-content: center; padding: 0; }
+    @media (min-width: 640px) { #vroomi-energy-backdrop { align-items: center; padding: 16px; } }
+    #vroomi-energy-backdrop.open { display: flex; }
+    #vroomi-energy-sheet { width: 100%; max-width: 440px; max-height: 92dvh; overflow-y: auto; background: var(--card-bg); color: var(--ink-main); border-radius: 26px 26px 0 0; border: 1px solid var(--border-warm); padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 24px 60px rgba(0,0,0,0.35); }
+    #vroomi-energy-sheet [hidden] { display: none !important; }
+    @media (min-width: 640px) { #vroomi-energy-sheet { border-radius: 26px; padding: 18px; } }
+    .vec-chip { min-height: 2.75rem; padding: .45rem .65rem; border-radius: .75rem; border: 1px solid var(--border-warm); background: var(--bg-cream); color: var(--ink-main); font-size: .75rem; font-weight: 700; cursor: pointer; text-align: center; line-height: 1.25; }
+    .vec-chip.active { background: var(--sage-soft); border-color: var(--sage); color: var(--ink-main); box-shadow: inset 0 0 0 1px var(--sage); }
+    .vec-chip[disabled] { opacity: .5; cursor: not-allowed; }
   </style>
 </head>
 
@@ -2437,11 +2452,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div class="text-[11px] text-[#75685c]">จำนวนรอบวิ่ง</div>
             <div id="sum-count" class="text-lg font-bold text-[#2e261f] tabular">0 กะ</div>
             <div id="sum-days-count" class="text-[11px] text-[#a6998c] tabular">0 วัน</div>
-            <button id="btn-share-summary" type="button" title="เซฟการ์ดสรุปยอดสวยๆ แชร์ลงกลุ่ม"
-              class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[10.5px] font-bold text-[#489b75] hover:border-[#489b75] cursor-pointer whitespace-nowrap">
-              <span aria-hidden="true">📸</span>
-              <span id="share-summary-lbl">เซฟการ์ด</span>
-            </button>
+            <div class="mt-1.5 flex flex-col items-end gap-1">
+              <button id="btn-share-summary" type="button" title="เซฟการ์ดสรุปยอดสวยๆ แชร์ลงกลุ่ม"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[10.5px] font-bold text-[#489b75] hover:border-[#489b75] cursor-pointer whitespace-nowrap">
+                <span aria-hidden="true">📸</span>
+                <span id="share-summary-lbl">เซฟการ์ด</span>
+              </button>
+              <button id="btn-open-energy-card-summary" type="button" title="แชร์การ์ดค่าพลังงาน"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[10.5px] font-bold text-[#276348] hover:border-[#489b75] cursor-pointer whitespace-nowrap">
+                <span aria-hidden="true">🖼️</span>
+                <span>การ์ดพลังงาน</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -3115,6 +3137,65 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
         </div>
+
+        <!-- Collapsible 5-Period Fuel & Energy Insights + Top 3 Card -->
+        <details id="fl-period-insights" open class="cozy-card p-4 sm:p-5">
+          <summary>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-bold text-[#2e261f]">📊 สรุปค่าพลังงาน (ดูย้อนหลังและ Top 3)</div>
+              <div id="fl-ins-summary-sub" class="text-[11px] text-[#75685c] tabular truncate">1 เดือน • ฿0</div>
+            </div>
+            <span class="fl-ins-chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="pt-3 mt-2 border-t border-[#f0e9de] space-y-3">
+            <!-- 5-Period Rolling Segmented Control (Clean 3+2 Mobile Grid) -->
+            <div class="space-y-1.5" role="group" aria-label="เลือกช่วงเวลาสรุปค่าพลังงาน">
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-fl-period="7d" class="fl-period-btn">7 วัน</button>
+                <button type="button" data-fl-period="1m" class="fl-period-btn active" aria-pressed="true">1 เดือน</button>
+                <button type="button" data-fl-period="3m" class="fl-period-btn">3 เดือน</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-fl-period="6m" class="fl-period-btn">6 เดือน</button>
+                <button type="button" data-fl-period="1y" class="fl-period-btn">1 ปี</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="text-[#75685c]">ช่วงวันที่ (เวลาไทย)</span>
+              <span id="fl-ins-range" class="font-bold text-[#2e261f] tabular text-right">—</span>
+            </div>
+
+            <!-- 3 Summary Metrics -->
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-2xl bg-[#faf7f2] py-2 px-1.5 text-center min-w-0">
+                <div class="text-[10px] text-[#75685c] truncate">จ่ายรวม</div>
+                <div id="fl-ins-total" class="text-sm font-extrabold text-[#489b75] tabular mt-0.5 truncate">฿0</div>
+              </div>
+              <div class="rounded-2xl bg-[#faf7f2] py-2 px-1.5 text-center min-w-0">
+                <div class="text-[10px] text-[#75685c] truncate">ปริมาณ (≈)</div>
+                <div id="fl-ins-vol" class="text-xs sm:text-sm font-bold text-[#2e261f] tabular mt-0.5 leading-tight">—</div>
+              </div>
+              <div class="rounded-2xl bg-[#faf7f2] py-2 px-1.5 text-center min-w-0">
+                <div id="fl-ins-cnt-lbl" class="text-[10px] text-[#75685c] truncate">จำนวนครั้ง</div>
+                <div id="fl-ins-count" class="text-sm font-bold text-[#2e261f] tabular mt-0.5 truncate">0 ครั้ง</div>
+              </div>
+            </div>
+
+            <!-- Top 3 Brands by Spend -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-bold text-[#2e261f]">Top 3 ปั๊ม/จุดชาร์จที่จ่ายมากสุด</span>
+                <span id="fl-ins-avg" class="text-[#75685c] tabular"></span>
+              </div>
+              <div id="fl-ins-top3" class="space-y-2"></div>
+            </div>
+
+            <button id="btn-open-energy-card" type="button" class="btn-sage w-full py-2.5 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer">
+              🖼️ แชร์การ์ดค่าพลังงาน
+            </button>
+          </div>
+        </details>
 
         <!-- Pump Brand Comparison Card -->
         <div id="fl-brand-insight" class="hidden cozy-card p-4 sm:p-5 space-y-2.5">
@@ -11812,9 +11893,238 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // ==========================================
       let flFormOpen = false;
       let flDualKind = 'main'; // 'main' | 'petrol' (used when Dual-Fuel is ON)
-      let flBrand = 'บางจาก';
+      let flBrand = 'ปตท.';
       let flFullTank = true;
       let flPriceEdited = false;
+      let flInsightsPeriod = '1m';
+
+      const ENERGY_PERIODS = [
+        { key: '7d', label: '7 วัน', days: 7 },
+        { key: '1m', label: '1 เดือน', months: 1 },
+        { key: '3m', label: '3 เดือน', months: 3 },
+        { key: '6m', label: '6 เดือน', months: 6 },
+        { key: '1y', label: '1 ปี', months: 12 }
+      ];
+
+      function subtractCalendarMonths(iso, months) {
+        const [y, m, d] = iso.split('-').map(Number);
+        const totalMonths = y * 12 + (m - 1) - months;
+        const ty = Math.floor(totalMonths / 12);
+        const tm = ((totalMonths % 12) + 12) % 12;
+        const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+        const td = Math.min(d, lastDay);
+        return `${String(ty).padStart(4, '0')}-${String(tm + 1).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
+      }
+
+      function getEnergyPeriodRange(periodKey) {
+        const spec = ENERGY_PERIODS.find((p) => p.key === periodKey) || ENERGY_PERIODS[1];
+        const end = todayISO();
+        const start = spec.days
+          ? addCalendarDays(end, -(spec.days - 1))
+          : addCalendarDays(subtractCalendarMonths(end, spec.months), 1);
+        return {
+          key: spec.key,
+          label: spec.label,
+          start,
+          end,
+          rangeLabel: formatThaiDateRange(start, end)
+        };
+      }
+
+      function classifyFuelUnitKey(rec) {
+        const fid = String(rec?.fuelId || '');
+        const u = String(rec?.unit || '').trim();
+        if (fid.startsWith('ev') || u === 'หน่วย' || u.toLowerCase() === 'kwh') return 'kWh';
+        if (fid === 'ngv' || u === 'กก.' || u.toLowerCase() === 'kg') return 'kg';
+        return 'L';
+      }
+
+      function computeEnergyInsights(periodKey = flInsightsPeriod) {
+        const period = getEnergyPeriodRange(periodKey);
+        const inRange = (iso) => isBackupDate(iso) && iso >= period.start && iso <= period.end;
+
+        // 1. Fuel Logbook Source (fuelLogs)
+        const matchedFuel = fuelLogs.filter((r) => r && inRange(r.isoDate) && Number(r.baht) > 0);
+        let fuelTotalBaht = 0;
+        const units = { L: 0, kg: 0, kWh: 0 };
+        const brandMap = new Map();
+        for (const r of matchedFuel) {
+          const baht = Number(r.baht) || 0;
+          fuelTotalBaht += baht;
+          const unitKey = classifyFuelUnitKey(r);
+          const qty = Number(r.liters) > 0
+            ? Number(r.liters)
+            : (Number(r.price) > 0 ? baht / Number(r.price) : 0);
+          if (Number.isFinite(qty) && qty > 0) units[unitKey] += qty;
+          const bName = String(r.brand || '').trim() || 'อื่น ๆ';
+          const prev = brandMap.get(bName) || { name: bName, baht: 0, count: 0 };
+          prev.baht += baht;
+          prev.count += 1;
+          brandMap.set(bName, prev);
+        }
+        fuelTotalBaht = Math.round(fuelTotalBaht * 100) / 100;
+        const fmtVol = (n) => (Math.round(n * 10) / 10).toLocaleString('th-TH', { maximumFractionDigits: 1 });
+        const volumeParts = [];
+        if (units.L > 0) volumeParts.push({ key: 'L', amount: Math.round(units.L * 100) / 100, label: `≈${fmtVol(units.L)} ล.` });
+        if (units.kg > 0) volumeParts.push({ key: 'kg', amount: Math.round(units.kg * 100) / 100, label: `≈${fmtVol(units.kg)} กก.` });
+        if (units.kWh > 0) volumeParts.push({ key: 'kWh', amount: Math.round(units.kWh * 100) / 100, label: `≈${fmtVol(units.kWh)} หน่วย` });
+
+        const sortedBrands = Array.from(brandMap.values())
+          .sort((a, b) => b.baht - a.baht || b.count - a.count || a.name.localeCompare(b.name, 'th'));
+        const pctOf = (amt) => (fuelTotalBaht > 0 ? Math.round((amt / fuelTotalBaht) * 1000) / 10 : 0);
+        const top3 = sortedBrands.slice(0, 3).map((b) => ({
+          name: b.name,
+          baht: Math.round(b.baht * 100) / 100,
+          count: b.count,
+          pct: pctOf(b.baht)
+        }));
+        const restBrands = sortedBrands.slice(3);
+        const othersBaht = Math.round(restBrands.reduce((s, b) => s + b.baht, 0) * 100) / 100;
+        const others = restBrands.length > 0 ? {
+          baht: othersBaht,
+          count: restBrands.reduce((s, b) => s + b.count, 0),
+          brandCount: restBrands.length,
+          pct: pctOf(othersBaht)
+        } : null;
+
+        const fuel = {
+          count: matchedFuel.length,
+          totalBaht: fuelTotalBaht,
+          avgPerFill: matchedFuel.length > 0 ? Math.round((fuelTotalBaht / matchedFuel.length) * 100) / 100 : 0,
+          units: {
+            L: Math.round(units.L * 100) / 100,
+            kg: Math.round(units.kg * 100) / 100,
+            kWh: Math.round(units.kWh * 100) / 100
+          },
+          volumeParts,
+          volumeText: volumeParts.length ? volumeParts.map((p) => p.label).join(' • ') : '—',
+          isEvOnly: matchedFuel.length > 0 && units.kWh > 0 && units.L === 0 && units.kg === 0,
+          top3,
+          others
+        };
+
+        // 2. Daily Driving Shifts Source (logs.energyCost)
+        const matchedShifts = logs.filter((r) => r && !isQuickExpenseRec(r) && inRange(r.isoDate));
+        let shiftEnergy = 0;
+        let shiftKm = 0;
+        const shiftDays = new Set();
+        for (const r of matchedShifts) {
+          shiftEnergy += Math.max(0, Number(r.energyCost) || 0);
+          shiftKm += Math.max(0, Number(r.km) || 0);
+          shiftDays.add(r.isoDate);
+        }
+        shiftEnergy = Math.round(shiftEnergy * 100) / 100;
+        shiftKm = Math.round(shiftKm * 10) / 10;
+        const dayCount = shiftDays.size;
+        const shifts = {
+          shiftCount: matchedShifts.length,
+          dayCount,
+          totalBaht: shiftEnergy,
+          totalKm: shiftKm,
+          avgPerKm: shiftKm > 0 ? Math.round((shiftEnergy / shiftKm) * 100) / 100 : 0,
+          avgPerDay: dayCount > 0 ? Math.round((shiftEnergy / dayCount) * 100) / 100 : 0
+        };
+
+        return { period, fuel, shifts };
+      }
+
+      window.__VROOMI_GET_ENERGY_INSIGHTS__ = function(periodKey) {
+        if (!workspaceActive()) return null;
+        return computeEnergyInsights(periodKey || flInsightsPeriod);
+      };
+
+      function renderFuelPeriodInsights() {
+        const card = document.getElementById('fl-period-insights');
+        if (!card) return;
+        const data = computeEnergyInsights(flInsightsPeriod);
+        const { period, fuel } = data;
+        const fmtB = (n) => '฿' + Math.round(n).toLocaleString('th-TH');
+        const fmtPct = (p) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`);
+
+        card.querySelectorAll('[data-fl-period]').forEach((btn) => {
+          const active = btn.getAttribute('data-fl-period') === period.key;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+
+        const subEl = document.getElementById('fl-ins-summary-sub');
+        const rangeEl = document.getElementById('fl-ins-range');
+        const totalEl = document.getElementById('fl-ins-total');
+        const volEl = document.getElementById('fl-ins-vol');
+        const cntLblEl = document.getElementById('fl-ins-cnt-lbl');
+        const cntEl = document.getElementById('fl-ins-count');
+        const avgEl = document.getElementById('fl-ins-avg');
+        const top3El = document.getElementById('fl-ins-top3');
+
+        if (subEl) subEl.textContent = `${period.label} • ${fmtB(fuel.totalBaht)}${fuel.count > 0 ? ` (${fuel.count} ครั้ง)` : ''}`;
+        if (rangeEl) rangeEl.textContent = period.rangeLabel;
+        if (totalEl) totalEl.textContent = fmtB(fuel.totalBaht);
+        if (volEl) volEl.textContent = fuel.volumeText;
+        if (cntLblEl) cntLblEl.textContent = fuel.isEvOnly ? 'ชาร์จ' : 'เติม/ชาร์จ';
+        if (cntEl) cntEl.textContent = `${fuel.count} ครั้ง`;
+        if (avgEl) avgEl.textContent = fuel.count > 0 ? `เฉลี่ย ${fmtB(fuel.avgPerFill)}/ครั้ง` : '';
+
+        if (top3El) {
+          top3El.replaceChildren();
+          if (fuel.count === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'rounded-2xl bg-[#faf7f2] border border-dashed border-[#e7ded0] px-3 py-4 text-center space-y-1';
+            const t1 = document.createElement('div');
+            t1.className = 'text-xs font-bold text-[#5a4e43]';
+            t1.textContent = `ยังไม่มีรายการเติม/ชาร์จในช่วง ${period.label} นี้`;
+            const t2 = document.createElement('div');
+            t2.className = 'text-[11px] text-[#75685c]';
+            t2.textContent = 'จดบิลในสมุดพลังงานเพื่อดู Top 3 ปั๊ม/จุดชาร์จ หรือกดแชร์การ์ดเพื่อใช้ข้อมูลจากกะวิ่งแทนได้';
+            empty.append(t1, t2);
+            top3El.appendChild(empty);
+          } else {
+            const maxBaht = Math.max(...fuel.top3.map((b) => b.baht), 1);
+            const medals = ['🥇', '🥈', '🥉'];
+            fuel.top3.forEach((b, idx) => {
+              const row = document.createElement('div');
+              row.className = 'space-y-1';
+              const top = document.createElement('div');
+              top.className = 'flex items-center justify-between gap-2 text-[11.5px] tabular';
+              const left = document.createElement('span');
+              left.className = 'font-bold text-[#2e261f] truncate';
+              left.textContent = `${medals[idx] || `${idx + 1}.`} ${b.name} (${b.count})`;
+              const right = document.createElement('span');
+              right.className = 'font-extrabold text-[#276348] whitespace-nowrap shrink-0';
+              right.textContent = `${fmtB(b.baht)} (${fmtPct(b.pct)})`;
+              top.append(left, right);
+
+              const track = document.createElement('div');
+              track.className = 'h-2 w-full rounded-full bg-[#f0e9de] overflow-hidden';
+              const fill = document.createElement('div');
+              fill.className = 'h-full rounded-full';
+              fill.style.width = `${Math.max(12, Math.round((b.baht / maxBaht) * 100))}%`;
+              fill.style.background = idx === 0 ? '#489b75' : (idx === 1 ? '#6cb390' : '#94c8ad');
+              track.appendChild(fill);
+              row.append(top, track);
+              top3El.appendChild(row);
+            });
+            if (fuel.others) {
+              const otherRow = document.createElement('div');
+              otherRow.className = 'pt-1.5 border-t border-dashed border-[#ece4d8] flex items-center justify-between gap-2 text-[11px] tabular text-[#75685c]';
+              const oLeft = document.createElement('span');
+              oLeft.className = 'truncate';
+              oLeft.textContent = `รายการอื่นรวม (${fuel.others.brandCount} แห่ง • ${fuel.others.count} ครั้ง)`;
+              const oRight = document.createElement('span');
+              oRight.className = 'font-bold text-[#5a4e43] whitespace-nowrap shrink-0';
+              oRight.textContent = `${fmtB(fuel.others.baht)} (${fmtPct(fuel.others.pct)})`;
+              otherRow.append(oLeft, oRight);
+              top3El.appendChild(otherRow);
+            }
+          }
+        }
+      }
+
+      document.querySelectorAll('#fl-period-insights [data-fl-period]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          flInsightsPeriod = btn.getAttribute('data-fl-period') || '1m';
+          renderFuelPeriodInsights();
+        });
+      });
 
       function getFlActiveFuelInfo() {
         const dual = isDualFuelActive();
@@ -11832,10 +12142,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (info.isEV) {
           return [
             { name: 'ชาร์จบ้าน', color: '#489b75' },
-            { name: 'PTT EV', color: '#2563eb' },
-            { name: 'PEA Volta', color: '#7c3aed' },
-            { name: 'EA / Elex', color: '#0d9488' },
-            { name: 'อื่นๆ', color: '#8c7e70' }
+            { name: 'EV Station PluZ', color: '#2563eb' },
+            { name: 'PEA VOLTA', color: '#7c3aed' },
+            { name: 'EA Anywhere', color: '#0d9488' },
+            { name: 'EleX by EGAT', color: '#d97706' },
+            { name: 'MEA EV', color: '#dc2626' },
+            { name: 'อื่น ๆ', color: '#8c7e70' }
           ];
         }
         if (info.isGas) {
@@ -11844,16 +12156,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
             { name: 'PT', color: '#16a34a' },
             { name: 'สยามแก๊ส', color: '#d97706' },
             { name: 'เวิลด์แก๊ส', color: '#0891b2' },
-            { name: 'อื่นๆ', color: '#8c7e70' }
+            { name: 'อื่น ๆ', color: '#8c7e70' }
           ];
         }
         return [
-          { name: 'บางจาก', color: '#16a34a' },
           { name: 'ปตท.', color: '#2563eb' },
-          { name: 'คาลเท็กซ์', color: '#dc2626' },
+          { name: 'บางจาก', color: '#16a34a' },
           { name: 'เชลล์', color: '#d97706' },
+          { name: 'คาลเท็กซ์', color: '#dc2626' },
           { name: 'PT', color: '#15803d' },
-          { name: 'อื่นๆ', color: '#8c7e70' }
+          { name: 'ซัสโก้', color: '#0891b2' },
+          { name: 'อื่น ๆ', color: '#8c7e70' }
         ];
       }
 
@@ -12176,6 +12489,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         updateFlFormPreview();
+        renderFuelPeriodInsights();
 
         // Pump / Charger Brand Comparison Bars
         const brandCard = document.getElementById('fl-brand-insight');
@@ -12409,7 +12723,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             id: createRecordId(),
             updatedAt: Date.now(),
             isoDate: todayISO(),
-            brand: flBrand || 'อื่นๆ',
+            brand: flBrand || 'อื่น ๆ',
             fuelId: info.fid,
             fuelKind: info.usePetrol ? 'petrol' : 'main',
             dualFuel: info.dual,
@@ -15259,6 +15573,58 @@ body:not(.dark-mode) #vroomi-preview-bar {
     </div>
   </div>
 
+  <!-- V3.0 Energy Share Card 4:5 (1080×1350) PNG Studio Modal -->
+  <div id="vroomi-energy-backdrop" role="dialog" aria-modal="true" aria-label="แชร์การ์ดค่าพลังงาน">
+    <div id="vroomi-energy-sheet">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold" id="vec-title">🖼️ การ์ดสรุปค่าพลังงาน (4:5)</div>
+          <div class="text-[11px] text-[#75685c]" id="vec-sub">เลือกธีม ช่วงเวลา และแหล่งข้อมูลเพื่อบันทึก PNG</div>
+        </div>
+        <button id="vec-close" type="button" aria-label="ปิดหน้าต่างการ์ดค่าพลังงาน" class="vdp-nav-btn text-sm shrink-0">&times;</button>
+      </div>
+
+      <!-- 4 Themes (2×2 Extensible Grid) -->
+      <div id="vec-theme-grid" class="grid grid-cols-2 gap-1.5 mb-2" role="group" aria-label="เลือกธีมการ์ดพลังงาน"></div>
+
+      <!-- 5 Period Pills (3+2 Mobile Grid) -->
+      <div class="space-y-1.5 mb-2" role="group" aria-label="เลือกช่วงเวลาการ์ดพลังงาน">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-vec-period="7d" class="vec-chip">7 วัน</button>
+          <button type="button" data-vec-period="1m" class="vec-chip active" aria-pressed="true">1 เดือน</button>
+          <button type="button" data-vec-period="3m" class="vec-chip">3 เดือน</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-vec-period="6m" class="vec-chip">6 เดือน</button>
+          <button type="button" data-vec-period="1y" class="vec-chip">1 ปี</button>
+        </div>
+      </div>
+
+      <!-- 2 Data Sources with Auto-Fallback -->
+      <div class="grid grid-cols-2 gap-1.5 mb-2" role="group" aria-label="เลือกแหล่งข้อมูลค่าพลังงาน">
+        <button type="button" id="vec-src-fuellog" data-vec-source="fuellog" class="vec-chip active" aria-pressed="true">⛽ จากสมุดเติมพลังงาน</button>
+        <button type="button" id="vec-src-shifts" data-vec-source="shifts" class="vec-chip" aria-pressed="false">📊 จากสถิติกะวิ่งประจำวัน</button>
+      </div>
+      <div id="vec-source-note" role="status" class="text-[11px] text-[#75685c] mb-2.5 leading-snug"></div>
+
+      <!-- Rendered 1080×1350 PNG Preview (Long-pressable on Mobile) -->
+      <div class="rounded-2xl overflow-hidden border border-[#e7ded0] bg-[#14110f] mb-3 shadow-md">
+        <div id="vec-preview-status" role="status" class="p-4 text-center text-xs text-white">กำลังสร้างภาพการ์ด…</div>
+        <img id="vec-preview-img" alt="ตัวอย่างการ์ดสรุปค่าพลังงาน Vroomi" class="w-full h-auto block" hidden />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="vec-btn-download" type="button" class="flex-1 min-h-[2.75rem] py-3 rounded-2xl bg-[#489b75] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm" disabled>
+          ⬇️ บันทึกรูปโพสต์ PNG (1080×1350)
+        </button>
+        <button id="vec-btn-share" type="button" class="vec-chip py-3 px-3.5" hidden>แชร์รูป</button>
+      </div>
+      <div id="vec-save-hint" role="status" class="text-[10.5px] text-center text-[#8a7d70] mt-2" hidden>
+        ถ้าดาวน์โหลดไม่ได้ ให้แตะค้างที่รูปเพื่อบันทึก
+      </div>
+    </div>
+  </div>
+
   <!-- V2.5 7-Day Milestone Smart Rating Popup (Value-First, Zero-Nag) -->
   <div id="modal-rate-7d" class="fixed inset-0 z-[125] bg-[#2e261f]/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden" style="z-index: 125;" role="dialog" aria-modal="true" aria-label="ประเมินความพึงพอใจ Vroomi">
     <div class="w-full max-w-sm bg-[#faf7f2] rounded-t-[30px] sm:rounded-[30px] border border-[#e7ded0] p-5 sm:p-6 shadow-2xl text-center">
@@ -16362,6 +16728,552 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
+      // --- 6B. V3.0 Extensible Energy Share Card Studio (1080×1350 4:5 PNG + QR) ---
+      const ENERGY_CARD_THEMES = [
+        {
+          id: 'light',
+          label: '☀️ โทนสว่าง',
+          bgImage: '/illustrations/energy-cards/energy-bg-light.webp',
+          hasFestivalHeader: false,
+          fallbackBg: '#faf7f2',
+          cardBg: 'rgba(255, 255, 255, 0.94)',
+          cardBorder: '#e2d7c5',
+          tileBg: '#f8f4ec',
+          ink: '#2e261f',
+          muted: '#6b5e52',
+          accent: '#2f7d5b',
+          accentSoft: '#e6f4ec',
+          barBg: '#ece4d8',
+          barFill: '#489b75',
+          footerBg: 'rgba(255, 255, 255, 0.94)',
+          footerBorder: '#dce7df',
+          footerInk: '#2e261f',
+          footerMuted: '#5f5449'
+        },
+        {
+          id: 'dark',
+          label: '🌙 โทนมืด',
+          bgImage: null,
+          hasFestivalHeader: false,
+          fallbackBg: '#1E1915',
+          cardBg: '#29221D',
+          cardBorder: '#3E352D',
+          tileBg: '#221C18',
+          ink: '#F6F0E6',
+          muted: '#B5A89B',
+          accent: '#5CC494',
+          accentSoft: '#1E342A',
+          barBg: '#3A312A',
+          barFill: '#5CC494',
+          footerBg: '#251F1A',
+          footerBorder: '#3E352D',
+          footerInk: '#F6F0E6',
+          footerMuted: '#B5A89B'
+        },
+        {
+          id: 'ny2027-green',
+          label: '🎉 ปีใหม่ 2027 (เขียว-ทอง)',
+          bgImage: '/illustrations/energy-cards/energy-ny2027-green.webp',
+          hasFestivalHeader: true,
+          fallbackBg: '#f6ecd4',
+          cardBg: 'rgba(255, 252, 244, 0.94)',
+          cardBorder: '#d7be7d',
+          tileBg: '#f6f1e2',
+          ink: '#1e3328',
+          muted: '#556558',
+          accent: '#1f7a53',
+          accentSoft: '#e4f3ea',
+          barBg: '#e8dfc9',
+          barFill: '#2f8c63',
+          footerBg: 'rgba(22, 62, 44, 0.95)',
+          footerBorder: '#e2b95b',
+          footerInk: '#fffaf0',
+          footerMuted: '#e7e2cf'
+        },
+        {
+          id: 'ny2027-red',
+          label: '🧨 ปีใหม่ 2027 (แดง-ทอง)',
+          bgImage: '/illustrations/energy-cards/energy-ny2027-red.webp',
+          hasFestivalHeader: true,
+          fallbackBg: '#f8eedc',
+          cardBg: 'rgba(255, 251, 243, 0.95)',
+          cardBorder: '#d9b26a',
+          tileBg: '#f9f1e4',
+          ink: '#2d1c18',
+          muted: '#6e5049',
+          accent: '#b92b27',
+          accentSoft: '#fcebe8',
+          barBg: '#eddcc8',
+          barFill: '#c9382e',
+          footerBg: 'rgba(128, 22, 20, 0.95)',
+          footerBorder: '#efc25e',
+          footerInk: '#fffaf0',
+          footerMuted: '#f5ded7'
+        }
+      ];
+
+      const energyBgCache = new Map();
+      let vecTheme = 'light';
+      let vecPeriod = '1m';
+      let vecSourcePref = 'auto'; // 'auto' | 'fuellog' | 'shifts'
+      let vecResolvedSource = 'fuellog';
+      let vecAutoFallback = false;
+      let vecRenderEpoch = 0;
+      let vecOutput = null;
+
+      async function loadEnergyBgLazy(url) {
+        if (!url) return null;
+        if (energyBgCache.has(url)) return energyBgCache.get(url);
+        const img = await loadImgAsync(url);
+        if (img) energyBgCache.set(url, img);
+        return img;
+      }
+
+      function resolveEnergySource(insights) {
+        if (!insights) return { source: 'fuellog', autoFallback: false };
+        if (vecSourcePref === 'fuellog') return { source: 'fuellog', autoFallback: false };
+        if (vecSourcePref === 'shifts') return { source: 'shifts', autoFallback: false };
+        if (insights.fuel.count > 0) return { source: 'fuellog', autoFallback: false };
+        if (insights.shifts.shiftCount > 0) return { source: 'shifts', autoFallback: true };
+        return { source: 'fuellog', autoFallback: false };
+      }
+
+      function setupEnergyCardStudio() {
+        const backdrop = document.getElementById('vroomi-energy-backdrop');
+        const themeGrid = document.getElementById('vec-theme-grid');
+        const previewImg = document.getElementById('vec-preview-img');
+        const previewStatus = document.getElementById('vec-preview-status');
+        const btnDownload = document.getElementById('vec-btn-download');
+        const btnShare = document.getElementById('vec-btn-share');
+        const saveHint = document.getElementById('vec-save-hint');
+        const sourceNote = document.getElementById('vec-source-note');
+        if (!backdrop || !themeGrid || !previewImg) return;
+
+        // Build extensible theme buttons from ENERGY_CARD_THEMES
+        themeGrid.replaceChildren();
+        ENERGY_CARD_THEMES.forEach((t) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'vec-chip';
+          btn.dataset.vecTheme = t.id;
+          btn.textContent = t.label;
+          btn.addEventListener('click', () => {
+            vecTheme = t.id;
+            renderEnergyCardModal();
+          });
+          themeGrid.appendChild(btn);
+        });
+
+        function resetEnergyOutput() {
+          if (vecOutput) {
+            const oldUrl = vecOutput.url;
+            setTimeout(() => URL.revokeObjectURL(oldUrl), 15000);
+          }
+          vecOutput = null;
+          previewImg.hidden = true;
+          previewImg.removeAttribute('src');
+          previewStatus.textContent = 'กำลังสร้างภาพการ์ด…';
+          previewStatus.hidden = false;
+          btnDownload.disabled = true;
+          btnShare.hidden = true;
+          saveHint.textContent = 'ถ้าดาวน์โหลดไม่ได้ ให้แตะค้างที่รูปเพื่อบันทึก';
+          saveHint.hidden = true;
+        }
+
+        function syncEnergyControls(insights) {
+          const resolved = resolveEnergySource(insights);
+          vecResolvedSource = resolved.source;
+          vecAutoFallback = resolved.autoFallback;
+
+          backdrop.dataset.theme = vecTheme;
+          backdrop.dataset.period = vecPeriod;
+          backdrop.dataset.source = vecResolvedSource;
+          backdrop.dataset.autoFallback = String(vecAutoFallback);
+
+          themeGrid.querySelectorAll('[data-vec-theme]').forEach((b) => {
+            const active = b.dataset.vecTheme === vecTheme;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          backdrop.querySelectorAll('[data-vec-period]').forEach((b) => {
+            const active = b.dataset.vecPeriod === vecPeriod;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          backdrop.querySelectorAll('[data-vec-source]').forEach((b) => {
+            const active = b.dataset.vecSource === vecResolvedSource;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          if (sourceNote) {
+            if (vecAutoFallback) {
+              sourceNote.textContent = 'ℹ️ ยังไม่มีบิลในสมุดเติมพลังงานช่วงนี้ ระบบสลับมาใช้ประมาณการจากกะวิ่งให้อัตโนมัติ';
+            } else if (vecResolvedSource === 'fuellog') {
+              sourceNote.textContent = insights?.fuel.count > 0
+                ? `✓ ใช้ข้อมูลจริงจากสมุดเติมพลังงาน (${insights.fuel.count} ครั้ง)`
+                : 'ยังไม่มีรายการในสมุดเติมพลังงานช่วงนี้ (สลับไปใช้สถิติกะวิ่งได้)';
+            } else {
+              sourceNote.textContent = insights?.shifts.shiftCount > 0
+                ? `✓ ประมาณการจากกะวิ่งที่จด (${insights.shifts.dayCount} วันวิ่ง • ${insights.shifts.shiftCount} กะ)`
+                : 'ยังไม่มีกะวิ่งที่บันทึกในช่วงเวลานี้';
+            }
+          }
+        }
+
+        async function drawEnergyCard(epoch, insights) {
+          const theme = ENERGY_CARD_THEMES.find((t) => t.id === vecTheme) || ENERGY_CARD_THEMES[0];
+          const source = vecResolvedSource;
+          const W = 1080, H = 1350;
+          const canvas = document.createElement('canvas');
+          canvas.width = W;
+          canvas.height = H;
+          const ctx = canvas.getContext('2d');
+          const fontMain = '"IBM Plex Sans Thai", "Noto Sans Thai", "Sarabun", -apple-system, BlinkMacSystemFont, sans-serif';
+          const fmtB = (n) => '฿' + Math.round(n || 0).toLocaleString('th-TH');
+          const fmtDec = (n) => '฿' + (Math.round((n || 0) * 100) / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const fmtPct = (p) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`);
+
+          if (document.fonts) {
+            await document.fonts.load('700 32px "IBM Plex Sans Thai"', 'สรุปค่าพลังงาน').catch(() => {});
+            if (epoch !== vecRenderEpoch) return;
+          }
+
+          // 1. Background Layer (Lazy-loaded template or pure Canvas Espresso Dark)
+          ctx.fillStyle = theme.fallbackBg;
+          ctx.fillRect(0, 0, W, H);
+          if (theme.bgImage) {
+            const bgImg = await loadEnergyBgLazy(theme.bgImage);
+            if (epoch !== vecRenderEpoch) return;
+            if (bgImg) ctx.drawImage(bgImg, 0, 0, W, H);
+          } else {
+            // Pure Canvas Cozy Dark Espresso backdrop with subtle mint radial glow
+            const glow1 = ctx.createRadialGradient(W * 0.84, 140, 30, W * 0.84, 140, 520);
+            glow1.addColorStop(0, 'rgba(92, 196, 148, 0.24)');
+            glow1.addColorStop(1, 'rgba(30, 25, 21, 0)');
+            ctx.fillStyle = glow1;
+            ctx.fillRect(0, 0, W, H);
+            const glow2 = ctx.createRadialGradient(140, H - 220, 20, 140, H - 220, 420);
+            glow2.addColorStop(0, 'rgba(242, 180, 77, 0.14)');
+            glow2.addColorStop(1, 'rgba(30, 25, 21, 0)');
+            ctx.fillStyle = glow2;
+            ctx.fillRect(0, 0, W, H);
+          }
+
+          const { period, fuel, shifts } = insights;
+          const isFuel = source === 'fuellog';
+          const pillLabel = isFuel ? 'สรุปจากสมุดเติมพลังงาน' : 'ประมาณการจากกะวิ่งที่จด';
+          const totalAmount = isFuel ? fuel.totalBaht : shifts.totalBaht;
+
+          // Helper for rounded card with subtle border
+          function drawBox(x, y, w, h, r, fill, border, lw = 2) {
+            roundRectPath(ctx, x, y, w, h, r);
+            ctx.fillStyle = fill;
+            ctx.fill();
+            if (border) {
+              ctx.lineWidth = lw;
+              ctx.strokeStyle = border;
+              ctx.stroke();
+            }
+          }
+
+          let kpiY, breakdownY, breakdownH;
+
+          if (!theme.hasFestivalHeader) {
+            // Standard Light & Dark Header (Top-Left safe zone, leaves top-right Vroomi art unobstructed)
+            drawBox(64, 58, 410, 54, 27, theme.accentSoft, theme.accent, 2);
+            ctx.fillStyle = theme.accent;
+            ctx.font = `800 24px ${fontMain}`;
+            ctx.fillText('VROOMI • สรุปค่าพลังงาน', 92, 93);
+
+            ctx.fillStyle = theme.ink;
+            ctx.font = `800 42px ${fontMain}`;
+            ctx.fillText(`ช่วง ${period.label}`, 68, 166);
+
+            ctx.fillStyle = theme.muted;
+            ctx.font = `600 25px ${fontMain}`;
+            ctx.fillText(period.rangeLabel, 68, 208);
+
+            // Hero Spend Card
+            drawBox(64, 256, W - 128, 268, 36, theme.cardBg, theme.cardBorder, 2.5);
+            drawBox(104, 290, 360, 46, 23, theme.accentSoft, null);
+            ctx.fillStyle = theme.accent;
+            ctx.font = `700 23px ${fontMain}`;
+            ctx.fillText(pillLabel, 128, 321);
+
+            ctx.fillStyle = theme.muted;
+            ctx.font = `600 24px ${fontMain}`;
+            ctx.fillText(isFuel ? 'ยอดจ่ายค่าพลังงานรวม' : 'ยอดค่าพลังงานจากกะวิ่งรวม', 108, 376);
+
+            ctx.fillStyle = theme.accent;
+            ctx.font = `900 104px ${fontMain}`;
+            ctx.fillText(fmtB(totalAmount), 104, 484, W - 216);
+
+            kpiY = 546;
+            breakdownY = 716;
+            breakdownH = 436;
+          } else {
+            // Festival NY2027 Layout (Keeps top 0..422px completely clear for HAPPY NEW YEAR 2027 + Mascot!)
+            drawBox(64, 434, W - 128, 56, 28, theme.cardBg, theme.cardBorder, 2);
+            ctx.fillStyle = theme.accent;
+            ctx.font = `800 24px ${fontMain}`;
+            ctx.fillText(`ช่วง ${period.label} • ${period.rangeLabel}`, 92, 470, 560);
+
+            drawBox(W - 64 - 318, 442, 304, 40, 20, theme.accentSoft, null);
+            ctx.fillStyle = theme.accent;
+            ctx.font = `700 20px ${fontMain}`;
+            const pw = ctx.measureText(pillLabel).width;
+            ctx.fillText(pillLabel, W - 64 - 318 + Math.max(12, (304 - pw) / 2), 469, 280);
+
+            // Compact Hero Spend Card
+            drawBox(64, 506, W - 128, 166, 32, theme.cardBg, theme.cardBorder, 2.5);
+            ctx.fillStyle = theme.muted;
+            ctx.font = `700 24px ${fontMain}`;
+            ctx.fillText(isFuel ? 'ยอดจ่ายค่าพลังงานรวม' : 'ยอดค่าพลังงานจากกะวิ่งรวม', 104, 550);
+            ctx.fillStyle = theme.accent;
+            ctx.font = `900 84px ${fontMain}`;
+            ctx.fillText(fmtB(totalAmount), 100, 642, W - 208);
+
+            kpiY = 688;
+            breakdownY = 842;
+            breakdownH = 314;
+          }
+
+          // 3 KPI Boxes
+          const kpiH = theme.hasFestivalHeader ? 136 : 148;
+          const kpiGap = 18;
+          const kpiW = (W - 128 - kpiGap * 2) / 3;
+          const kpis = isFuel
+            ? [
+                { lbl: 'ปริมาณรวม', val: fuel.volumeText },
+                { lbl: fuel.isEvOnly ? 'จำนวนชาร์จ' : 'เติม/ชาร์จ', val: `${fuel.count} ครั้ง` },
+                { lbl: 'เฉลี่ยต่อครั้ง', val: fuel.count > 0 ? fmtB(fuel.avgPerFill) : '—' }
+              ]
+            : [
+                { lbl: 'ระยะทางรวม', val: `${Math.round(shifts.totalKm).toLocaleString('th-TH')} กม.` },
+                { lbl: 'เฉลี่ย / กม.', val: shifts.totalKm > 0 ? fmtDec(shifts.avgPerKm) : '—' },
+                { lbl: 'เฉลี่ย / วันวิ่ง', val: shifts.dayCount > 0 ? fmtB(shifts.avgPerDay) : '—' }
+              ];
+
+          kpis.forEach((k, idx) => {
+            const tx = 64 + idx * (kpiW + kpiGap);
+            drawBox(tx, kpiY, kpiW, kpiH, 26, theme.cardBg, theme.cardBorder, 2);
+            ctx.fillStyle = theme.muted;
+            ctx.font = `600 22px ${fontMain}`;
+            ctx.fillText(k.lbl, tx + 24, kpiY + 46, kpiW - 48);
+            ctx.fillStyle = theme.ink;
+            ctx.font = `800 ${k.val.length > 12 ? 30 : 38}px ${fontMain}`;
+            ctx.fillText(k.val, tx + 24, kpiY + (theme.hasFestivalHeader ? 102 : 110), kpiW - 48);
+          });
+
+          // Main Breakdown Card (Top 3 Brands for fuellog OR Driving Energy Stats for shifts)
+          drawBox(64, breakdownY, W - 128, breakdownH, 34, theme.cardBg, theme.cardBorder, 2.5);
+          ctx.fillStyle = theme.ink;
+          ctx.font = `800 28px ${fontMain}`;
+          ctx.fillText(
+            isFuel ? 'Top 3 ปั๊ม/จุดชาร์จที่จ่ายมากสุด' : 'สถิติพลังงานจากกะวิ่งที่จด',
+            104,
+            breakdownY + 52
+          );
+
+          if (isFuel) {
+            if (fuel.top3.length === 0) {
+              ctx.fillStyle = theme.muted;
+              ctx.font = `600 26px ${fontMain}`;
+              ctx.fillText(`ยังไม่มีรายการในสมุดเติมพลังงานช่วง ${period.label}`, 104, breakdownY + 132);
+              ctx.font = `500 22px ${fontMain}`;
+              ctx.fillText('สลับเป็น “จากสถิติกะวิ่งประจำวัน” เพื่อดูยอดจากกะวิ่งที่จดได้', 104, breakdownY + 174);
+            } else {
+              const medalColors = ['#E5A93C', '#9AA5B1', '#C67C4E'];
+              const maxBaht = Math.max(...fuel.top3.map((b) => b.baht), 1);
+              const rowStep = theme.hasFestivalHeader ? 68 : 96;
+              const startY = breakdownY + (theme.hasFestivalHeader ? 98 : 112);
+
+              fuel.top3.forEach((b, idx) => {
+                const ry = startY + idx * rowStep;
+                // Medal badge circle 1 / 2 / 3
+                const cx = 124, cy = ry + 6, cr = 20;
+                ctx.beginPath();
+                ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+                ctx.fillStyle = medalColors[idx] || theme.accent;
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 22px ${fontMain}`;
+                ctx.textAlign = 'center';
+                ctx.fillText(String(idx + 1), cx, cy + 8);
+                ctx.textAlign = 'left';
+
+                // Brand name + count
+                ctx.fillStyle = theme.ink;
+                ctx.font = `800 26px ${fontMain}`;
+                ctx.fillText(`${b.name} (${b.count} ครั้ง)`, 160, ry + 12, 470);
+
+                // Amount + % on right
+                const valTxt = `${fmtB(b.baht)} (${fmtPct(b.pct)})`;
+                ctx.fillStyle = theme.accent;
+                ctx.font = `800 26px ${fontMain}`;
+                const vw = ctx.measureText(valTxt).width;
+                ctx.fillText(valTxt, W - 104 - vw, ry + 12);
+
+                // Horizontal progress bar
+                const barX = 160, barY = ry + 26, barW = W - 264, barH = 14;
+                drawBox(barX, barY, barW, barH, 7, theme.barBg, null);
+                const fillW = Math.max(24, Math.round((b.baht / maxBaht) * barW));
+                drawBox(barX, barY, fillW, barH, 7, idx === 0 ? theme.barFill : theme.accent, null);
+              });
+
+              if (fuel.others) {
+                const oy = breakdownY + breakdownH - 28;
+                ctx.fillStyle = theme.muted;
+                ctx.font = `700 22px ${fontMain}`;
+                ctx.fillText(`รายการอื่นรวม (${fuel.others.brandCount} แห่ง • ${fuel.others.count} ครั้ง)`, 104, oy, 560);
+                const oTxt = `${fmtB(fuel.others.baht)} (${fmtPct(fuel.others.pct)})`;
+                const ow = ctx.measureText(oTxt).width;
+                ctx.fillText(oTxt, W - 104 - ow, oy);
+              }
+            }
+          } else {
+            // Shifts energy source — NO fabricated station names!
+            const rows = [
+              { k: 'จำนวนวันวิ่งที่มีข้อมูล', v: `${shifts.dayCount} วัน` },
+              { k: 'จำนวนกะที่บันทึก', v: `${shifts.shiftCount} กะ` },
+              { k: 'ระยะทางรวมทั้งหมด', v: `${Math.round(shifts.totalKm).toLocaleString('th-TH')} กม.` }
+            ];
+            const rowStep = theme.hasFestivalHeader ? 58 : 74;
+            const startY = breakdownY + (theme.hasFestivalHeader ? 104 : 122);
+            rows.forEach((r, idx) => {
+              const ry = startY + idx * rowStep;
+              ctx.fillStyle = theme.muted;
+              ctx.font = `600 25px ${fontMain}`;
+              ctx.fillText(r.k, 104, ry);
+              ctx.fillStyle = theme.ink;
+              ctx.font = `800 28px ${fontMain}`;
+              const vw = ctx.measureText(r.v).width;
+              ctx.fillText(r.v, W - 104 - vw, ry);
+            });
+            ctx.fillStyle = theme.muted;
+            ctx.font = `600 21px ${fontMain}`;
+            ctx.fillText('คำนวณจากยอดค่าพลังงานในกะวิ่ง • ไม่ระบุชื่อปั๊มหรือจุดชาร์จ', 104, breakdownY + breakdownH - 30, W - 208);
+          }
+
+          // Bottom Footer Bar + Crisp QR Code
+          const footY = 1172, footH = 136;
+          drawBox(64, footY, W - 128, footH, 30, theme.footerBg, theme.footerBorder, 2.5);
+          ctx.fillStyle = theme.footerInk;
+          ctx.font = `800 30px ${fontMain}`;
+          ctx.fillText('Vroomi • vroomi.app', 100, footY + 56);
+          ctx.fillStyle = theme.footerMuted;
+          ctx.font = `600 22px ${fontMain}`;
+          ctx.fillText('จดรายได้ คุมต้นทุน ดูแลรถ ในแอปเดียว', 100, footY + 98, W - 340);
+
+          // Crisp QR Code inside white quiet zone
+          const qrSize = 104;
+          const qrX = W - 64 - 16 - qrSize;
+          const qrY = footY + Math.round((footH - qrSize) / 2);
+          drawBox(qrX - 6, qrY - 6, qrSize + 12, qrSize + 12, 14, '#ffffff', null);
+          drawGuideQR(ctx, qrX, qrY, qrSize);
+
+          // Export 1080×1350 PNG Blob
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+          if (epoch !== vecRenderEpoch) return;
+          if (!blob || !blob.size) throw new Error('Empty energy card PNG');
+          const url = URL.createObjectURL(blob);
+          const image = await loadImgAsync(url);
+          if (!image || epoch !== vecRenderEpoch || !window.__VROOMI_CAN_SHARE__()) {
+            URL.revokeObjectURL(url);
+            if (!image) throw new Error('Cannot decode energy card PNG');
+            return;
+          }
+          const filename = `vroomi-energy-${vecPeriod}-${theme.id}.png`;
+          const file = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
+          vecOutput = { url, filename, file };
+          previewImg.src = image.src;
+          if (typeof previewImg.decode === 'function') {
+            await previewImg.decode().catch(() => {});
+            if (epoch !== vecRenderEpoch) return;
+          }
+          previewImg.hidden = false;
+          previewStatus.hidden = true;
+          btnDownload.disabled = false;
+          btnShare.hidden = !canSharePoster(file);
+          saveHint.hidden = false;
+        }
+
+        function renderEnergyCardModal() {
+          const insights = window.__VROOMI_GET_ENERGY_INSIGHTS__?.(vecPeriod);
+          if (!insights) return;
+          syncEnergyControls(insights);
+          const epoch = ++vecRenderEpoch;
+          resetEnergyOutput();
+          drawEnergyCard(epoch, insights).catch(() => {
+            if (epoch === vecRenderEpoch) previewStatus.textContent = 'สร้างการ์ดไม่สำเร็จ ลองเลือกธีมหรือเปิดการ์ดใหม่';
+          });
+        }
+
+        function openEnergyCardModal(initialPeriod) {
+          if (!window.__VROOMI_CAN_SHARE__?.()) return;
+          const activeFlBtn = document.querySelector('#fl-period-insights [data-fl-period].active');
+          vecPeriod = initialPeriod || activeFlBtn?.getAttribute('data-fl-period') || '1m';
+          vecTheme = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
+          vecSourcePref = 'auto';
+          backdrop.classList.add('open');
+          renderEnergyCardModal();
+        }
+
+        function closeEnergyCardModal() {
+          backdrop.classList.remove('open');
+          ++vecRenderEpoch;
+          resetEnergyOutput();
+        }
+
+        document.getElementById('btn-open-energy-card')?.addEventListener('click', () => openEnergyCardModal());
+        document.getElementById('btn-open-energy-card-summary')?.addEventListener('click', () => openEnergyCardModal('1m'));
+        document.getElementById('vec-close')?.addEventListener('click', closeEnergyCardModal);
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeEnergyCardModal();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && backdrop.classList.contains('open')) closeEnergyCardModal();
+        });
+
+        backdrop.querySelectorAll('[data-vec-period]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            vecPeriod = btn.getAttribute('data-vec-period') || '1m';
+            renderEnergyCardModal();
+          });
+        });
+        backdrop.querySelectorAll('[data-vec-source]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            vecSourcePref = btn.getAttribute('data-vec-source') || 'fuellog';
+            renderEnergyCardModal();
+          });
+        });
+
+        btnDownload.addEventListener('click', () => {
+          if (!vecOutput || !window.__VROOMI_CAN_SHARE__()) return;
+          const a = document.createElement('a');
+          if (!('download' in a)) {
+            saveHint.textContent = 'แตะค้างที่รูป หรือกดแชร์รูปเพื่อบันทึกบนมือถือ';
+            return;
+          }
+          a.href = vecOutput.url;
+          a.download = vecOutput.filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        });
+
+        btnShare.addEventListener('click', async () => {
+          if (!vecOutput || !window.__VROOMI_CAN_SHARE__() || !canSharePoster(vecOutput.file)) return;
+          try {
+            const files = [vecOutput.file];
+            const shareData = { files, url: GUIDE_URL };
+            await navigator.share(navigator.canShare?.(shareData) ? shareData : { files });
+          } catch (error) {
+            if (error?.name !== 'AbortError') saveHint.textContent = 'แชร์ไม่ได้ ลองแตะค้างที่ภาพหรือเปิดใน Chrome หรือ Safari';
+          }
+        });
+      }
+
       // --- 7. 3D Flip Purple Installment Card Controller ---
       function updateInstallmentBackFace() {
         const card = document.getElementById('monthly-installment-card');
@@ -16458,6 +17370,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         setupAccordions();
         setupCustomDatePickers();
         setupPosterStudio();
+        setupEnergyCardStudio();
         setupInstallmentFlipCard();
 
         const domainNotice = document.getElementById('vroomi-domain-notice');

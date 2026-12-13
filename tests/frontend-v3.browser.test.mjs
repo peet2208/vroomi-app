@@ -185,8 +185,9 @@ test('V2.5.2 tools, three Poster themes, multi-app trips, Undo, timer, tips and 
   await click('sub-btn-care');
   assert.equal(await page.locator('#sub-btn-care').evaluate(el => el.classList.contains('active')),true);
   assert.equal(await page.locator('#cfg-eye-shield-on').count(),1);
-  const names = (await readdir(new URL('illustrations/',publicRoot)))
-    .filter(name=>!/^pocket-jar-(empty|low|medium|full)\.webp$/.test(name));
+  const names = (await readdir(new URL('illustrations/',publicRoot), { withFileTypes: true }))
+    .filter(entry => entry.isFile() && !/^pocket-jar-(empty|low|medium|full)\.webp$/.test(entry.name))
+    .map(entry => entry.name);
   assert.equal(names.length,16);
   const loaded = await page.evaluate(files => Promise.all(files.map(name => new Promise(resolve => {
     const img = new Image();
@@ -2531,4 +2532,180 @@ test('QA-002 & QA-004 edit-date moves snapshots cleanly without altering other d
   assert.equal(afterFailedClear.tax[dayC], 20);
   assert.deepEqual(errors, []);
 });
+
+test('Energy Insights: 7 petrol & 7 EV brands, 5 rolling periods, unit separation, Top 3 + others, legacy EA / Elex preserved', async t => {
+  const energyCardReqs = [];
+  const { page, errors } = await openFixture(t, {
+    storage: {
+      vroomi_cfg_v1: { vehicleType: 'car', fuelId: 'g95' },
+      vroomi_fuel_logs_v1: [
+        // Within 7d (2026-12-05..2026-12-11)
+        { id: 1, isoDate: '2026-12-10', brand: 'ปตท.', fuelId: 'g95', unit: 'ลิตร', baht: 1000, price: 40, liters: 25, odo: 10100, fullTank: true },
+        { id: 2, isoDate: '2026-12-08', brand: 'บางจาก', fuelId: 'g95', unit: 'ลิตร', baht: 600, price: 40, liters: 15, odo: 10200, fullTank: true },
+        // Within 1m (2026-11-12..2026-12-11) — adds 3rd & 4th brand + kg unit (must never sum with L)
+        { id: 3, isoDate: '2026-11-25', brand: 'เชลล์', fuelId: 'g95', unit: 'ลิตร', baht: 400, price: 40, liters: 10, odo: 10300, fullTank: true },
+        { id: 4, isoDate: '2026-11-20', brand: 'ซัสโก้', fuelId: 'ngv', unit: 'กก.', baht: 200, price: 20, liters: 10, odo: 10350, fullTank: true },
+        // Within 3m (2026-09-12..2026-12-11)
+        { id: 5, isoDate: '2026-10-05', brand: 'PT', fuelId: 'g95', unit: 'ลิตร', baht: 800, price: 40, liters: 20, odo: 10400, fullTank: true },
+        // Within 6m (2026-06-12..2026-12-11) — legacy EV brand EA / Elex with kWh unit
+        { id: 6, isoDate: '2026-07-15', brand: 'EA / Elex', fuelId: 'ev_dc', unit: 'หน่วย', baht: 500, price: 5, liters: 100, odo: 10500, fullTank: true },
+        // Within 1y (2025-12-12..2026-12-11)
+        { id: 7, isoDate: '2026-01-10', brand: 'คาลเท็กซ์', fuelId: 'g95', unit: 'ลิตร', baht: 900, price: 40, liters: 22.5, odo: 10600, fullTank: true },
+        // Outside 1y (must be excluded)
+        { id: 8, isoDate: '2025-12-01', brand: 'คาลเท็กซ์', fuelId: 'g95', unit: 'ลิตร', baht: 5000, price: 40, liters: 125, odo: 9000, fullTank: true }
+      ]
+    },
+    beforeGoto: async (p) => {
+      p.on('request', (r) => {
+        if (r.url().includes('/illustrations/energy-cards/')) energyCardReqs.push(r.url());
+      });
+    }
+  });
+
+  // Open Tools -> Vehicle -> Fuel Logbook
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-vehicle-open');
+  await page.click('#sub-btn-fuellog');
+
+  // Verify 0 energy-card WebP requests before opening share modal (lazy-load only)
+  assert.deepEqual(energyCardReqs, []);
+
+  // Verify Petrol brand list (7)
+  await page.click('#btn-fl-toggle-form');
+  const petrolBrands = await page.locator('#fl-brand-chips [data-fl-brand]').allTextContents();
+  assert.deepEqual(petrolBrands, ['ปตท.', 'บางจาก', 'เชลล์', 'คาลเท็กซ์', 'PT', 'ซัสโก้', 'อื่น ๆ']);
+
+  // Default 1m period: ids 1..4 = 2200 baht, 50 L + 10 kg separated, 4 fills, Top 3 + รายการอื่นรวม (ซัสโก้)
+  assert.equal(await page.textContent('#fl-ins-total'), '฿2,200');
+  assert.equal(await page.textContent('#fl-ins-count'), '4 ครั้ง');
+  const vol1m = await page.textContent('#fl-ins-vol');
+  assert.match(vol1m, /≈50 ล\./);
+  assert.match(vol1m, /≈10 กก\./);
+  const top1m = await page.textContent('#fl-ins-top3');
+  assert.match(top1m, /ปตท\..*บางจาก.*เชลล์/);
+  assert.match(top1m, /รายการอื่นรวม.*฿200/);
+
+  // 7d period: ids 1..2 = 1600 baht, 2 fills, 40 L
+  await page.click('#fl-period-insights [data-fl-period="7d"]');
+  assert.equal(await page.textContent('#fl-ins-total'), '฿1,600');
+  assert.equal(await page.textContent('#fl-ins-count'), '2 ครั้ง');
+  assert.equal(await page.textContent('#fl-ins-vol'), '≈40 ล.');
+
+  // 3m period: ids 1..5 = 3000 baht (ปตท. 1000, PT 800, บางจาก 600, others 600)
+  await page.click('#fl-period-insights [data-fl-period="3m"]');
+  assert.equal(await page.textContent('#fl-ins-total'), '฿3,000');
+  assert.equal(await page.textContent('#fl-ins-count'), '5 ครั้ง');
+  assert.match(await page.textContent('#fl-ins-top3'), /ปตท\..*PT.*บางจาก/);
+
+  // 6m period: ids 1..6 = 3500 baht, preserves L + kg + kWh strictly separated
+  await page.click('#fl-period-insights [data-fl-period="6m"]');
+  assert.equal(await page.textContent('#fl-ins-total'), '฿3,500');
+  const vol6m = await page.textContent('#fl-ins-vol');
+  assert.match(vol6m, /≈70 ล\./);
+  assert.match(vol6m, /≈10 กก\./);
+  assert.match(vol6m, /≈100 หน่วย/);
+
+  // 1y period: ids 1..7 = 4400 baht (excludes id 8 outside 1y)
+  await page.click('#fl-period-insights [data-fl-period="1y"]');
+  assert.equal(await page.textContent('#fl-ins-total'), '฿4,400');
+  assert.equal(await page.textContent('#fl-ins-count'), '7 ครั้ง');
+
+  // Verify EV brand list (7) + legacy EA / Elex intact in storage & EV Top 3
+  const evFixture = await openFixture(t, {
+    storage: {
+      vroomi_cfg_v1: { vehicleType: 'car', fuelId: 'ev_dc' },
+      vroomi_fuel_logs_v1: [
+        { id: 11, isoDate: '2026-12-10', brand: 'EA / Elex', fuelId: 'ev_dc', unit: 'หน่วย', baht: 450, price: 7.5, liters: 60, odo: 20100, fullTank: true },
+        { id: 12, isoDate: '2026-12-09', brand: 'EV Station PluZ', fuelId: 'ev_dc', unit: 'หน่วย', baht: 300, price: 7.5, liters: 40, odo: 20200, fullTank: true },
+        { id: 13, isoDate: '2026-12-07', brand: 'ชาร์จบ้าน', fuelId: 'ev_home', unit: 'หน่วย', baht: 150, price: 4.5, liters: 33.3, odo: 20300, fullTank: true }
+      ]
+    }
+  });
+  await evFixture.page.click('#tab-btn-tools');
+  await evFixture.page.click('#driver-vehicle-open');
+  await evFixture.page.click('#sub-btn-fuellog');
+  await evFixture.page.click('#btn-fl-toggle-form');
+  const evBrands = await evFixture.page.locator('#fl-brand-chips [data-fl-brand]').allTextContents();
+  assert.deepEqual(evBrands, ['ชาร์จบ้าน', 'EV Station PluZ', 'PEA VOLTA', 'EA Anywhere', 'EleX by EGAT', 'MEA EV', 'อื่น ๆ']);
+  assert.match(await evFixture.page.textContent('#fl-ins-top3'), /EA \/ Elex.*EV Station PluZ.*ชาร์จบ้าน/);
+  assert.equal(await evFixture.page.evaluate(() => JSON.parse(localStorage.vroomi_fuel_logs_v1)[0].brand), 'EA / Elex');
+  assert.deepEqual(evFixture.errors, []);
+  assert.deepEqual(errors, []);
+});
+
+test('Energy Share Card: lazy-loaded 4 themes render 1080x1350 PNG and 2-source auto-fallback switches cleanly', async t => {
+  const loadedBgs = [];
+  const { page, errors } = await openFixture(t, {
+    storage: {
+      vroomi_cfg_v1: { vehicleType: 'car', fuelId: 'g95' },
+      vroomi_fuel_logs_v1: [
+        { id: 21, isoDate: '2026-11-28', brand: 'ปตท.', fuelId: 'g95', unit: 'ลิตร', baht: 1200, price: 40, liters: 30, odo: 11000, fullTank: true },
+        { id: 22, isoDate: '2026-11-20', brand: 'บางจาก', fuelId: 'g95', unit: 'ลิตร', baht: 800, price: 40, liters: 20, odo: 11300, fullTank: true }
+      ],
+      vroomi_logs_v1: [
+        record(901, { isoDate: '2026-12-10', km: 120, energyCost: 300 }),
+        record(902, { isoDate: '2026-12-09', km: 80, energyCost: 200 })
+      ]
+    },
+    beforeGoto: async (p) => {
+      p.on('request', (r) => {
+        if (r.url().includes('/illustrations/energy-cards/')) loadedBgs.push(new URL(r.url()).pathname);
+      });
+    }
+  });
+
+  // Zero lazy background fetches on initial load
+  assert.deepEqual(loadedBgs, []);
+
+  // Open Energy Share Card from Summary tab (default 1m has fuelLogs -> fuellog source)
+  await page.click('#tab-btn-history');
+  await page.click('#btn-open-energy-card-summary');
+  await page.waitForSelector('#vroomi-energy-backdrop.open');
+  await page.waitForSelector('#vec-preview-img:visible');
+
+  const checkPng1080x1350 = async () => {
+    await page.waitForSelector('#vec-preview-img:visible');
+    const dims = await page.locator('#vec-preview-img').evaluate((img) => [img.naturalWidth, img.naturalHeight]);
+    assert.deepEqual(dims, [1080, 1350]);
+    assert.equal(await page.isDisabled('#vec-btn-download'), false);
+  };
+
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'fuellog');
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-auto-fallback'), 'false');
+  await checkPng1080x1350();
+
+  // Switch across all 4 themes: Light, Dark (pure canvas), NY2027 Green, NY2027 Red
+  for (const [themeId, expectedBg] of [
+    ['light', '/illustrations/energy-cards/energy-bg-light.webp'],
+    ['dark', null],
+    ['ny2027-green', '/illustrations/energy-cards/energy-ny2027-green.webp'],
+    ['ny2027-red', '/illustrations/energy-cards/energy-ny2027-red.webp']
+  ]) {
+    await page.click(`[data-vec-theme="${themeId}"]`);
+    await checkPng1080x1350();
+    assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-theme'), themeId);
+    if (expectedBg) assert.ok(loadedBgs.includes(expectedBg), `Expected ${expectedBg} to be lazy-loaded`);
+  }
+
+  // Switch period to 7d (no fuelLogs in 7d, but shifts exist -> Auto-Fallback to shifts!)
+  await page.click('#vroomi-energy-backdrop [data-vec-period="7d"]');
+  await checkPng1080x1350();
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'shifts');
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-auto-fallback'), 'true');
+  assert.match(await page.textContent('#vec-source-note'), /อัตโนมัติ/);
+
+  // Manual toggle back to fuellog and then shifts works cleanly
+  await page.click('#vec-src-fuellog');
+  await checkPng1080x1350();
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'fuellog');
+
+  await page.click('#vec-src-shifts');
+  await checkPng1080x1350();
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'shifts');
+
+  await page.click('#vec-close');
+  assert.equal(await page.locator('#vroomi-energy-backdrop.open').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
 
