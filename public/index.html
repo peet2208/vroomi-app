@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0-rc2">
+  <meta name="vroomi-release" content="v3.0.0-rc3">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-2y9Uf3ztAnlXggbPhii/IQz9vecMDfvbi/E0uvArTzM=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ehTglClBRZ2vcka24GsuyOc0LEU5cPEPgdzuv958Wcc=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1643,15 +1643,43 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .wellness hr { border-color: var(--border-warm); }
     .well-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: .75rem; padding-block: .5rem; }
     .well-stack p:empty { display: none; }
-    .well-row, .well-progress { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
-    .well-row { flex-wrap: wrap; padding-block: .25rem; }
+    .well-row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; padding-block: .25rem; }
     .well-note { padding: .75rem; background: var(--bg-cream); border-radius: 1rem; }
     #pocket-result { background: var(--sage-soft); }
     #pocket-result.short, #rest-nudge { background: var(--honey-soft); }
     .well-total { display: block; font-size: 1.6rem; }
-    .well-progress b { display: block; font-size: 1.2rem; }
     .well-small { font-size: .875rem; }
-    #pocket-history li { margin-top: .75rem; padding-block: .5rem; border-top: 1px solid var(--border-warm); }
+    #smart-pocket [hidden] { display: none !important; }
+    #smart-pocket > summary > span { flex: 1; min-width: 0; }
+    #pocket-thumb { width: 42px; height: 42px; flex: none; }
+    #pocket-head, #pocket-sub { display: block; font-weight: 500; }
+    #pocket-head { color: var(--ink-main); font-size: .9375rem; }
+    .pocket-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+    .wellness .pocket-pair button {
+      display: flex; flex-direction: column; align-items: center; gap: .15rem;
+      padding: .6rem .25rem; font-size: .9375rem; margin: 0; text-align: center;
+    }
+    .pocket-pair button[aria-pressed="true"] { border-color: var(--sage); box-shadow: inset 0 0 0 1px var(--sage); }
+    .jar-name { display: grid; align-items: center; min-height: 3em; }
+    .pocket-pair b { font-size: 1.125rem; }
+    .pocket-pair button > span, .pocket-pair b { max-width: 100%; }
+    .pocket-pair .well-small { font-weight: 500; }
+    .pocket-part { margin-top: auto; padding: .25rem .4rem; border-radius: .7rem; background: var(--sage-soft); }
+    .pocket-part:empty { display: none; }
+    .pocket-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .pocket-actions button { flex: 1 0 auto; width: auto; max-width: 100%; }
+    #pocket-message:not(:empty) { background: var(--honey-soft); padding: .5rem; border-radius: .75rem; }
+    #pocket-history li {
+      display: flex; align-items: center; justify-content: space-between; gap: .4rem;
+      padding-block: .4rem; border-top: 1px solid var(--border-warm); font-size: .875rem;
+    }
+    #pocket-history li span { min-width: 0; }
+    #pocket-history .history-amount { display: inline-block; max-width: 100%; }
+    #pocket-history button {
+      margin: 0 0 0 auto; width: auto; min-width: 44px; flex: none; padding: .25rem .4rem;
+      font-size: .875rem; border: 0; text-decoration: underline;
+    }
+    #modal-confirm.pocket-confirm p { white-space: pre-line; }
     #rest-nudge { margin-block: .75rem; text-align: start; }
     #rest-nudge[hidden] { display: none; }
     #modal-confirm.pocket-confirm > div { background: var(--card-bg) !important; }
@@ -1660,27 +1688,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #modal-confirm.pocket-confirm #btn-confirm-ok { background: var(--sage-soft) !important; border: 1.5px solid var(--sage); }
     #modal-confirm.pocket-confirm button:focus-visible { outline: .125rem solid var(--ink-main); outline-offset: .125rem; }
     /* Vroom motion */
-    #vroom-jar { --jar-cream: var(--bg-cream); --jar-ink: var(--ink-main); }
-    body.dark-mode #vroom-jar { --jar-cream: var(--ink-main); --jar-ink: var(--bg-cream); }
-    .jar-slot { position: relative; flex: 0 0 38%; aspect-ratio: 1; pointer-events: none; scroll-margin-block: 2.25rem 1rem; }
+    .jar-art { --jar-cream: var(--bg-cream); --jar-ink: var(--ink-main); }
+    body.dark-mode .jar-art { --jar-cream: var(--ink-main); --jar-ink: var(--bg-cream); }
+    .jar-slot { position: relative; width: min(100%, 108px); aspect-ratio: 1; pointer-events: none; scroll-margin-block: 2.25rem 1rem; }
     .jar-body, .jar-body > *, .jar-flight {
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
     }
     .jar-body { transform-origin: center bottom; }
-    #vroom-jar, .jar-flight { overflow: visible; }
-    #jar-picture:not([hidden]) + #vroom-jar { visibility: hidden; }
-    #vroom-jar [data-layer] { display: none; }
-    #vroom-jar.funded [data-layer="coins"],
-    #vroom-jar:is([data-level="2"],[data-level="3"]) [data-layer="notes"],
-    #vroom-jar[data-level="3"] [data-layer="stack"],
-    #vroom-jar.full [data-layer="full"] { display: inline; }
+    .jar-art, .jar-flight { overflow: visible; }
+    .jar-body img:not([hidden]) + .jar-art { visibility: hidden; }
+    .jar-art [data-layer] { display: none; }
+    .jar-art.funded [data-layer="coins"],
+    .jar-art:is([data-level="2"],[data-level="3"]) [data-layer="notes"],
+    .jar-art[data-level="3"] [data-layer="stack"],
+    .jar-art.full [data-layer="full"] { display: inline; }
     .jar-flight .dropping, .jar-glints, .jar-label { opacity: 0; }
     .jar-glints { transform-origin: 50% 20%; }
     .jar-label {
-      position: absolute; bottom: 85%; left: 0; min-width: 100%; width: max-content;
-      text-align: center; white-space: nowrap;
+      position: absolute; bottom: 85%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 125%;
+      text-align: center; overflow-wrap: anywhere;
     }
-    #jar-credit {
+    .jar-credit {
       display: inline-block; padding: .1rem .5rem; border-radius: 2rem;
       background: #123d2b; color: #ffedbc; border: 1px solid var(--honey);
       font-size: .875rem; font-weight: 700; line-height: 1.45;
@@ -1705,15 +1733,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
       35% { opacity: 1; }
       to { transform: scale(1.2); opacity: 0; }
     }
+    @keyframes vroom-lift {
+      from { transform: translateY(18%); opacity: 0; }
+      22%, 70% { opacity: 1; }
+      to { transform: translateY(-30%); opacity: 0; }
+    }
+    .jar-slot.lift .jar-credit { background: var(--peach-soft); border-color: var(--peach); color: var(--ink-main); }
     @media (prefers-reduced-motion: no-preference) {
-      .jar-slot.drop .dropping { transform-origin: 50% 11%; animation: vroom-drop 380ms ease-in both; }
-      /* The first compression peaks at 340 + 140 × .29 ≈ 380 ms. */
-      .jar-slot.drop .jar-body { animation: vroom-bounce 140ms ease-out 340ms both; }
-      .jar-slot.drop .jar-label { animation: vroom-credit 600ms ease-out 380ms backwards; }
-      .jar-slot.drop .jar-glints { animation: vroom-glints 360ms ease-out 380ms both; }
+      .jar-slot.lift .dropping { animation: vroom-lift 480ms ease-out both; }
+      .jar-slot.lift .jar-label { bottom: 45%; animation: vroom-credit 560ms ease-out both; }
+      .jar-slot.drop .dropping { transform-origin: 50% 11%; animation: vroom-drop 480ms ease-in both; }
+      /* The first compression peaks at 440 + 140 × .29 ≈ 480 ms. */
+      .jar-slot.drop .jar-body { animation: vroom-bounce 140ms ease-out 440ms both; }
+      .jar-slot.drop .jar-label { animation: vroom-credit 600ms ease-out 480ms backwards; }
+      .jar-slot.drop .jar-glints { animation: vroom-glints 360ms ease-out 480ms both; }
     }
     body.dark-mode.eye-shield-on .jar-slot * { animation: none; }
-    body.dark-mode.eye-shield-on #vroom-jar .spark, .jar-slot.drop #vroom-jar .spark { display: none; }
+    body.dark-mode.eye-shield-on .jar-art .spark, .jar-slot.drop .jar-art .spark { display: none; }
     /* End Vroom motion */
   </style>
 </head>
@@ -2657,40 +2693,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </div>
 
       <details class="cozy-card wellness" id="smart-pocket">
-        <summary>🫙 แบ่งเงินหลังเลิกงาน</summary>
+        <summary>
+          <img id="pocket-thumb" width="42" height="42" alt="">
+          <span>แบ่งเงินหลังเลิกงาน
+            <span id="pocket-head" aria-live="polite"></span>
+            <span id="pocket-sub" class="well-small"></span>
+          </span>
+        </summary>
         <div class="well-stack tabular">
-          <div class="well-note">
-            <strong id="pocket-day"></strong>
-            <div class="well-row">ยอดก่อนหักเงินสำรอง <b id="pocket-base"></b></div>
-            รายได้รวมทิป ลบค่าพลังงานและรายจ่ายอื่น
-            <p id="pocket-rent"></p>
-          </div>
-          <div>
-            <strong>ยอดแนะนำให้กันไว้</strong>
-            <p class="well-small">คำนวณจากค่างวด ประกัน และค่าดูแลรถที่ตั้งไว้</p>
-            <p class="well-small">เป็นยอดแนะนำ ไม่ใช่เงินออมจริง</p>
-            <div class="well-row">🏦 ค่างวด + ประกัน/ภาษี <b id="pocket-fixed"></b></div>
-            <div class="well-row">🔧 ทุนดูแลรถ <b id="pocket-wear"></b></div>
-          </div>
-          <div class="well-note" id="pocket-result">
-            💵 เงินเหลือหลังกันสำรอง
-            <strong id="pocket-left" class="well-total"></strong>
-            <p id="pocket-gap"></p>
-            <p id="pocket-goal"></p>
-          </div>
-          <p>เป็นยอดประมาณการจากกะที่บันทึก ถ้าเงินยังไม่เข้า ค่อยแบ่งเมื่อได้รับจริงนะ</p>
-          <hr>
-          <label>ดูยอดสะสมข้ามเดือน
-            <select id="pocket-jar" class="soft-input">
-              <option value="wear">🔧 ทุนดูแลรถ</option>
-              <option value="fixed">🏦 ค่างวด + ประกัน/ภาษี</option>
-            </select>
-          </label>
-          <div class="well-progress">
-            <div class="jar-slot" aria-hidden="true">
-              <div class="jar-body">
-                <img id="jar-picture" width="320" height="320" alt="" hidden>
-                <svg id="vroom-jar" viewBox="0 0 140 156" aria-hidden="true" focusable="false">
+          <button type="button" class="btn-sage" id="pocket-quick" hidden></button>
+          <div class="pocket-pair">
+            <button type="button" id="pocket-card-wear" aria-pressed="false">
+              <span class="jar-name">ทุนดูแลรถ</span>
+            <span class="jar-slot" aria-hidden="true">
+              <span class="jar-body">
+                <img id="jar-picture" width="384" height="384" alt="" hidden>
+                <svg class="jar-art" id="vroom-jar" viewBox="0 0 140 156" aria-hidden="true" focusable="false">
                   <defs>
                     <linearGradient id="jar-glass">
                       <stop stop-color="var(--sage)" stop-opacity=".37"/>
@@ -2745,7 +2763,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   <ellipse cx="70" cy="17" rx="42" ry="8" fill="var(--sage-soft)" stroke="var(--sage)" stroke-width="2"/>
                   <path d="M50 17H90" stroke="var(--sage)" stroke-width="5" stroke-linecap="round"/>
                 </svg>
-              </div>
+              </span>
               <svg class="jar-flight" viewBox="0 0 140 156" focusable="false">
                 <g class="dropping"><use href="#jar-coin" transform="translate(70 17) scale(.88)"/></g>
                 <g class="jar-glints" fill="var(--honey)">
@@ -2754,28 +2772,57 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   <use href="#jar-star" transform="translate(116 27) scale(.65)"/>
                 </g>
               </svg>
-              <div class="jar-label"><span id="jar-credit"></span></div>
-            </div>
-            <div>
-              ยอดแนะนำสะสม
-              <b id="pocket-plan"></b>
-              ยอดที่ฉันแยกเงินจริงแล้ว
+              <span class="jar-label"><span class="jar-credit" id="jar-credit"></span></span>
+            </span>
+              <span class="well-small">เก็บแล้ว</span>
               <b id="pocket-actual"></b>
-              <span id="pocket-status"></span>
-            </div>
+              <span class="well-small">แผนสะสม <span id="pocket-plan"></span></span>
+              <span class="well-small" id="pocket-status"></span>
+              <span class="pocket-part" id="pocket-part-wear" aria-live="polite"></span>
+            </button>
           </div>
-          <p id="pocket-basis"></p>
-          <p class="well-small">ภาพ Vroom ใช้แสดงความคืบหน้าเท่านั้น ไม่ใช่เงินหรือแต้มแลกเงิน</p>
-          <strong>การบันทึกนี้ไม่ได้โอนหรือฝากเงินจริงผ่าน Vroomi</strong>
-          <label>จำนวนเงินที่แยกไว้หรือถอน (บาท)
-            <input class="soft-input" id="pocket-amount" type="text" inputmode="decimal" maxlength="13" autocomplete="off">
+          <p class="well-small" id="pocket-hint"></p>
+          <button type="button" id="pocket-auto" hidden>กลับไปแบ่งตามแผน</button>
+          <label><span id="pocket-label">ยอดรวมที่แยกไว้ (บาท)</span>
+            <input class="soft-input" id="pocket-amount" type="text" inputmode="decimal" maxlength="13" autocomplete="off" aria-describedby="pocket-hint pocket-message">
           </label>
-          <button type="button" id="pocket-add" class="btn-sage">+ ฉันแยกเงินจริงไว้แล้ว</button>
-          <button type="button" id="pocket-take">บันทึกถอนเงินสำรองจริง</button>
+          <div class="pocket-actions">
+            <button type="button" id="pocket-add" class="btn-sage">+ ฉันแยกเงินจริงไว้แล้ว</button>
+            <button type="button" id="pocket-take" hidden>บันทึกถอน</button>
+          </div>
           <p id="pocket-message" role="status"></p>
-          <details><summary>ประวัติเก็บและถอน • แก้ไข</summary>
-            <p>ถ้าจดผิด ให้ย้อนรายการแล้วจดใหม่ ยอดกำไรจากการขับรถจะเท่าเดิม</p>
+          <button type="button" id="pocket-all" hidden></button>
+          <p class="well-small">จดเฉพาะเงินที่แยกไว้จริง ไม่มีการโอนหรือฝากเงินผ่าน Vroomi</p>
+          <section>
+            <strong>ประวัติเก็บและถอน</strong>
             <ul id="pocket-history"></ul>
+            <button type="button" id="pocket-more" aria-controls="pocket-history" hidden></button>
+          </section>
+          <details><summary>ที่มาของแผนวันนี้</summary>
+            <div class="well-stack">
+              <div class="well-note">
+                <strong id="pocket-day"></strong>
+                <div class="well-row">ยอดก่อนหักเงินสำรอง <b id="pocket-base"></b></div>
+                รายได้รวมทิป ลบค่าพลังงานและรายจ่ายอื่น
+                <p id="pocket-rent"></p>
+              </div>
+              <div>
+                <strong>ยอดแนะนำให้กันไว้</strong>
+                <p class="well-small">คำนวณจากค่างวด ประกัน และค่าดูแลรถที่ตั้งไว้</p>
+                <p class="well-small">เป็นยอดแนะนำ ไม่ใช่เงินออมจริง</p>
+                <div class="well-row">🏦 ค่างวด + ประกัน/ภาษี <b id="pocket-fixed"></b></div>
+                <div class="well-row">🔧 ทุนดูแลรถ <b id="pocket-wear"></b></div>
+              </div>
+              <div class="well-note" id="pocket-result">
+                💵 เงินเหลือหลังกันสำรอง
+                <strong id="pocket-left" class="well-total"></strong>
+                <p id="pocket-gap"></p>
+                <p id="pocket-goal"></p>
+              </div>
+              <p>เป็นยอดประมาณการจากกะที่บันทึก ถ้าเงินยังไม่เข้า ค่อยแบ่งเมื่อได้รับจริงนะ</p>
+              <p class="well-small" id="pocket-basis"></p>
+              <p class="well-small">ภาพ Vroom ใช้แสดงความคืบหน้าเท่านั้น ไม่ใช่เงินหรือแต้มแลกเงิน</p>
+            </div>
           </details>
         </div>
       </details>
@@ -8889,8 +8936,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const lifeForm = well('life-form');
       const lifeFields = ['home', 'family', 'utilities', 'saving'];
       const pocket = well('smart-pocket');
-      const pocketJar = well('pocket-jar');
-      const jarArt = well('vroom-jar');
+      const pocketInput = well('pocket-amount');
       const pocketMessage = well('pocket-message');
       const toSatang = value => Math.round(value * 100);
       const bahtText = n => (n < 0 ? '−' : '') + '฿' + (Math.abs(n) / 100).toLocaleString('th-TH', {maximumFractionDigits:2});
@@ -8972,161 +9018,369 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return {base, fixed, wear, rent,
           unknown:day.fixed > 0 && !kind, left:Math.max(0,left), gap:Math.max(0,-left)};
       }
+      const pocketBaht = n => (n < 0 ? '−' : '') + '฿' + (Math.abs(n) / 100).toLocaleString('th-TH', {minimumFractionDigits:n%100 ? 2 : 0, maximumFractionDigits:2});
+      const pocketNames = {wear:'ทุนดูแลรถ', fixed:'ค่างวด + ประกัน/ภาษี'};
+      const jars = Object.keys(pocketNames);
+      const cards = {wear:well('pocket-card-wear')};
+      // Reuse the artwork and shared SVG definitions, with unique control IDs.
+      cards.fixed = cards.wear.cloneNode(true);
+      cards.fixed.id = 'pocket-card-fixed';
+      cards.fixed.querySelector('defs').remove();
+      cards.fixed.querySelector('[id="jar-star"]').removeAttribute('id');
+      for (const node of cards.fixed.querySelectorAll('[id]')) node.id += '-fixed';
+      cards.fixed.querySelector('.jar-name').textContent = pocketNames.fixed;
+      cards.fixed.querySelector('.pocket-part').id = 'pocket-part-fixed';
+      cards.wear.after(cards.fixed);
+
       function jarProgress(actual, target) {
-        if (!(target > 0) || actual < 0) return {level:1,full:false,label:actual < 0 ? 'กรุณาทวนรายการถอน' : 'ยังไม่มียอดแนะนำ'};
-        const level = actual * 10 <= target * 3 ? 1 : actual * 4 <= target * 3 ? 2 : 3;
-        const full = actual >= target;
+        if (!(target > 0) || actual < 0) return {level:'empty',label:actual < 0 ? 'กรุณาทวนรายการ' : 'ยังไม่มียอดแนะนำ'};
+        const level = !actual ? 'empty' : actual >= target ? 'full' : actual * 10 <= target * 3 ? 'low' : 'medium';
         const percent = Math.floor(actual * 10000 / target) / 100;
-        return {level, full, label:(actual > 0 && percent === 0 ? '<0.01' : percent) + '%' + (full ? ' • ครบตามแผน' : ' ของแผน')};
+        return {level, label:(actual > 0 && percent === 0 ? '<0.01' : percent) + '%' + (level === 'full' ? ' • ครบตามแผน' : ' ของแผน')};
       }
-      // Optional local square WebP (192–512px). A missing image must never block the offline SVG.
-      const jarPicture = well('jar-picture');
-      jarPicture.addEventListener('load', () => {
-        const w = jarPicture.naturalWidth, h = jarPicture.naturalHeight;
-        jarPicture.hidden = w !== h || w < 192 || w > 512;
-      });
-      jarPicture.addEventListener('error', () => { jarPicture.hidden = true; });
-      const jarSlot = jarArt.closest('.jar-slot');
-      const jarCredit = well('jar-credit');
-      function clearJarDrop() {
-        jarSlot.classList.remove('drop');
-        jarCredit.textContent = '';
+      // Swap the decoded node itself. Ignore a slow response after another level wins.
+      async function showJar(img, level) {
+        if (img.dataset.level === level) return;
+        img.dataset.level = level;
+        const next = new Image();
+        next.src = '/illustrations/pocket-jar-' + level + '.webp';
+        try {
+          await next.decode();
+          if (next.naturalWidth !== 384 || next.naturalHeight !== 384) throw Error('jar_size');
+          if (img.dataset.level !== level || !img.isConnected) return;
+          for (const attr of ['id','width','height','alt']) next.setAttribute(attr,img.getAttribute(attr));
+          next.dataset.level = level;
+          img.replaceWith(next);
+        } catch {
+          if (img.dataset.level !== level) return;
+          delete img.dataset.level;
+          if (img.id !== 'pocket-thumb') img.hidden = true;
+        }
       }
-      // Only the final label owns cleanup. An earlier coin or bounce can finish independently.
+      function drawJar(card, actual, target) {
+        const {level,label} = jarProgress(actual,target);
+        card.querySelector('[id^="pocket-status"]').textContent = label;
+        const svg = card.querySelector('.jar-art');
+        svg.dataset.level = {empty:1,low:1,medium:2,full:3}[level];
+        svg.classList.toggle('funded', actual > 0);
+        svg.classList.toggle('full', level === 'full');
+        showJar(card.querySelector('img'),level);
+      }
+      let motionTimer;
+      function stopJar(slot) {
+        slot.classList.remove('drop','lift');
+        slot.querySelector('.jar-credit').textContent = '';
+      }
+      function clearJarMotion() {
+        clearTimeout(motionTimer);
+        pocket.querySelectorAll('.jar-slot').forEach(stopJar);
+      }
       for (const event of ['animationend','animationcancel']) {
-        jarCredit.parentElement.addEventListener(event, e => {
-          if (e.animationName === 'vroom-credit' && !e.currentTarget.getAnimations?.().length) clearJarDrop();
+        pocket.addEventListener(event, e => {
+          if (e.animationName === 'vroom-credit' && !e.target.getAnimations().length) stopJar(e.target.closest('.jar-slot'));
         });
       }
-      function playJarDrop(satang) {
-        clearJarDrop();
-        if (!pocket.open || !jarSlot.offsetWidth || matchMedia('(prefers-reduced-motion: reduce)').matches
-            || document.body.matches('.dark-mode.eye-shield-on')) return;
-        // A large keyboard may have scrolled the jar above the viewport.
-        jarSlot.scrollIntoView({block:'nearest', behavior:'instant'});
-        jarCredit.textContent = '+' + bahtText(satang);
-        jarSlot.classList.add('drop');
-      }
-      function drawJar(actual, target) {
-        const progress = jarProgress(actual, target);
-        well('pocket-status').textContent = progress.label;
-        jarArt.dataset.level = progress.level;
-        const level = actual > 0 && target > 0 ? ['low','medium','full'][progress.level - 1] : 'empty';
-        if (level !== jarPicture.dataset.level) {
-          jarPicture.hidden = true;
-          jarPicture.dataset.level = level;
-          jarPicture.src = '/illustrations/pocket-jar-' + level + '.webp';
-        }
-        jarArt.classList.toggle('funded', actual > 0);
-        jarArt.classList.toggle('full', progress.full);
+      function playJarMotion(parts) {
+        const skip = () => !pocket.open || !pocket.offsetWidth || matchMedia('(prefers-reduced-motion: reduce)').matches
+          || document.body.matches('.dark-mode.eye-shield-on');
+        if (skip()) return;
+        motionTimer = setTimeout(() => {
+          if (skip()) return;
+          for (const {jar,satang} of parts) {
+            const slot = cards[jar].querySelector('.jar-slot');
+            slot.scrollIntoView({block:'nearest',behavior:'instant'});
+            slot.querySelector('.jar-credit').textContent = (satang > 0 ? '+' : '-') + pocketBaht(Math.abs(satang));
+            slot.classList.add(satang > 0 ? 'drop' : 'lift');
+          }
+        },120);
       }
 
-      // Immutable, account-scoped entries in satang. Undo is keyed by source ID,
-      // so retries and independent reversals of the same entry cannot multiply it.
-      function readPocket(entries, jar) {
-        const rows = Object.entries(entries || {}).filter(([,r]) => r?.jar === jar && Number.isSafeInteger(r.satang)
-          && isBackupDate(r.day) && Number.isSafeInteger(r.at));
-        const total = rows.reduce((sum,[,r]) => sum + r.satang,0);
-        return {rows:rows.sort((a,b) => b[1].at - a[1].at), total};
+      // Daily progress counts original deposits only. A withdrawal or its reversal
+      // changes the balance but never reopens (or fills) today's recommendation.
+      function readPocket(entries, today) {
+        const balance = {wear:0,fixed:0}, saved = {wear:0,fixed:0};
+        const groups = new Map();
+        let abnormal = !isRecord(entries);
+        for (const [id,r] of Object.entries(entries)) {
+          if (!jars.includes(r?.jar) || !Number.isSafeInteger(r.satang) || !isBackupDate(r.day) || !Number.isSafeInteger(r.at)) {
+            abnormal = true;
+            continue;
+          }
+          balance[r.jar] += r.satang;
+          const undo = id.startsWith('undo_');
+          const reversed = Object.hasOwn(entries,'undo_'+id);
+          if (!undo && !reversed && r.day === today && r.satang > 0) saved[r.jar] += r.satang;
+          const match = /^(?:undo_)?split_[0-9a-f-]+_(wear|fixed)$/.exec(id);
+          const key = match ? id.slice(0,id.lastIndexOf('_')) : id;
+          if (!groups.has(key)) groups.set(key,{at:r.at, day:r.day, undo, parts:[], amount:0, split:!!match});
+          const group = groups.get(key);
+          group.parts.push({id,jar:r.jar,satang:r.satang,reversed});
+          group.amount += r.satang;
+          if (undo) {
+            const original = entries[id.slice(5)];
+            if (original?.jar !== r.jar || original.satang !== -r.satang) abnormal = true;
+          }
+          if (match && (match[1] !== r.jar || group.day !== r.day || (undo ? r.satang >= 0 : r.satang <= 0))) abnormal = true;
+        }
+        const history = [...groups.values()];
+        // Never turn a partial restore or a partial legacy reversal into a second debit.
+        for (const g of history) {
+          if (g.split && (g.parts.length !== 2 || g.parts[0].reversed !== g.parts[1].reversed)) abnormal = true;
+        }
+        if (jars.some(j=>balance[j]<0 || !Number.isSafeInteger(balance[j]) || !Number.isSafeInteger(saved[j]))) abnormal = true;
+        return {balance,saved,history,abnormal};
       }
-      const pocketNames = {wear:'ทุนดูแลรถ',fixed:'ค่างวดและประกัน'};
-      function renderPocket() {
-        if (!pocket.open || !workspaceActive()) return;
+      function pocketState(entries = config.pocketEntries ?? {}) {
         const today = todayISO();
         const days = aggregateByDay(logs.filter(r => isBackupDate(r.isoDate) && r.isoDate <= today));
         const now = pocketSplit(days[today]);
-        const jar = pocketJar.value;
-        const splits = Object.values(days).map(day => day.isoDate === today ? now : pocketSplit(day));
-        const target = splits.reduce((sum,d) => sum + toSatang(d[jar]),0);
-        const {rows,total} = readPocket(config.pocketEntries, jar);
-        well('pocket-day').textContent = 'วันนี้ • ' + formatThaiDate(today) + (days[today]?.shiftCount ? '' : ' • ยังไม่มีกะ');
+        const splits = Object.values(days).map(pocketSplit);
+        const state = readPocket(entries,today);
+        const target = {}, remaining = {};
+        for (const j of jars) {
+          target[j] = splits.reduce((sum,d)=>sum+toSatang(d[j]),0);
+          remaining[j] = Math.max(0,toSatang(now[j])-state.saved[j]);
+          if (![target[j],remaining[j],toSatang(now[j])].every(n=>Number.isSafeInteger(n) && n>=0)) state.abnormal = true;
+        }
+        const plan = toSatang(now.wear)+toSatang(now.fixed);
+        const left = remaining.wear+remaining.fixed;
+        if (!Number.isSafeInteger(plan) || !Number.isSafeInteger(left)) state.abnormal = true;
+        const rest = !plan || now.gap > 0;
+        return {...state,today,now,target,plan,remaining,left,rest,hasShift:!!days[today]?.shiftCount};
+      }
+      // Round once, then assign the remainder. The intermediate product may exceed 2^53.
+      function allocatePocket(amount, state) {
+        if (state.abnormal || state.rest || !Number.isSafeInteger(amount) || amount<=0 || amount>state.left) return null;
+        const total = BigInt(state.left);
+        const wear = Number((BigInt(amount)*BigInt(state.remaining.wear)+total/2n)/total);
+        return {wear,fixed:amount-wear};
+      }
+
+      let selectedJar = null, historyExpanded = false, pocketBusy = false, displayedPocket;
+      const quick = well('pocket-quick'), takeAll = well('pocket-all'), more = well('pocket-more');
+      function renderPocketHeader(state) {
+        const {balance,plan,left,rest,target,abnormal} = state;
+        const configured = config.includeWear || config.taxInsOn || (config.rentalOn && config.rentalMode==='monthly')
+          || target.wear || target.fixed || balance.wear || balance.fixed;
+        const partial = !rest && left > 0 && left < plan;
+        well('pocket-head').textContent = abnormal ? 'กรุณาทวนรายการ' : !configured ? 'ยังไม่ได้ตั้งค่า'
+          : rest ? 'วันนี้พักเก็บได้' : !left ? 'วันนี้ครบตามแผน ✓'
+          : partial ? 'เก็บแล้วบางส่วน' : 'รอแยกวันนี้ '+pocketBaht(left);
+        well('pocket-sub').textContent = abnormal || !configured ? '' : partial ? 'วันนี้เหลือแยกอีก '+pocketBaht(left)
+          : 'สะสมแล้ว '+pocketBaht(balance.wear+balance.fixed);
+        showJar(well('pocket-thumb'),abnormal || rest ? 'empty' : jarProgress(plan-left,plan).level);
+      }
+      function previewPocket() {
+        const state = displayedPocket;
+        const raw = pocketInput.value.trim(), amount = parseWellAmount(raw);
+        const split = !selectedJar && allocatePocket(raw ? amount : state.left,state);
+        const manual = selectedJar !== null;
+        well('pocket-auto').hidden = !manual;
+        well('pocket-take').hidden = !manual;
+        well('pocket-label').textContent = manual ? 'จำนวนเงิน • '+pocketNames[selectedJar]+' (บาท)' : 'ยอดรวมที่แยกไว้ (บาท)';
+        well('pocket-hint').textContent = state.abnormal ? 'กรุณาทวนรายการ'
+          : manual ? 'เลือกเฉพาะ '+pocketNames[selectedJar]+' • แตะซ้ำเพื่อยกเลิก'
+          : state.rest || !state.left ? 'ถ้าต้องการเก็บเพิ่มหรือถอน แตะเลือกกระปุกได้เลย'
+          : amount>state.left ? 'ยอดเกินแผนที่เหลือ แตะเลือกกระปุกเดียวเพื่อเก็บทั้งจำนวน'
+          : 'แบ่งตามแผนที่เหลือวันนี้ หรือแตะกระปุกเพื่อเก็บหรือถอนเฉพาะใบนั้น';
+        for (const j of jars) {
+          cards[j].setAttribute('aria-pressed',String(j===selectedJar));
+          well('pocket-part-'+j).textContent = split ? 'แบ่ง '+pocketBaht(split[j])
+            : selectedJar===j ? '✓ เลือกแล้ว' : '';
+        }
+      }
+      function renderPocketHistory() {
+        const rows = displayedPocket.history;
+        const list = well('pocket-history');
+        list.replaceChildren();
+        if (!rows.length) list.textContent = 'ยังไม่มีรายการ';
+        more.hidden = rows.length <= 2;
+        if (more.hidden) historyExpanded = false;
+        more.textContent = historyExpanded ? 'แสดงน้อยลง' : 'ดูเพิ่มเติม (อีก '+Math.max(0,rows.length-2)+' รายการ)';
+        more.setAttribute('aria-expanded',String(historyExpanded));
+        for (const row of historyExpanded ? rows : rows.slice(0,2)) {
+          const item = document.createElement('li');
+          const info = document.createElement('span');
+          const label = row.undo ? 'ย้อน' : row.amount>0 ? 'เก็บ' : 'ถอน';
+          const reversed = row.parts.some(p=>p.reversed);
+          const jar = row.split ? '2 ใบ' : row.parts[0].jar==='wear' ? 'ดูแลรถ' : 'งวด/ประกัน';
+          const date = formatThaiDate(row.day,row.day.slice(0,4)!==displayedPocket.today.slice(0,4));
+          const money = document.createElement('span');
+          money.className = 'history-amount';
+          money.textContent = pocketBaht(row.amount);
+          info.append(date+' · '+label+' '+jar+' ',money,reversed?' (ย้อนแล้ว)':'');
+          info.title = formatThaiDate(row.day);
+          item.append(info);
+          if (!row.undo && !reversed && !displayedPocket.abnormal) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'ย้อนรายการ';
+            button.onclick = () => confirmPocket('undo',row);
+            item.append(button);
+          }
+          list.append(item);
+        }
+      }
+      function renderPocket() {
+        if (!workspaceActive()) return;
+        const state = displayedPocket = pocketState();
+        renderPocketHeader(state);
+        if (!pocket.open) return;
+        const {today,now,target,balance,left,abnormal,rest} = state;
+        quick.hidden = abnormal || rest || !left;
+        quick.textContent = 'หยอดตามแผนวันนี้ '+pocketBaht(left);
+        takeAll.hidden = true;
+        for (const j of jars) {
+          const suffix = j==='wear' ? '' : '-fixed';
+          well('pocket-plan'+suffix).textContent = pocketBaht(target[j]);
+          well('pocket-actual'+suffix).textContent = pocketBaht(balance[j]);
+          drawJar(cards[j],balance[j],target[j]);
+        }
+        previewPocket();
+        state.history.reverse().sort((a,b)=>b.at-a.at);
+        renderPocketHistory();
+        well('pocket-day').textContent = 'วันนี้ • ' + formatThaiDate(today) + (state.hasShift ? '' : ' • ยังไม่มีกะ');
         for (const key of ['base','fixed','wear','left']) well('pocket-' + key).textContent = wholeBaht(now[key]);
         well('pocket-rent').textContent = now.rent ? 'หักค่าเช่ารายวัน ' + wholeBaht(now.rent) + ' แล้ว ไม่ต้องกันซ้ำ' :
           now.unknown ? 'ยอดเก่ารวมค่าเช่าหรือค่างวด ถ้าจ่ายค่าเช่าแล้ว ไม่ต้องกันส่วนนั้นซ้ำ' : '';
         well('pocket-result').classList.toggle('short', now.gap > 0);
         well('pocket-gap').textContent = now.gap ? 'ยังขาด ' + wholeBaht(now.gap) + ' วันนี้พักการเก็บได้ ไม่ต้องฝืนนะ' : '';
         well('pocket-goal').textContent = config.goalOn === false ? '' : 'เป้ากำไรวันนี้ ' + wholeBaht(getGoalForDate(today));
-        well('pocket-plan').textContent = wholeBaht(target / 100);
-        well('pocket-actual').textContent = bahtText(total);
-        drawJar(total, target);
-        well('pocket-basis').textContent = jar === 'wear'
-          ? 'แผนสะสมจากค่าเสื่อมแต่ละกะถึงวันนี้ การจดดูแลรถไม่ถอนเงินให้อัตโนมัติ'
-          : 'รวมค่างวดและประกันวันละหนึ่งครั้งถึงวันนี้' + (splits.some(s => s.unknown) ? ' • ข้อมูลเก่าอาจรวมค่าเช่า โปรดทวนก่อนเก็บ' : '');
-        const history = well('pocket-history');
-        history.replaceChildren();
-        if (!rows.length) history.textContent = 'ยังไม่มีรายการ';
-        for (const [id,r] of rows) {
-          const item = document.createElement('li');
-          const reversed = Object.hasOwn(config.pocketEntries,'undo_' + id);
-          const label = id.startsWith('undo_') ? 'ย้อนรายการ' : r.satang > 0 ? 'เก็บ' : 'ถอน';
-          item.textContent = formatThaiDate(r.day) + ' • ' + label + ' ' + bahtText(r.satang) + (reversed ? ' (ย้อนแล้ว)' : '');
-          if (!reversed && !id.startsWith('undo_')) {
-            const undo = document.createElement('button');
-            undo.type = 'button';
-            undo.textContent = 'ย้อนรายการ';
-            undo.onclick = () => confirmPocket(-r.satang, id);
-            item.append(undo);
-          }
-          history.append(item);
-        }
+        well('pocket-basis').textContent = 'แผนสะสมรวมค่าเสื่อมของแต่ละกะ ค่างวดและประกันคิดวันละครั้ง การจดดูแลรถไม่ถอนเงินให้อัตโนมัติ';
+      }
+      function resetPocketMessage() {
+        takeAll.hidden = true;
+        pocketMessage.textContent = '';
+      }
+      function chooseJar(jar) {
+        selectedJar = jar;
+        resetPocketMessage();
+        previewPocket();
       }
       pocket.addEventListener('toggle', () => {
-        if (pocket.open) { renderPocket(); encourageSaving(); }
-        else clearJarDrop();
+        if (pocket.open) renderPocket();
+        else clearJarMotion();
       });
-      pocketJar.addEventListener('change', () => {
-        clearJarDrop();
-        well('pocket-amount').value = '';
-        pocketMessage.textContent = '';
-        renderPocket();
-      });
-      const pocketTips = ['ถ้าสะดวก ลองโอนแยกไว้ในบัญชีของคุณนะ', 'ค่อย ๆ แยกเก็บไว้ตามกำลังนะ', 'โอนเก็บไว้ต่างหาก จะได้หยิบใช้เมื่อจำเป็นนะ'];
-      function encourageSaving() {
-        pocketMessage.textContent = pocketTips[Math.floor(Math.random() * pocketTips.length)];
+      for (const j of jars) cards[j].onclick = () => chooseJar(selectedJar===j ? null : j);
+      well('pocket-auto').onclick = () => chooseJar(null);
+      pocketInput.oninput = () => { resetPocketMessage(); previewPocket(); };
+      more.onclick = () => { historyExpanded = !historyExpanded; renderPocketHistory(); };
+
+      function pocketError(message) {
+        pocketMessage.textContent = message;
+        pocketMessage.scrollIntoView({block:'nearest',behavior:'instant'});
+        return false;
       }
-      function confirmPocket(satang, undoId) {
-        const jar = pocketJar.value;
-        const input = well('pocket-amount');
-        if (!Number.isSafeInteger(satang) || !satang) {
-          pocketMessage.textContent = 'กรอกยอดมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง';
-          input.focus();
-          return;
+      function validatePocket(tx,state,entries) {
+        if (state.abnormal) return pocketError('กรุณาทวนรายการ');
+        if (state.today!==tx.day) return pocketError('เปลี่ยนวันแล้ว กรุณาทวนยอดอีกครั้ง');
+        if (tx.auto && jars.some(j=>tx.remaining[j]!==state.remaining[j] || state.rest)) {
+          return pocketError('แผนวันนี้เปลี่ยนแล้ว กรุณาทวนยอดอีกครั้ง');
         }
-        const action = undoId ? 'ย้อนรายการ' : satang > 0 ? 'ยืนยันว่าแยกเงินจริงแล้ว' : 'ยืนยันว่าถอนเงินจริงแล้ว';
-        const id = undoId ? 'undo_' + undoId : Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+        for (const {id,jar,satang} of tx.parts) {
+          if (Object.hasOwn(entries,id)) return pocketError('รายการนี้บันทึกแล้ว');
+          if (tx.undo) {
+            const original = entries[id.slice(5)];
+            if (original?.jar!==jar || original.satang!==-satang) return pocketError('กรุณาทวนรายการ');
+          }
+          const balance = state.balance[jar];
+          if (!Number.isSafeInteger(balance+satang)) return pocketError('กรุณาทวนรายการ');
+          if (balance+satang < 0) {
+            if (tx.undo) return pocketError('ย้อนรายการไม่ได้ ยอดในกระปุก'+pocketNames[jar]+'ไม่พอ');
+            takeAll.hidden = !balance;
+            takeAll.textContent = 'ถอนทั้งหมด '+pocketBaht(balance);
+            takeAll.onclick = () => {
+              selectedJar = jar;
+              pocketInput.value = String(balance/100);
+              previewPocket();
+              confirmPocket('take');
+            };
+            return pocketError('ในกระปุกมี '+pocketBaht(balance)+' นะครับ นำออกได้ไม่เกินยอดที่เก็บไว้');
+          }
+        }
+        return true;
+      }
+      function checkPocket(tx) {
+        if (!workspaceActive()) return;
+        // Another tab may have edited today's shifts while this page still shows its old plan.
+        if (tx.auto) {
+          const savedLogs = readStored(LOG_KEY), fixed = readStored(DAILY_FIXED_KEY), tax = readStored(DAILY_TAX_KEY);
+          if (!savedLogs || !fixed || !tax) return pocketError('ยังไม่ได้บันทึก กรุณาลองอีกครั้ง');
+          const dayRows = list => JSON.stringify(list.filter(r => r.isoDate===tx.day)
+            .map(r=>[r.id,r.fixedKind,r.wearCost,r.cashFlow,isQuickExpenseRec(r)]));
+          if (dayRows(savedLogs.value || [])!==dayRows(logs) || dailyFixed[tx.day]!==fixed.value?.[tx.day]
+              || dailyTax[tx.day]!==tax.value?.[tx.day]) {
+            return pocketError('ข้อมูลกะเปลี่ยนแล้ว เปิดแอปใหม่เพื่อทวนแผนวันนี้');
+          }
+        }
+        const stored = readStored(CFG_KEY);
+        if (!stored || storageReadFailed) return pocketError('ยังไม่ได้บันทึก กรุณาลองอีกครั้ง');
+        const latest = stored.value || {};
+        if (latest.pocketEntries !== undefined && !isRecord(latest.pocketEntries)) return pocketError('กรุณาทวนรายการ');
+        const entries = {...config.pocketEntries,...latest.pocketEntries};
+        const state = pocketState(entries);
+        if (!validatePocket(tx,state,entries)) return;
+        return {...config,...latest,pocketEntries:entries};
+      }
+      function commitPocket(tx) {
+        // Re-read inside the account lock. Never commit just one half of a split.
+        const next = checkPocket(tx);
+        if (!next) return;
+        const at = Date.now();
+        for (const {id,jar,satang} of tx.parts) next.pocketEntries[id] = {jar,satang,day:tx.day,at};
+        if (!writeJSON(CFG_KEY,next,false)) return pocketError('ยังไม่ได้บันทึก กรุณาลองอีกครั้ง');
+        config = next;
+        if (tx.auto) selectedJar = null;
+        pocketInput.value = '';
+        clearJarMotion();
+        renderPocket();
+        if (!tx.undo) playJarMotion(tx.parts);
+        pocketMessage.textContent = 'บันทึกแล้ว • กำไรจากการขับรถเท่าเดิม';
+      }
+      function confirmPocket(kind,row) {
+        if (pocketBusy || pendingConfirmFn || !workspaceActive()) return;
+        resetPocketMessage();
+        const state = displayedPocket;
+        if (state.abnormal) return pocketError('กรุณาทวนรายการ');
+        const undo = kind==='undo', take = kind==='take', auto = kind==='quick' || (!undo && !selectedJar);
+        const amount = kind==='quick' ? state.left : parseWellAmount(pocketInput.value);
+        if (!undo && !(amount>0)) {
+          pocketInput.focus();
+          return pocketError('กรอกยอดมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง');
+        }
+        let parts;
+        if (undo) {
+          parts = row.parts.map(({id,jar,satang})=>({id:'undo_'+id,jar,satang:-satang}));
+        } else {
+          if (take && !selectedJar) return;
+          const amounts = auto ? allocatePocket(amount,state) : {[selectedJar]:take ? -amount : amount};
+          if (!amounts) return pocketError('แตะเลือกกระปุกหนึ่งใบเพื่อเก็บทั้งจำนวน');
+          // The transaction ID lives in the existing map key, not in the payload.
+          const ref = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+          const active = jars.filter(j=>amounts[j]);
+          parts = active.map(jar=>({id:active.length===2 ? 'split_'+ref+'_'+jar : ref,jar,satang:amounts[jar]}));
+        }
+        const tx = {auto,undo,parts,day:state.today,remaining:state.remaining};
+        if (!checkPocket(tx)) return;
+        const action = undo ? 'ย้อนรายการ' : take ? 'ยืนยันว่าถอนเงินจริงแล้ว' : 'ยืนยันว่าแยกเงินจริงแล้ว';
+        const lines = parts.map(p=>pocketNames[p.jar]+' '+pocketBaht(p.satang));
+        if (parts.length>1) lines.push('รวม '+pocketBaht(parts.reduce((sum,p)=>sum+p.satang,0)));
+        lines.push('จดเท่านั้น ไม่มีการโอนเงิน');
         el.modalConfirm.classList.add('pocket-confirm');
-        openConfirm(action, pocketNames[jar] + ' • ' + bahtText(satang) + ' • จดเท่านั้น ไม่มีการโอนเงิน', 'ยืนยัน', 'var(--sage)', () => {
-          const save = () => {
-            if (!workspaceActive()) return;
-            const latest = readJSON(CFG_KEY, {});
-            const entries = {...config.pocketEntries,...latest.pocketEntries};
-            if (Object.hasOwn(entries,id)) return;
-            const balance = readPocket(entries,jar).total + satang;
-            if (balance < 0 || !Number.isSafeInteger(balance)) {
-              pocketMessage.textContent = 'ทวนยอดอีกครั้งนะ ถอนเกินยอดที่แยกไว้ไม่ได้';
-              return;
-            }
-            entries[id] = {jar,satang,day:todayISO(),at:Date.now()};
-            const next = {...config,...latest,pocketEntries:entries};
-            if (!writeJSON(CFG_KEY,next,false)) {
-              pocketMessage.textContent = 'ยังไม่ได้บันทึก กรุณาลองอีกครั้ง';
-              return;
-            }
-            config = next;
-            input.value = '';
-            renderPocket();
-            if (!undoId && satang > 0 && jar === pocketJar.value) playJarDrop(satang);
-            else clearJarDrop();
-            pocketMessage.textContent = 'บันทึกแล้ว • กำไรจากการขับรถเท่าเดิม';
-          };
-          if (navigator.locks) navigator.locks.request('vroomi:pocket:' + scope,save).catch(() => {
-            pocketMessage.textContent = 'โปรดตรวจประวัติก่อนจดอีกครั้ง';
-          });
-          else save();
+        openConfirm(action, lines.join('\n'), 'ยืนยัน', 'var(--sage)', async () => {
+          if (pocketBusy) return;
+          pocketBusy = true;
+          try {
+            if (navigator.locks) await navigator.locks.request('vroomi:pocket:'+scope,()=>commitPocket(tx));
+            else commitPocket(tx);
+          } catch {
+            pocketError('โปรดตรวจประวัติก่อนจดอีกครั้ง');
+          } finally { pocketBusy = false; }
         });
       }
-      well('pocket-add').onclick = () => confirmPocket(parseWellAmount(well('pocket-amount').value));
-      well('pocket-take').onclick = () => confirmPocket(-parseWellAmount(well('pocket-amount').value));
+      quick.onclick = () => confirmPocket('quick');
+      well('pocket-add').onclick = () => confirmPocket('add');
+      well('pocket-take').onclick = () => confirmPocket('take');
 
       // Durations are self-reported per shift, never inferred from save times or individual trips.
       function restReason(day, goal) {

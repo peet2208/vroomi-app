@@ -3,7 +3,7 @@
 Install Playwright for Python and run from the patched repo. Pass the V2.4 file
 paths exported from the baseline commit to exercise the real upgrade path.
 Use --v252-index/--v252-sw and --v253-index/--v253-sw, --v254-index/--v254-sw with the corresponding
-release files for monthly-summary and two-tab upgrade checks. Use --rc1-index/--rc1-sw for V3 RC1.
+release files for monthly-summary and two-tab upgrade checks. Use --rc1-index/--rc1-sw and --rc2-index/--rc2-sw for V3 RC1 and RC2.
 """
 import argparse
 import csv
@@ -380,10 +380,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc2'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc3'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0-rc1", "vroomi-assets-v3.0.0", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0-rc2", "vroomi-assets-v3.0.0", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
@@ -392,13 +392,13 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        if source == '3.0.0-rc1':
-            assert 'vroomi-shell-v3.0.0-rc1' in names
-        elif source in ('2.5.3', '2.5.4'):
+        if source == '3.0.0-rc2':
+            assert 'vroomi-shell-v3.0.0-rc2' in names
+        elif source in ('2.5.3', '2.5.4', '3.0.0-rc1'):
             assert 'vroomi-shell-v' + source not in names
         else:
             assert 'vroomi-static-v2.4.0' in names
-        assert {"vroomi-shell-v3.0.0-rc2", "vroomi-assets-v3.0.0-rc1",
+        assert {"vroomi-shell-v3.0.0-rc3", "vroomi-assets-v3.0.0-rc2",
                 "vroomi-assets-v3.0.0", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-assets-v2.5.4", "vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         fixtures['disconnect'] = True
@@ -406,8 +406,18 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
             old.context.set_offline(True)
         new.reload(wait_until='domcontentloaded')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc2'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc3'
         assert new.locator('#inp-payout').input_value()=='712.35'
+        for level in ('empty','low','medium','full'):
+            asset = '/illustrations/pocket-jar-' + level + '.webp'
+            assert new.evaluate("""async path => {
+                const cache = await caches.open('vroomi-assets-v3.0.0-rc3');
+                const hit = await cache.match(path);
+                const img = new Image();
+                img.src = path;
+                await img.decode();
+                return hit?.ok && img.naturalWidth === 384 && img.naturalHeight === 384;
+            }""", asset)
         # Guarded requests bypass the worker. Legacy probes get an explicit,
         # non-cacheable failure when the origin is offline.
         assert new.evaluate('''async () => {
@@ -423,7 +433,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         }''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print(f'PASS real V{source} → V3 RC2 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print(f'PASS real V{source} → V3 RC3 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
 
 
 def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
@@ -455,8 +465,8 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         with page.expect_navigation(wait_until='domcontentloaded'):
             click(page, 'vroomi-update-now')
         wait_until_true(page, "document.querySelector('#inp-date')?.value")
-        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0-rc2')
-        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0-rc2') && !keys.includes('vroomi-shell-v2.5.2'))")
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0-rc3')
+        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0-rc3') && !keys.includes('vroomi-shell-v2.5.2'))")
 
     def verify_month(page, label, expected_dates):
         expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
@@ -1377,6 +1387,8 @@ if __name__ == '__main__':
     parser.add_argument('--v254-sw', type=Path)
     parser.add_argument('--rc1-index', type=Path)
     parser.add_argument('--rc1-sw', type=Path)
+    parser.add_argument('--rc2-index', type=Path)
+    parser.add_argument('--rc2-sw', type=Path)
     parser.add_argument('--summary-only', action='store_true')
     parser.add_argument('--webkit',action='store_true')
     parser.add_argument('--downloads',type=Path)
@@ -1411,6 +1423,9 @@ if __name__ == '__main__':
             if args.rc1_index and args.rc1_sw:
                 run_upgrade(browser, args.rc1_index.read_bytes(), args.rc1_sw.read_bytes(),
                             mobile=not args.webkit, source='3.0.0-rc1')
+            if args.rc2_index and args.rc2_sw:
+                run_upgrade(browser, args.rc2_index.read_bytes(), args.rc2_sw.read_bytes(),
+                            mobile=not args.webkit, source='3.0.0-rc2')
         run_first_log(browser, mobile=not args.webkit, downloads=args.downloads)
         run_hotfix_dates(browser, mobile=False, downloads=args.downloads)
         if not args.webkit:

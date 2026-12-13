@@ -523,3 +523,18 @@ test('Batch 2 payoff survives old snapshots and partial edits, explicit new inst
   assert.equal(next.payload.config.rentalOn,true);
   assert.equal(next.payload.config.rentalMonthlyAmt,9000);
 });
+
+test('Pocket: grouped keys and both original-ID reversals survive stale retry and legacy merge',async()=>{
+  const {sync}=fixture();
+  const parts={'split_123-45_wear':{jar:'wear',day,at:t,satang:323},
+    'split_123-45_fixed':{jar:'fixed',day,at:t,satang:677}};
+  const undo=Object.fromEntries(Object.entries(parts).map(([key,r])=>['undo_'+key,{...r,at:t+1,satang:-r.satang}]));
+  const post=(rev,pocketEntries)=>sync('POST',v25(rev,{config:{pocketEntries}}));
+  const first=await post(0,parts);
+  assert.equal(first.status,200);
+  const second=await post(first.updatedAt,{...parts,...undo});
+  assert.equal(second.status,200);
+  assert.equal((await post(second.updatedAt,parts)).status,200);
+  assert.equal((await sync('POST',v24({config:{pocketEntries:parts}}))).status,200);
+  assert.deepEqual((await sync()).payload.config.pocketEntries,{...parts,...undo});
+});

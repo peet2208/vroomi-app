@@ -1137,6 +1137,7 @@ async function saveDriving(page, payout, hours = '', mins = '') {
   if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
 }
 const readCfg = page => page.evaluate(() => JSON.parse(localStorage.vroomi_cfg_v1 || '{}'));
+const pocketEntry = (jar,satang,at=1) => ({jar,satang,day,at});
 const pocketSeed = {vroomi_logs_v1:[record(810,{wearCost:100,net:295})],
   vroomi_daily_fixed_v1:{[day]:200},vroomi_daily_tax_v1:{[day]:15}};
 for (const count of [1,2]) {
@@ -1162,13 +1163,14 @@ test('Prefab: loss, rent already charged, prior-month wear snapshot and no shift
   assert.match(await page.textContent('#pocket-gap'),/฿345/);
   assert.match(await page.textContent('#pocket-rent'),/฿200/);
   assert.equal(await page.textContent('#pocket-plan'),'฿69');
-  await page.selectOption('#pocket-jar','fixed');
-  assert.equal(await page.textContent('#pocket-plan'),'฿15');
+  await page.click('#pocket-card-fixed');
+  assert.equal(await page.textContent('#pocket-plan-fixed'),'฿15');
 });
 test('Prefab: confirm, cancel, duplicate click, withdrawal, Undo, Car Care and no net change offline', async t => {
   const {page,errors} = await openFixture(t,{storage:pocketSeed});
   await page.context().setOffline(true);
   await openPocket(page);
+  await page.click('#pocket-card-wear');
   const original = await page.evaluate(() => localStorage.vroomi_logs_v1);
   await page.fill('#pocket-amount','50.75');
   await page.click('#pocket-add');
@@ -1182,11 +1184,13 @@ test('Prefab: confirm, cancel, duplicate click, withdrawal, Undo, Car Care and n
   for (const amount of ['51','10.50']) {
     await page.fill('#pocket-amount',amount);
     await page.click('#pocket-take');
-    await page.click('#btn-confirm-ok');
+    if (amount==='51') {
+      assert.equal(await page.isVisible('#btn-confirm-ok'),false);
+      assert.match(await page.textContent('#pocket-message'),/ในกระปุกมี ฿50.75/);
+    } else await page.click('#btn-confirm-ok');
   }
   await page.waitForFunction(() => document.querySelector('#pocket-actual').textContent === '฿40.25');
-  await page.click('#smart-pocket details summary');
-  await page.locator('#pocket-history button').last().click();
+  await page.locator('#pocket-history button').first().click();
   await page.click('#btn-confirm-ok');
   await page.waitForFunction(() => document.querySelector('#pocket-actual').textContent === '฿50.75');
   assert.equal(await page.evaluate(() => localStorage.vroomi_logs_v1),original);
@@ -1209,8 +1213,8 @@ test('Prefab: confirm, cancel, duplicate click, withdrawal, Undo, Car Care and n
 });
 test('Prefab: SVG byte budget and exact boundaries including fractional values and overfunding',async t => {
   const html = await readFile(new URL('index.html',publicRoot),'utf8');
-  const sizes = [/<div class="jar-slot"[\s\S]*?ยอดแนะนำสะสม/,/\/\* Vroom motion \*\/[\s\S]*?\/\* End Vroom motion \*\//,
-    /function jarProgress[\s\S]*?function readPocket/].map(re => Buffer.byteLength(html.match(re)[0]));
+  const sizes = [/<span class="jar-slot"[\s\S]*?เก็บแล้ว/,/\/\* Vroom motion \*\/[\s\S]*?\/\* End Vroom motion \*\//,
+    /const cards = \{wear:well[\s\S]*?function readPocket/].map(re => Buffer.byteLength(html.match(re)[0]));
   const assets = (await readdir(new URL('illustrations/',publicRoot))).filter(name=>/^pocket-jar-(empty|low|medium|full)\.webp$/.test(name));
   const webpSizes = [];
   for (const file of assets) webpSizes.push((await readFile(new URL('illustrations/'+file,publicRoot))).length);
@@ -1220,7 +1224,7 @@ test('Prefab: SVG byte budget and exact boundaries including fractional values a
   assert.ok(webpSizes.every(n => n <= 30000) && webpSizes.reduce((a,b) => a+b,0) <= 100000);
   const {page} = await openFixture(t,{storage:pocketSeed});
   await openPocket(page);
-  for (const [amount,level] of [[0,1],[30,1],[30.01,2],[31,2],[75,2],[75.01,3],[76,3],[99,3],[99.99,3],[100,3],[125,3]]) {
+  for (const [amount,level] of [[0,1],[30,1],[30.01,2],[31,2],[75,2],[75.01,2],[76,2],[99,2],[99.99,2],[100,3],[125,3]]) {
     await page.evaluate(({day,amount}) => {
       const cfg = {pocketEntries:{a:{day,at:1,jar:'wear',satang:Math.round(amount*100)}}};
       localStorage.vroomi_cfg_v1 = JSON.stringify(cfg);
@@ -1397,7 +1401,8 @@ function wellnessMetrics(selector = ".wellness, .wellness *:not(svg,svg *)") {
 }
 for (const size of ['sm','md','lg']) {
   test('Prefab: 360/375/382/390 layout, 44px controls, contrast, shield and reduced motion '+size,async t=>{
-    const {page,errors} = await openFixture(t,{storage:{...pocketSeed,vroomi_cfg_v1:{fontScale:size}}});
+    const pocketEntries={a:pocketEntry('wear',3500),b:pocketEntry('fixed',8000,2),c:pocketEntry('wear',-1000,3)};
+    const {page,errors} = await openFixture(t,{storage:{...pocketSeed,vroomi_cfg_v1:{fontScale:size,pocketEntries}}});
     await saveDriving(page,500,8);
     await page.waitForSelector('#rest-nudge');
     await page.addStyleTag({content:'#vroomi-night-shield, .wellness * {transition:none!important}'});
@@ -1406,7 +1411,12 @@ for (const size of ['sm','md','lg']) {
     await page.click('#life-goal summary');
     await page.fill('#life-form [name=home]','15000');
     await page.click('#tab-btn-history');
-    await page.selectOption('#pocket-jar','fixed');
+    await page.click('#pocket-card-fixed');
+    await page.fill('#pocket-amount','999');
+    await page.click('#pocket-take');
+    assert.ok(await page.isVisible('#pocket-all'));
+    await page.click('#pocket-more');
+    await page.click('#smart-pocket details summary');
     let min=Infinity;
     for (const width of [360,375,382,390]) {
       await page.setViewportSize({width,height:810});
@@ -1437,6 +1447,7 @@ test('WP2-005 Coin Drop: one sequence only on confirmed deposit, none under shie
   const {page,errors} = await openFixture(t,{storage:pocketSeed});
   await page.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({status:404,body:''}));
   await openPocket(page);
+  await page.click('#pocket-card-wear');
   await page.evaluate(() => {
     window.drops = [];
     document.querySelector('.jar-slot').addEventListener('animationstart', e => {
@@ -1467,7 +1478,7 @@ test('WP2-005 Coin Drop: one sequence only on confirmed deposit, none under shie
     assert.equal(await page.locator('#vroom-jar .spark').isVisible(),mode!=='shield');
     assert.deepEqual(await page.evaluate(()=>window.drops.sort()),[
       ['vroom-bounce','0.14s','1'],['vroom-credit','0.6s','1'],
-      ['vroom-drop','0.38s','1'],['vroom-glints','0.36s','1']
+      ['vroom-drop','0.48s','1'],['vroom-glints','0.36s','1']
     ]);
   }
   assert.deepEqual(errors,[]);
@@ -1855,6 +1866,7 @@ test('WP2-004 fractional daily net matches saved hero, strip and Pocket across t
     await page.click('#tab-btn-history');
     if (i===1) await page.click('#smart-pocket > summary');
     await page.waitForFunction(expected=>document.querySelector('#pocket-left').textContent===expected,expected);
+    if (!await page.locator('#smart-pocket details').evaluate(n=>n.open)) await page.click('#smart-pocket details summary');
     assert.match(await page.innerText('#smart-pocket'),/คำนวณจากค่างวด ประกัน และค่าดูแลรถที่ตั้งไว้/);
     assert.match(await page.innerText('#smart-pocket'),/เป็นยอดแนะนำ ไม่ใช่เงินออมจริง/);
     await page.click('#tab-btn-today');
@@ -1884,7 +1896,7 @@ test('WP2-004 negative daily net stays a deficit and fractional snapshots are no
 async function transparentJarFixture(page) {
   return page.evaluate(()=>{
     const canvas=document.createElement('canvas');
-    canvas.width=canvas.height=320;
+    canvas.width=canvas.height=384;
     return canvas.toDataURL('image/webp').split(',')[1];
   });
 }
@@ -1897,8 +1909,9 @@ test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing'
     ? route.fulfill({status:404,body:''})
     : route.fulfill({contentType:'image/webp',headers:{'cache-control':'no-store'},body:Buffer.from(webp,'base64')}));
   await openPocket(page);
+  await page.click('#pocket-card-wear');
   await page.waitForSelector('#jar-picture[src$="jar-empty.webp"]:visible');
-  const box=()=>page.locator('.jar-slot').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
+  const box=()=>page.locator('#pocket-card-wear .jar-slot').evaluate(n=>[n.offsetWidth,n.offsetHeight]);
   const initial=await box();
   assert.ok(initial[0]===initial[1] && initial[0]>0);
   for (const [amount,level] of [['30','low'],['45','medium'],['25','full']]) {
@@ -1981,10 +1994,11 @@ for (const webp of [false,true]) {
     }
     await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
     await openPocket(page);
+    await page.click('#pocket-card-wear');
     await page.waitForSelector(webp?'#jar-picture:visible':'#vroom-jar:visible');
     await page.addStyleTag({content:'.jar-slot.drop * { animation-play-state: paused !important; }'});
     await page.fill('#pocket-amount','12.75');
-    const layout = () => page.evaluate(()=>['.jar-slot','#pocket-add','#pocket-jar'].map(s=>{
+    const layout = () => page.evaluate(()=>['.jar-slot','#pocket-add','#pocket-card-wear'].map(s=>{
       const n=document.querySelector(s);
       return [n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight];
     }));
@@ -1996,7 +2010,7 @@ for (const webp of [false,true]) {
     assert.equal(await page.textContent('#pocket-actual'),'฿22.75');
     assert.equal(await page.isVisible('#jar-picture'),webp);
     assert.equal(await page.isVisible('#vroom-jar'),!webp);
-    const frame = time => page.locator('.jar-slot').evaluate((slot,time)=>{
+    const frame = time => page.locator('#pocket-card-wear .jar-slot').evaluate((slot,time)=>{
       const animations = slot.getAnimations({subtree:true});
       for (const a of animations) a.currentTime=time;
       const get = s=>slot.querySelector(s);
@@ -2017,11 +2031,11 @@ for (const webp of [false,true]) {
         stars:get('.jar-glints').childElementCount, top:box.top, overflow:document.documentElement.scrollWidth>innerWidth
       };
     },time);
-    const start=await frame(80), inside=await frame(320), impact=await frame(381);
-    const bounce=await frame(435), up=await frame(540), fade=await frame(880);
+    const start=await frame(80), inside=await frame(420), impact=await frame(481);
+    const bounce=await frame(535), up=await frame(640), fade=await frame(980);
     assert.deepEqual(start.effects,[
-      ['vroom-bounce',140,340,[]],['vroom-credit',600,380,[]],
-      ['vroom-drop',380,0,[]],['vroom-glints',360,380,[]]
+      ['vroom-bounce',140,440,[]],['vroom-credit',600,480,[]],
+      ['vroom-drop',480,0,[]],['vroom-glints',360,480,[]]
     ]);
     assert.equal(start.ease,'ease-in');
     assert.ok(start.coin<0 && inside.coin>.25 && inside.coin<.8);
@@ -2032,16 +2046,17 @@ for (const webp of [false,true]) {
     assert.deepEqual(await layout(),initial);
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForSelector('.jar-slot.drop',{state:'detached'});
-    assert.equal(await page.locator('.jar-slot').evaluate(n=>n.getAnimations({subtree:true}).length),0);
+    assert.equal(await page.locator('#pocket-card-wear .jar-slot').evaluate(n=>n.getAnimations({subtree:true}).length),0);
     assert.equal(await page.textContent('#jar-credit'),'');
     assert.deepEqual(await layout(),initial);
     assert.deepEqual(errors,[]);
   });
 }
 
-test('WP2-005 Coin Drop: rapid deposits restart with the new amount, withdrawal and Undo stay still',async t=>{
+test('WP2-005 Coin Drop: rapid deposits restart with the new amount, withdrawal lifts once and Undo stays still',async t=>{
   const {page}=await openFixture(t,{storage:pocketSeed});
   await openPocket(page);
+  await page.click('#pocket-card-wear');
   await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
   await page.addStyleTag({content:'.jar-slot.drop * {animation-play-state:paused!important}'});
   for (const amount of ['15','7.25']) {
@@ -2058,10 +2073,280 @@ test('WP2-005 Coin Drop: rapid deposits restart with the new amount, withdrawal 
   await page.click('#btn-confirm-ok');
   await page.waitForFunction(()=>document.querySelector('#pocket-actual').textContent==='฿17.25');
   assert.equal(await page.locator('.jar-slot.drop').count(),0);
-  await page.click('#smart-pocket details summary');
+  await page.waitForSelector('.jar-slot.lift');
+  assert.equal(await page.textContent('#jar-credit'),'-฿5');
+  assert.deepEqual(await page.locator('.jar-slot.lift').evaluate(n=>n.getAnimations({subtree:true})
+    .map(a=>[a.animationName,a.effect.getTiming().duration]).sort()),[['vroom-credit',560],['vroom-lift',480]]);
   await page.locator('#pocket-history li').filter({hasText:'ถอน'}).locator('button').click();
   await page.click('#btn-confirm-ok');
   await page.waitForFunction(()=>document.querySelector('#pocket-actual').textContent==='฿22.25');
   assert.equal(await page.locator('.jar-slot.drop').count(),0);
   assert.equal(await page.textContent('#jar-credit'),'');
+});
+
+test('Pocket: satang rounding conserves inputs and never exceeds either remaining share', async () => {
+  const html = await readFile(new URL('index.html',publicRoot),'utf8');
+  const allocate = new Function(html.match(/function allocatePocket[\s\S]*?\n      }/)[0]+';return allocatePocket')();
+  for (const wear of [0,1,2,37,10000,999999999999]) for (const fixed of [0,1,2,3,21500,999999999991]) {
+    const left = wear+fixed;
+    const state = {left,remaining:{wear,fixed}};
+    for (const amount of [0,1,2,3,11,Math.floor(left/2),left-1,left,left+1]) {
+      const result = allocate(amount,state);
+      if (amount<=0 || amount>left) { assert.equal(result,null); continue; }
+      assert.equal(result.wear+result.fixed,amount);
+      assert.ok(result.wear>=0 && result.wear<=wear && result.fixed>=0 && result.fixed<=fixed);
+      assert.ok(Math.abs(result.wear-amount*wear/left)<.501);
+    }
+  }
+});
+
+const journal = async page => (await readCfg(page)).pocketEntries || {};
+const waitJournal = (page,count) => page.waitForFunction(n=>
+  Object.keys(JSON.parse(localStorage.vroomi_cfg_v1 || '{}').pocketEntries || {}).length===n,count);
+
+test('Pocket: two taps, atomic split, duplicate Confirm, compact Undo and idempotent backup restore', async t => {
+  const {page,errors}=await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-head'),'รอแยกวันนี้ ฿315');
+  assert.equal(await page.textContent('#pocket-quick'),'หยอดตามแผนวันนี้ ฿315');
+  await page.evaluate(()=>{
+    window.writes=[];
+    const orig=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k==='vroomi_cfg_v1') window.writes.push(Object.keys(JSON.parse(v).pocketEntries || {}).length);
+      return orig.call(this,k,v);
+    };
+  });
+  await page.click('#pocket-quick');
+  assert.deepEqual(await journal(page),{});
+  assert.match(await page.textContent('#modal-confirm'),/ทุนดูแลรถ ฿100[\s\S]*ประกัน\/ภาษี ฿215[\s\S]*รวม ฿315/);
+  await page.evaluate(()=>{for(let i=0;i<2;i++) document.querySelector('#btn-confirm-ok').click();});
+  await waitJournal(page,2);
+  const original=await journal(page);
+  assert.deepEqual(await page.evaluate(()=>window.writes),[2]);
+  assert.equal(new Set(Object.keys(original).map(key=>key.split('_')[1])).size,1);
+  assert.deepEqual(Object.values(original).map(r=>r.satang),[10000,21500]);
+  assert.equal(await page.textContent('#pocket-head'),'วันนี้ครบตามแผน ✓');
+  assert.equal(await page.locator('#pocket-history li').count(),1);
+  assert.equal(await page.isVisible('#pocket-quick'),false);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.querySelector('#btn-backup-json').click())]);
+  const buffer=await readFile(await download.path());
+  assert.deepEqual(JSON.parse(buffer).config.pocketEntries,original);
+  await page.click('#pocket-history button');
+  await page.click('#btn-confirm-ok');
+  await waitJournal(page,4);
+  const reversed=await journal(page);
+  for(const [id,r] of Object.entries(original)) {
+    assert.deepEqual(reversed[id],r);
+    assert.deepEqual(reversed['undo_'+id],{...r,satang:-r.satang});
+  }
+  assert.equal(await page.textContent('#pocket-head'),'รอแยกวันนี้ ฿315');
+  assert.equal(await page.locator('#pocket-history button').count(),0);
+  for(let i=0;i<2;i++){
+    await page.locator('#inp-restore-json').setInputFiles({name:'journal.json',mimeType:'application/json',buffer});
+    await page.click('#btn-confirm-ok');
+  }
+  assert.deepEqual(await journal(page),reversed);
+  assert.deepEqual(errors,[]);
+});
+
+test('Pocket: live net daily plan, normal withdrawal, blocked group Undo, history expand/collapse',async t=>{
+  const entries={a:pocketEntry('wear',3500),b:pocketEntry('fixed',8000,2),c:pocketEntry('wear',-1000,3),
+    d:{...pocketEntry('fixed',3000,4),day:'2026-12-10'},undo_d:pocketEntry('fixed',-3000,5)};
+  const {page}=await openFixture(t,{storage:{...pocketSeed,vroomi_cfg_v1:{pocketEntries:entries}}});
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-sub'),'วันนี้เหลือแยกอีก ฿200');
+  await page.fill('#pocket-amount','100.01');
+  assert.equal(await page.textContent('#pocket-part-wear'),'แบ่ง ฿32.50');
+  assert.equal(await page.textContent('#pocket-part-fixed'),'แบ่ง ฿67.51');
+  await page.click('#pocket-add');
+  await page.click('#btn-confirm-ok');
+  await waitJournal(page,7);
+  assert.equal(await page.textContent('#pocket-quick'),'หยอดตามแผนวันนี้ ฿99.99');
+  await page.click('#pocket-card-fixed');
+  await page.fill('#pocket-amount','148');
+  await page.click('#pocket-take');
+  assert.equal(await page.isVisible('#btn-confirm-ok'),false);
+  assert.equal(await page.textContent('#pocket-all'),'ถอนทั้งหมด ฿147.51');
+  await page.click('#pocket-all');
+  await page.click('#btn-confirm-ok');
+  await waitJournal(page,8);
+  assert.equal(await page.textContent('#pocket-actual-fixed'),'฿0');
+  assert.equal(await page.textContent('#pocket-quick'),'หยอดตามแผนวันนี้ ฿99.99');
+  assert.equal(await page.locator('#pocket-history li').count(),2);
+  await page.locator('#pocket-history li').filter({hasText:'2 ใบ'}).locator('button').click();
+  assert.equal(await page.isVisible('#btn-confirm-ok'),false);
+  assert.match(await page.textContent('#pocket-message'),/ย้อนรายการไม่ได้/);
+  assert.equal(Object.keys(await journal(page)).length,8);
+  assert.equal(await page.textContent('#pocket-more'),'ดูเพิ่มเติม (อีก 5 รายการ)');
+  await page.click('#pocket-more');
+  assert.equal(await page.locator('#pocket-history li').count(),7);
+  assert.equal(await page.textContent('#pocket-more'),'แสดงน้อยลง');
+  await page.click('#pocket-more');
+  assert.equal(await page.locator('#pocket-history li').count(),2);
+});
+
+for(const scenario of ['zero','complete','excess']) {
+  test('Pocket: '+scenario+' requires a voluntary jar and saves the full input only after confirmation',async t=>{
+    const seed=scenario==='zero'?{}:pocketSeed;
+    const {page}=await openFixture(t,{storage:seed});
+    await openPocket(page);
+    if(scenario==='complete') {
+      await page.click('#pocket-quick');
+      await page.click('#btn-confirm-ok');
+      await waitJournal(page,2);
+    }
+    if(scenario==='zero') assert.equal(await page.textContent('#pocket-head'),'ยังไม่ได้ตั้งค่า');
+    const n=scenario==='complete'?2:0;
+    await page.fill('#pocket-amount','315.01');
+    await page.click('#pocket-add');
+    assert.equal(await page.isVisible('#btn-confirm-ok'),false);
+    await page.click('#pocket-card-fixed');
+    await page.click('#pocket-add');
+    assert.equal(Object.keys(await journal(page)).length,n);
+    await page.click('#btn-confirm-ok');
+    await waitJournal(page,n+1);
+    assert.equal(Object.values(await journal(page)).at(-1).satang,31501);
+    assert.equal(Object.values(await journal(page)).at(-1).jar,'fixed');
+  });
+}
+
+test('Pocket: negative legacy balance shows review, preserves history and blocks debit',async t=>{
+  const pocketEntries={legacy:pocketEntry('wear',-1)};
+  const {page}=await openFixture(t,{storage:{...pocketSeed,vroomi_cfg_v1:{pocketEntries}}});
+  await page.click('#tab-btn-history');
+  assert.equal(await page.textContent('#pocket-head'),'กรุณาทวนรายการ');
+  assert.equal(await page.textContent('#pocket-sub'),'');
+  await page.click('#smart-pocket summary');
+  await page.click('#pocket-card-wear');
+  await page.fill('#pocket-amount','1');
+  await page.click('#pocket-take');
+  assert.equal(await page.isVisible('#btn-confirm-ok'),false);
+  assert.deepEqual(await journal(page),pocketEntries);
+  assert.match(await page.textContent('#pocket-history'),/−฿0.01/);
+});
+
+test('Pocket: second tab updates closed header and invalidates stale withdrawal and daily split',async t=>{
+  const {page}=await openFixture(t,{storage:pocketSeed});
+  await page.click('#tab-btn-history');
+  const other=await page.context().newPage();
+  await other.clock.setFixedTime(new Date('2026-12-11T15:00:00Z'));
+  await other.goto(origin);
+  await openPocket(other);
+  await other.click('#pocket-card-wear');
+  await other.fill('#pocket-amount','30');
+  await other.click('#pocket-add');
+  await other.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-head').textContent==='เก็บแล้วบางส่วน');
+  assert.equal(await page.locator('#smart-pocket').evaluate(n=>n.open),false);
+  assert.equal(await page.textContent('#pocket-sub'),'วันนี้เหลือแยกอีก ฿285');
+  await page.click('#smart-pocket > summary');
+  await page.click('#pocket-card-wear');
+  for(const p of [page,other]){
+    await p.fill('#pocket-amount','20');
+    await p.click('#pocket-take');
+    assert.ok(await p.isVisible('#btn-confirm-ok'));
+  }
+  await other.click('#btn-confirm-ok');
+  await waitJournal(page,2);
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-all').textContent==='ถอนทั้งหมด ฿10');
+  assert.equal(Object.keys(await journal(page)).length,2);
+  await page.click('#pocket-quick');
+  await other.click('#pocket-quick');
+  await other.click('#btn-confirm-ok');
+  await waitJournal(page,4);
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-message').textContent.includes('แผนวันนี้เปลี่ยนแล้ว'));
+  assert.equal(Object.keys(await journal(page)).length,4);
+  assert.equal(await page.textContent('#pocket-head'),'วันนี้ครบตามแผน ✓');
+});
+
+test('Pocket: actual HD image remains visible through deliberately delayed decode and 99.99%',async t=>{
+  const {page}=await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  await page.click('#pocket-card-wear');
+  await page.waitForSelector('#jar-picture[src$="empty.webp"]:visible');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.evaluate(()=>{
+    const decode=HTMLImageElement.prototype.decode;
+    window.pending=[];
+    HTMLImageElement.prototype.decode=async function(){
+      await decode.call(this);
+      if(this.src.endsWith('medium.webp')) await new Promise(resolve=>window.pending.push(resolve));
+    };
+  });
+  for(const [amount,level] of [['30','low'],['69.99','medium'],['0.01','full']]) {
+    await page.fill('#pocket-amount',amount);
+    await page.click('#pocket-add');
+    await page.click('#btn-confirm-ok');
+    if(level==='medium') {
+      await page.waitForFunction(()=>window.pending.length>0);
+      for(let i=0;i<6;i++) {
+        await page.evaluate(()=>new Promise(requestAnimationFrame));
+        assert.ok(await page.isVisible('#jar-picture[src$="low.webp"]'));
+        assert.equal(await page.isVisible('#vroom-jar'),false);
+      }
+      await page.evaluate(()=>window.pending.forEach(done=>done()));
+    }
+    await page.waitForSelector('#jar-picture[src$="'+level+'.webp"]:visible');
+    assert.equal(await page.locator('#jar-picture').evaluate(n=>n.naturalWidth),384);
+  }
+});
+
+test('Pocket: zero-shift configured rest day, shield and reduced motion suppress withdrawal effects',async t=>{
+  const {page}=await openFixture(t,{storage:{vroomi_cfg_v1:{includeWear:true,pocketEntries:{a:pocketEntry('wear',10000)}}}});
+  await openPocket(page);
+  assert.equal(await page.textContent('#pocket-head'),'วันนี้พักเก็บได้');
+  await page.click('#pocket-card-wear');
+  await page.evaluate(()=>{
+    window.motion=[];
+    document.querySelector('#smart-pocket').addEventListener('animationstart',e=>window.motion.push(e.animationName));
+  });
+  for (const reduced of [false,true]) {
+    await page.evaluate(flag=>{
+      document.body.classList.toggle('dark-mode',!flag);
+      document.body.classList.toggle('eye-shield-on',!flag);
+    },reduced);
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+    await page.fill('#pocket-amount','1');
+    await page.click('#pocket-take');
+    await page.click('#btn-confirm-ok');
+    await waitJournal(page,reduced?3:2);
+    await page.waitForTimeout(240);
+    assert.deepEqual(await page.evaluate(()=>window.motion),[]);
+  }
+});
+
+test('Pocket: quick cancel preserves draft, concurrent shift edit invalidates Confirm',async t=>{
+  const {page}=await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  await page.fill('#pocket-amount','42.05');
+  await page.click('#pocket-quick');
+  await page.click('#btn-confirm-cancel');
+  assert.equal(await page.inputValue('#pocket-amount'),'42.05');
+  await page.click('#pocket-quick');
+  await page.evaluate(()=>{localStorage.vroomi_logs_v1='[]';});
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-message').textContent.includes('ข้อมูลกะเปลี่ยน'));
+  assert.deepEqual(await journal(page),{});
+});
+
+test('Pocket: a withdrawal between group review and save rejects both compensations',async t=>{
+  const {page}=await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  await page.click('#pocket-quick');
+  await page.click('#btn-confirm-ok');
+  await waitJournal(page,2);
+  await page.click('#pocket-history button');
+  await page.evaluate(entry=>{
+    const cfg=JSON.parse(localStorage.vroomi_cfg_v1);
+    cfg.pocketEntries.other=entry;
+    localStorage.vroomi_cfg_v1=JSON.stringify(cfg);
+  },pocketEntry('wear',-1));
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-message').textContent.includes('ย้อนรายการไม่ได้'));
+  const entries=await journal(page);
+  assert.equal(Object.keys(entries).length,3);
+  assert.ok(!Object.keys(entries).some(k=>k.startsWith('undo_')));
 });
