@@ -1209,9 +1209,11 @@ test('Prefab: confirm, cancel, duplicate click, withdrawal, Undo, Car Care and n
 });
 test('Prefab: SVG byte budget and exact boundaries including fractional values and overfunding',async t => {
   const html = await readFile(new URL('index.html',publicRoot),'utf8');
-  const sizes = [/<svg id="vroom-jar"[\s\S]*?<\/svg>/,/\/\* Vroom motion \*\/[\s\S]*?\/\* End Vroom motion \*\//,
+  const sizes = [/<div class="jar-slot"[\s\S]*?ยอดแนะนำสะสม/,/\/\* Vroom motion \*\/[\s\S]*?\/\* End Vroom motion \*\//,
     /function jarProgress[\s\S]*?function readPocket/].map(re => Buffer.byteLength(html.match(re)[0]));
-  t.diagnostic('Raw SVG / motion CSS / controller bytes: '+sizes.join(' / '));
+  const assets = (await readdir(new URL('illustrations/',publicRoot))).filter(name=>/^pocket-jar-(low|medium|full)\.webp$/.test(name));
+  for (const file of assets) sizes.push((await readFile(new URL('illustrations/'+file,publicRoot))).length);
+  t.diagnostic('Raw jar markup / motion CSS / controller / optional WebP bytes: '+sizes.join(' / '));
   assert.ok(sizes.reduce((a,b) => a+b) <= 30000);
   const {page} = await openFixture(t,{storage:pocketSeed});
   await openPocket(page);
@@ -1359,6 +1361,8 @@ test('Prefab: failed write never confirms movement or shows rest', async t => {
   await page.click('#pocket-add');
   await page.click('#btn-confirm-ok');
   await page.waitForFunction(()=>document.querySelector('#pocket-message').textContent.includes('ยังไม่ได้บันทึก'));
+  assert.equal(await page.locator('.jar-slot.drop').count(),0);
+  assert.equal(await page.textContent('#jar-credit'),'');
   assert.equal(await page.inputValue('#pocket-amount'),'22');
   assert.equal(await page.textContent('#pocket-actual'),'฿0');
   assert.equal((await readCfg(page)).pocketEntries,undefined);
@@ -1426,14 +1430,14 @@ for (const size of ['sm','md','lg']) {
     assert.deepEqual(errors,[]);
   });
 }
-test('Prefab: one 460ms deposit only after confirmation, no motion for shield or reduce',async t => {
-  const {page} = await openFixture(t,{storage:pocketSeed});
+test('WP2-005 Coin Drop: one sequence only on confirmed deposit, none under shield or reduced motion',async t => {
+  const {page,errors} = await openFixture(t,{storage:pocketSeed});
   await openPocket(page);
   await page.evaluate(() => {
     window.drops = [];
-    document.querySelector('#vroom-jar').addEventListener('animationstart', e => {
+    document.querySelector('.jar-slot').addEventListener('animationstart', e => {
       const style = getComputedStyle(e.target);
-      window.drops.push([style.animationName,style.animationDuration,style.animationIterationCount]);
+      window.drops.push([e.animationName,style.animationDuration,style.animationIterationCount]);
     });
   });
   for (const mode of ['normal','shield','reduce']) {
@@ -1444,13 +1448,25 @@ test('Prefab: one 460ms deposit only after confirmation, no motion for shield or
     await page.emulateMedia({reducedMotion:mode==='reduce'?'reduce':'no-preference'});
     await page.fill('#pocket-amount','100');
     await page.click('#pocket-add');
-    if(mode==='normal') assert.deepEqual(await page.evaluate(()=>window.drops),[]);
-    await page.click('#btn-confirm-ok');
-    await page.waitForTimeout(560);
-    assert.deepEqual(await page.evaluate(()=>window.drops),[['vroom-drop','0.46s','1']]);
+    if (mode==='normal') {
+      await page.click('#btn-confirm-cancel');
+      await page.click('#pocket-add');
+      assert.deepEqual(await page.evaluate(()=>window.drops),[]);
+    }
+    await page.evaluate(()=>{ for(let i=0;i<2;i++) document.querySelector('#btn-confirm-ok').click(); });
+    await page.waitForFunction(n=>document.querySelector('#pocket-actual').textContent==='฿'+n,
+      {normal:100,shield:200,reduce:300}[mode]);
+    if (mode==='normal') await page.waitForFunction(()=>window.drops.length>=4);
+    else assert.equal(await page.locator('.jar-slot.drop').count(),0);
+    await page.waitForSelector('.jar-slot.drop',{state:'detached'});
+    assert.equal(await page.textContent('#jar-credit'),'');
     assert.equal(await page.locator('#vroom-jar .spark').isVisible(),mode!=='shield');
-    assert.equal(await page.locator('#vroom-jar.drop').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.drops.sort()),[
+      ['vroom-bounce','0.14s','1'],['vroom-credit','0.6s','1'],
+      ['vroom-drop','0.38s','1'],['vroom-glints','0.36s','1']
+    ]);
   }
+  assert.deepEqual(errors,[]);
 });
 
 test('Prefab: newly saved installments, fixed snapshot and exact profit threshold on second shift',async t => {
@@ -1861,13 +1877,17 @@ test('WP2-004 negative daily net stays a deficit and fractional snapshots are no
   assert.equal(await page.textContent('#pocket-fixed'),'฿216');
 });
 
-test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing',async t=>{
-  const {page,errors}=await openFixture(t,{storage:pocketSeed});
-  const webp = await page.evaluate(()=>{
+async function transparentJarFixture(page) {
+  return page.evaluate(()=>{
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=320;
     return canvas.toDataURL('image/webp').split(',')[1];
   });
+}
+
+test('WP2-005 real WebP decoding in all slots and SVG fallback without resizing',async t=>{
+  const {page,errors}=await openFixture(t,{storage:pocketSeed});
+  const webp = await transparentJarFixture(page);
   let fail=false;
   await page.route('**/illustrations/pocket-jar-*.webp',route=>fail
     ? route.fulfill({status:404,body:''})
@@ -1944,4 +1964,102 @@ test('WP2-007 rider peaks are local, car restores airports after confirmed setti
   assert.equal(await page.locator('#driver-hotspots-air article:visible').count(),2);
   assert.equal(await page.isVisible('#driver-hotspots-rider'),false);
   assert.deepEqual(errors,[]);
+});
+
+for (const webp of [false,true]) {
+  test('WP2-005 Coin Drop: timing, amount and stable layout on '+(webp?'WebP':'SVG fallback'),async t=>{
+    const {page,errors}=await openFixture(t,{viewport:{width:360,height:800},storage:{
+      ...pocketSeed,vroomi_cfg_v1:{fontScale:'lg',pocketEntries:{seed:{jar:'wear',day,at:1,satang:1000}}}
+    }});
+    if (webp) {
+      const data=await transparentJarFixture(page);
+      await page.route('**/illustrations/pocket-jar-*.webp',route=>route.fulfill({
+        contentType:'image/webp',body:Buffer.from(data,'base64')
+      }));
+    }
+    await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
+    await openPocket(page);
+    await page.waitForSelector(webp?'#jar-picture:visible':'#vroom-jar:visible');
+    await page.addStyleTag({content:'.jar-slot.drop * { animation-play-state: paused !important; }'});
+    await page.fill('#pocket-amount','12.75');
+    const layout = () => page.evaluate(()=>['.jar-slot','#pocket-add','#pocket-jar'].map(s=>{
+      const n=document.querySelector(s);
+      return [n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight];
+    }));
+    const initial=await layout();
+    await page.click('#pocket-add');
+    await page.click('#btn-confirm-ok');
+    await page.waitForSelector('.jar-slot.drop');
+    assert.equal(await page.textContent('#jar-credit'),'+฿12.75');
+    assert.equal(await page.textContent('#pocket-actual'),'฿22.75');
+    assert.equal(await page.isVisible('#jar-picture'),webp);
+    assert.equal(await page.isVisible('#vroom-jar'),!webp);
+    const frame = time => page.locator('.jar-slot').evaluate((slot,time)=>{
+      const animations = slot.getAnimations({subtree:true});
+      for (const a of animations) a.currentTime=time;
+      const get = s=>slot.querySelector(s);
+      const style = s=>getComputedStyle(get(s));
+      const coin = get('.dropping').getBoundingClientRect(), box=slot.getBoundingClientRect();
+      return {
+        effects:animations.map(a=>{
+          const {duration,delay}=a.effect.getTiming();
+          const props=a.effect.getKeyframes().flatMap(f=>Object.keys(f)).filter(k=>
+            !['offset','computedOffset','easing','composite','opacity','transform'].includes(k));
+          return [a.animationName,duration,delay,props];
+        }).sort(),
+        coin: (coin.top+coin.height/2-box.top)/box.height,
+        ease:style('.dropping').animationTimingFunction,
+        bounce:new DOMMatrix(style('.jar-body').transform).d,
+        label:get('#jar-credit').getBoundingClientRect().top,
+        alpha:Number(style('.jar-label').opacity), glints:Number(style('.jar-glints').opacity),
+        stars:get('.jar-glints').childElementCount, top:box.top, overflow:document.documentElement.scrollWidth>innerWidth
+      };
+    },time);
+    const start=await frame(80), inside=await frame(320), impact=await frame(381);
+    const bounce=await frame(435), up=await frame(540), fade=await frame(880);
+    assert.deepEqual(start.effects,[
+      ['vroom-bounce',140,340,[]],['vroom-credit',600,380,[]],
+      ['vroom-drop',380,0,[]],['vroom-glints',360,380,[]]
+    ]);
+    assert.equal(start.ease,'ease-in');
+    assert.ok(start.coin<0 && inside.coin>.25 && inside.coin<.8);
+    assert.ok(Math.abs(impact.bounce-.96)<.002 && Math.abs(bounce.bounce-1.03)<.002 && up.bounce===1);
+    assert.ok(start.alpha===0 && up.alpha===1 && up.glints>0 && up.stars===3);
+    assert.ok(fade.label<up.label && up.label<up.top && fade.label>=0 && fade.alpha<up.alpha);
+    assert.equal(fade.overflow,false);
+    assert.deepEqual(await layout(),initial);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForSelector('.jar-slot.drop',{state:'detached'});
+    assert.equal(await page.locator('.jar-slot').evaluate(n=>n.getAnimations({subtree:true}).length),0);
+    assert.equal(await page.textContent('#jar-credit'),'');
+    assert.deepEqual(await layout(),initial);
+    assert.deepEqual(errors,[]);
+  });
+}
+
+test('WP2-005 Coin Drop: rapid deposits restart with the new amount, withdrawal and Undo stay still',async t=>{
+  const {page}=await openFixture(t,{storage:pocketSeed});
+  await openPocket(page);
+  await page.evaluate(()=>document.body.classList.remove('dark-mode','eye-shield-on'));
+  await page.addStyleTag({content:'.jar-slot.drop * {animation-play-state:paused!important}'});
+  for (const amount of ['15','7.25']) {
+    await page.fill('#pocket-amount',amount);
+    await page.click('#pocket-add');
+    await page.click('#btn-confirm-ok');
+    await page.waitForFunction(amt=>document.querySelector('#jar-credit').textContent==='+฿'+amt,amount);
+    await page.evaluate(()=>document.querySelector('.jar-slot').getAnimations({subtree:true}).forEach(a=>a.currentTime=500));
+    await page.waitForTimeout(60);
+    assert.equal(await page.textContent('#jar-credit'),'+฿'+amount);
+  }
+  await page.fill('#pocket-amount','5');
+  await page.click('#pocket-take');
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-actual').textContent==='฿17.25');
+  assert.equal(await page.locator('.jar-slot.drop').count(),0);
+  await page.click('#smart-pocket details summary');
+  await page.locator('#pocket-history li').filter({hasText:'ถอน'}).locator('button').click();
+  await page.click('#btn-confirm-ok');
+  await page.waitForFunction(()=>document.querySelector('#pocket-actual').textContent==='฿22.25');
+  assert.equal(await page.locator('.jar-slot.drop').count(),0);
+  assert.equal(await page.textContent('#jar-credit'),'');
 });

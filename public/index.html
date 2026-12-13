@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-3jmFEpSeKGEqsX/SqibSGHTM0ARkAsuXGfA3htWzoiE=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-X1o8c3UojyUpWSa7bGn7dMB29WdTaO8jo+H6aH7mq70=' 'sha256-gYtc44XKlLOcWaPIIAog0T0qf2mxDKw+SmAgg7mt4eU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1662,25 +1662,58 @@ body:not(.dark-mode) #vroomi-preview-bar {
     /* Vroom motion */
     #vroom-jar { --jar-cream: var(--bg-cream); --jar-ink: var(--ink-main); }
     body.dark-mode #vroom-jar { --jar-cream: var(--ink-main); --jar-ink: var(--bg-cream); }
-    .jar-slot { position: relative; flex: 0 0 38%; aspect-ratio: 1; }
-    .jar-slot > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    #vroom-jar { overflow: visible; }
-    .jar-slot img:not([hidden]) + #vroom-jar > :not(.dropping) { visibility: hidden; }
-    #vroom-jar [data-layer], #vroom-jar .dropping { display: none; }
+    .jar-slot { position: relative; flex: 0 0 38%; aspect-ratio: 1; pointer-events: none; scroll-margin-block: 2.25rem 1rem; }
+    .jar-body, .jar-body > *, .jar-flight {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    }
+    .jar-body { transform-origin: center bottom; }
+    #vroom-jar, .jar-flight { overflow: visible; }
+    #jar-picture:not([hidden]) + #vroom-jar { visibility: hidden; }
+    #vroom-jar [data-layer] { display: none; }
     #vroom-jar.funded [data-layer="coins"],
     #vroom-jar:is([data-level="2"],[data-level="3"]) [data-layer="notes"],
     #vroom-jar[data-level="3"] [data-layer="stack"],
     #vroom-jar.full [data-layer="full"] { display: inline; }
+    .jar-flight .dropping, .jar-glints, .jar-label { opacity: 0; }
+    .jar-glints { transform-origin: 50% 20%; }
+    .jar-label {
+      position: absolute; bottom: 85%; left: 0; min-width: 100%; width: max-content;
+      text-align: center; white-space: nowrap;
+    }
+    #jar-credit {
+      display: inline-block; padding: .1rem .5rem; border-radius: 2rem;
+      background: #123d2b; color: #ffedbc; border: 1px solid var(--honey);
+      font-size: .875rem; font-weight: 700; line-height: 1.45;
+    }
     @keyframes vroom-drop {
-      0% { transform: translateY(-16px); opacity: 0; }
-      25% { opacity: 1; }
-      85% { transform: translateY(74px); opacity: 1; }
-      100% { transform: translateY(70px); opacity: 0; }
+      from { transform: translateY(-25%) rotate(-12deg); opacity: 0; }
+      16%, 85% { opacity: 1; }
+      to { transform: translateY(51%) rotate(12deg); opacity: 0; }
+    }
+    @keyframes vroom-bounce {
+      0%, 100% { transform: scaleY(1); }
+      29% { transform: scaleY(.96); }
+      68% { transform: scaleY(1.03); }
+    }
+    @keyframes vroom-credit {
+      from { transform: translateY(.5rem); opacity: 0; }
+      16%, 62% { opacity: 1; }
+      to { transform: translateY(-1rem); opacity: 0; }
+    }
+    @keyframes vroom-glints {
+      from { transform: scale(.65); opacity: 0; }
+      35% { opacity: 1; }
+      to { transform: scale(1.2); opacity: 0; }
     }
     @media (prefers-reduced-motion: no-preference) {
-      #vroom-jar.drop .dropping { display: inline; animation: vroom-drop 460ms ease-in 1 both; }
+      .jar-slot.drop .dropping { transform-origin: 50% 11%; animation: vroom-drop 380ms ease-in both; }
+      /* The first compression peaks at 340 + 140 × .29 ≈ 380 ms. */
+      .jar-slot.drop .jar-body { animation: vroom-bounce 140ms ease-out 340ms both; }
+      .jar-slot.drop .jar-label { animation: vroom-credit 600ms ease-out 380ms backwards; }
+      .jar-slot.drop .jar-glints { animation: vroom-glints 360ms ease-out 380ms both; }
     }
-    body.dark-mode.eye-shield-on #vroom-jar :is(.dropping,.spark) { display: none; animation: none; }
+    body.dark-mode.eye-shield-on .jar-slot * { animation: none; }
+    body.dark-mode.eye-shield-on #vroom-jar .spark, .jar-slot.drop #vroom-jar .spark { display: none; }
     /* End Vroom motion */
   </style>
 </head>
@@ -2655,63 +2688,73 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </label>
           <div class="well-progress">
             <div class="jar-slot" aria-hidden="true">
-            <img id="jar-picture" width="320" height="320" alt="" hidden>
-            <svg id="vroom-jar" viewBox="0 0 140 156" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id="jar-glass">
-                  <stop stop-color="var(--sage)" stop-opacity=".37"/>
-                  <stop offset=".28" stop-color="var(--sage-soft)" stop-opacity=".45"/>
-                  <stop offset=".72" stop-color="var(--sage)" stop-opacity=".09"/>
-                  <stop offset="1" stop-color="var(--sage)" stop-opacity=".55"/>
-                </linearGradient>
-                <linearGradient id="jar-gold" x2=".35" y2="1">
-                  <stop stop-color="var(--honey-soft)"/>
-                  <stop offset=".5" stop-color="var(--honey)"/>
-                  <stop offset="1" stop-color="var(--peach)"/>
-                </linearGradient>
-                <g id="jar-coin">
-                  <circle cy="3" r="17" fill="var(--peach)"/>
-                  <circle r="17" fill="url(#jar-gold)" stroke="var(--honey)" stroke-width="2"/>
-                  <circle r="13" fill="var(--honey)" stroke="var(--honey-soft)"/>
-                  <path id="jar-v" d="M0-10V10M-8-6 0 7 8-6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6"/>
-                  <use href="#jar-v" y="2" stroke="var(--peach)"/>
-                  <use href="#jar-v" stroke="var(--honey-soft)"/>
-                </g>
-                <g id="jar-note">
-                  <path d="M-41-16Q-19-24 2-16T41-16V17Q24 25 1 18T-41 17Z" fill="var(--sage)" stroke="var(--sage-soft)" stroke-width="2"/>
-                  <g fill="var(--honey-soft)">
-                    <path d="M-35-4q7-7 10 0l-5 6zM25 5q5-7 10-1l-5 6z"/>
-                    <rect x="-15" y="6" width="7" height="8" rx="3"/>
-                    <rect x="8" y="6" width="7" height="8" rx="3"/>
+              <div class="jar-body">
+                <img id="jar-picture" width="320" height="320" alt="" hidden>
+                <svg id="vroom-jar" viewBox="0 0 140 156" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="jar-glass">
+                      <stop stop-color="var(--sage)" stop-opacity=".37"/>
+                      <stop offset=".28" stop-color="var(--sage-soft)" stop-opacity=".45"/>
+                      <stop offset=".72" stop-color="var(--sage)" stop-opacity=".09"/>
+                      <stop offset="1" stop-color="var(--sage)" stop-opacity=".55"/>
+                    </linearGradient>
+                    <linearGradient id="jar-gold" x2=".35" y2="1">
+                      <stop stop-color="var(--honey-soft)"/>
+                      <stop offset=".5" stop-color="var(--honey)"/>
+                      <stop offset="1" stop-color="var(--peach)"/>
+                    </linearGradient>
+                    <g id="jar-coin">
+                      <circle cy="3" r="17" fill="var(--peach)"/>
+                      <circle r="17" fill="url(#jar-gold)" stroke="var(--honey)" stroke-width="2"/>
+                      <circle r="13" fill="var(--honey)" stroke="var(--honey-soft)"/>
+                      <path id="jar-v" d="M0-10V10M-8-6 0 7 8-6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6"/>
+                      <use href="#jar-v" y="2" stroke="var(--peach)"/>
+                      <use href="#jar-v" stroke="var(--honey-soft)"/>
+                    </g>
+                    <g id="jar-note">
+                      <path d="M-41-16Q-19-24 2-16T41-16V17Q24 25 1 18T-41 17Z" fill="var(--sage)" stroke="var(--sage-soft)" stroke-width="2"/>
+                      <g fill="var(--honey-soft)">
+                        <path d="M-35-4q7-7 10 0l-5 6zM25 5q5-7 10-1l-5 6z"/>
+                        <rect x="-15" y="6" width="7" height="8" rx="3"/>
+                        <rect x="8" y="6" width="7" height="8" rx="3"/>
+                      </g>
+                      <path d="M-17 5Q-17 0-13-2L-9-9Q-8-12 0-12T9-9L13-2Q19 1 16 9Q0 13-16 9Z" fill="var(--jar-cream)"/>
+                      <path d="M-10-3L-6-9H6L10-3Z" fill="var(--sage)" opacity=".65"/>
+                      <path d="M-10 3h.1M10 3h.1M-3 5q3 4 6 0" fill="none" stroke="var(--jar-ink)" stroke-linecap="round" stroke-width="2.5"/>
+                    </g>
+                  </defs>
+                  <ellipse cx="70" cy="142" rx="60" ry="10" fill="var(--ink-main)" opacity=".1"/>
+                  <path d="M34 25V37Q14 44 14 63V119Q14 142 38 143Q70 148 102 143Q126 142 126 119V63Q126 44 106 37V25Z" fill="url(#jar-glass)" stroke="var(--sage)" stroke-width="3"/>
+                  <ellipse cx="70" cy="129" rx="48" ry="10" fill="var(--sage)" opacity=".28"/>
+                  <g data-layer="full">
+                    <use href="#jar-note" transform="translate(70 52) rotate(-7)"/>
+                    <path class="spark" fill="var(--honey)" d="M19 14Q20 28 31 29Q20 31 19 44Q16 31 5 29Q17 27 19 14M119 3Q120 15 130 16Q120 17 119 28Q117 17 107 16Q117 15 119 3M130 32l3 6 6 2-6 3-3 6-2-6-6-3 6-2Z"/>
                   </g>
-                  <path d="M-17 5Q-17 0-13-2L-9-9Q-8-12 0-12T9-9L13-2Q19 1 16 9Q0 13-16 9Z" fill="var(--jar-cream)"/>
-                  <path d="M-10-3L-6-9H6L10-3Z" fill="var(--sage)" opacity=".65"/>
-                  <path d="M-10 3h.1M10 3h.1M-3 5q3 4 6 0" fill="none" stroke="var(--jar-ink)" stroke-linecap="round" stroke-width="2.5"/>
+                  <g data-layer="stack">
+                    <use href="#jar-note" transform="translate(71 65) rotate(9)"/>
+                    <use href="#jar-note" transform="translate(68 71) rotate(8)"/>
+                  </g>
+                  <use data-layer="notes" href="#jar-note" transform="translate(70 87) rotate(-12)"/>
+                  <g data-layer="coins">
+                    <use href="#jar-coin" transform="translate(48 114) rotate(-18)"/>
+                    <use href="#jar-coin" transform="translate(91 111) rotate(18)"/>
+                    <use href="#jar-coin" transform="translate(69 118)"/>
+                  </g>
+                  <path d="M38 45Q23 51 23 67V95M23 107V114" stroke="var(--card-bg)" stroke-width="6" stroke-linecap="round" fill="none" opacity=".8"/>
+                  <rect x="27" y="17" width="86" height="17" rx="8" fill="var(--sage)"/>
+                  <ellipse cx="70" cy="17" rx="42" ry="8" fill="var(--sage-soft)" stroke="var(--sage)" stroke-width="2"/>
+                  <path d="M50 17H90" stroke="var(--sage)" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <svg class="jar-flight" viewBox="0 0 140 156" focusable="false">
+                <g class="dropping"><use href="#jar-coin" transform="translate(70 17) scale(.88)"/></g>
+                <g class="jar-glints" fill="var(--honey)">
+                  <path id="jar-star" d="M18 7Q19 18 27 19Q19 20 18 31Q17 20 9 19Q17 18 18 7Z"/>
+                  <use href="#jar-star" x="102" y="-4"/>
+                  <use href="#jar-star" transform="translate(116 27) scale(.65)"/>
                 </g>
-              </defs>
-              <ellipse cx="70" cy="142" rx="60" ry="10" fill="var(--ink-main)" opacity=".1"/>
-              <path d="M34 25V37Q14 44 14 63V119Q14 142 38 143Q70 148 102 143Q126 142 126 119V63Q126 44 106 37V25Z" fill="url(#jar-glass)" stroke="var(--sage)" stroke-width="3"/>
-              <ellipse cx="70" cy="129" rx="48" ry="10" fill="var(--sage)" opacity=".28"/>
-              <g data-layer="full">
-                <use href="#jar-note" transform="translate(70 52) rotate(-7)"/>
-                <path class="spark" fill="var(--honey)" d="M19 14Q20 28 31 29Q20 31 19 44Q16 31 5 29Q17 27 19 14M119 3Q120 15 130 16Q120 17 119 28Q117 17 107 16Q117 15 119 3M130 32l3 6 6 2-6 3-3 6-2-6-6-3 6-2Z"/>
-              </g>
-              <g data-layer="stack">
-                <use href="#jar-note" transform="translate(71 65) rotate(9)"/>
-                <use href="#jar-note" transform="translate(68 71) rotate(8)"/>
-              </g>
-              <use data-layer="notes" href="#jar-note" transform="translate(70 87) rotate(-12)"/>
-              <g data-layer="coins">
-                <use href="#jar-coin" transform="translate(48 114) rotate(-18)"/>
-                <use href="#jar-coin" transform="translate(91 111) rotate(18)"/>
-                <use href="#jar-coin" transform="translate(69 118)"/>
-              </g>
-              <path d="M38 45Q23 51 23 67V95M23 107V114" stroke="var(--card-bg)" stroke-width="6" stroke-linecap="round" fill="none" opacity=".8"/>
-              <rect x="27" y="17" width="86" height="17" rx="8" fill="var(--sage)"/>
-              <ellipse cx="70" cy="17" rx="42" ry="8" fill="var(--sage-soft)" stroke="var(--sage)" stroke-width="2"/>
-              <path d="M50 17H90" stroke="var(--sage)" stroke-width="5" stroke-linecap="round"/>
-              <g class="dropping"><use href="#jar-coin" transform="translate(70 16) scale(.76)"/></g>
-            </svg>
+              </svg>
+              <div class="jar-label"><span id="jar-credit"></span></div>
             </div>
             <div>
               ยอดแนะนำสะสม
@@ -8942,7 +8985,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
         jarPicture.hidden = jarPicture.naturalWidth !== 320 || jarPicture.naturalHeight !== 320;
       });
       jarPicture.addEventListener('error', () => { jarPicture.hidden = true; });
-      function drawJar(actual, target, animate) {
+      const jarSlot = jarArt.closest('.jar-slot');
+      const jarCredit = well('jar-credit');
+      function clearJarDrop() {
+        jarSlot.classList.remove('drop');
+        jarCredit.textContent = '';
+      }
+      // Only the final label owns cleanup. An earlier coin or bounce can finish independently.
+      for (const event of ['animationend','animationcancel']) {
+        jarCredit.parentElement.addEventListener(event, e => {
+          if (e.animationName === 'vroom-credit' && !e.currentTarget.getAnimations?.().length) clearJarDrop();
+        });
+      }
+      function playJarDrop(satang) {
+        clearJarDrop();
+        if (!pocket.open || !jarSlot.offsetWidth || matchMedia('(prefers-reduced-motion: reduce)').matches
+            || document.body.matches('.dark-mode.eye-shield-on')) return;
+        // A large keyboard may have scrolled the jar above the viewport.
+        jarSlot.scrollIntoView({block:'nearest', behavior:'instant'});
+        jarCredit.textContent = '+' + bahtText(satang);
+        jarSlot.classList.add('drop');
+      }
+      function drawJar(actual, target) {
         const progress = jarProgress(actual, target);
         well('pocket-status').textContent = progress.label;
         jarArt.dataset.level = progress.level;
@@ -8956,15 +9020,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         jarArt.classList.toggle('funded', actual > 0);
         jarArt.classList.toggle('full', progress.full);
-        if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
-            && !document.body.matches('.dark-mode.eye-shield-on')) {
-          jarArt.classList.remove('drop');
-          jarArt.getBoundingClientRect();
-          jarArt.classList.add('drop');
-        }
-      }
-      for (const event of ['animationend','animationcancel']) {
-        jarArt.addEventListener(event, () => jarArt.classList.remove('drop'));
       }
 
       // Immutable, account-scoped entries in satang. Undo is keyed by source ID,
@@ -8976,7 +9031,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return {rows:rows.sort((a,b) => b[1].at - a[1].at), total};
       }
       const pocketNames = {wear:'ทุนดูแลรถ',fixed:'ค่างวดและประกัน'};
-      function renderPocket(animate = false) {
+      function renderPocket() {
         if (!pocket.open || !workspaceActive()) return;
         const today = todayISO();
         const days = aggregateByDay(logs.filter(r => isBackupDate(r.isoDate) && r.isoDate <= today));
@@ -8994,7 +9049,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         well('pocket-goal').textContent = config.goalOn === false ? '' : 'เป้ากำไรวันนี้ ' + wholeBaht(getGoalForDate(today));
         well('pocket-plan').textContent = wholeBaht(target / 100);
         well('pocket-actual').textContent = bahtText(total);
-        drawJar(total, target, animate);
+        drawJar(total, target);
         well('pocket-basis').textContent = jar === 'wear'
           ? 'แผนสะสมจากค่าเสื่อมแต่ละกะถึงวันนี้ การจดดูแลรถไม่ถอนเงินให้อัตโนมัติ'
           : 'รวมค่างวดและประกันวันละหนึ่งครั้งถึงวันนี้' + (splits.some(s => s.unknown) ? ' • ข้อมูลเก่าอาจรวมค่าเช่า โปรดทวนก่อนเก็บ' : '');
@@ -9018,9 +9073,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       pocket.addEventListener('toggle', () => {
         if (pocket.open) { renderPocket(); encourageSaving(); }
-        else jarArt.classList.remove('drop');
+        else clearJarDrop();
       });
       pocketJar.addEventListener('change', () => {
+        clearJarDrop();
         well('pocket-amount').value = '';
         pocketMessage.textContent = '';
         renderPocket();
@@ -9059,7 +9115,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
             config = next;
             input.value = '';
-            renderPocket(!undoId && satang > 0);
+            renderPocket();
+            if (!undoId && satang > 0 && jar === pocketJar.value) playJarDrop(satang);
+            else clearJarDrop();
             pocketMessage.textContent = 'บันทึกแล้ว • กำไรจากการขับรถเท่าเดิม';
           };
           if (navigator.locks) navigator.locks.request('vroomi:pocket:' + scope,save).catch(() => {
