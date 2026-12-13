@@ -45,20 +45,9 @@
     .brand-font { font-family: 'Quicksand', 'IBM Plex Sans Thai', sans-serif; }
     .mono-font { font-family: 'JetBrains Mono', 'Vroomi Guide Thai', ui-monospace, monospace; }
     .tabular { font-variant-numeric: tabular-nums; }
-    .guide-video-cover {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: 14px;
-      padding: 20px;
-      background: linear-gradient(150deg, #edf5e9, #f8efe2);
-      color: #2b241d;
-      text-align: center;
-    }
-    .guide-video-cover[hidden] { display: none; }
-    .guide-video-cover img { width: 120px; height: 120px; border-radius: 24px; }
+    #guide-video { object-fit: contain; }
+    #btn-video-sound { min-height: 2.75rem; }
+    .video-frame:has(video[controls]) + .mascot-tile { display: none; }
 
     /* Warm editorial dot-grid */
     .dot-bg {
@@ -320,23 +309,19 @@
                 <div class="video-frame relative rounded-[32px] overflow-hidden bg-[#2b241d] border-[6px] border-[#2b241d]" style="aspect-ratio: 9 / 16;">
                   <video
                     id="guide-video"
-                    src="/vroomi-guide.mp4"
+                    src="/vroomi-guide.mp4?v=82"
+                    poster="/guide-poster.jpg?v=82"
+                    aria-label="แนะนำ Vroomi V2.5 ใช้ฟรีวันนี้ และตัวอย่าง V3.0 พบกันเร็ว ๆ นี้ มีเสียงพากย์และซับไทย"
                     playsinline
                     muted
                     loop
                     preload="none"
-                    class="w-full h-full object-cover block bg-[#2b241d]"
+                    class="w-full h-full block bg-[#2b241d]"
                   ></video>
-                  <div id="guide-video-cover" class="guide-video-cover">
-                    <img src="/mascot-goal.jpg" alt="" width="120" height="120" />
-                    <p class="text-xl font-bold">รู้จัก Vroomi V2.5</p>
-                    <p class="text-xs">วิดีโอแนะนำการจดยอดจากรุ่นก่อน</p>
-                  </div>
-
                   <!-- Top-left live badge on video -->
                   <div id="video-top-badge" class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#2a2118]/80 backdrop-blur-xs text-[#faf7f2] text-[11px] font-bold flex items-center gap-1.5 pointer-events-none">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#52ad82] live-dot"></span>
-                    <span>คลิปแนะนำ • 1:20 นาที</span>
+                    <span>คลิปแนะนำ • 1:22 นาที</span>
                   </div>
 
                   <!-- Floating Mute/Unmute + Play CTA Pill (like mandaacademyth.com/ai/) -->
@@ -346,7 +331,7 @@
                     class="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#2a2118]/90 hover:bg-[#2a2118] text-[#faf7f2] border border-white/15 text-xs font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer backdrop-blur-xs transition"
                   >
                     <span id="btn-video-sound-ico">🔊</span>
-                    <span id="btn-video-sound-lbl">แตะเพื่อดูพร้อมเสียงพากย์</span>
+                    <span id="btn-video-sound-lbl">ดูพร้อมเสียงพากย์</span>
                   </button>
                 </div>
 
@@ -901,7 +886,6 @@
       // ==========================================
       const vid = document.getElementById('guide-video');
       const soundBtn = document.getElementById('btn-video-sound');
-      const cover = document.getElementById('guide-video-cover');
       const topBadge = document.getElementById('video-top-badge');
 
       if (vid && soundBtn) {
@@ -910,7 +894,6 @@
           vid.controls = true;
           try {
             await vid.play();
-            cover.hidden = true;
             soundBtn.classList.add('hidden');
             if (topBadge) topBadge.classList.add('hidden');
           } catch {
