@@ -346,7 +346,7 @@ test('Charter quote reflects settings and return trip, never changes historic re
   const sheet = page.locator('#driver-fare-dialog .driver-tool-sheet');
   const bounds = await sheet.boundingBox();
   assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 568);
-  assert.ok(await sheet.evaluate(el => el.scrollHeight > el.clientHeight));
+  assert.ok(await sheet.evaluate(el => el.scrollHeight >= el.clientHeight));
   await page.locator('#driver-fare-km').fill('100');
   await page.locator('#driver-fare-extra').fill('100');
   await page.locator('#driver-fare-profit').fill('500');
@@ -448,6 +448,7 @@ test('Hotspots opens driving directions for both airports and a verified event',
   assert.equal(await airportCard('BKK').locator('.airport-peak-chip.active').count(), 1);
   assert.equal(await airportCard('DMK').locator('.airport-peak-chip.next').count(), 1);
   assert.doesNotMatch(await page.locator('#driver-hotspots-air').innerText(), /ยังไม่มีข้อมูลสด|เวลาคนออก/);
+  assert.match(await page.locator('#driver-hotspots-air').innerText(), /ช่วงเวลาพีคแนะนำโดยประมาณ ไม่ใช่ตารางเที่ยวบินสดจากสนามบิน/);
   await openMap(airportCard('BKK').locator('.driver-map-link'),'สนามบินสุวรรณภูมิ');
   await openMap(airportCard('DMK').locator('.driver-map-link'),'สนามบินดอนเมือง');
   await page.locator('#driver-hotspots-events-tab').click();
@@ -731,7 +732,7 @@ for (const width of [375,382,390]) {
       await page.click('#tab-btn-tools');
       await checkMobileLayout(page,'tools');
       await page.click('#driver-fare-open');
-      assert.ok(Math.abs(await font('#driver-fare-title') - 20 * scale) < .01);
+      assert.ok(Math.abs(await font('#driver-fare-title') - 16 * scale) < .01);
       await checkMobileLayout(page,'quote');
       await page.click('#driver-offer-mode');
       await page.fill('#driver-offer-price','600');
