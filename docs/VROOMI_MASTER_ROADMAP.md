@@ -325,3 +325,10 @@ GPT, Codex, Antigravity และ Gemini ใช้ไฟล์นี้เป็
 5. คง Energy Card เป็นหัวหอก V3.0.1 ตาม EX-066–EX-075 และ Growth Gate 300–500+ Active Drivers พร้อมทดสอบความเต็มใจจ่าย ฿249/ปี ก่อน Wave 3; ไม่เปลี่ยน Plus Phase 1 หรือ Care-First Gate/Wave 4.
 
 **ขอบเขตคำอนุมัติครั้งนี้:** อัปเดตเฉพาะ `docs/VROOMI_MASTER_ROADMAP.md` บน `feature/v3-unified-base` หนึ่งไฟล์ หนึ่ง Commit; ห้ามเขียน Source Code, แก้ AGENTS.md/Design System, main/branch อื่น, merge, migration, deploy หรือเปิดรับเงิน. **Production LOCKED 🔒 · V3 Code Freeze · Growth Backlog closed at EX-085.**
+
+## สถานะล่าสุด — แช่แข็ง V3.0 บน Staging (13 ธันวาคม 2026)
+
+- **13 ธ.ค. 2026 — V3.0 RC4 + Smart Pocket HD/UX Polish + Fuel Logbook Insights & Energy Share Card 4 ธีม** เสร็จสมบูรณ์บน Staging (`https://vroomi-app-staging.peet2208.workers.dev/`, branch `feature/v3-smart-pocket-ux-polish`, commit `64f4f052`, ผ่านการทดสอบเบราว์เซอร์ครบ **110/110 browser tests PASS**).
+- **ปิดครบ 9/9 Audits แล้ว** รวมถึง `AUD-07` 2-device Cloud Sync ซึ่งทดสอบจริงข้าม 2 เบราว์เซอร์ผ่านเรียบร้อยหลังอัปเดต Staging `GOOGLE_CLIENT_SECRET`.
+- **มติ CEO:** คง Production (`https://vroomi.app/` V2.5.4) ไว้แบบ **LOCKED 🔒** อีก ~2–3 เดือน เพื่อใช้ Staging V3.0 ทำคอนเทนต์ Teaser โปรโมทและดูแนวโน้มก่อนตัดสินใจปล่อยขึ้นจริง; แท็กจุดแช่แข็งที่ `v3.0.0-staging-locked`.
+
