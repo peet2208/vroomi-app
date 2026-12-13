@@ -435,15 +435,17 @@ test('Hotspots opens driving directions for both airports and a verified event',
     assert.equal(url.searchParams.get('destination'),destination);
     await popup.close();
   };
-  const airport = code => page.locator('#driver-hotspots-air article').filter({hasText:code}).getByRole('link');
-  await openMap(airport('BKK'),'สนามบินสุวรรณภูมิ');
-  await openMap(airport('DMK'),'สนามบินดอนเมือง');
+  const airportCard = code => page.locator('#driver-hotspots-air article').filter({hasText:code});
+  assert.equal(await airportCard('BKK').locator('.driver-aot-link').getAttribute('href'),'https://suvarnabhumi.airportthai.co.th/flight');
+  assert.equal(await airportCard('DMK').locator('.driver-aot-link').getAttribute('href'),'https://donmueang.airportthai.co.th/flight');
+  await openMap(airportCard('BKK').locator('.driver-map-link'),'สนามบินสุวรรณภูมิ');
+  await openMap(airportCard('DMK').locator('.driver-map-link'),'สนามบินดอนเมือง');
   await page.locator('#driver-hotspots-events-tab').click();
   const event = page.locator('#driver-hotspots-events article');
   await event.getByRole('heading',{name:'คอนเสิร์ตตัวอย่าง'}).waitFor();
   assert.equal(await event.count(),1);
   assert.match(await event.innerText(),/22:30/);
-  await openMap(event.getByRole('link'),venue);
+  await openMap(event.locator('.driver-map-link'),venue);
   await page.keyboard.press('Escape');
   assert.equal(await dialog.isVisible(),false);
   assert.equal(await page.locator('#driver-hotspots-open').evaluate(el => document.activeElement === el),true);
@@ -1966,30 +1968,29 @@ test('WP2-006 first visible frame snaps, selection slides 200ms, resize and redu
   for (const row of await measure()) assert.deepEqual(row,[true,[]]);
 });
 
-test('WP2-007 rider peaks are local, car restores airports after confirmed settings change',async t=>{
+test('WP2-007 moto hides airports and opens events with weather, car restores airports after confirmed settings change',async t=>{
   const {page,errors}=await openFixture(t,{storage:{vroomi_cfg_v1:{vehicleType:'moto',fontScale:'lg'}},viewport:{width:360,height:800}});
-  let feeds=0;
-  page.on('request',r=>{if(r.url().endsWith('/data/hotspots.json')) feeds++;});
   await page.click('#tab-btn-tools');
-  assert.match(await page.innerText('#driver-hotspots-open'),/มื้ออาหาร • ออฟฟิศ • ห้าง/);
+  assert.match(await page.innerText('#driver-hotspots-open'),/ฝน • PM2\.5 • งานใหญ่เลิก/);
   assert.match(await page.innerText('#driver-vehicle-open'),/🏍️/);
   assert.ok(await page.locator('#driver-vehicle-open .tool-title').evaluate(n=>
     n.innerText==='ดูแลรถของฉัน' && n.offsetHeight<=parseFloat(getComputedStyle(n).lineHeight)+1 &&
     n.getBoundingClientRect().right<=n.parentElement.getBoundingClientRect().right));
   await page.click('#driver-hotspots-open');
-  assert.equal(await page.locator('#driver-hotspots-rider li:visible').count(),3);
+  assert.equal(await page.isVisible('#driver-weather-card'),true);
+  assert.equal(await page.isVisible('#driver-hotspots-air-tab'),false);
+  assert.equal(await page.isVisible('#driver-hotspots-events'),true);
   assert.doesNotMatch(await page.innerText('#driver-hotspots-dialog'),/สนามบิน|เที่ยวบิน/);
-  assert.equal(feeds,0);
   await page.keyboard.press('Escape');
   await page.click('#btn-open-vehicle');
   await page.click('#cfg-veh-car');
   await page.click('#btn-save-vehicle');
   await page.click('#btn-cf-fuel-ok');
   assert.match(await page.innerText('#driver-vehicle-open'),/🚗/);
-  assert.match(await page.innerText('#driver-hotspots-open'),/สนามบิน • งานเลิก/);
+  assert.match(await page.innerText('#driver-hotspots-open'),/ฝน • สนามบิน • งานเลิก/);
   await page.click('#driver-hotspots-open');
+  assert.equal(await page.isVisible('#driver-hotspots-air-tab'),true);
   assert.equal(await page.locator('#driver-hotspots-air article:visible').count(),2);
-  assert.equal(await page.isVisible('#driver-hotspots-rider'),false);
   assert.deepEqual(errors,[]);
 });
 
@@ -2707,5 +2708,69 @@ test('Energy Share Card: lazy-loaded 4 themes render 1080x1350 PNG and 2-source 
   assert.equal(await page.locator('#vroomi-energy-backdrop.open').count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test('Hotspots Live Weather + PM2.5 + Events: city persistence, rain warning, moto tip, and honest timeNote', async t => {
+  const weatherHits = [];
+  const api = (req, url) => {
+    if (url.pathname === '/api/weather') {
+      const city = url.searchParams.get('city') || 'bkk';
+      weatherHits.push(city);
+      if (city === 'cnx') {
+        return { json: { ok: true, city: 'cnx', cityLabel: 'เชียงใหม่', tempC: 26.5, weatherIcon: '🌧️', weatherTh: 'ฝนตก', rainProbNow: 50, peakRainProb6h: 65, peakRainHour: '18:00', pm25: 55.2, pm25LevelTh: 'เริ่มมีผลกระทบ', source: 'Open-Meteo', updatedAt: '2026-12-11T15:00:00Z' } };
+      }
+      return { json: { ok: true, city: 'bkk', cityLabel: 'กรุงเทพฯ', tempC: 31.0, weatherIcon: '⛅', weatherTh: 'มีเมฆบางส่วน', rainProbNow: 10, peakRainProb6h: 60, peakRainHour: '19:00', pm25: 28.4, pm25LevelTh: 'ปานกลาง', source: 'Open-Meteo', updatedAt: '2026-12-11T15:00:00Z' } };
+    }
+    if (url.pathname === '/api/hotspots') {
+      return {
+        json: {
+          ok: true,
+          today: day,
+          tomorrow: '2026-12-12',
+          airports: [
+            { id: 'BKK', name: 'สุวรรณภูมิ', peaks: ['07:00–10:00'], location: 'Suvarnabhumi Airport', liveFlightUrl: 'https://suvarnabhumi.airportthai.co.th/flight' },
+            { id: 'DMK', name: 'ดอนเมือง', peaks: ['06:00–09:00'], location: 'Don Mueang Airport', liveFlightUrl: 'https://donmueang.airportthai.co.th/flight' }
+          ],
+          events: [
+            { title: 'งานใหญ่ไม่มีเวลาปิด', venue: 'อิมแพ็ค เมืองทองธานี', hall: 'ชาเลนเจอร์', date: day, dayTag: 'วันนี้', dateLabel: '11 ธันวาคม 2569', endTime: null, timeNote: 'จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด', sourceName: 'IMPACT', sourceUrl: 'https://www.impact.co.th/th/visitors/event-calendar', mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=IMPACT&travelmode=driving&dir_action=navigate', verified: true },
+            { title: 'งานไบเทคมีเวลาปิด', venue: 'ไบเทค บางนา (BITEC)', hall: 'EH 101', date: day, dayTag: 'วันนี้', dateLabel: '2026-12-11', endTime: '20:30', timeNote: 'ปิดประมาณ 20:30 น. (ตามเว็บผู้จัด)', sourceName: 'BITEC', sourceUrl: 'https://www.bitec.co.th/th/event/demo', mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=BITEC&travelmode=driving&dir_action=navigate', verified: true }
+          ],
+          sourcesStatus: { IMPACT: { ok: true, count: 1 }, QSNCC: { ok: false, count: 0, error: 'timeout' }, BITEC: { ok: true, count: 1 } },
+          updatedAt: '2026-12-11T15:00:00Z'
+        }
+      };
+    }
+  };
+
+  // Moto mode: weather rain warning + moto safety tip + hidden airport tab + opens directly to live events
+  const { page, errors } = await openFixture(t, { storage: { vroomi_cfg_v1: { vehicleType: 'moto' } }, api });
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-hotspots-open');
+  await page.waitForFunction(() => document.querySelector('#driver-weather-main')?.textContent.includes('31°C'));
+  assert.match(await page.textContent('#driver-weather-card'), /โอกาสฝน 60% ช่วง 19:00/);
+  assert.match(await page.textContent('#driver-weather-card'), /PM2\.5 28\.4/);
+  assert.match(await page.textContent('#driver-weather-card'), /Open-Meteo/);
+  assert.equal(await page.isVisible('#driver-weather-moto-tip'), true);
+  assert.match(await page.textContent('#driver-weather-moto-tip'), /เตรียมเสื้อกันฝน/);
+
+  assert.equal(await page.isVisible('#driver-hotspots-air-tab'), false);
+  await page.waitForSelector('#driver-hotspots-events article');
+  assert.equal(await page.locator('#driver-hotspots-events article').count(), 2);
+  const eventsText = await page.textContent('#driver-hotspots-events');
+  assert.match(eventsText, /งานใหญ่ไม่มีเวลาปิด/);
+  assert.match(eventsText, /จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด/);
+  assert.match(eventsText, /งานไบเทคมีเวลาปิด/);
+  assert.match(eventsText, /20:30/);
+  assert.match(eventsText, /ที่มา: IMPACT/);
+  assert.match(await page.textContent('#driver-hotspots-source'), /IMPACT • BITEC/);
+
+  // Switch weather city to Chiang Mai and verify localStorage persistence
+  await page.selectOption('#driver-weather-city', 'cnx');
+  await page.waitForFunction(() => document.querySelector('#driver-weather-main')?.textContent.includes('26.5°C'));
+  assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_weather_city_v1')), 'cnx');
+  assert.match(await page.textContent('#driver-weather-card'), /เชียงใหม่.*Open-Meteo/);
+  assert.deepEqual(weatherHits, ['bkk', 'cnx']);
+  assert.deepEqual(errors, []);
+});
+
 
 

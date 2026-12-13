@@ -914,6 +914,501 @@ function handleCampaignLink(request, env, ctx, pathname) {
 }
 
 // ==========================================
+// 3B. Live Hotspots (IMPACT / QSNCC / BITEC) & Open-Meteo Weather + PM2.5 (฿0)
+// ==========================================
+const HOTSPOTS_CACHE_TTL = 21600; // 6 hours
+const WEATHER_CACHE_TTL = 1800; // 30 minutes
+const EXTERNAL_FETCH_TIMEOUT_MS = 5000;
+const HOTSPOTS_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36';
+
+const DEFAULT_AIRPORTS = [
+  {
+    id: 'BKK',
+    name: 'สุวรรณภูมิ',
+    peaks: ['07:00–10:00', '15:00–18:00', '21:00–00:00'],
+    location: 'Suvarnabhumi Airport, Bang Phli, Samut Prakan, Thailand',
+    mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Suvarnabhumi%20Airport%2C%20Bang%20Phli%2C%20Samut%20Prakan%2C%20Thailand&travelmode=driving&dir_action=navigate',
+    liveFlightUrl: 'https://suvarnabhumi.airportthai.co.th/flight'
+  },
+  {
+    id: 'DMK',
+    name: 'ดอนเมือง',
+    peaks: ['06:00–09:00', '12:00–15:00', '19:00–22:00'],
+    location: 'Don Mueang International Airport, Don Mueang, Bangkok, Thailand',
+    mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Don%20Mueang%20International%20Airport%2C%20Don%20Mueang%2C%20Bangkok%2C%20Thailand&travelmode=driving&dir_action=navigate',
+    liveFlightUrl: 'https://donmueang.airportthai.co.th/flight'
+  }
+];
+
+const WEATHER_CITIES = {
+  bkk: { label: 'กรุงเทพฯ', short: 'กทม.', lat: 13.7563, lon: 100.5018 },
+  cnx: { label: 'เชียงใหม่', short: 'เชียงใหม่', lat: 18.7883, lon: 98.9853 },
+  pty: { label: 'พัทยา/ชลบุรี', short: 'พัทยา', lat: 12.9236, lon: 100.8825 },
+  hkt: { label: 'ภูเก็ต', short: 'ภูเก็ต', lat: 7.8804, lon: 98.3923 },
+  kkc: { label: 'ขอนแก่น', short: 'ขอนแก่น', lat: 16.4419, lon: 102.8359 },
+  hdy: { label: 'หาดใหญ่', short: 'หาดใหญ่', lat: 7.0086, lon: 100.4747 }
+};
+
+const THAI_MONTH_MAP = {
+  'มกราคม': 1, 'ม.ค.': 1, 'ม.ค': 1,
+  'กุมภาพันธ์': 2, 'ก.พ.': 2, 'ก.พ': 2,
+  'มีนาคม': 3, 'มี.ค.': 3, 'มี.ค': 3,
+  'เมษายน': 4, 'เม.ย.': 4, 'เม.ย': 4,
+  'พฤษภาคม': 5, 'พ.ค.': 5, 'พ.ค': 5,
+  'มิถุนายน': 6, 'มิ.ย.': 6, 'มิ.ย': 6,
+  'กรกฎาคม': 7, 'ก.ค.': 7, 'ก.ค': 7,
+  'สิงหาคม': 8, 'ส.ค.': 8, 'ส.ค': 8,
+  'กันยายน': 9, 'ก.ย.': 9, 'ก.ย': 9,
+  'ตุลาคม': 10, 'ต.ค.': 10, 'ต.ค': 10,
+  'พฤศจิกายน': 11, 'พ.ย.': 11, 'พ.ย': 11,
+  'ธันวาคม': 12, 'ธ.ค.': 12, 'ธ.ค': 12
+};
+
+function bangkokDateISO(offsetDays = 0, nowMs = Date.now()) {
+  return new Date(nowMs + 7 * 3600000 + offsetDays * 86400000).toISOString().slice(0, 10);
+}
+
+function formatIsoYMD(year, month, day) {
+  const y = Number(year), m = Number(month), d = Number(day);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const iso = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+function normalizeGregorianYear(y) {
+  const n = Number(y);
+  if (!Number.isFinite(n)) return NaN;
+  return n >= 2400 ? n - 543 : n;
+}
+
+function decodeHtmlText(raw) {
+  return String(raw || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildGoogleMapsUrl(destination) {
+  return 'https://www.google.com/maps/dir/?' + new URLSearchParams({
+    api: '1',
+    destination,
+    travelmode: 'driving',
+    dir_action: 'navigate'
+  }).toString();
+}
+
+function matchTodayOrTomorrow(startIso, endIso, today, tomorrow) {
+  if (!startIso) return null;
+  const end = endIso && endIso >= startIso ? endIso : startIso;
+  if (startIso <= today && today <= end) return { date: today, dayTag: 'วันนี้' };
+  if (startIso <= tomorrow && tomorrow <= end) return { date: tomorrow, dayTag: 'พรุ่งนี้' };
+  return null;
+}
+
+function parseThaiDateRange(label) {
+  const txt = decodeHtmlText(label).replace(/[–—]/g, '-');
+  const monthPat = Object.keys(THAI_MONTH_MAP).map((k) => k.replace(/\./g, '\\.')).join('|');
+  // Case 1: "28 ธันวาคม 2569 - 02 มกราคม 2570"
+  const fullRange = new RegExp(`(\\d{1,2})\\s*(${monthPat})\\s*(\\d{4})\\s*-\\s*(\\d{1,2})\\s*(${monthPat})\\s*(\\d{4})`);
+  let m = txt.match(fullRange);
+  if (m) {
+    return {
+      startIso: formatIsoYMD(normalizeGregorianYear(m[3]), THAI_MONTH_MAP[m[2]], m[1]),
+      endIso: formatIsoYMD(normalizeGregorianYear(m[6]), THAI_MONTH_MAP[m[5]], m[4])
+    };
+  }
+  // Case 2: "28 พฤศจิกายน - 02 ธันวาคม 2569"
+  const crossMonth = new RegExp(`(\\d{1,2})\\s*(${monthPat})\\s*-\\s*(\\d{1,2})\\s*(${monthPat})\\s*(\\d{4})`);
+  m = txt.match(crossMonth);
+  if (m) {
+    const endY = normalizeGregorianYear(m[5]);
+    const sm = THAI_MONTH_MAP[m[2]], em = THAI_MONTH_MAP[m[4]];
+    const startY = sm > em ? endY - 1 : endY;
+    return { startIso: formatIsoYMD(startY, sm, m[1]), endIso: formatIsoYMD(endY, em, m[3]) };
+  }
+  // Case 3: "02-13 ธันวาคม 2569" or "19 ธันวาคม 2569"
+  const sameMonth = new RegExp(`(\\d{1,2})(?:\\s*-\\s*(\\d{1,2}))?\\s*(${monthPat})\\s*(\\d{4})`);
+  m = txt.match(sameMonth);
+  if (m) {
+    const y = normalizeGregorianYear(m[4]);
+    const mo = THAI_MONTH_MAP[m[3]];
+    const startIso = formatIsoYMD(y, mo, m[1]);
+    const endIso = m[2] ? formatIsoYMD(y, mo, m[2]) : startIso;
+    return { startIso, endIso };
+  }
+  return { startIso: null, endIso: null };
+}
+
+function isoTimestampToBangkok(ts) {
+  if (!ts || typeof ts !== 'string') return { iso: null, hhmm: null };
+  const parsed = Date.parse(ts);
+  if (!Number.isFinite(parsed)) return { iso: null, hhmm: null };
+  const bkk = new Date(parsed + 7 * 3600000).toISOString();
+  return { iso: bkk.slice(0, 10), hhmm: bkk.slice(11, 16) };
+}
+
+async function fetchExternalWithTimeout(url, ms = EXTERNAL_FETCH_TIMEOUT_MS) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, {
+      signal: ctrl.signal,
+      headers: { 'User-Agent': HOTSPOTS_USER_AGENT, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8' }
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseImpactEvents(html, today, tomorrow) {
+  const venue = 'อิมแพ็ค เมืองทองธานี';
+  const mapsUrl = buildGoogleMapsUrl('IMPACT Arena, Popular Road, Ban Mai, Pak Kret, Nonthaburi 11120, Thailand');
+  const blocks = html.split(/<div class="eb-category-\d+\s+eb-event-\d+[^"]*">/);
+  const events = [];
+  for (let i = 1; i < blocks.length; i++) {
+    const chunk = blocks[i].slice(0, 3500);
+    const titleMatch = chunk.match(/<a[^>]*class="eb-event-title"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+      || chunk.match(/<a[^>]*href="([^"]+)"[^>]*class="eb-event-title"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!titleMatch) continue;
+    const href = titleMatch[1];
+    const title = decodeHtmlText(titleMatch[2]);
+    const dateMatch = chunk.match(/<div class="eb-event-date-time"[^>]*>([\s\S]*?)<\/div>/i);
+    const locMatch = chunk.match(/<div class="eb-event-location"[^>]*>([\s\S]*?)<\/div>/i);
+    const dateLabel = decodeHtmlText(dateMatch ? dateMatch[1] : '');
+    const hall = decodeHtmlText(locMatch ? locMatch[1] : '');
+    const { startIso, endIso } = parseThaiDateRange(dateLabel);
+    const match = matchTodayOrTomorrow(startIso, endIso, today, tomorrow);
+    if (!title || !match) continue;
+    let sourceUrl = 'https://www.impact.co.th/th/visitors/event-calendar';
+    try { sourceUrl = new URL(href, 'https://www.impact.co.th').href; } catch {}
+    events.push({
+      title,
+      venue,
+      hall,
+      date: match.date,
+      dayTag: match.dayTag,
+      dateLabel: dateLabel || match.date,
+      endTime: null,
+      timeNote: match.dayTag === 'วันนี้' ? 'จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด' : 'จัดพรุ่งนี้ • ตรวจเวลาที่เว็บผู้จัด',
+      sourceName: 'IMPACT',
+      sourceUrl,
+      mapsUrl,
+      verified: true
+    });
+  }
+  return events;
+}
+
+function parseQsnccEvents(html, today, tomorrow) {
+  const venue = 'ศูนย์ฯ สิริกิติ์ (QSNCC)';
+  const mapsUrl = buildGoogleMapsUrl('Queen Sirikit National Convention Center, 60 Ratchadaphisek Road, Bangkok 10110, Thailand');
+  const m = html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+  if (!m) throw Error('qsncc_next_data_missing');
+  const nextData = JSON.parse(m[1]);
+  const results = nextData?.props?.pageProps?.calendarEvents?.results;
+  if (!Array.isArray(results)) throw Error('qsncc_results_missing');
+  const events = [];
+  for (const item of results) {
+    const d = item?.data;
+    const title = decodeHtmlText(d?.title || '');
+    if (!title) continue;
+    const start = isoTimestampToBangkok(d?.startDate2);
+    const end = isoTimestampToBangkok(d?.endDate2);
+    const match = matchTodayOrTomorrow(start.iso, end.iso, today, tomorrow);
+    if (!match) continue;
+    const hasReliableTime = d?.timeInfoVisibility === true && Boolean(end.hhmm) && end.hhmm !== '00:00';
+    const endTime = hasReliableTime ? end.hhmm : null;
+    const timeNote = endTime
+      ? `ปิดประมาณ ${endTime} น. (ตามเว็บผู้จัด)`
+      : (match.dayTag === 'วันนี้' ? 'จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด' : 'จัดพรุ่งนี้ • ตรวจเวลาที่เว็บผู้จัด');
+    const dateLabel = start.iso === end.iso || !end.iso ? start.iso : `${start.iso} – ${end.iso}`;
+    const sourceUrl = item?.uid
+      ? `https://www.qsncc.com/th/whats-on/event-calendar/${encodeURIComponent(item.uid)}/`
+      : 'https://www.qsncc.com/th/whats-on/event-calendar/';
+    events.push({
+      title,
+      venue,
+      hall: decodeHtmlText(d?.location || ''),
+      date: match.date,
+      dayTag: match.dayTag,
+      dateLabel,
+      endTime,
+      timeNote,
+      sourceName: 'QSNCC',
+      sourceUrl,
+      mapsUrl,
+      verified: true
+    });
+  }
+  return events;
+}
+
+function parseBitecEvents(data, today, tomorrow) {
+  const venue = 'ไบเทค บางนา (BITEC)';
+  const mapsUrl = buildGoogleMapsUrl('BITEC, 88 Debaratna Road, Bang Na Tai, Bangkok 10260, Thailand');
+  const list = data?.events;
+  if (!Array.isArray(list)) throw Error('bitec_events_missing');
+  const events = [];
+  for (const item of list) {
+    const title = decodeHtmlText(item?.title || '');
+    const fg = item?.eventFieldGroup || {};
+    const startStr = String(fg.eventStartdate || '').trim();
+    const endStr = String(fg.eventEnddate || '').trim();
+    const startIso = /^\d{4}-\d{2}-\d{2}/.test(startStr) ? startStr.slice(0, 10) : null;
+    const endIso = /^\d{4}-\d{2}-\d{2}/.test(endStr) ? endStr.slice(0, 10) : startIso;
+    const match = matchTodayOrTomorrow(startIso, endIso, today, tomorrow);
+    if (!title || !match) continue;
+    const endTimeMatch = endStr.match(/\b([01]\d|2[0-3]):([0-5]\d)/);
+    const endHHmm = endTimeMatch ? `${endTimeMatch[1]}:${endTimeMatch[2]}` : null;
+    const endTime = endHHmm && endHHmm !== '00:00' ? endHHmm : null;
+    const timeNote = endTime
+      ? `ปิดประมาณ ${endTime} น. (ตามเว็บผู้จัด)`
+      : (match.dayTag === 'วันนี้' ? 'จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด' : 'จัดพรุ่งนี้ • ตรวจเวลาที่เว็บผู้จัด');
+    const dateLabel = startIso === endIso || !endIso ? startIso : `${startIso} – ${endIso}`;
+    const sourceUrl = item?.slug
+      ? `https://www.bitec.co.th/th/event/${encodeURIComponent(item.slug)}`
+      : 'https://www.bitec.co.th/th/whats-on';
+    events.push({
+      title,
+      venue,
+      hall: decodeHtmlText(fg.eventHall || ''),
+      date: match.date,
+      dayTag: match.dayTag,
+      dateLabel,
+      endTime,
+      timeNote,
+      sourceName: 'BITEC',
+      sourceUrl,
+      mapsUrl,
+      verified: true
+    });
+  }
+  return events;
+}
+
+async function loadFallbackAirports(request, env) {
+  try {
+    if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+      const assetRes = await env.ASSETS.fetch(new Request(new URL('/data/hotspots.json', request.url).toString()));
+      if (assetRes.ok) {
+        const base = await assetRes.json();
+        if (Array.isArray(base?.airports) && base.airports.length) {
+          return base.airports.map((a) => {
+            const def = DEFAULT_AIRPORTS.find((d) => d.id === a.id);
+            return { ...def, ...a, liveFlightUrl: a.liveFlightUrl || def?.liveFlightUrl || null };
+          });
+        }
+      }
+    }
+  } catch {}
+  return DEFAULT_AIRPORTS;
+}
+
+async function handleHotspotsApi(request, env, ctx) {
+  if (request.method !== 'GET') return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+  const today = bangkokDateISO(0);
+  const tomorrow = bangkokDateISO(1);
+  const url = new URL(request.url);
+  const bypass = url.searchParams.get('refresh') === '1';
+  const cache = typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+  const cacheKey = new Request(`https://vroomi-hotspots-cache.internal/v1?day=${today}`);
+
+  if (cache && !bypass) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  const airportsPromise = loadFallbackAirports(request, env);
+  const [impactRes, qsnccRes, bitecRes] = await Promise.allSettled([
+    (async () => {
+      const r = await fetchExternalWithTimeout('https://www.impact.co.th/th/visitors/event-calendar');
+      if (!r.ok) throw Error(`http_${r.status}`);
+      return parseImpactEvents(await r.text(), today, tomorrow);
+    })(),
+    (async () => {
+      const r = await fetchExternalWithTimeout('https://www.qsncc.com/th/whats-on/event-calendar/');
+      if (!r.ok) throw Error(`http_${r.status}`);
+      return parseQsnccEvents(await r.text(), today, tomorrow);
+    })(),
+    (async () => {
+      const r = await fetchExternalWithTimeout('https://www.bitec.co.th/api/content/events?mode=filtered&language=th&page=1&perPage=24');
+      if (!r.ok) throw Error(`http_${r.status}`);
+      return parseBitecEvents(await r.json(), today, tomorrow);
+    })()
+  ]);
+
+  const sourcesStatus = {
+    IMPACT: impactRes.status === 'fulfilled'
+      ? { ok: true, count: impactRes.value.length }
+      : { ok: false, count: 0, error: String(impactRes.reason?.message || 'fetch_failed').slice(0, 48) },
+    QSNCC: qsnccRes.status === 'fulfilled'
+      ? { ok: true, count: qsnccRes.value.length }
+      : { ok: false, count: 0, error: String(qsnccRes.reason?.message || 'fetch_failed').slice(0, 48) },
+    BITEC: bitecRes.status === 'fulfilled'
+      ? { ok: true, count: bitecRes.value.length }
+      : { ok: false, count: 0, error: String(bitecRes.reason?.message || 'fetch_failed').slice(0, 48) }
+  };
+
+  const events = [
+    ...(impactRes.status === 'fulfilled' ? impactRes.value : []),
+    ...(qsnccRes.status === 'fulfilled' ? qsnccRes.value : []),
+    ...(bitecRes.status === 'fulfilled' ? bitecRes.value : [])
+  ].sort((a, b) => a.date.localeCompare(b.date) || (a.endTime || '99:99').localeCompare(b.endTime || '99:99') || a.venue.localeCompare(b.venue, 'th'));
+
+  const anySourceOk = Object.values(sourcesStatus).some((s) => s.ok);
+  const ttl = anySourceOk ? HOTSPOTS_CACHE_TTL : 300;
+  const airports = await airportsPromise;
+  const payload = {
+    ok: true,
+    today,
+    tomorrow,
+    airports,
+    events,
+    sourcesStatus,
+    updatedAt: new Date().toISOString()
+  };
+
+  const response = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${ttl}`,
+      'Referrer-Policy': 'no-referrer'
+    }
+  });
+  if (cache && anySourceOk && ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+  }
+  return response;
+}
+
+function mapWmoWeather(code) {
+  const c = Number(code);
+  if (c === 0) return { icon: '☀️', label: 'ฟ้าโปร่ง' };
+  if (c === 1 || c === 2) return { icon: '⛅', label: 'มีเมฆบางส่วน' };
+  if (c === 3) return { icon: '☁️', label: 'มีเมฆมาก' };
+  if (c === 45 || c === 48) return { icon: '🌫️', label: 'มีหมอก' };
+  if (c >= 51 && c <= 57) return { icon: '🌦️', label: 'ฝนปรอย' };
+  if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return { icon: '🌧️', label: 'ฝนตก' };
+  if (c >= 95 && c <= 99) return { icon: '⛈️', label: 'ฝนฟ้าคะนอง' };
+  return { icon: '🌤️', label: 'อากาศปกติ' };
+}
+
+function classifyPm25Thai(pm25) {
+  if (typeof pm25 !== 'number' || !Number.isFinite(pm25) || pm25 < 0) return null;
+  if (pm25 <= 15) return 'ดีมาก';
+  if (pm25 <= 25) return 'ดี';
+  if (pm25 <= 37.5) return 'ปานกลาง';
+  if (pm25 <= 75) return 'เริ่มมีผลกระทบ';
+  return 'มีผลต่อสุขภาพ';
+}
+
+async function handleWeatherApi(request, ctx) {
+  if (request.method !== 'GET') return jsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+  const url = new URL(request.url);
+  const rawCity = String(url.searchParams.get('city') || 'bkk').toLowerCase().trim();
+  const city = Object.prototype.hasOwnProperty.call(WEATHER_CITIES, rawCity) ? rawCity : 'bkk';
+  const info = WEATHER_CITIES[city];
+  const bypass = url.searchParams.get('refresh') === '1';
+  const cache = typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+  const cacheKey = new Request(`https://vroomi-weather-cache.internal/v1?city=${city}`);
+
+  if (cache && !bypass) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${info.lat}&longitude=${info.lon}&current=temperature_2m,weather_code&hourly=precipitation_probability,precipitation&forecast_days=2&timezone=Asia%2FBangkok`;
+  const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${info.lat}&longitude=${info.lon}&current=pm2_5&timezone=Asia%2FBangkok`;
+
+  const [wxRes, aqRes] = await Promise.allSettled([
+    (async () => {
+      const r = await fetchExternalWithTimeout(wxUrl);
+      if (!r.ok) throw Error(`wx_http_${r.status}`);
+      return r.json();
+    })(),
+    (async () => {
+      const r = await fetchExternalWithTimeout(aqUrl);
+      if (!r.ok) throw Error(`aq_http_${r.status}`);
+      return r.json();
+    })()
+  ]);
+
+  if (wxRes.status !== 'fulfilled' || !wxRes.value?.current) {
+    return jsonRes({ ok: false, error: 'weather_unavailable', city, cityLabel: info.label, source: 'Open-Meteo' }, 503);
+  }
+
+  const wx = wxRes.value;
+  const tempC = typeof wx.current.temperature_2m === 'number' && Number.isFinite(wx.current.temperature_2m)
+    ? Math.round(wx.current.temperature_2m * 10) / 10 : null;
+  const wmo = mapWmoWeather(wx.current.weather_code);
+  const curHourKey = typeof wx.current.time === 'string' && wx.current.time.length >= 13
+    ? wx.current.time.slice(0, 13) + ':00'
+    : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 13) + ':00';
+
+  const times = Array.isArray(wx.hourly?.time) ? wx.hourly.time : [];
+  const probs = Array.isArray(wx.hourly?.precipitation_probability) ? wx.hourly.precipitation_probability : [];
+  let curIdx = times.indexOf(curHourKey);
+  if (curIdx < 0) {
+    curIdx = times.findIndex((t) => t >= curHourKey);
+  }
+  const rainProbNow = curIdx >= 0 && typeof probs[curIdx] === 'number' ? Math.round(probs[curIdx]) : 0;
+  let peakRainProb6h = rainProbNow;
+  let peakRainHour = curIdx >= 0 && times[curIdx] ? times[curIdx].slice(11, 16) : null;
+  if (curIdx >= 0) {
+    for (let i = curIdx + 1; i <= Math.min(curIdx + 6, times.length - 1); i++) {
+      const p = typeof probs[i] === 'number' ? Math.round(probs[i]) : 0;
+      if (p > peakRainProb6h || (i === curIdx + 1 && peakRainHour === times[curIdx]?.slice(11, 16) && p >= peakRainProb6h)) {
+        peakRainProb6h = p;
+        peakRainHour = times[i] ? times[i].slice(11, 16) : peakRainHour;
+      }
+    }
+  }
+
+  const rawPm = aqRes.status === 'fulfilled' ? aqRes.value?.current?.pm2_5 : null;
+  const pm25 = typeof rawPm === 'number' && Number.isFinite(rawPm) ? Math.round(rawPm * 10) / 10 : null;
+  const pm25LevelTh = classifyPm25Thai(pm25);
+
+  const payload = {
+    ok: true,
+    city,
+    cityLabel: info.label,
+    tempC,
+    weatherIcon: wmo.icon,
+    weatherTh: wmo.label,
+    rainProbNow,
+    peakRainProb6h,
+    peakRainHour,
+    pm25,
+    pm25LevelTh,
+    source: 'Open-Meteo',
+    updatedAt: new Date().toISOString()
+  };
+
+  const response = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${WEATHER_CACHE_TTL}`,
+      'Referrer-Policy': 'no-referrer'
+    }
+  });
+  if (cache && ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+  }
+  return response;
+}
+
+// ==========================================
 // 4. Main Worker Router
 // ==========================================
 async function routeRequest(request, env, ctx, url) {
@@ -925,6 +1420,14 @@ async function routeRequest(request, env, ctx, url) {
 
   if (url.pathname === '/api/oil-prices') {
     return handleOilPrices(request, ctx);
+  }
+
+  if (url.pathname === '/api/hotspots') {
+    return handleHotspotsApi(request, env, ctx);
+  }
+
+  if (url.pathname === '/api/weather') {
+    return handleWeatherApi(request, ctx);
   }
 
   if (url.pathname === '/api/feedback') {

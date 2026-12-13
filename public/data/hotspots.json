@@ -34,6 +34,7 @@
       "adviceTh": "เช็กกติกาจุดรับผู้โดยสารก่อนเข้า อย่าจอดรอริมทางหรือหน้าประตู",
       "location": "Suvarnabhumi Airport, Bang Phli, Samut Prakan, Thailand",
       "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=Suvarnabhumi%20Airport%2C%20Bang%20Phli%2C%20Samut%20Prakan%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "liveFlightUrl": "https://suvarnabhumi.airportthai.co.th/flight",
       "peakHoursVerified": false
     },
     {
@@ -62,6 +63,7 @@
       "adviceTh": "ตรวจจุดรับของอาคารผู้โดยสารให้ตรง และเลี่ยงจอดแช่บนไหล่ทาง",
       "location": "Don Mueang International Airport, Don Mueang, Bangkok, Thailand",
       "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=Don%20Mueang%20International%20Airport%2C%20Don%20Mueang%2C%20Bangkok%2C%20Thailand&travelmode=driving&dir_action=navigate",
+      "liveFlightUrl": "https://donmueang.airportthai.co.th/flight",
       "peakHoursVerified": false
     }
   ],

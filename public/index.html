@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-E7kNbh/dHHADwkQSoklXB/+44czxY2/kYBD66j3HhG0=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-UVK6610TJ0FVkYUUoLDYdEBEfyrWY2THOMzyhJLaJ1o=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1527,6 +1527,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-radius: 1rem;
     }
     #driver-hotspots-rider b { display: block; }
+    #driver-weather-card { background: var(--card-bg); border: 1px solid var(--border-warm); border-radius: 1.25rem; padding: .875rem 1rem; margin-bottom: .875rem; color: var(--ink-main); }
+    #driver-weather-city { min-height: 2.25rem; border-radius: .65rem; border: 1px solid var(--border-warm); background: var(--bg-cream); color: var(--ink-main); font-size: .75rem; font-weight: 700; padding: .25rem .5rem; }
+    .weather-pill { display: inline-flex; align-items: center; gap: .3rem; border-radius: .65rem; padding: .3rem .6rem; font-size: .75rem; font-weight: 700; background: var(--bg-cream); border: 1px solid var(--border-warm); color: var(--ink-main); }
+    .weather-pill.warn { background: var(--honey-soft); border-color: var(--honey); color: var(--ink-main); }
+    .weather-pill.alert { background: var(--peach-soft); border-color: var(--peach); color: var(--ink-main); }
+    .driver-aot-link { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.75rem; border-radius: 1rem; border: 1px solid var(--sage); background: var(--sage-soft); color: var(--ink-main); font-weight: 700; font-size: .875rem; text-decoration: none; padding: .5rem .75rem; }
+    .hotspot-badge { display: inline-flex; align-items: center; gap: .25rem; border-radius: 999px; padding: .2rem .55rem; font-size: .75rem; font-weight: 700; background: var(--sage-soft); color: var(--ink-main); border: 1px solid var(--border-warm); }
+    .hotspot-badge.today { border-color: var(--sage); }
+    .hotspot-source-link { color: var(--sage); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+    body.dark-mode .driver-tool-sheet { background: var(--bg-cream); color: var(--ink-main); }
+    body.dark-mode #driver-hotspots-air article,
+    body.dark-mode #driver-hotspots-events article,
+    body.dark-mode #driver-hotspots-events > p { background: var(--card-bg); border-color: var(--border-warm); color: var(--ink-main); }
     #driver-vehicle-back, .driver-tool-dialog button { min-height: 48px; }
     #driver-vehicle-back { color: #236a4a; }
     .driver-tool-dialog { z-index: 70; background: rgba(46, 38, 31, .55); }
@@ -2944,7 +2957,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <button id="driver-hotspots-open" type="button" aria-haspopup="dialog" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
             <span class="text-3xl mb-3" aria-hidden="true">📍</span>
             <span class="tool-title">งานชุกวันนี้</span>
-            <span class="tool-note">สนามบิน • งานเลิก</span>
+            <span class="tool-note">ฝน • สนามบิน • งานเลิก</span>
           </button>
           <button id="driver-fare-open" type="button" aria-haspopup="dialog" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
             <span class="text-3xl mb-3" aria-hidden="true">🧮</span>
@@ -3408,7 +3421,32 @@ body:not(.dark-mode) #vroomi-preview-bar {
   <!-- Driver hotspots: all figures with no live feed explicitly marked as estimates -->
   <div id="driver-hotspots-dialog" role="dialog" aria-modal="true" aria-labelledby="driver-hotspots-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
     <div class="driver-tool-sheet bg-[#faf7f2] w-full max-w-md overflow-y-auto p-5">
-      <div class="flex justify-between items-center mb-4"><h2 id="driver-hotspots-title" class="text-xl font-bold">📍 งานชุกวันนี้</h2><button class="driver-dialog-close text-xl bg-white rounded-full min-w-12 min-h-12" aria-label="ปิด">✕</button></div>
+      <div class="flex justify-between items-center mb-3"><h2 id="driver-hotspots-title" class="text-xl font-bold">📍 งานชุกวันนี้</h2><button class="driver-dialog-close text-xl bg-white rounded-full min-w-12 min-h-12" aria-label="ปิด">✕</button></div>
+
+      <!-- Weather / Rain 1-6h / PM2.5 Card (Car & Moto) -->
+      <section id="driver-weather-card" aria-label="สภาพอากาศ ฝน และ PM2.5">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="driver-weather-icon" class="text-2xl leading-none" aria-hidden="true">🌤️</span>
+            <div class="min-w-0">
+              <div id="driver-weather-main" class="text-base font-extrabold tabular leading-tight">กำลังโหลดอากาศ…</div>
+              <div id="driver-weather-sub" class="text-xs text-[#75685c] leading-snug">ที่มา: Open-Meteo</div>
+            </div>
+          </div>
+          <label class="sr-only" for="driver-weather-city">เลือกจังหวัด</label>
+          <select id="driver-weather-city" aria-label="เลือกจังหวัด">
+            <option value="bkk">กทม.</option>
+            <option value="cnx">เชียงใหม่</option>
+            <option value="pty">พัทยา</option>
+            <option value="hkt">ภูเก็ต</option>
+            <option value="kkc">ขอนแก่น</option>
+            <option value="hdy">หาดใหญ่</option>
+          </select>
+        </div>
+        <div id="driver-weather-badges" class="flex flex-wrap gap-1.5 tabular"></div>
+        <p id="driver-weather-moto-tip" class="hidden mt-2 text-xs font-bold rounded-xl px-2.5 py-1.5 bg-[#fdf4e3] border border-[#f2b44d] text-[#2e261f]">🏍️ เตรียมเสื้อกันฝน / ระวังถนนลื่น</p>
+      </section>
+
       <div id="driver-hotspots-rider" class="hidden">
         <h3 class="text-lg font-bold">ช่วงน่าลองรับงานสำหรับไรเดอร์และวินแอป</h3>
         <p>เวลาโดยประมาณ งานแต่ละย่านอาจต่างกัน ไม่มีข้อมูลสด</p>
@@ -3419,7 +3457,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </ul>
       </div>
       <div id="driver-hotspots-car">
-        <div class="grid grid-cols-2 gap-2 mb-4"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
+        <div id="driver-hotspots-tabs" class="grid grid-cols-2 gap-2 mb-3"><button id="driver-hotspots-air-tab" aria-pressed="true" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-[#489b75] text-white">✈️ สนามบิน</button><button id="driver-hotspots-events-tab" aria-pressed="false" class="driver-hotspots-tab min-h-12 rounded-xl font-bold bg-white text-[#2e261f]">🎤 งานใหญ่เลิก</button></div>
         <p id="driver-hotspots-source" class="text-sm text-[#75685c] mb-3" aria-live="polite">กำลังตรวจข้อมูล…</p>
         <div id="driver-hotspots-air" class="space-y-3"></div><div id="driver-hotspots-events" class="hidden space-y-3"></div>
       </div>
@@ -6343,10 +6381,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function renderVehiclePill() {
         const moto = config.vehicleType === 'moto';
         document.querySelector('#driver-hotspots-open .tool-note').textContent =
-          moto ? 'มื้ออาหาร • ออฟฟิศ • ห้าง' : 'สนามบิน • งานเลิก';
+          moto ? 'ฝน • PM2.5 • งานใหญ่เลิก' : 'ฝน • สนามบิน • งานเลิก';
         document.querySelector('#driver-vehicle-open [aria-hidden]').textContent = moto ? '🏍️' : '🚗';
-        document.getElementById('driver-hotspots-rider').classList.toggle('hidden', !moto);
-        document.getElementById('driver-hotspots-car').classList.toggle('hidden', moto);
+        document.getElementById('driver-hotspots-rider')?.classList.add('hidden');
+        document.getElementById('driver-hotspots-car')?.classList.remove('hidden');
+        const airTabBtn = document.getElementById('driver-hotspots-air-tab');
+        const tabsWrap = document.getElementById('driver-hotspots-tabs');
+        if (airTabBtn) airTabBtn.classList.toggle('hidden', moto);
+        if (tabsWrap) {
+          tabsWrap.classList.toggle('grid-cols-1', moto);
+          tabsWrap.classList.toggle('grid-cols-2', !moto);
+        }
         // Shared refresh after startup, backup restore, account import and cloud sync.
         applyFontScale();
         renderHeaderVehicleIcon();
@@ -10180,14 +10225,106 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
         const fallback = {
           airports: [
-            {id:'BKK',name:'สุวรรณภูมิ',location:'สนามบินสุวรรณภูมิ',peaks:['07:00–10:00','15:00–18:00','21:00–00:00']},
-            {id:'DMK',name:'ดอนเมือง',location:'สนามบินดอนเมือง',peaks:['06:00–09:00','12:00–15:00','19:00–22:00']}
+            {id:'BKK',name:'สุวรรณภูมิ',location:'สนามบินสุวรรณภูมิ',peaks:['07:00–10:00','15:00–18:00','21:00–00:00'],liveFlightUrl:'https://suvarnabhumi.airportthai.co.th/flight'},
+            {id:'DMK',name:'ดอนเมือง',location:'สนามบินดอนเมือง',peaks:['06:00–09:00','12:00–15:00','19:00–22:00'],liveFlightUrl:'https://donmueang.airportthai.co.th/flight'}
           ], events:[]
         };
-        function mapsLink(location) {
+        const WEATHER_CITY_KEY = 'vroomi_weather_city_v1';
+        const VALID_WEATHER_CITIES = ['bkk','cnx','pty','hkt','kkc','hdy'];
+        let weatherEpoch = 0;
+        function safeHttpsUrl(u) {
+          try {
+            const parsed = new URL(String(u || ''));
+            return parsed.protocol === 'https:' ? parsed.href : null;
+          } catch { return null; }
+        }
+        function getSavedWeatherCity() {
+          try {
+            const c = String(localStorage.getItem(WEATHER_CITY_KEY) || 'bkk').toLowerCase();
+            return VALID_WEATHER_CITIES.includes(c) ? c : 'bkk';
+          } catch { return 'bkk'; }
+        }
+        function saveWeatherCity(city) {
+          try { localStorage.setItem(WEATHER_CITY_KEY, city); } catch {}
+        }
+        function renderWeatherCard(w, failed) {
+          const iconEl = byId('driver-weather-icon');
+          const mainEl = byId('driver-weather-main');
+          const subEl = byId('driver-weather-sub');
+          const badgesEl = byId('driver-weather-badges');
+          const tipEl = byId('driver-weather-moto-tip');
+          if (!mainEl || !badgesEl) return;
+          badgesEl.replaceChildren();
+          if (tipEl) tipEl.classList.add('hidden');
+          if (failed || !w || !w.ok) {
+            if (iconEl) iconEl.textContent = '🌤️';
+            mainEl.textContent = 'โหลดสภาพอากาศไม่สำเร็จ';
+            if (subEl) subEl.textContent = 'ที่มา: Open-Meteo • ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+            return;
+          }
+          if (iconEl) iconEl.textContent = w.weatherIcon || '🌤️';
+          const tempStr = typeof w.tempC === 'number' ? `${w.tempC.toFixed(1).replace(/\.0$/, '')}°C` : '—';
+          mainEl.textContent = `${tempStr} • ${w.weatherTh || 'อากาศปกติ'}`;
+          if (subEl) subEl.textContent = `${w.cityLabel || 'กรุงเทพฯ'} • ที่มา: ${w.source || 'Open-Meteo'}`;
+
+          const rainProb = typeof w.peakRainProb6h === 'number' ? w.peakRainProb6h : null;
+          const rainPill = document.createElement('span');
+          const highRain = rainProb !== null && rainProb >= 40;
+          rainPill.className = 'weather-pill' + (highRain ? ' warn' : '');
+          rainPill.textContent = rainProb === null
+            ? '💧 ฝน 6 ชม.: ไม่มีข้อมูล'
+            : highRain
+              ? `☔ โอกาสฝน ${rainProb}%${w.peakRainHour ? ' ช่วง ' + w.peakRainHour : ''}`
+              : `💧 โอกาสฝน 6 ชม. ${rainProb}%`;
+          badgesEl.append(rainPill);
+
+          const pmPill = document.createElement('span');
+          if (typeof w.pm25 === 'number') {
+            pmPill.className = 'weather-pill' + (w.pm25 > 75 ? ' alert' : (w.pm25 > 37.5 ? ' warn' : ''));
+            pmPill.textContent = `🌫️ PM2.5 ${w.pm25}${w.pm25LevelTh ? ' (' + w.pm25LevelTh + ')' : ''}`;
+          } else {
+            pmPill.className = 'weather-pill';
+            pmPill.textContent = '🌫️ PM2.5: ไม่มีข้อมูล';
+          }
+          badgesEl.append(pmPill);
+
+          if (tipEl && config.vehicleType === 'moto' && highRain) {
+            tipEl.classList.remove('hidden');
+          }
+        }
+        async function loadWeatherCard(city) {
+          const c = VALID_WEATHER_CITIES.includes(city) ? city : 'bkk';
+          const epoch = ++weatherEpoch;
+          const mainEl = byId('driver-weather-main');
+          if (mainEl) mainEl.textContent = 'กำลังโหลดอากาศ…';
+          try {
+            const res = await fetch('/api/weather?city=' + encodeURIComponent(c), { cache: 'no-store' });
+            if (!res.ok) throw Error('weather_err');
+            const data = await res.json();
+            if (epoch !== weatherEpoch) return;
+            renderWeatherCard(data, false);
+          } catch {
+            if (epoch === weatherEpoch) renderWeatherCard(null, true);
+          }
+        }
+        const weatherCitySel = byId('driver-weather-city');
+        if (weatherCitySel) {
+          weatherCitySel.value = getSavedWeatherCity();
+          weatherCitySel.addEventListener('change', () => {
+            const c = VALID_WEATHER_CITIES.includes(weatherCitySel.value) ? weatherCitySel.value : 'bkk';
+            saveWeatherCity(c);
+            loadWeatherCard(c);
+          });
+        }
+        function mapsLink(location, customMapsUrl) {
           const link = document.createElement('a');
-          const query = new URLSearchParams({api: '1', destination: location, travelmode: 'driving', dir_action: 'navigate'});
-          link.href = 'https://www.google.com/maps/dir/?' + query;
+          const safeCustom = safeHttpsUrl(customMapsUrl);
+          if (safeCustom && safeCustom.startsWith('https://www.google.com/maps/dir/')) {
+            link.href = safeCustom;
+          } else {
+            const query = new URLSearchParams({api: '1', destination: location, travelmode: 'driving', dir_action: 'navigate'});
+            link.href = 'https://www.google.com/maps/dir/?' + query;
+          }
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           link.className = 'driver-map-link block text-center bg-[#489b75] text-white font-bold text-base rounded-2xl';
@@ -10208,34 +10345,87 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const info=document.createElement('p'); info.className='text-base';info.textContent=live ? 'ขาเข้า 1 ชม. ข้างหน้า '+arrivals+' เที่ยว' : 'เที่ยวบิน 1 ชม. ข้างหน้า: ยังไม่มีข้อมูลสด';box.append(info);
           const crowd=document.createElement('p');crowd.className='text-base';crowd.textContent=live && timeValid(a.crowdFrom) ? 'คนอาจเริ่มออกประมาณ '+a.crowdFrom+' น.' : 'เวลาคนออก: ยังประเมินไม่ได้';box.append(crowd);
           const peakText=document.createElement('p');peakText.className='text-sm text-[#75685c]';peakText.textContent='ช่วงที่มักมีคนเยอะ (ประมาณการ): '+(peak.length?peak.join(' • '):'ยังไม่มีข้อมูล');box.append(peakText);
+          const aotUrl = safeHttpsUrl(a.liveFlightUrl);
+          if (aotUrl) {
+            const aot = document.createElement('a');
+            aot.href = aotUrl;
+            aot.target = '_blank';
+            aot.rel = 'noopener noreferrer';
+            aot.className = 'driver-aot-link';
+            aot.textContent = '✈️ เช็กไฟลต์ขาเข้าสด (AOT) ↗';
+            box.append(aot);
+          }
           box.append(mapsLink(a.location || a.name));
           return box;
         }
-        function renderHotspots(data) {
+        function renderHotspots(data, isLiveApi = false) {
           const air=byId('driver-hotspots-air'),ev=byId('driver-hotspots-events');air.replaceChildren();ev.replaceChildren();
           const airports=Array.isArray(data.airports)?data.airports:[];
           for(const def of fallback.airports) {
             const item=airports.find(x=>x?.id===def.id);
-            air.append(cardAir({...def,...(item || {}),name:def.name,location:def.location,peaks:Array.isArray(item?.peaks) && item.peaks.length?item.peaks:def.peaks},Boolean(item)));
+            air.append(cardAir({...def,...(item || {}),name:def.name,location:def.location,peaks:Array.isArray(item?.peaks) && item.peaks.length?item.peaks:def.peaks,liveFlightUrl:item?.liveFlightUrl || def.liveFlightUrl},Boolean(item)));
           }
-          const dates=[todayISO(),addCalendarDays(todayISO(),1)];
-          const events=(Array.isArray(data.events)?data.events:[]).filter(e=>dates.includes(e?.date) && e?.venue && e?.title && timeValid(e?.endTime) && e?.verified===true);
-          events.sort((a,b)=>a.date.localeCompare(b.date)||a.endTime.localeCompare(b.endTime));
-          if(!events.length){const p=document.createElement('p');p.className='bg-white rounded-2xl p-4 text-base';p.textContent='ยังไม่มีงานวันนี้หรือพรุ่งนี้ที่ตรวจสอบเวลาเลิกได้';ev.append(p);}
-          for(const e of events.slice(0,12)) {
-            const card=document.createElement('article');card.className='bg-white rounded-3xl border border-[#e7ded0] p-4 space-y-2';
-            const title=document.createElement('h3');title.className='text-lg font-bold';title.textContent=e.title;card.append(title);
-            const place=document.createElement('p');place.className='text-base';place.textContent=e.venue+' • '+(e.date===todayISO()?'วันนี้':'พรุ่งนี้');card.append(place);
-            const end=document.createElement('p');end.className='text-xl font-bold text-[#246b4e]';end.textContent='⏰ คาดว่าเลิก ~'+e.endTime+' น.';card.append(end);
-            card.append(mapsLink(e.venue));
+          const todayStr = todayISO(), tomorrowStr = addCalendarDays(todayStr, 1);
+          const dates=[todayStr, tomorrowStr];
+          const events=(Array.isArray(data.events)?data.events:[]).filter(e=>dates.includes(e?.date) && e?.venue && e?.title && e?.verified===true && (isLiveApi || timeValid(e?.endTime) || Boolean(e?.timeNote)));
+          events.sort((a,b)=>a.date.localeCompare(b.date)||(a.endTime||'99:99').localeCompare(b.endTime||'99:99'));
+          if(!events.length){const p=document.createElement('p');p.className='bg-white rounded-2xl p-4 text-base';p.textContent='ยังไม่มีงานวันนี้หรือพรุ่งนี้ที่ตรวจสอบข้อมูลได้';ev.append(p);}
+          for(const e of events.slice(0,20)) {
+            const card=document.createElement('article');card.className='bg-white rounded-3xl border border-[#e7ded0] p-4 space-y-2.5';
+            const badges=document.createElement('div');badges.className='flex flex-wrap items-center gap-1.5';
+            const dayTag=e.dayTag || (e.date===todayStr?'วันนี้':'พรุ่งนี้');
+            const bDay=document.createElement('span');bDay.className='hotspot-badge'+(dayTag==='วันนี้'?' today':'');bDay.textContent=dayTag;badges.append(bDay);
+            const bVenue=document.createElement('span');bVenue.className='hotspot-badge';bVenue.textContent=e.hall ? `${e.venue} • ${e.hall}` : e.venue;badges.append(bVenue);
+            card.append(badges);
+
+            const title=document.createElement('h3');title.className='text-lg font-bold leading-snug';title.textContent=e.title;card.append(title);
+
+            const timeEl=document.createElement('p');
+            if (timeValid(e.endTime)) {
+              timeEl.className='text-lg font-bold text-[#246b4e]';
+              timeEl.textContent='⏰ คาดว่าเลิก ~'+e.endTime+' น.';
+            } else {
+              timeEl.className='text-sm font-bold text-[#5a4e43]';
+              timeEl.textContent='🕒 '+(e.timeNote || (dayTag+' • ตรวจเวลาที่เว็บผู้จัด'));
+            }
+            card.append(timeEl);
+
+            if (e.dateLabel || e.sourceName) {
+              const meta=document.createElement('p');meta.className='text-xs text-[#75685c] flex flex-wrap items-center gap-x-2 gap-y-1';
+              if (e.dateLabel) {
+                const sp=document.createElement('span');sp.textContent='📅 '+e.dateLabel;meta.append(sp);
+              }
+              const srcHref = safeHttpsUrl(e.sourceUrl);
+              if (srcHref) {
+                const sl=document.createElement('a');
+                sl.href=srcHref;sl.target='_blank';sl.rel='noopener noreferrer';sl.className='hotspot-source-link';
+                sl.textContent='ที่มา: '+(e.sourceName || 'เว็บผู้จัด')+' ↗';
+                meta.append(sl);
+              } else if (e.sourceName) {
+                const sp=document.createElement('span');sp.textContent='ที่มา: '+e.sourceName;meta.append(sp);
+              }
+              card.append(meta);
+            }
+
+            card.append(mapsLink(e.venue, e.mapsUrl));
             ev.append(card);
           }
-          byId('driver-hotspots-source').textContent=data===fallback?'ใช้ช่วงเวลาที่มักมีคนเยอะ • ไม่ใช่ข้อมูลเที่ยวบินสด':'ตรวจข้อมูลที่บันทึกล่าสุด • ถ้าข้อมูลสดเก่าจะไม่แสดงจำนวนเที่ยวบิน';
+          if (isLiveApi && data.sourcesStatus) {
+            const okNames = Object.entries(data.sourcesStatus).filter(([,s]) => s?.ok).map(([k]) => k);
+            byId('driver-hotspots-source').textContent = okNames.length
+              ? `ปฏิทินงานสดจาก ${okNames.join(' • ')} (${events.length} งานวันนี้–พรุ่งนี้)`
+              : 'ดึงปฏิทินงานไม่สำเร็จชั่วคราว • ใช้ข้อมูลพื้นฐาน';
+          } else {
+            byId('driver-hotspots-source').textContent = config.vehicleType === 'moto'
+              ? 'ปฏิทินงานวันนี้–พรุ่งนี้ • ดึงข้อมูลสดไม่สำเร็จชั่วคราว'
+              : (data===fallback?'ใช้ช่วงเวลาที่มักมีคนเยอะ • ไม่ใช่ข้อมูลเที่ยวบินสด':'ตรวจข้อมูลที่บันทึกล่าสุด • ถ้าข้อมูลสดเก่าจะไม่แสดงจำนวนเที่ยวบิน');
+          }
         }
         const setHotspotTab = tab => {
-          const air=tab==='air';
-          byId('driver-hotspots-air').classList.toggle('hidden',!air);
-          byId('driver-hotspots-events').classList.toggle('hidden',air);
+          const moto = config.vehicleType === 'moto';
+          const air = !moto && tab === 'air';
+          byId('driver-hotspots-air').classList.toggle('hidden', !air);
+          byId('driver-hotspots-events').classList.toggle('hidden', air);
           for(const [id,sel] of [['driver-hotspots-air-tab',air],['driver-hotspots-events-tab',!air]]) {
             const el=byId(id); el.setAttribute('aria-pressed',String(sel));el.classList.toggle('bg-[#489b75]',sel);el.classList.toggle('text-white',sel);el.classList.toggle('bg-white',!sel);el.classList.toggle('text-[#2e261f]',!sel);
           }
@@ -10244,16 +10434,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
         byId('driver-hotspots-events-tab').addEventListener('click',()=>setHotspotTab('events'));
         byId('driver-hotspots-open').addEventListener('click',async e=>{
           show(byId('driver-hotspots-dialog'),e.currentTarget);
-          if (config.vehicleType === 'moto') return;
-          setHotspotTab('air');
-          renderHotspots(fallback);
+          const moto = config.vehicleType === 'moto';
+          setHotspotTab(moto ? 'events' : 'air');
+          const selectedCity = getSavedWeatherCity();
+          if (weatherCitySel) weatherCitySel.value = selectedCity;
+          loadWeatherCard(selectedCity);
+          renderHotspots(fallback, false);
+          try {
+            const apiRes = await fetch('/api/hotspots', { cache: 'no-store' });
+            if (apiRes.ok) {
+              const apiData = await apiRes.json();
+              if (apiData && typeof apiData === 'object' && apiData.ok) {
+                renderHotspots(apiData, true);
+                return;
+              }
+            }
+          } catch {}
           try {
             const response=await fetch('/data/hotspots.json',{cache:'no-store'});
             if(!response.ok)throw Error('offline');
             const data=await response.json();
             if(!data || typeof data!=='object')throw Error('invalid');
-            renderHotspots(data);
-          }catch{renderHotspots(fallback);}
+            renderHotspots(data, false);
+          }catch{renderHotspots(fallback, false);}
         });
         let returnTrip=false, lastQuote=null;
         const valid = el => {

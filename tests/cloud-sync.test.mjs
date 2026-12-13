@@ -538,3 +538,141 @@ test('Pocket: grouped keys and both original-ID reversals survive stale retry an
   assert.equal((await sync('POST',v24({config:{pocketEntries:parts}}))).status,200);
   assert.deepEqual((await sync()).payload.config.pocketEntries,{...parts,...undo});
 });
+
+test('GET /api/weather returns Open-Meteo weather, 1-6h rain peak, PM2.5, and fail-soft AQ', async (t) => {
+  const bkkForecast = {
+    current: { time: '2026-12-13T14:00', temperature_2m: 31.4, weather_code: 2 },
+    hourly: {
+      time: [
+        '2026-12-13T14:00', '2026-12-13T15:00', '2026-12-13T16:00',
+        '2026-12-13T17:00', '2026-12-13T18:00', '2026-12-13T19:00', '2026-12-13T20:00'
+      ],
+      precipitation_probability: [10, 20, 35, 50, 75, 40, 15],
+      precipitation: [0, 0, 0.2, 0.5, 2.1, 0.3, 0]
+    }
+  };
+  let failAq = false;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const s = String(url);
+    if (s.includes('air-quality-api.open-meteo.com')) {
+      if (failAq) return new Response('err', { status: 503 });
+      return new Response(JSON.stringify({ current: { pm2_5: 42.6 } }), { status: 200 });
+    }
+    if (s.includes('api.open-meteo.com')) return new Response(JSON.stringify(bkkForecast), { status: 200 });
+    throw new Error('Unexpected fetch: ' + s);
+  });
+
+  const res = await worker.fetch(new Request('https://vroomi-app-staging.peet2208.workers.dev/api/weather?city=bkk'), { APP_ENV: 'staging' }, {});
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Cache-Control'), 'public, max-age=1800');
+  const data = await res.json();
+  assert.equal(data.city, 'bkk');
+  assert.equal(data.cityLabel, 'กรุงเทพฯ');
+  assert.equal(data.tempC, 31.4);
+  assert.equal(data.weatherIcon, '⛅');
+  assert.equal(data.weatherTh, 'มีเมฆบางส่วน');
+  assert.equal(data.rainProbNow, 10);
+  assert.equal(data.peakRainProb6h, 75);
+  assert.equal(data.peakRainHour, '18:00');
+  assert.equal(data.pm25, 42.6);
+  assert.equal(data.pm25LevelTh, 'เริ่มมีผลกระทบ');
+  assert.equal(data.source, 'Open-Meteo');
+
+  // Unknown city falls back to bkk; Air Quality failure fails soft with pm25: null
+  failAq = true;
+  const soft = await worker.fetch(new Request('https://vroomi-app-staging.peet2208.workers.dev/api/weather?city=unknown'), { APP_ENV: 'staging' }, {});
+  assert.equal(soft.status, 200);
+  const softData = await soft.json();
+  assert.equal(softData.city, 'bkk');
+  assert.equal(softData.pm25, null);
+  assert.equal(softData.pm25LevelTh, null);
+});
+
+test('GET /api/hotspots parses IMPACT/QSNCC/BITEC in parallel, never fabricates closing times, and fails soft per source', async (t) => {
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 7 * 3600000 + 86400000).toISOString().slice(0, 10);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const thMonths = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  const impactHtml = `
+    <div class="eb-category-4 eb-event-101 eb-event-item-grid-default-layout">
+      <a class="eb-event-title" href="/th/visitors/event-calendar/expo-today">มหกรรมทดสอบ IMPACT</a>
+      <div class="eb-event-date-time">${String(td).padStart(2, '0')} ${thMonths[tm]} ${ty + 543}</div>
+      <div class="eb-event-location"><span>อิมแพ็ค ชาเลนเจอร์</span></div>
+    </div>`;
+  const qsnccNext = {
+    props: {
+      pageProps: {
+        calendarEvents: {
+          results: [
+            {
+              uid: 'qsncc-no-time',
+              data: { title: 'งาน QSNCC ไม่มีเวลาปิด', location: 'Hall 5', startDate2: `${today}T03:00:00+0000`, endDate2: `${today}T10:56:00+0000`, timeInfoVisibility: false }
+            },
+            {
+              uid: 'qsncc-with-time',
+              data: { title: 'งาน QSNCC มีเวลาปิด', location: 'Hall 8', startDate2: `${tomorrow}T02:00:00+0000`, endDate2: `${tomorrow}T11:00:00+0000`, timeInfoVisibility: true }
+            }
+          ]
+        }
+      }
+    }
+  };
+  const qsnccHtml = `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(qsnccNext)}</script></html>`;
+  const bitecJson = {
+    events: [
+      {
+        slug: 'bitec-mega',
+        title: 'BITEC Mega Fair',
+        eventFieldGroup: { eventStartdate: `${today} 10:00:00`, eventEnddate: `${today} 21:00:00`, eventHall: 'EH 101' }
+      }
+    ]
+  };
+
+  let failImpact = false;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const s = String(url);
+    if (s.includes('impact.co.th')) {
+      if (failImpact) throw new Error('timeout');
+      return new Response(impactHtml, { status: 200 });
+    }
+    if (s.includes('qsncc.com')) return new Response(qsnccHtml, { status: 200 });
+    if (s.includes('bitec.co.th')) return new Response(JSON.stringify(bitecJson), { status: 200 });
+    throw new Error('Unexpected fetch: ' + s);
+  });
+
+  const res = await worker.fetch(new Request('https://vroomi-app-staging.peet2208.workers.dev/api/hotspots'), { APP_ENV: 'staging' }, {});
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Cache-Control'), 'public, max-age=21600');
+  const body = await res.json();
+  assert.equal(body.airports.find((a) => a.id === 'BKK').liveFlightUrl, 'https://suvarnabhumi.airportthai.co.th/flight');
+  assert.equal(body.airports.find((a) => a.id === 'DMK').liveFlightUrl, 'https://donmueang.airportthai.co.th/flight');
+  assert.deepEqual([body.sourcesStatus.IMPACT.ok, body.sourcesStatus.QSNCC.ok, body.sourcesStatus.BITEC.ok], [true, true, true]);
+  assert.equal(body.events.length, 4);
+
+  const impactEv = body.events.find((e) => e.sourceName === 'IMPACT');
+  assert.equal(impactEv.endTime, null);
+  assert.match(impactEv.timeNote, /จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด/);
+
+  const qNoTime = body.events.find((e) => e.title === 'งาน QSNCC ไม่มีเวลาปิด');
+  assert.equal(qNoTime.endTime, null);
+  assert.match(qNoTime.timeNote, /จัดวันนี้ • ตรวจเวลาที่เว็บผู้จัด/);
+
+  const qWithTime = body.events.find((e) => e.title === 'งาน QSNCC มีเวลาปิด');
+  assert.equal(qWithTime.dayTag, 'พรุ่งนี้');
+  assert.equal(qWithTime.endTime, '18:00');
+
+  const bitecEv = body.events.find((e) => e.sourceName === 'BITEC');
+  assert.equal(bitecEv.endTime, '21:00');
+  assert.equal(bitecEv.sourceUrl, 'https://www.bitec.co.th/th/event/bitec-mega');
+
+  // Fail-soft: IMPACT throws timeout, QSNCC & BITEC still succeed cleanly
+  failImpact = true;
+  const partial = await worker.fetch(new Request('https://vroomi-app-staging.peet2208.workers.dev/api/hotspots'), { APP_ENV: 'staging' }, {});
+  assert.equal(partial.status, 200);
+  const partialBody = await partial.json();
+  assert.equal(partialBody.sourcesStatus.IMPACT.ok, false);
+  assert.equal(partialBody.sourcesStatus.QSNCC.ok, true);
+  assert.equal(partialBody.sourcesStatus.BITEC.ok, true);
+  assert.equal(partialBody.events.length, 3);
+});
+
