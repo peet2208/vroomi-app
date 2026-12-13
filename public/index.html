@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-eJl87PY0Dm3YlWqW+J1siSoItpxUGHs+ygbXaqmq5nY=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-+Yq3dkqwZ9LRRQhNc2aElIalj1h1c8Mm9IRcSdOTofg=' 'sha256-D/RWuWfftSaafxtm7JQNjYfv4jhhiKdLROzfg/0ONEs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#489b75">
@@ -1514,7 +1514,44 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     #driver-tools-home .tool-title { font-size: 1rem; line-height: 1.4; }
     #driver-tools-home .tool-note { font-size: .875rem; margin-top: .375rem; font-weight: 400; }
+    #driver-vehicle-open { position: relative; }
     #driver-vehicle-open .tool-title { white-space: nowrap; }
+    .vroomi-alert-dot[data-severity="warning"] { background: #d98b16 !important; box-shadow: 0 0 0 1.5px var(--card-bg, #fff); }
+    .vroomi-alert-dot[data-severity="urgent"] { background: #dc4c3e !important; box-shadow: 0 0 0 1.5px var(--card-bg, #fff); }
+    body.dark-mode .vroomi-alert-dot[data-severity="warning"] { background: #f5b841 !important; box-shadow: 0 0 0 1.5px var(--card-bg, #1e1b18); }
+    body.dark-mode .vroomi-alert-dot[data-severity="urgent"] { background: #ff6b5c !important; box-shadow: 0 0 0 1.5px var(--card-bg, #1e1b18); }
+    #dot-card-vehicle { position: absolute; top: .75rem; right: .75rem; width: .625rem; height: .625rem; border-radius: 999px; pointer-events: none; }
+    #btn-header-sos {
+      min-width: 44px; min-height: 44px; height: 2.75rem; padding: 0 .6rem;
+      border-radius: 999px; border: 1px solid #f0b8b1; background: #fdf0ee; color: #9e2a20;
+      font-size: .75rem; font-weight: 800; letter-spacing: .02em;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; cursor: pointer; transition: background .15s, border-color .15s;
+    }
+    #btn-header-sos:hover { background: #fbe3df; border-color: #e69d94; }
+    #btn-header-sos:active { transform: scale(.97); }
+    body.dark-mode #btn-header-sos { background: #2f1d1b; border-color: #7c3a33; color: #ffb3ab; }
+    body.dark-mode #btn-header-sos:hover { background: #3b2421; border-color: #9c4a41; }
+    #care-docs-section {
+      scroll-margin-top: 5.5rem; scroll-margin-bottom: 5.5rem;
+      border-radius: 1rem;
+      transition: box-shadow .28s ease, background-color .28s ease;
+    }
+    #care-docs-section.care-doc-highlight {
+      background-color: var(--honey-soft);
+      box-shadow: 0 0 0 3px var(--honey), 0 6px 18px rgba(242, 180, 77, .22);
+      padding: .75rem;
+      margin-inline: -.5rem;
+    }
+    body.dark-mode #care-docs-section.care-doc-highlight {
+      background-color: rgba(242, 180, 77, .14);
+      box-shadow: 0 0 0 3px #f2b44d;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #btn-header-sos, #care-docs-section, #care-docs-section.care-doc-highlight {
+        transition: none !important; animation: none !important;
+      }
+    }
     @media (max-width: 380px) {
       #driver-tools-home .tool-title { font-size: .9375rem; }
     }
@@ -1902,16 +1939,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
           สรุปยอด
         </button>
         <button id="tab-btn-tools" type="button" class="pill-tab relative px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer">
-          เครื่องมือ<span id="dot-tab-tools" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]"></span>
+          เครื่องมือ<span id="dot-tab-tools" class="vroomi-alert-dot hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]" data-severity="none" aria-label=""></span>
         </button>
       </nav>
     </header>
 
     <!-- ==================== VEHICLE & PRICE PILL ==================== -->
-    <div class="w-full mb-3.5 flex items-center gap-1.5">
+    <div id="global-utility-bar" class="w-full mb-3.5 flex items-center gap-1.5">
     <button id="btn-open-vehicle" type="button"
-      class="flex-1 min-w-0 px-3 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-2 transition cursor-pointer text-left">
-      <div class="flex items-center gap-2 min-w-0">
+      class="flex-1 min-w-0 px-2.5 py-2.5 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-1.5 transition cursor-pointer text-left">
+      <div class="flex items-center gap-1.5 min-w-0">
         <span id="pill-energy-ico" class="w-7 h-7 rounded-xl bg-[#eef6f1] flex items-center justify-center text-sm shrink-0">⛽</span>
         <div class="min-w-0">
           <div id="pill-fuel-line" class="text-xs font-bold text-[#2e261f] truncate tabular">
@@ -1923,10 +1960,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
       </div>
       <span aria-hidden="true" title="ตั้งค่ารถและพลังงาน"
-        class="w-8 h-8 rounded-xl bg-[#faf7f2] border border-[#e7ded0] flex items-center justify-center text-sm text-[#5a4e43] shrink-0">
+        class="w-7 h-7 rounded-xl bg-[#faf7f2] border border-[#e7ded0] flex items-center justify-center text-xs text-[#5a4e43] shrink-0">
         ⚙️
       </span>
     </button>
+    <button id="btn-header-sos" type="button" aria-label="เบอร์ฉุกเฉิน SOS" title="เบอร์ฉุกเฉิน & ช่วยเหลือบนถนน (SOS)">SOS</button>
     <button id="btn-header-sync" type="button" aria-label="Google Cloud Sync" title="สำรองข้อมูลคลาวด์ (Google Sync)"
       class="relative w-10 h-11 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-center text-sm shrink-0 cursor-pointer transition">
       <span id="header-sync-icon">☁️</span>
@@ -3017,9 +3055,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <span class="tool-note">ลองเทียบค่าไฟ</span>
           </button>
           <button id="driver-vehicle-open" type="button" aria-expanded="false" aria-controls="driver-vehicle-legacy" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
+            <span id="dot-card-vehicle" class="vroomi-alert-dot hidden" data-severity="none" aria-label=""></span>
             <span class="text-3xl mb-3" aria-hidden="true">🚗</span>
             <span class="tool-title">ดูแลรถของฉัน</span>
-            <span class="tool-note">พ.ร.บ. • เตือนเช็กระยะ</span>
+            <span class="tool-note">ราคาน้ำมัน • สมุดเติม • พ.ร.บ.</span>
           </button>
         </div>
         <details class="cozy-card wellness" id="life-goal">
@@ -3044,9 +3083,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <button id="driver-vehicle-back" type="button" class="min-h-12 px-4 text-base font-bold rounded-2xl bg-[#eaf5ef] text-[#236a4a]">← กลับไปเครื่องมือ</button>
       <!-- Sub-tool Segmented Bar (4 Tools for Fuel/Gas, 3 Tools for EV — Single-Line 360px Safe) -->
       <div id="tools-sub-bar" class="bg-[#efe9df] p-1 rounded-2xl grid grid-cols-4 gap-1 text-[11px] font-semibold">
-        <button id="sub-btn-oil" type="button" class="filter-pill relative active py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ราคาน้ำมัน<span id="dot-sub-oil" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]"></span></button>
+        <button id="sub-btn-oil" type="button" class="filter-pill relative active py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ราคาน้ำมัน<span id="dot-sub-oil" class="vroomi-alert-dot hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]" data-severity="none" aria-label=""></span></button>
         <button id="sub-btn-fuellog" type="button" class="filter-pill py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">เติมน้ำมัน</button>
-        <button id="sub-btn-care" type="button" class="filter-pill relative py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ดูแลรถ<span id="dot-sub-care" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]"></span></button>
+        <button id="sub-btn-care" type="button" class="filter-pill relative py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ดูแลรถ<span id="dot-sub-care" class="vroomi-alert-dot hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]" data-severity="none" aria-label=""></span></button>
         <button id="sub-btn-sos" type="button" class="filter-pill py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">SOS</button>
       </div>
 
@@ -3297,7 +3336,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div id="care-km-list" class="space-y-3"></div>
 
           <!-- Date-based trackers (PRB / Tax / Insurance) -->
-          <div class="pt-3 border-t border-[#f0e9de] space-y-3">
+          <div id="care-docs-section" class="pt-3 border-t border-[#f0e9de] space-y-3">
             <div class="text-xs font-bold text-[#5a4e43]">วันหมดอายุเอกสารรถ</div>
             <div class="grid grid-cols-1 gap-2.5">
               <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
@@ -10236,13 +10275,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const byId = id => document.getElementById(id);
         const home = byId('driver-tools-home'), legacy = byId('driver-vehicle-legacy');
         const money = n => Number(n).toLocaleString('th-TH', {maximumFractionDigits:0});
-        const setVehicleOpen = open => {
+        const setVehicleOpen = (open, opts = {}) => {
+          const shouldFocus = opts.focus !== false;
           home.classList.toggle('hidden', open);
           legacy.classList.toggle('hidden', !open);
           byId('driver-vehicle-open').setAttribute('aria-expanded', String(open));
-          byId(open ? 'driver-vehicle-back' : 'driver-vehicle-open').focus();
+          if (shouldFocus) byId(open ? 'driver-vehicle-back' : 'driver-vehicle-open').focus();
           if (open && typeof renderCarCare === 'function') renderCarCare();
         };
+        window.__vroomiSetVehicleOpen = setVehicleOpen;
         byId('driver-vehicle-open').addEventListener('click', () => setVehicleOpen(true));
         byId('driver-vehicle-back').addEventListener('click', () => setVehicleOpen(false));
         const dialogs = [byId('driver-hotspots-dialog'), byId('driver-fare-dialog'), evCard];
@@ -14958,8 +14999,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         const hasRed = alerts.length > 0;
         const hasAmber = !hasRed && earlyAlerts.length > 0;
+        const vehicleSeverity = hasRed ? 'urgent' : (hasAmber ? 'warning' : 'none');
+        window.__VROOMI_VEHICLE_ALERT_SEVERITY__ = vehicleSeverity;
         window.__VROOMI_CARE_LEVEL__ = hasRed ? 'red' : (hasAmber ? 'amber' : 'none');
-        hasCareAlert = hasRed || hasAmber;
+        hasCareAlert = vehicleSeverity !== 'none';
 
         const banner = document.getElementById('care-alert-banner');
         if (banner) {
@@ -14998,11 +15041,64 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
       }
 
+      let deepNavEpoch = 0;
+      let deepNavRaf = 0;
+      let deepNavHighlightTimer = null;
+      function navigateToVehicleSubTool(sub, options = {}) {
+        const epoch = ++deepNavEpoch;
+        if (deepNavRaf) { cancelAnimationFrame(deepNavRaf); deepNavRaf = 0; }
+        if (deepNavHighlightTimer) { clearTimeout(deepNavHighlightTimer); deepNavHighlightTimer = null; }
+        const prevDocs = document.getElementById('care-docs-section');
+        if (prevDocs) prevDocs.classList.remove('care-doc-highlight');
+
+        // Open vehicle group before showing Tools tab so the 2x2 tools grid never flashes.
+        if (typeof window.__vroomiSetVehicleOpen === 'function') {
+          window.__vroomiSetVehicleOpen(true, { focus: false });
+        } else {
+          document.getElementById('driver-tools-home')?.classList.add('hidden');
+          document.getElementById('driver-vehicle-legacy')?.classList.remove('hidden');
+          document.getElementById('driver-vehicle-open')?.setAttribute('aria-expanded', 'true');
+        }
+        switchTab('tools');
+        switchSubToolV13(sub);
+
+        const targetId = options.scrollTargetId;
+        if (!targetId) return;
+        const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        let attempts = 0;
+        const waitForTargetReady = () => {
+          if (epoch !== deepNavEpoch) return;
+          const target = document.getElementById(targetId);
+          if (!target) return;
+          const isReady = !target.closest('.hidden') && target.getBoundingClientRect().height > 0;
+          if (!isReady && attempts < 10) {
+            attempts += 1;
+            deepNavRaf = requestAnimationFrame(waitForTargetReady);
+            return;
+          }
+          deepNavRaf = 0;
+          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+          if (options.highlight) {
+            target.classList.add('care-doc-highlight');
+            deepNavHighlightTimer = setTimeout(() => {
+              if (epoch === deepNavEpoch) target.classList.remove('care-doc-highlight');
+              deepNavHighlightTimer = null;
+            }, 1800);
+          }
+        };
+        deepNavRaf = requestAnimationFrame(waitForTargetReady);
+      }
+
       const btnCareHomeView = document.getElementById('btn-care-home-view');
       if (btnCareHomeView) {
         btnCareHomeView.addEventListener('click', () => {
-          switchTab('tools');
-          switchSubTool('care');
+          navigateToVehicleSubTool('care', { scrollTargetId: 'care-docs-section', highlight: true });
+        });
+      }
+      const btnHeaderSos = document.getElementById('btn-header-sos');
+      if (btnHeaderSos) {
+        btnHeaderSos.addEventListener('click', () => {
+          navigateToVehicleSubTool('sos');
         });
       }
       const btnCareHomeDismiss = document.getElementById('btn-care-home-dismiss');
@@ -15015,31 +15111,63 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
-      function setDotColor(el, level) {
+      function getVehicleAlertSeverity() {
+        const sv = window.__VROOMI_VEHICLE_ALERT_SEVERITY__;
+        if (sv === 'urgent' || sv === 'warning' || sv === 'none') return sv;
+        const lv = window.__VROOMI_CARE_LEVEL__;
+        if (lv === 'red') return 'urgent';
+        if (lv === 'amber') return 'warning';
+        return hasCareAlert ? 'urgent' : 'none';
+      }
+
+      function setDotColor(el, level, customLabels) {
         if (!el) return;
+        const severity = (level === 'urgent' || level === 'red')
+          ? 'urgent'
+          : ((level === 'warning' || level === 'amber') ? 'warning' : 'none');
+        const labels = customLabels || {
+          urgent: 'แจ้งเตือนดูแลรถเร่งด่วน',
+          warning: 'แจ้งเตือนดูแลรถล่วงหน้า',
+          none: ''
+        };
         el.classList.remove('bg-[#eb7a6b]', 'bg-[#e5a03c]', 'vroomi-dot-red', 'vroomi-dot-amber');
-        if (level === 'red') {
+        el.dataset.severity = severity;
+        if (severity === 'urgent') {
           el.classList.add('bg-[#eb7a6b]', 'vroomi-dot-red');
           el.classList.remove('hidden');
-        } else if (level === 'amber') {
+          el.setAttribute('role', 'status');
+          el.setAttribute('aria-label', labels.urgent || 'แจ้งเตือนเร่งด่วน');
+        } else if (severity === 'warning') {
           el.classList.add('bg-[#e5a03c]', 'vroomi-dot-amber');
           el.classList.remove('hidden');
+          el.setAttribute('role', 'status');
+          el.setAttribute('aria-label', labels.warning || 'แจ้งเตือนล่วงหน้า');
         } else {
           el.classList.add('hidden');
+          el.removeAttribute('role');
+          el.setAttribute('aria-label', '');
         }
       }
 
       function updateNotificationDots() {
         const dTools = document.getElementById('dot-tab-tools');
+        const dCardVehicle = document.getElementById('dot-card-vehicle');
         const dOil = document.getElementById('dot-sub-oil');
         const dCare = document.getElementById('dot-sub-care');
         const showOilDot = hasUnseenOilChange && !isEVFuel();
-        const careLv = window.__VROOMI_CARE_LEVEL__ || (hasCareAlert ? 'red' : 'none');
+        const vehicleSeverity = getVehicleAlertSeverity();
 
-        setDotColor(dOil, showOilDot ? 'red' : 'none');
-        setDotColor(dCare, careLv);
-        const toolsLv = (showOilDot || careLv === 'red') ? 'red' : (careLv === 'amber' ? 'amber' : 'none');
-        setDotColor(dTools, toolsLv);
+        setDotColor(dOil, showOilDot ? 'urgent' : 'none', { urgent: 'มีประกาศปรับราคาน้ำมัน', warning: '', none: '' });
+        setDotColor(dCardVehicle, vehicleSeverity);
+        setDotColor(dCare, vehicleSeverity);
+
+        const toolsSeverity = (vehicleSeverity === 'urgent' || showOilDot)
+          ? 'urgent'
+          : (vehicleSeverity === 'warning' ? 'warning' : 'none');
+        const toolsLabels = (showOilDot && vehicleSeverity !== 'urgent')
+          ? { urgent: 'มีประกาศปรับราคาน้ำมัน', warning: 'แจ้งเตือนดูแลรถล่วงหน้า', none: '' }
+          : undefined;
+        setDotColor(dTools, toolsSeverity, toolsLabels);
       }
 
       function renderOilBoard() {
@@ -15709,6 +15837,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         }
         checkCarCareAlerts();
+        updateNotificationDots();
         renderHistory();
         refreshingDate = false;
       }

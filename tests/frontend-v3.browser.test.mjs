@@ -2853,6 +2853,253 @@ test('Hotspots Events: hides ended events >45m past close, sorts 3 groups, updat
   assert.deepEqual(errors, []);
 });
 
+test('TASK 01 Vehicle Alert Deep Navigation: 1-tap to care docs, smooth/reduced scroll, highlight lifecycle, no date input focus', async t => {
+  // Fixture clock is 2026-12-11 (BKK); 2026-12-26 is 15 days away (<= 30 urgent -> shows home banner)
+  const { page, errors } = await openFixture(t, {
+    storage: { vroomi_carcare_v1: { prbDate: '2026-12-26', taxDate: '', insDate: '' } }
+  });
+  await page.waitForSelector('#care-home-banner:not(.hidden)');
+  assert.match(await page.textContent('#care-home-title'), /เอกสารรถใกล้ครบกำหนด/);
+
+  // Instrument scrollIntoView to verify exact options and target without flaky timing
+  await page.evaluate(() => {
+    window.__scrollCalls = [];
+    const orig = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function(arg) {
+      window.__scrollCalls.push({ id: this.id, arg });
+      return orig.call(this, arg);
+    };
+  });
+
+  await page.click('#btn-care-home-view');
+  // Immediately opens vehicle group + care panel without stopping on #driver-tools-home
+  assert.equal(await page.isVisible('#view-tools'), true);
+  assert.equal(await page.isVisible('#driver-tools-home'), false);
+  assert.equal(await page.isVisible('#driver-vehicle-legacy'), true);
+  assert.equal(await page.isVisible('#sub-panel-care'), true);
+  await page.waitForFunction(() => document.getElementById('care-docs-section')?.classList.contains('care-doc-highlight'));
+  const calls = await page.evaluate(() => window.__scrollCalls);
+  assert.ok(calls.some(c => c.id === 'care-docs-section' && c.arg?.behavior === 'smooth' && c.arg?.block === 'center'));
+  // Must NOT auto-focus any date input (no keyboard/date picker popup)
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName === 'INPUT'), false);
+  // Highlight clears automatically after ~1.8s
+  await page.waitForFunction(() => !document.getElementById('care-docs-section')?.classList.contains('care-doc-highlight'), { timeout: 4000 });
+
+  // Verify prefers-reduced-motion switches to instant scroll ('auto') and static highlight, and repeated rapid clicks don't break
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.click('#tab-btn-today');
+  await page.evaluate(() => {
+    window.__scrollCalls = [];
+    const btn = document.getElementById('btn-care-home-view');
+    btn.click();
+    btn.click();
+  });
+  await page.waitForFunction(() => document.getElementById('care-docs-section')?.classList.contains('care-doc-highlight'));
+  const reducedCalls = await page.evaluate(() => window.__scrollCalls);
+  assert.ok(reducedCalls.some(c => c.id === 'care-docs-section' && c.arg?.behavior === 'auto' && c.arg?.block === 'center'));
+  assert.equal(await page.locator('#care-docs-section').evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+  assert.deepEqual(errors, []);
+});
+
+test('TASK 02 Unified Multi-Level Notification Badges: none/warning/urgent sync across 3 locations, boundaries, edits, reload, and Cloud Sync', async t => {
+  const readDots = (page) => page.evaluate(() => ['dot-tab-tools', 'dot-card-vehicle', 'dot-sub-care'].map(id => {
+    const el = document.getElementById(id);
+    return { id, hidden: el.classList.contains('hidden'), sev: el.dataset.severity, label: el.getAttribute('aria-label') };
+  }));
+  const setCareDate = (page, id, iso) => page.evaluate(({ id, iso }) => {
+    const el = document.getElementById(id);
+    el.value = iso;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, { id, iso });
+
+  // 1) None: all 3 hidden (doc > 90 days away: 2027-06-01)
+  {
+    const { page, errors } = await openFixture(t, {
+      storage: { vroomi_carcare_v1: { prbDate: '2027-06-01', taxDate: '2027-06-01', insDate: '2027-06-01' } }
+    });
+    const dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, true); assert.equal(d.sev, 'none'); }
+    assert.deepEqual(errors, []);
+  }
+
+  // 2) Boundary warning (day = 2026-12-11 -> +31 days = 2027-01-11 is warning, NOT urgent)
+  {
+    const { page, errors } = await openFixture(t, {
+      storage: { vroomi_carcare_v1: { prbDate: '2027-01-11', taxDate: '', insDate: '' } }
+    });
+    const dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, false); assert.equal(d.sev, 'warning'); assert.match(d.label, /ล่วงหน้า/); }
+    // Opening care panel without fixing MUST NOT clear badges
+    await page.click('#tab-btn-tools');
+    await page.click('#driver-vehicle-open');
+    await page.click('#sub-btn-care');
+    const afterView = await readDots(page);
+    for (const d of afterView) { assert.equal(d.hidden, false); assert.equal(d.sev, 'warning'); }
+    assert.deepEqual(errors, []);
+  }
+
+  // 3) Urgent + Warning -> urgent on all 3 -> fix urgent -> downgrades to warning -> fix warning -> none (no reload) + persists on reload
+  {
+    // 2027-01-10 is +30 days (urgent boundary); 2027-02-05 is +56 days (warning)
+    const { page, errors } = await openFixture(t, {
+      storage: { vroomi_carcare_v1: { prbDate: '2027-01-10', taxDate: '2027-02-05', insDate: '' } }
+    });
+    let dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, false); assert.equal(d.sev, 'urgent'); assert.match(d.label, /เร่งด่วน/); }
+
+    // Open Care panel and update urgent PRB to 2027-12-01 -> all 3 downgrade to warning (amber) immediately
+    await page.click('#btn-care-home-view');
+    await setCareDate(page, 'care-prb-date', '2027-12-01');
+    dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, false); assert.equal(d.sev, 'warning'); }
+
+    // Reload page -> warning persists
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dot-tab-tools');
+    dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, false); assert.equal(d.sev, 'warning'); }
+
+    // Now fix warning Tax date -> all 3 hidden immediately
+    await page.click('#tab-btn-tools');
+    await page.click('#driver-vehicle-open');
+    await page.click('#sub-btn-care');
+    await setCareDate(page, 'care-tax-date', '2027-12-01');
+    dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, true); assert.equal(d.sev, 'none'); }
+    assert.deepEqual(errors, []);
+  }
+
+  // 4) Cloud Sync payload with urgent carCare updates all 3 badges without reload
+  {
+    const syncApi = (req, url) => {
+      if (url.pathname === '/api/me') {
+        return { json: { configured: true, loggedIn: true, user: { id: 'sub-badge-sync', sub: 'sub-badge-sync', email: 'sync@example.test', name: 'Sync Test' } } };
+      }
+      if (url.pathname === '/api/sync' && req.method() === 'GET') {
+        return {
+          json: {
+            ok: true,
+            accountId: 'sub-badge-sync',
+            owner: 'sub-badge-sync',
+            updatedAt: 9999999999999,
+            payload: {
+              logs: [],
+              config: { vehicleType: 'car', fuelId: 'g95' },
+              carCare: { prbDate: '2026-12-20', taxDate: '', insDate: '' }
+            }
+          }
+        };
+      }
+    };
+    const { page, errors } = await openFixture(t, { api: syncApi });
+    await page.waitForFunction(() => document.getElementById('dot-card-vehicle')?.dataset.severity === 'urgent');
+    const dots = await readDots(page);
+    for (const d of dots) { assert.equal(d.hidden, false); assert.equal(d.sev, 'urgent'); }
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('TASK 03 Global One-Tap SOS: opens from all tabs/sub-tabs, preserves draft & active timer, no auto-dial', async t => {
+  const { page, errors } = await openFixture(t);
+  let dialTriggered = false;
+  await page.evaluate(() => {
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('a[href^="tel:"]')) window.__telClicked = true;
+    }, true);
+  });
+
+  // Enter draft values and start Shift Timer on Today tab
+  await page.fill('#inp-payout', '777');
+  await page.fill('#inp-km', '42');
+  await page.click('#btn-timer-start');
+  await page.waitForSelector('#btn-timer-pause:not(.hidden)');
+
+  // 1) One-tap SOS from Today tab
+  await page.click('#btn-header-sos');
+  assert.equal(await page.isVisible('#view-tools'), true);
+  assert.equal(await page.isVisible('#driver-tools-home'), false);
+  assert.equal(await page.isVisible('#sub-panel-sos'), true);
+  assert.match(await page.textContent('#sub-panel-sos'), /เบอร์ฉุกเฉิน/);
+  dialTriggered = await page.evaluate(() => Boolean(window.__telClicked));
+  assert.equal(dialTriggered, false);
+
+  // Repeated SOS tap is idempotent
+  await page.click('#btn-header-sos');
+  assert.equal(await page.isVisible('#sub-panel-sos'), true);
+
+  // Return to Today tab -> draft and running Shift Timer are completely intact
+  await page.click('#tab-btn-today');
+  assert.equal(await page.inputValue('#inp-payout'), '777');
+  assert.equal(await page.inputValue('#inp-km'), '42');
+  assert.equal(await page.isVisible('#btn-timer-pause'), true);
+
+  // 2) One-tap SOS from Summary tab
+  await page.click('#tab-btn-history');
+  await page.click('#btn-header-sos');
+  assert.equal(await page.isVisible('#sub-panel-sos'), true);
+
+  // 3) Back to Tools grid -> One-tap SOS from Tools grid
+  await page.click('#driver-vehicle-back');
+  assert.equal(await page.isVisible('#driver-tools-home'), true);
+  await page.click('#btn-header-sos');
+  assert.equal(await page.isVisible('#sub-panel-sos'), true);
+
+  // 4) Switch to Care sub-tab -> One-tap SOS from another vehicle sub-tab
+  await page.click('#sub-btn-care');
+  assert.equal(await page.isVisible('#sub-panel-care'), true);
+  await page.click('#btn-header-sos');
+  assert.equal(await page.isVisible('#sub-panel-sos'), true);
+  assert.equal(await page.evaluate(() => Boolean(window.__telClicked)), false);
+  assert.deepEqual(errors, []);
+});
+
+test('TASK 04 & 05D Responsive + Visual: vehicle card copy, 44px SOS touch target, zero overflow across 360-414px Light/Dark/Reduced Motion', async t => {
+  const { page, errors } = await openFixture(t, {
+    storage: { vroomi_carcare_v1: { prbDate: '2026-12-20', taxDate: '', insDate: '' } }
+  });
+  for (const width of [360, 375, 390, 414]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const dark of [false, true]) {
+      await page.evaluate((d) => document.body.classList.toggle('dark-mode', d), dark);
+      await page.emulateMedia({ reducedMotion: dark ? 'reduce' : 'no-preference' });
+
+      // Check global utility bar & SOS touch target
+      const barMetrics = await page.evaluate(() => {
+        const bar = document.getElementById('global-utility-bar');
+        const sos = document.getElementById('btn-header-sos');
+        const veh = document.getElementById('btn-open-vehicle');
+        const sync = document.getElementById('btn-header-sync');
+        const theme = document.getElementById('btn-dark-toggle');
+        const bSos = sos.getBoundingClientRect();
+        const bVeh = veh.getBoundingClientRect();
+        const bSync = sync.getBoundingClientRect();
+        const bTheme = theme.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          barWrap: Math.max(bVeh.top, bSos.top, bSync.top, bTheme.top) - Math.min(bVeh.top, bSos.top, bSync.top, bTheme.top) > 6,
+          sosW: bSos.width,
+          sosH: bSos.height,
+          noOverlap: bVeh.right <= bSos.left + 1 && bSos.right <= bSync.left + 1 && bSync.right <= bTheme.left + 1 && bTheme.right <= bar.getBoundingClientRect().right + 1
+        };
+      });
+      assert.equal(barMetrics.overflow, false, `horizontal overflow at ${width}px dark=${dark}`);
+      assert.equal(barMetrics.barWrap, false, `header wrapped at ${width}px dark=${dark}`);
+      assert.ok(barMetrics.sosW >= 44 && barMetrics.sosH >= 44, `SOS touch target ${barMetrics.sosW}x${barMetrics.sosH} at ${width}px`);
+      assert.equal(barMetrics.noOverlap, true, `header buttons overlapped at ${width}px dark=${dark}`);
+    }
+  }
+
+  // Verify Task 04 vehicle card copy at 360px
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.click('#tab-btn-tools');
+  const noteEl = page.locator('#driver-vehicle-open .tool-note');
+  assert.equal((await noteEl.innerText()).trim(), 'ราคาน้ำมัน • สมุดเติม • พ.ร.บ.');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
+  assert.equal(await page.locator('#dot-card-vehicle').getAttribute('data-severity'), 'urgent');
+  assert.deepEqual(errors, []);
+});
+
+
 
 
 
