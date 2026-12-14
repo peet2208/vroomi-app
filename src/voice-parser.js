@@ -98,14 +98,16 @@ export function parseThaiNumber(raw) {
 const NUM_WORD_PAT = '(?:\\d+(?:[,.]\\d+)?|[๐-๙]+(?:[,.][๐-๙]+)?|(?:แสน|หมื่น|พัน|ร้อย|สิบ|ศูนย์|หนึ่ง|เอ็ด|สอง|ยี่|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|\\s)+)(?:\\s*บาท(?:\\s*(?:\\d+|[๐-๙]+|(?:สิบ|หนึ่ง|เอ็ด|สอง|ยี่|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า)+)\\s*สตางค์)?)?(?:\\s*ครึ่ง)?';
 
 const INCOME_PLATFORMS = [
-  { name: 'Grab', pattern: '(?:แกร็บ|แกรบ|grab)' },
-  { name: 'Bolt', pattern: '(?:โบลท์|โบลต์|โบลท|bolt)' },
-  { name: 'LINE MAN', pattern: '(?:ไลน์แมน|ลายแมน|line\\s*man)' },
-  { name: 'InDrive', pattern: '(?:อินไดรฟ์|อินไดรฟ|indrive)' },
+  { name: 'Grab', pattern: '(?:แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab)' },
+  { name: 'Bolt', pattern: '(?:โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt)' },
+  { name: 'LINE MAN', pattern: '(?:ไลน์แมน|ลายแมน|ไลแมน|line\\s*man)' },
+  { name: 'InDrive', pattern: '(?:อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|indrive)' },
   { name: 'ShopeeFood', pattern: '(?:ช้อปปี้|ชอปปี้|shopee\\s*food)' },
   { name: 'Lalamove', pattern: '(?:ลาล่ามูฟ|ลาลามูฟ|lalamove)' },
   { name: 'Taxi', pattern: '(?:แท็กซี่|แทกซี่|taxi)' }
 ];
+
+const GENERAL_INCOME_PAT = '(?:ขับรถได้|วิ่งรถได้|วิ่งได้|ขับรถ|ได้เงิน|รายได้|รายรับ|ยอดวันนี้|วันนี้ได้|รวมได้|ได้ทั้งหมด|ทั้งหมด|ยอดรวม|เก็บได้|รับมา|ได้มา)';
 
 const EXPENSE_PATTERNS = [
   { label: 'ค่าทางด่วน', pattern: '(?:ค่าทางด่วน|ทางด่วน)' },
@@ -149,13 +151,15 @@ export function parseThaiVoiceCommand(transcript) {
   }
 
   let matchedAny = false;
+  let remaining = raw;
+  const maskMatch = (str, idx, len) => str.slice(0, idx) + ' '.repeat(len) + str.slice(idx + len);
   const addPlatform = (p) => { if (!result.platforms.includes(p)) result.platforms.push(p); };
 
-  // 1. Platform income matches
+  // 1. Platform income matches (with Thai STT homophones, only when followed by a number)
   for (const plat of INCOME_PLATFORMS) {
     const re = new RegExp(`${plat.pattern}\\s*(?:ได้|ยอด|รับ|สุทธิ)?\\s*(${NUM_WORD_PAT})`, 'gi');
     let m;
-    while ((m = re.exec(raw)) !== null) {
+    while ((m = re.exec(remaining)) !== null) {
       const val = parseThaiNumber(m[1]);
       if (val !== null && val > 0 && val <= 500000) {
         const satang = Math.round(val * 100);
@@ -163,6 +167,7 @@ export function parseThaiVoiceCommand(transcript) {
         result.totalIncomeSatang += satang;
         addPlatform(plat.name);
         matchedAny = true;
+        remaining = maskMatch(remaining, m.index, m[0].length);
       }
     }
   }
@@ -170,7 +175,7 @@ export function parseThaiVoiceCommand(transcript) {
   // 2. Cash / off-app income
   const cashRe = new RegExp(`(?:เงินสดนอกแอป|เงินสด|งานนอก|เหมา)\\s*(?:ได้|รับ|เพิ่ม|บวก)?\\s*(${NUM_WORD_PAT})`, 'gi');
   let cm;
-  while ((cm = cashRe.exec(raw)) !== null) {
+  while ((cm = cashRe.exec(remaining)) !== null) {
     const val = parseThaiNumber(cm[1]);
     if (val !== null && val > 0 && val <= 500000) {
       const satang = Math.round(val * 100);
@@ -178,23 +183,25 @@ export function parseThaiVoiceCommand(transcript) {
       result.totalCashSatang += satang;
       addPlatform('งานนอก');
       matchedAny = true;
+      remaining = maskMatch(remaining, cm.index, cm[0].length);
     }
   }
 
-  // 3. Distance (km)
-  const kmRe = new RegExp(`(?:วิ่ง|ระยะทาง|ไป)\\s*(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?)`, 'i');
-  const kmMatch = raw.match(kmRe) || raw.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?)`, 'i'));
+  // 3. Distance (km: กิโลเมตร / กิโล / กม. / โล)
+  const kmRe = new RegExp(`(?:มีระยะทาง|ระยะทาง|วิ่ง|ไป)\\s*(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i');
+  const kmMatch = remaining.match(kmRe) || remaining.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'));
   if (kmMatch) {
     const kmVal = parseThaiNumber(kmMatch[1]);
     if (kmVal !== null && kmVal > 0 && kmVal <= 2000) {
       result.km = Math.round(kmVal * 10) / 10;
       matchedAny = true;
+      remaining = maskMatch(remaining, kmMatch.index, kmMatch[0].length);
     }
   }
 
   // 4. Work duration (hours / mins)
   const hrRe = new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)\\s*(${NUM_WORD_PAT})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i');
-  const hrMatch = raw.match(hrRe) || raw.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'));
+  const hrMatch = remaining.match(hrRe) || remaining.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'));
   if (hrMatch) {
     let hVal = parseThaiNumber(hrMatch[1]);
     if (hVal !== null && hVal > 0 && hVal <= 24) {
@@ -203,34 +210,37 @@ export function parseThaiVoiceCommand(transcript) {
       const remMins = Math.round((hVal - result.hours) * 60);
       if (remMins > 0) result.mins = remMins;
       matchedAny = true;
+      remaining = maskMatch(remaining, hrMatch.index, hrMatch[0].length);
     }
   }
-  const minMatch = raw.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:นาที)`, 'i'));
+  const minMatch = remaining.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:นาที)`, 'i'));
   if (minMatch) {
     const mVal = parseThaiNumber(minMatch[1]);
     if (mVal !== null && mVal >= 0 && mVal < 60) {
       result.mins = Math.round(mVal);
       matchedAny = true;
+      remaining = maskMatch(remaining, minMatch.index, minMatch[0].length);
     }
   }
 
   // 5. Expenses (tolls, parking, etc.)
   for (const exp of EXPENSE_PATTERNS) {
-    const re = new RegExp(`${exp.pattern}\\s*(${NUM_WORD_PAT})`, 'gi');
+    const re = new RegExp(`(?:มี)?${exp.pattern}\\s*(${NUM_WORD_PAT})`, 'gi');
     let em;
-    while ((em = re.exec(raw)) !== null) {
+    while ((em = re.exec(remaining)) !== null) {
       const val = parseThaiNumber(em[1]);
       if (val !== null && val > 0 && val <= 100000) {
         const satang = Math.round(val * 100);
         result.expenses.push({ label: exp.label, amountSatang: satang, amount: satang / 100 });
         matchedAny = true;
+        remaining = maskMatch(remaining, em.index, em[0].length);
       }
     }
   }
 
   // 6. Energy refuel/charge
   const energyRe = new RegExp(`(?:เติมน้ำมัน|น้ำมัน|เติมแก๊ส|แก๊ส|lpg|ชาร์จไฟ|ชาร์จอีวี|ชาร์จ\\s*ev)\\s*(${NUM_WORD_PAT})`, 'i');
-  const enMatch = raw.match(energyRe);
+  const enMatch = remaining.match(energyRe);
   if (enMatch) {
     const val = parseThaiNumber(enMatch[1]);
     if (val !== null && val > 0 && val <= 50000) {
@@ -239,6 +249,21 @@ export function parseThaiVoiceCommand(transcript) {
       const satang = Math.round(val * 100);
       result.energy = { family, amountSatang: satang, amount: satang / 100 };
       matchedAny = true;
+      remaining = maskMatch(remaining, enMatch.index, enMatch[0].length);
+    }
+  }
+
+  // 7. Natural general income phrases (without requiring an app name; keeps existing form platforms untouched)
+  const genRe = new RegExp(`${GENERAL_INCOME_PAT}\\s*(?:ทั้งหมด|รวม|ประมาณ|อยู่)?\\s*(${NUM_WORD_PAT})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))`, 'gi');
+  let gm;
+  while ((gm = genRe.exec(remaining)) !== null) {
+    const val = parseThaiNumber(gm[1]);
+    if (val !== null && val > 0 && val <= 500000) {
+      const satang = Math.round(val * 100);
+      result.incomeItems.push({ platform: null, label: 'รายรับรวม', amountSatang: satang, amount: satang / 100 });
+      result.totalIncomeSatang += satang;
+      matchedAny = true;
+      remaining = maskMatch(remaining, gm.index, gm[0].length);
     }
   }
 

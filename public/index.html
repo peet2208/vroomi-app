@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-v8B42AY1cYivtsbchNNJ8OwxwhFz8pZASolgIdQzxfs=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-fNsdZkaPYBRoYwCbD0tB8/BlLOpnzBZz5Hm9nu21WlM=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -2092,8 +2092,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       cursor: pointer;
     }
     .vroomi-voice-listening {
-      background: var(--peach-soft) !important;
-      border-color: var(--peach) !important;
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border: 1.5px solid #991b1b !important;
       animation: vroomi-voice-pulse 1.2s ease-in-out infinite;
     }
     @keyframes vroomi-voice-pulse {
@@ -2102,6 +2103,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     @media (prefers-reduced-motion: reduce) {
       .vroomi-voice-listening { animation: none; }
+    }
+    body.dark-mode .vroomi-voice-listening {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border-color: #f87171 !important;
     }
     body.dark-mode .vroomi-cash-toggle,
     body.dark-mode .vroomi-cash-drawer,
@@ -17628,17 +17634,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (!raw) { out.ambiguous = true; return out; }
           const NUM = '(?:\\d+(?:[,.]\\d+)?|(?:แสน|หมื่น|พัน|ร้อย|สิบ|ศูนย์|หนึ่ง|เอ็ด|สอง|ยี่|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|\\s)+)(?:\\s*บาท(?:\\s*(?:\\d+|(?:สิบ|หนึ่ง|เอ็ด|สอง|ยี่|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า)+)\\s*สตางค์)?)?(?:\\s*ครึ่ง)?';
           const plats = [
-            ['Grab', '(?:แกร็บ|แกรบ|grab)'], ['Bolt', '(?:โบลท์|โบลต์|โบลท|bolt)'],
-            ['LINE MAN', '(?:ไลน์แมน|ลายแมน|line\\s*man)'], ['InDrive', '(?:อินไดรฟ์|อินไดรฟ|indrive)'],
-            ['ShopeeFood', '(?:ช้อปปี้|ชอปปี้|shopee\\s*food)'], ['Lalamove', '(?:ลาล่ามูฟ|ลาลามูฟ|lalamove)'],
+            ['Grab', '(?:แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab)'],
+            ['Bolt', '(?:โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt)'],
+            ['LINE MAN', '(?:ไลน์แมน|ลายแมน|ไลแมน|line\\s*man)'],
+            ['InDrive', '(?:อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|indrive)'],
+            ['ShopeeFood', '(?:ช้อปปี้|ชอปปี้|shopee\\s*food)'],
+            ['Lalamove', '(?:ลาล่ามูฟ|ลาลามูฟ|lalamove)'],
             ['Taxi', '(?:แท็กซี่|แทกซี่|taxi)']
           ];
+          const genPat = '(?:ขับรถได้|วิ่งรถได้|วิ่งได้|ขับรถ|ได้เงิน|รายได้|รายรับ|ยอดวันนี้|วันนี้ได้|รวมได้|ได้ทั้งหมด|ทั้งหมด|ยอดรวม|เก็บได้|รับมา|ได้มา)';
           let matched = false;
+          let rem = raw;
+          const maskSpan = (str, idx, len) => str.slice(0, idx) + ' '.repeat(len) + str.slice(idx + len);
           const addP = (p) => { if (!out.platforms.includes(p)) out.platforms.push(p); };
+
           for (const [name, pat] of plats) {
             const re = new RegExp(`${pat}\\s*(?:ได้|ยอด|รับ|สุทธิ)?\\s*(${NUM})`, 'gi');
             let m;
-            while ((m = re.exec(raw)) !== null) {
+            while ((m = re.exec(rem)) !== null) {
               const v = parseThaiNumLocal(m[1]);
               if (v > 0 && v <= 500000) {
                 const st = Math.round(v * 100);
@@ -17646,12 +17659,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 out.totalIncomeSatang += st;
                 addP(name);
                 matched = true;
+                rem = maskSpan(rem, m.index, m[0].length);
               }
             }
           }
           const cashRe = new RegExp(`(?:เงินสดนอกแอป|เงินสด|งานนอก|เหมา)\\s*(?:ได้|รับ|เพิ่ม|บวก)?\\s*(${NUM})`, 'gi');
           let cm;
-          while ((cm = cashRe.exec(raw)) !== null) {
+          while ((cm = cashRe.exec(rem)) !== null) {
             const v = parseThaiNumLocal(cm[1]);
             if (v > 0 && v <= 500000) {
               const st = Math.round(v * 100);
@@ -17659,11 +17673,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
               out.totalCashSatang += st;
               addP('งานนอก');
               matched = true;
+              rem = maskSpan(rem, cm.index, cm[0].length);
             }
           }
-          const kmM = raw.match(new RegExp(`(?:วิ่ง|ระยะทาง|ไป)?\\s*(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?)`, 'i'));
-          if (kmM) { const v = parseThaiNumLocal(kmM[1]); if (v > 0 && v <= 2000) { out.km = Math.round(v * 10) / 10; matched = true; } }
-          const hrM = raw.match(new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)?\\s*(${NUM})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'));
+          const kmM = rem.match(new RegExp(`(?:มีระยะทาง|ระยะทาง|วิ่ง|ไป)\\s*(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'))
+            || rem.match(new RegExp(`(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'));
+          if (kmM) {
+            const v = parseThaiNumLocal(kmM[1]);
+            if (v > 0 && v <= 2000) {
+              out.km = Math.round(v * 10) / 10;
+              matched = true;
+              rem = maskSpan(rem, kmM.index, kmM[0].length);
+            }
+          }
+          const hrM = rem.match(new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)\\s*(${NUM})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'))
+            || rem.match(new RegExp(`(${NUM})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'));
           if (hrM) {
             let v = parseThaiNumLocal(hrM[1]);
             if (v > 0 && v <= 24) {
@@ -17672,27 +17696,55 @@ body:not(.dark-mode) #vroomi-preview-bar {
               const rm = Math.round((v - out.hours) * 60);
               if (rm > 0) out.mins = rm;
               matched = true;
+              rem = maskSpan(rem, hrM.index, hrM[0].length);
+            }
+          }
+          const minM = rem.match(new RegExp(`(${NUM})\\s*(?:นาที)`, 'i'));
+          if (minM) {
+            const mv = parseThaiNumLocal(minM[1]);
+            if (mv !== null && mv >= 0 && mv < 60) {
+              out.mins = Math.round(mv);
+              matched = true;
+              rem = maskSpan(rem, minM.index, minM[0].length);
             }
           }
           const expDefs = [
             ['ค่าทางด่วน', '(?:ค่าทางด่วน|ทางด่วน)'], ['ค่าจอดรถ', '(?:ค่าจอดรถ|ค่าจอด|จอดรถ)'],
-            ['ค่าล้างรถ', '(?:ค่าล้างรถ|ล้างรถ)'], ['ค่าอาหาร', '(?:ค่าข้าว|ค่าอาหาร|ค่ากิน)']
+            ['ค่าล้างรถ', '(?:ค่าล้างรถ|ล้างรถ)'], ['ค่าอาหาร', '(?:ค่าข้าว|ค่าอาหาร|ค่ากิน)'],
+            ['ค่าซ่อมรถ', '(?:ค่าซ่อม|ค่าบำรุง|เปลี่ยนยาง)']
           ];
           for (const [lbl, pat] of expDefs) {
-            const re = new RegExp(`${pat}\\s*(${NUM})`, 'gi');
+            const re = new RegExp(`(?:มี)?${pat}\\s*(${NUM})`, 'gi');
             let em;
-            while ((em = re.exec(raw)) !== null) {
+            while ((em = re.exec(rem)) !== null) {
               const v = parseThaiNumLocal(em[1]);
-              if (v > 0 && v <= 100000) { out.expenses.push({ label: lbl, amountSatang: Math.round(v * 100) }); matched = true; }
+              if (v > 0 && v <= 100000) {
+                out.expenses.push({ label: lbl, amountSatang: Math.round(v * 100) });
+                matched = true;
+                rem = maskSpan(rem, em.index, em[0].length);
+              }
             }
           }
-          const enM = raw.match(new RegExp(`(?:เติมน้ำมัน|น้ำมัน|เติมแก๊ส|แก๊ส|lpg|ชาร์จไฟ|ชาร์จ\\s*ev)\\s*(${NUM})`, 'i'));
+          const enM = rem.match(new RegExp(`(?:เติมน้ำมัน|น้ำมัน|เติมแก๊ส|แก๊ส|lpg|ชาร์จไฟ|ชาร์จอีวี|ชาร์จ\\s*ev)\\s*(${NUM})`, 'i'));
           if (enM) {
             const v = parseThaiNumLocal(enM[1]);
             if (v > 0 && v <= 50000) {
               const fam = /แก๊ส|lpg/i.test(enM[0]) ? 'lpg' : (/ชาร์จ|ev/i.test(enM[0]) ? 'ev' : 'fuel');
               out.energy = { family: fam, amountSatang: Math.round(v * 100) };
               matched = true;
+              rem = maskSpan(rem, enM.index, enM[0].length);
+            }
+          }
+          const genRe = new RegExp(`${genPat}\\s*(?:ทั้งหมด|รวม|ประมาณ|อยู่)?\\s*(${NUM})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))`, 'gi');
+          let gm;
+          while ((gm = genRe.exec(rem)) !== null) {
+            const v = parseThaiNumLocal(gm[1]);
+            if (v > 0 && v <= 500000) {
+              const st = Math.round(v * 100);
+              out.incomeItems.push({ platform: null, label: 'รายรับรวม', amountSatang: st });
+              out.totalIncomeSatang += st;
+              matched = true;
+              rem = maskSpan(rem, gm.index, gm[0].length);
             }
           }
           if (!matched) out.ambiguous = true;
@@ -17732,14 +17784,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (parsed.ambiguous) {
             const w = document.createElement('div');
             w.className = 'vroomi-p1-warn';
-            w.textContent = '⚠️ คำสั่งเสียงยังไม่ชัดเจน กรุณาระบุชื่อแอปหรือหมวดหมู่ เช่น "แกร็บ 1200" หรือกรอกในฟอร์มเอง';
+            w.textContent = '⚠️ คำสั่งเสียงยังไม่ชัดเจน กรุณาระบุประเภทรายการ เช่น "ขับรถได้ 1,500 บาท" หรือ "แกร็บ 1200"';
             voicePreview.append(w);
             if (btnVoiceApply) btnVoiceApply.disabled = true;
             return;
           }
           const lines = [];
           if (parsed.totalIncomeSatang > 0) {
-            lines.push(`รายรับแอป: +฿${fmtMoneyTh(parsed.totalIncomeSatang)} (${parsed.incomeItems.map((i) => `${i.platform} ฿${fmtMoneyTh(i.amountSatang)}`).join(', ')})`);
+            lines.push(`รายรับ: +฿${fmtMoneyTh(parsed.totalIncomeSatang)} (${parsed.incomeItems.map((i) => `${i.platform || i.label || 'รายรับรวม'} ฿${fmtMoneyTh(i.amountSatang)}`).join(', ')})`);
           }
           if (parsed.totalCashSatang > 0) lines.push(`เงินสด/งานนอก: +฿${fmtMoneyTh(parsed.totalCashSatang)}`);
           if (parsed.km !== null) lines.push(`ระยะทาง: ${parsed.km} กม.`);
@@ -18035,7 +18087,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div id="voice-status" role="status" class="hidden text-xs font-semibold"></div>
       <div class="space-y-1">
         <label for="inp-voice-transcript" class="block text-xs font-semibold text-[#5a4e43]">ข้อความที่ฟังได้ (พิมพ์หรือแก้ไขเองได้)</label>
-        <textarea id="inp-voice-transcript" rows="3" placeholder="ตัวอย่าง: วันนี้แกร็บพันสอง โบลท์ห้าร้อย วิ่งสองร้อยกิโล ทำงานแปดชั่วโมง ค่าทางด่วนห้าสิบ"
+        <textarea id="inp-voice-transcript" rows="3" placeholder="ตัวอย่าง: วันนี้ขับรถได้ 1,500 บาท วิ่ง 120 กิโล ทำงาน 8 ชั่วโมง ค่าทางด่วน 50 บาท"
           class="soft-input w-full rounded-2xl p-3 text-sm"></textarea>
       </div>
       <div id="voice-parsed-preview" class="hidden vroomi-p1-card space-y-1.5 text-xs"></div>

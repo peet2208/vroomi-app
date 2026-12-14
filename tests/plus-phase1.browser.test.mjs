@@ -96,6 +96,26 @@ test('Plus Preview: Thai Voice Logging modal parses speech, blocks ambiguous, ap
   await page.click('#btn-open-voice-log');
   assert.equal(await page.locator('#modal-voice-log').isVisible(), true);
 
+  // Verify high-contrast listening button style (red bg + white text, never white-on-white)
+  const listenColors = await page.evaluate(() => {
+    const btn = document.getElementById('btn-voice-toggle');
+    btn.classList.add('vroomi-voice-listening');
+    const light = { bg: getComputedStyle(btn).backgroundColor, color: getComputedStyle(btn).color };
+    document.body.classList.add('dark-mode');
+    const dark = { bg: getComputedStyle(btn).backgroundColor, color: getComputedStyle(btn).color };
+    document.body.classList.remove('dark-mode');
+    btn.classList.remove('vroomi-voice-listening');
+    return { light, dark };
+  });
+  assert.equal(listenColors.light.bg, 'rgb(220, 38, 38)');
+  assert.equal(listenColors.light.color, 'rgb(255, 255, 255)');
+  assert.equal(listenColors.dark.bg, 'rgb(220, 38, 38)');
+  assert.equal(listenColors.dark.color, 'rgb(255, 255, 255)');
+
+  // Natural Thai income phrase without app name works
+  await page.fill('#inp-voice-transcript', 'ขับรถได้ทั้งหมด 3,000 บาท');
+  assert.equal(await page.locator('#btn-voice-apply').isDisabled(), false);
+
   // Ambiguous utterance -> apply button stays disabled
   await page.fill('#inp-voice-transcript', 'ห้าร้อย');
   assert.equal(await page.locator('#btn-voice-apply').isDisabled(), true);

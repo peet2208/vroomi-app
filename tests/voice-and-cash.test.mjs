@@ -46,6 +46,32 @@ test('Thai voice parser handles all 5 CEO directive examples deterministically',
   assert.deepEqual(r5.energy, { family: 'fuel', amountSatang: 50000, amount: 500 });
 });
 
+test('Thai voice parser supports natural general income phrases without requiring app name and Thai STT homophones', () => {
+  const n1 = parseThaiVoiceCommand('ขับรถได้ทั้งหมด 3,000 บาท');
+  assert.equal(n1.ambiguous, false);
+  assert.equal(n1.totalIncomeSatang, 300000);
+  assert.deepEqual(n1.platforms, []);
+
+  const n2 = parseThaiVoiceCommand('วันนี้ขับรถได้ 200 บาทมีระยะทาง 10 กมมีค่าทางด่วน 50 บาท');
+  assert.equal(n2.ambiguous, false);
+  assert.equal(n2.totalIncomeSatang, 20000);
+  assert.equal(n2.km, 10);
+  assert.equal(n2.expenses.length, 1);
+  assert.equal(n2.expenses[0].label, 'ค่าทางด่วน');
+  assert.equal(n2.expenses[0].amount, 50);
+  assert.deepEqual(n2.platforms, []);
+
+  const n3 = parseThaiVoiceCommand('วิ่งได้พันห้า ระยะทางร้อยยี่สิบโล');
+  assert.equal(n3.ambiguous, false);
+  assert.equal(n3.totalIncomeSatang, 150000);
+  assert.equal(n3.km, 120);
+
+  // Thai Web Speech STT homophones (only when followed by number)
+  const h1 = parseThaiVoiceCommand('แก๊ปพันสอง โบ๊ต 500 ไลแมน 300 อินไดร 200');
+  assert.equal(h1.totalIncomeSatang, 220000);
+  assert.deepEqual(h1.platforms, ['Grab', 'Bolt', 'LINE MAN', 'InDrive']);
+});
+
 test('Voice parser flags ambiguous speech and deduplicates repeated interim/final transcripts', () => {
   const amb = parseThaiVoiceCommand('ห้าร้อย');
   assert.equal(amb.ambiguous, true);
