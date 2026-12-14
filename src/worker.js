@@ -1,4 +1,15 @@
 import { isObject, mergeSyncPayload, readSyncInput } from './sync-merge.js';
+import {
+  AI_SCAN_DEFAULT_RATE_LIMIT,
+  AI_SCAN_MAX_BODY_BYTES,
+  AI_SCAN_MAX_IMAGES,
+  acquireUserConcurrency,
+  checkAiRateLimits,
+  isAiScanEnabled,
+  isPlusEntitled,
+  processAiScanRequest,
+  releaseUserConcurrency
+} from './ai-scan.js';
 
 /**
  * Vroomi V2 — 100% Cloudflare Workers + Cloudflare D1 + Google OAuth Cloud Sync
@@ -1409,6 +1420,118 @@ async function handleWeatherApi(request, ctx) {
 }
 
 // ==========================================
+// 3C. Vroomi Plus Phase 1 — Zero-Fixed-Cost AI Scan Endpoint
+// ==========================================
+function aiJsonRes(body, status = 200) {
+  return jsonRes(body, status, {
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow'
+  });
+}
+
+async function handleAiScan(request, env, path) {
+  const isStatus = path === '/api/ai-scan/status';
+  if (!isAllowedAuthOrigin(request, env)) return aiJsonRes({ ok: false, error: 'origin_not_allowed' }, 403);
+  if (request.method !== (isStatus ? 'GET' : 'POST')) return aiJsonRes({ ok: false, error: 'method_not_allowed' }, 405);
+  if (!requestOriginOK(request, !isStatus)) return aiJsonRes({ ok: false, error: 'origin_not_allowed' }, 403);
+
+  if (!isStatus) {
+    if (request.headers.get('X-Vroomi-AI') !== 'scan-v1' ||
+        !(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
+      return aiJsonRes({ ok: false, error: 'invalid_request_headers' }, 403);
+    }
+  }
+
+  if (!isCloudConfigured(env)) return aiJsonRes({ ok: false, error: 'not_configured', mode: 'DISABLED' }, 503);
+
+  let session;
+  try {
+    session = await verifySession(request, env);
+  } catch {
+    return aiJsonRes({ ok: false, error: 'session_service_unavailable' }, 503);
+  }
+
+  const ownerStatus = checkExpectedOwner(request, session);
+  if (ownerStatus) return ownerError(ownerStatus);
+  try {
+    if (!await checkAccountGeneration(request, session, env)) return ownerError(409);
+  } catch {
+    return aiJsonRes({ ok: false, error: 'session_service_unavailable' }, 503);
+  }
+
+  const entitled = isPlusEntitled(session, env);
+  const enabledState = isAiScanEnabled(env);
+
+  if (isStatus) {
+    return aiJsonRes({
+      ok: true,
+      enabled: enabledState.ok,
+      mode: enabledState.mode,
+      reason: enabledState.ok ? null : enabledState.error,
+      entitled,
+      model: enabledState.ok ? enabledState.model : null,
+      maxImages: AI_SCAN_MAX_IMAGES,
+      rateLimitPerMin: Math.max(1, Math.min(30, Number(env?.AI_SCAN_RATE_LIMIT_PER_MIN) || AI_SCAN_DEFAULT_RATE_LIMIT)),
+      provider: 'Google Gemini API'
+    }, 200);
+  }
+
+  if (!entitled) {
+    return aiJsonRes({ ok: false, error: 'plus_entitlement_required', message: 'ฟีเจอร์นี้เปิดเฉพาะสิทธิ์ Vroomi Plus Preview เท่านั้น' }, 403);
+  }
+
+  if (!enabledState.ok) {
+    return aiJsonRes({
+      ok: false,
+      error: enabledState.error,
+      mode: enabledState.mode,
+      message: 'ระบบสแกน AI ปิดใช้งานชั่วคราว กรุณากรอกยอดเองตามปกติ'
+    }, 503);
+  }
+
+  const clientIp = (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '').split(',')[0].trim();
+  const rl = await checkAiRateLimits(env, session.sub, clientIp);
+  if (!rl.allowed) {
+    const status = rl.reason === 'rate_limit_not_configured' ? 503 : 429;
+    return aiJsonRes({
+      ok: false,
+      error: rl.reason === 'rate_limit_not_configured' ? 'ai_rate_limit_not_configured' : 'rate_limit_exceeded',
+      message: status === 429 ? 'สแกนถี่เกินกำหนด กรุณารอสักครู่แล้วลองใหม่ หรือกรอกยอดเอง' : 'ระบบสแกน AI ยังไม่พร้อมใช้งาน'
+    }, status);
+  }
+
+  if (!acquireUserConcurrency(session.sub)) {
+    return aiJsonRes({ ok: false, error: 'too_many_concurrent_requests', message: 'กำลังสแกนรายการอื่นอยู่ กรุณารอสักครู่' }, 429);
+  }
+
+  try {
+    const contentLength = Number(request.headers.get('Content-Length') || 0);
+    if (contentLength > AI_SCAN_MAX_BODY_BYTES) {
+      return aiJsonRes({ ok: false, error: 'payload_too_large', message: 'ขนาดไฟล์รวมเกินกำหนด กรุณาลดจำนวนหรือขนาดภาพ' }, 413);
+    }
+    const raw = await request.text();
+    if (utf8.encode(raw).length > AI_SCAN_MAX_BODY_BYTES) {
+      return aiJsonRes({ ok: false, error: 'payload_too_large', message: 'ขนาดไฟล์รวมเกินกำหนด กรุณาลดจำนวนหรือขนาดภาพ' }, 413);
+    }
+    let body;
+    try { body = JSON.parse(raw); } catch { return aiJsonRes({ ok: false, error: 'invalid_json', message: 'ข้อมูลคำขอไม่ถูกต้อง' }, 400); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return aiJsonRes({ ok: false, error: 'invalid_payload', message: 'ข้อมูลคำขอไม่ถูกต้อง' }, 400);
+    }
+    const result = await processAiScanRequest({
+      mode: body.mode,
+      images: body.images,
+      targetIsoDate: typeof body.targetIsoDate === 'string' ? body.targetIsoDate : null,
+      env
+    });
+    return aiJsonRes(result, result.status || (result.ok ? 200 : 400));
+  } finally {
+    releaseUserConcurrency(session.sub);
+  }
+}
+
+// ==========================================
 // 4. Main Worker Router
 // ==========================================
 async function routeRequest(request, env, ctx, url) {
@@ -1416,6 +1539,10 @@ async function routeRequest(request, env, ctx, url) {
     return new Response('User-agent: *\nDisallow: /\n', {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
     });
+  }
+
+  if (url.pathname === '/api/ai-scan' || url.pathname === '/api/ai-scan/status') {
+    return handleAiScan(request, env, url.pathname);
   }
 
   if (url.pathname === '/api/oil-prices') {
