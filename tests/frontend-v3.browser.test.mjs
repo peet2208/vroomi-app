@@ -4087,3 +4087,59 @@ test('DEPR-C08 a shift just saved locally is eligible without reloading',async t
   assert.equal(after.wearCost,50);
   assert.equal(after.net,before.cashFlow-50);
 });
+test('AUD-FIN-01 DEPR-C26 C27 corrected weekly/month/all, insight, chart, three PNGs, CSV, Coach and A4',async t=>{
+  const {page:p,errors}=await openFixture(t,{query:'?plus=preview',storage:{...wearSeed,vroomi_logs_v1:[
+    wearSeed.vroomi_logs_v1[0],{...wearSeed.vroomi_logs_v1[1],isoDate:'2026-12-10',date:'10 ธ.ค. 22:00'}]}});
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  await commitWear(p);
+  await p.click('#tab-btn-history');
+  for (const mode of ['month','all','7d']) {
+    await p.click(`[data-filter="${mode}"]`);
+    assert.equal(await p.innerText('#sum-total-net'),'฿605');
+    assert.equal(await p.innerText('#sum-avg'),'฿303');
+    assert.equal(await p.innerText('#sum-kpi3-val'),'฿151');
+    assert.match(await p.textContent('#history-list'),/310/);
+    assert.match(await p.textContent('#insight-list'),/฿150/);
+    assert.match(await p.textContent('#trend-chart'),/295/);
+  }
+  assert.equal(await p.getAttribute('[data-week-day="2026-12-11"]','data-net'),'310');
+  await p.evaluate(()=>{
+    const proto=CanvasRenderingContext2D.prototype,draw=proto.fillText;
+    proto.fillText=function(text,...args){if(this.canvas.width===720)window.drawn?.push(String(text));return draw.call(this,text,...args)};
+  });
+  const files=new Set();
+  for(let i=0;i<3;i++){
+    await p.evaluate(()=>{window.drawn=[]});
+    const download=p.waitForEvent('download');
+    await p.click('#btn-share-summary');
+    const image=await download;
+    assert.match((await p.evaluate(()=>window.drawn)).join(' '),/฿605/);
+    assert.ok((await readFile(await image.path())).length>1000);
+    files.add(image.suggestedFilename());
+  }
+  assert.equal(files.size,3);
+  const event=p.waitForEvent('download');
+  await p.click('#btn-export-csv');
+  const csv=await readFile(await (await event).path(),'utf8');
+  assert.match(csv,/,50\.00,400\.00,350\.00,/);
+  assert.match(csv,/,100\.00,395\.00,295\.00,/);
+  await p.click('#plus-coach-open');
+  const coach=await p.innerText('#plus-coach-metrics');
+  await p.keyboard.press('Escape');
+  await p.click('#plus-print-open');
+  await p.evaluate(()=>{window.print=()=>{}});
+  await p.click('#plus-print-button');
+  const sheet=await p.textContent('#plus-print-sheet');
+  assert.match(sheet,/ค่าเสื่อมรถที่กะไว้.{0,12}150/);
+  const reportProfit=sheet.match(/กำไรจากที่จดไว้[^0-9]*([0-9.]+)/)?.[1];
+  const pdf=await p.pdf({preferCSSPageSize:true});
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.ok(pdf.length>5000);
+  assert.deepEqual(errors,[]);
+  assert.match(coach,/กำไรรวม\s*฿605(?:\s|$)/);
+  assert.match(sheet,/เงินกัน พ.ร.บ. ภาษีรถ และประกัน \(ต่อวันวิ่ง\)10\.00/);
+  assert.equal((await costStored(p,'daily_tax'))[day],10);
+  const coachHourly=coach.match(/กำไร \/ ชม\.\s*฿(\d+)/)?.[1];
+  assert.deepEqual({coachHourly,reportProfit},{coachHourly:'151',reportProfit:'605.00'});
+});

@@ -20,6 +20,13 @@ function runPlus003Tests(html){
  test('category review',()=>{const r=build([shift(d,{extraItems:[{label:'ทางด่วน',amount:200}]})],{},'all');return r.categories.length===1&&r.categories[0][1]===100&&r.categoryReview===1});
  test('bad date',()=>{const r=build([s(),shift('2026-02-30')],{},'all');return r.invalid===1&&r.net===null&&r.first===d});
  test('payout not gross',()=>build([shift(d)],{},'month').gross.value===null);
+ test('AUD-FIN-01 reserve uses only driving dates, zero and losses retain signs',()=>{
+   const logs=[s(),s(),quick('2026-12-02')];
+   const zero=build(logs,{[d]:30},'month',{[d]:0}),r=build(logs,{[d]:30},'month',{[d]:10,'2026-12-02':900});
+   return r.net===1310 && r.net===zero.net-10 && r.reserve.value===10 && r.reserve.total===1
+     && r.fixed.value===30 && build([s()],{},'all',{[d]:800}).net===-100
+     && build([s()],{},'all',{[d]:null}).net===null;
+ });
  test('WHT no double count',()=>build([s()],{},'all').net===700);
  test('negative profit',()=>build([shift(d,{cashFlow:-100})],{},'all').net===-200);
  test('no mutation',()=>{const l=[s(),quick(d)],f={[d]:200},before=JSON.stringify([l,f]);build(l,f,'all');select(l,range('6m',d));return JSON.stringify([l,f])===before});
@@ -44,7 +51,7 @@ function runPlus003Tests(html){
   const doc={body:{classList:{add:x=>classes.add(x),remove:x=>classes.delete(x)}},getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)},createElement:node};
   if(enabled&&active){doc.getElementById('plus-print-period').value=period;doc.getElementById('plus-print-month').value=month;doc.getElementById('plus-print-year').value=year;}
   const win={print(){if(throwPrint)throw Error('test');prints++}};
-  const fn=new Function('document','window','PLUS_PREVIEW','workspaceActive','buildPlusReport','plusReportToday','plusReportRange','plusReportSelection','logs','dailyFixed',cut(html,'// BEGIN PLUS003 PRINT UI','// END PLUS003 PRINT UI')+';return {printPlusReport,clearPlusReport,renderPlusReportPeriod};')(doc,win,enabled,()=>active,build,()=> '2026-12-11',range,select,records,{});
+  const fn=new Function('document','window','PLUS_PREVIEW','workspaceActive','buildPlusReport','plusReportToday','plusReportRange','plusReportSelection','logs','dailyFixed','dailyTax',cut(html,'// BEGIN PLUS003 PRINT UI','// END PLUS003 PRINT UI')+';return {printPlusReport,clearPlusReport,renderPlusReportPeriod};')(doc,win,enabled,()=>active,build,()=> '2026-12-11',range,select,records,{},{});
   fn.printPlusReport();return {nodes,classes,prints,fn};
  }
  const flatten=n=>[n.textContent,...n.children.flatMap(flatten)];

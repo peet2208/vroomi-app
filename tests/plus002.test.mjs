@@ -46,13 +46,28 @@ async function runPlus002Tests(html,baseline){
    const doc={createElement:()=>node(),getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)}};
    if(enabled&&active)doc.getElementById('plus-tax-rate').value=rate;
    const core=cut(html,'// BEGIN PLUS002 COACH UI','// END PLUS002 COACH UI');
-   new Function('document','PLUS_PREVIEW','workspaceActive','coachAnalyze','coachTax','dailyFixed','PLUS_SHIFT_PERIODS','list',core+';renderPlusCoach(list)')(doc,enabled,()=>active,api.coachAnalyze,api.coachTax,{},api.PLUS_SHIFT_PERIODS,records);
+   new Function('document','PLUS_PREVIEW','workspaceActive','coachAnalyze','coachTax','dailyFixed','dailyTax','PLUS_SHIFT_PERIODS','list',core+';renderPlusCoach(list)')(doc,enabled,()=>active,api.coachAnalyze,api.coachTax,{},{},api.PLUS_SHIFT_PERIODS,records);
    const flatten=n=>[n.textContent,...n.children.flatMap(flatten)];
    return {nodes,flatten};
  }
  await test('actual UI helper no access when flag off; invalid workspace hides panel',()=>{const off=ui(false,true,[shift('2026-12-01')]),bad=ui(true,false,[shift('2026-12-01')]);return off.nodes.size===0&&bad.nodes.size===1&&bad.nodes.get('plus-coach').classList.hidden===true});
  await test('actual UI renders empty state without numeric fake profit',()=>{const x=ui(true,true,[]);return x.flatten(x.nodes.get('plus-coach-metrics')).filter(s=>s==='—').length===4&&x.flatten(x.nodes.get('plus-coach-insight')).some(s=>s.includes('ยังไม่มีกะ'))});
  await test('actual UI renders custom platform as plain text and tax simulation',()=>{const x=ui(true,true,[shift('2026-12-01',{platform:'<img onerror=alert(1)>',plusFinance:finance})],'60');return x.flatten(x.nodes.get('plus-coach-platforms')).some(s=>s.startsWith('<img onerror=alert(1)>'))&&x.flatten(x.nodes.get('plus-tax-result')).some(s=>s.includes('ลองหักเหมา 60% ได้ ฿780'))});
+ await test('AUD-FIN-01 daily reserve once across shifts and never on expense-only dates',()=>{
+   const d='2026-12-01',rows=[shift(d),shift(d),quick(d,90),quick('2026-12-02',40)];
+   const base=api.coachAnalyze(rows,{[d]:210});
+   const r=api.coachAnalyze(rows,{[d]:210},{[d]:10,'2026-12-02':500});
+   return r.totalNet===base.totalNet-10 && r.hourly.net===base.hourly.net-10
+     && r.distance.net===base.distance.net-10 && r.avgDay===base.avgDay-10
+     && r.platforms[0].profit===base.platforms[0].profit-10 && r.quickOnlyNet===-40;
+ });
+ await test('AUD-FIN-01 daily reserve affects profit only, never cash, withholding or tax scenario',()=>{
+   const d='2026-12-01', rows=[shift(d,{plusFinance:finance})], fixed={[d]:100};
+   const before=api.coachAnalyze(rows,fixed), after=api.coachAnalyze(rows,fixed,{[d]:10});
+   return after.totalNet===before.totalNet-10 && rows[0].cashFlow===800
+     && JSON.stringify(api.coachTax(before,60))===JSON.stringify(api.coachTax(after,60))
+     && after.tax.wht===50 && after.tax.fixed===100;
+ });
  return results;
 }
 import {execFileSync} from 'node:child_process';
