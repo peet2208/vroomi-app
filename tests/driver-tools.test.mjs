@@ -205,3 +205,26 @@ test('WK-002 / WK-007 / WK-008 Calendar Week UTC+7 Mon-Sun bounds, cross-month, 
   assert.equal(fn.isIsoInWeek('2026-12-14', '2026-12-07'), false);
 });
 
+
+test('Installed app refreshes cached shortcuts online and keeps them offline',async()=>{
+  const sw=await readFile(new URL('../public/sw.js',import.meta.url),'utf8');
+  const manifest=await readFile(new URL('../public/manifest.json',import.meta.url),'utf8');
+  const request=new Request('https://vroomi.fixture.invalid/manifest.json');
+  let saved=Response.json({shortcuts:[{url:'/?shortcut=fuel'}]});
+  const cache={match:async()=>saved.clone(),put:async(req,res)=>{assert.equal(req.url,request.url);saved=res;}};
+  let online=true, handleFetch;
+  const scope={location:new URL(request.url),addEventListener:(name,fn)=>{if(name==='fetch')handleFetch=fn;}};
+  new Function('self','caches','fetch',sw)(scope,{open:async()=>cache},async()=>{
+    if(!online)throw Error('offline');
+    return new Response(manifest);
+  });
+  for(const connected of [true,false]){
+    online=connected;
+    const pending=[];
+    let result;
+    handleFetch({request,respondWith:r=>{result=r;},waitUntil:p=>pending.push(p)});
+    assert.equal(await (await result).text(),manifest);
+    await Promise.all(pending);
+    assert.equal(await saved.clone().text(),manifest);
+  }
+});

@@ -467,19 +467,73 @@ test('Hotspots opens driving directions for both airports and a verified event',
 test('Installed shortcuts open the requested panels without exposing Care or Plus', async t => {
   const manifest = JSON.parse(await readFile(new URL('manifest.json', publicRoot), 'utf8'));
   const panels = new Map([
+    ['/?action=today', '#view-today'],
+    ['/?action=fuel', '#sub-panel-fuellog #fl-form-wrap'],
+    ['/?action=summary', '#view-history [data-filter="month"].active']
+  ]);
+  assert.equal(manifest.start_url, '/');
+  assert.deepEqual(manifest.shortcuts.map(s => s.name), ['📝 จดยอดวันนี้','⛽ จดเติมน้ำมัน','📊 สรุปยอด']);
+  const legacy = new Map([
     ['/?shortcut=today', '#view-today'],
     ['/?shortcut=summary', '#view-history [data-filter="month"].active'],
     ['/?shortcut=fuel', '#sub-panel-fuellog']
   ]);
   assert.deepEqual(manifest.shortcuts.map(s => s.url), [...panels.keys()]);
-  for (const [url, panel] of panels) {
+  for (const [url, panel] of [...panels, ...legacy]) {
     const {page, errors} = await openFixture(t, {query:new URL(url, origin).search});
     await page.locator(panel).waitFor({state:'visible'});
+    if (url === '/?action=fuel') {
+      const amount=await page.locator('#inp-fl-baht').boundingBox();
+      assert.ok(amount.y>=0 && amount.y+amount.height<=page.viewportSize().height);
+    }
     assert.equal(await page.locator('a[href="/care"], a[href*="vroomi-care"]').count(), 0);
     assert.equal(await page.locator('#plus-history-actions').isVisible(), false);
     assert.deepEqual(errors, []);
     await page.close();
   }
+});
+
+test('One-tap fuel entry below prices preserves drafts, header and existing vehicle menu', async t => {
+  const {page,errors}=await openFixture(t,{storage:{vroomi_logs_v1:[record(72)]}});
+  const fuel=page.getByRole('button',{name:'⛽ เติมน้ำมัน',exact:true});
+  for (const width of [320,360,390]) for (const dark of [false,true]) {
+    await page.setViewportSize({width,height:740});
+    await page.evaluate(d=>document.body.classList.toggle('dark-mode',d),dark);
+    const b=await fuel.boundingBox(), bar=await page.locator('#global-utility-bar').boundingBox();
+    assert.ok(b.width>=44 && b.height>=44 && b.x>=0 && b.x+b.width<=width);
+    assert.ok(b.y>=bar.y+bar.height && b.y+b.height<740);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(await fuel.evaluate(el=>getComputedStyle(el).position),'static');
+  }
+  await page.setViewportSize({width:320,height:640});
+  await page.fill('#inp-payout','865');
+  await fuel.click();
+  await page.waitForSelector('#sub-panel-fuellog #fl-form-wrap');
+  const amount=await page.locator('#inp-fl-baht').boundingBox();
+  assert.ok(amount.y>=0 && amount.y+amount.height<=640);
+  assert.ok(await page.isHidden('#driver-tools-home'));
+  assert.ok(await page.isHidden('#sub-panel-sos'));
+  await page.fill('#inp-fl-baht','432');
+  await page.click('#tab-btn-today');
+  assert.equal(await page.inputValue('#inp-payout'),'865');
+  await fuel.click();
+  assert.equal(await page.inputValue('#inp-fl-baht'),'432');
+  await page.click('#btn-fl-cancel');
+  await page.click('#driver-vehicle-back');
+  await page.click('#driver-vehicle-open');
+  await page.click('#sub-btn-fuellog');
+  assert.ok(await page.isVisible('#btn-fl-toggle-form'));
+  assert.deepEqual(errors,[]);
+});
+
+test('Unknown PWA action stays on Today and the existing EV form stays in EV mode', async t=>{
+  const {page,errors}=await openFixture(t,{query:'?action=other',storage:{vroomi_cfg_v1:{fuelId:'ev_dc'}}});
+  assert.ok(await page.isVisible('#view-today'));
+  await page.click('#btn-today-fuel');
+  assert.match(await page.innerText('#fl-form-title'),/ชาร์จไฟ/);
+  assert.ok(await page.isHidden('#fl-date-row'));
+  assert.equal((await costStored(page,'cfg')).fuelId,'ev_dc');
+  assert.deepEqual(errors,[]);
 });
 
 test('Plus Coach tracks calendar months and the all-time filter, including tax changes', async t => {

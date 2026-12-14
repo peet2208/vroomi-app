@@ -154,3 +154,12 @@ Final local run on synthetic fixtures passed 438/438 checks. Trust, Plus and SQL
 - หลักฐานจาก `tests/driver-cost.test.mjs`, `tests/cloud-sync.test.mjs`, `tests/plus002.test.mjs`, `tests/plus003.test.mjs` และ `tests/frontend-v3.browser.test.mjs` รวมในชุดเต็ม CSP 1/1, Unit 389/389 (รวม TRUST-003 58/58) และ Chromium 152/152 ทดสอบ 320/360/390 px โหมดสว่างและมืด ใช้ข้อมูลจำลอง สองหน้าต่างแยกพื้นที่จัดเก็บ รวมถึง Worker กับ SQLite ในเครื่อง ทดสอบพร้อมกันและออฟไลน์ได้รายได้ 1,200 ค่าเสื่อม 50 กำไร 1,050 บาท ตัวอย่างอีกชุดเงินสด 765 ค่าเสื่อม 150 เงินกัน 10 ได้ 605 บาททั้ง Summary การ์ดสามธีม Coach และ PDF
 - รอบ Chromium เริ่มต้นพบ Energy Share Card หมดเวลารอภาพ 7 วินาที รอบตรวจรับใช้ Chromium แบบวาดภาพด้วย CPU (--disable-accelerated-2d-canvas --disable-gpu) ไม่ปรับเวลา ไม่ลดข้อทดสอบ ให้ตรวจเวลาสร้างภาพบนมือถือจริงอีกครั้ง
 - คงข้อยกเว้นเดิมเฉพาะ Python Browser สามกลุ่มและการเคลื่อนไหวเดิมของฟอร์มเติมน้ำมัน รอ Antigravity ตรวจ Worker, Routes และ D1 แยกก่อนทดสอบ Staging ด้วยมือถือสองเครื่อง ไม่มีการเปลี่ยน D1 Schema หรือ Deploy ในงานนี้ Production ยังล็อกอยู่
+
+## 14 ธ.ค. 2569 · เปิดสมุดเติมน้ำมันในหนึ่งแตะ
+
+Commit `feat(ux): add 1-tap fuel log shortcut and PWA app shortcuts` ต่อจาก `f5f0cee4` บน `feature/v3-smart-pocket-ux-polish` อ้างอิง Roadmap `d1ae78d` และ Design System `7906537`
+
+- `public/index.html` เพิ่มปุ่มใต้แถบราคาหน้าจดวันนี้ เปิดฟอร์มเดิมและเก็บรายการที่กำลังแก้ รถ EV เปิดฟอร์มชาร์จเดิม คงเมนูรถและปุ่ม SOS
+- `public/manifest.json` ใช้ `?action=today`, `?action=fuel` และ `?action=summary` ตามลำดับ หน้าแอปยังรับ `?shortcut=` เดิม ส่วน `public/sw.js` ตรวจเมนูใหม่เมื่อออนไลน์และใช้แคชเมื่อออฟไลน์
+- ผ่าน CSP 1/1, Unit 390/390 รวม `tests/driver-tools.test.mjs` และ `tests/frontend-v3.browser.test.mjs` 161/161 ใน Chromium แบบวาดภาพด้วย CPU ไม่มีข้ามในชุดตรวจรับ ทดสอบสว่างและมืดที่ 320/360/390 px ปุ่มสูง 44 px ไม่ทับ SOS ตรวจเพิ่มในเครื่องด้วย Service Worker จริง เปิดได้ครบสามทางลัดเมื่อออฟไลน์ และกลับมาแก้รายการเดิมได้เมื่อใช้ตัวอักษรขนาดใหญ่
+- พร้อมให้ Antigravity ตรวจบน Staging หลังได้รับอนุมัติ ตรวจการกดค้างไอคอนบน Android ทั้งแอปติดตั้งใหม่และแอปเดิมที่อัปเดตเมนู เพราะยังไม่ได้ทดสอบเมนูของระบบบนมือถือจริง ไม่มีการ Deploy หรือเปลี่ยน D1 และ Production ยังคงล็อก

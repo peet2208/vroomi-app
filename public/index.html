@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-GSbXJnppvOCau5q/qjSEzruiRAVQ256EmDajlUQzr0E=' 'sha256-1SRd3Hd37DJJUrxqSY9RQLI38yaTMbzQyMCaboM4pko=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-pNIL83RTFrEjvLbC7snv3TKQEMAbNyNLwAduL75/p/E=' 'sha256-1SRd3Hd37DJJUrxqSY9RQLI38yaTMbzQyMCaboM4pko=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1597,6 +1597,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body.dark-mode .vroomi-alert-dot[data-severity="warning"] { background: #f5b841 !important; box-shadow: 0 0 0 1.5px var(--card-bg, #1e1b18); }
     body.dark-mode .vroomi-alert-dot[data-severity="urgent"] { background: #ff6b5c !important; box-shadow: 0 0 0 1.5px var(--card-bg, #1e1b18); }
     #dot-card-vehicle { position: absolute; top: .75rem; right: .75rem; width: .625rem; height: .625rem; border-radius: 999px; pointer-events: none; }
+    #btn-today-fuel {
+      min-width:44px; min-height:44px; width:100%; padding:.5rem .75rem;
+      border:1px solid #bde3ce; border-radius:1rem; background:var(--sage-soft);
+      color:#20543d; font-size:.9375rem; font-weight:700; cursor:pointer;
+    }
+    body.dark-mode #btn-today-fuel { border-color:#356449; color:#baebcf }
+    #btn-today-fuel:focus-visible { outline:2px solid var(--sage); outline-offset:2px }
     #btn-header-sos {
       min-width: 44px; min-height: 44px; height: 2.75rem; padding: 0 .6rem;
       border-radius: 999px; border: 1px solid #f0b8b1; background: #fdf0ee; color: #9e2a20;
@@ -2094,6 +2101,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
     <main id="view-today" class="flex-1 flex flex-col gap-3.5">
+
+      <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog">⛽ เติมน้ำมัน</button>
 
       <!-- Tomorrow 05:00 AM Oil Price Alert Banner (Auto-shown when PTT/Bangchak announces price change) -->
       <div id="oil-tomorrow-banner" class="hidden px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs">
@@ -6745,6 +6754,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const meta = getFuelMeta(config.fuelId);
         const isEV = meta.id.startsWith('ev');
         const isGas = meta.id === 'lpg' || meta.id === 'ngv';
+        document.getElementById('btn-today-fuel').textContent = isEV ? '⚡ ชาร์จไฟ' : '⛽ เติมน้ำมัน';
         const pillIco = document.getElementById('pill-energy-ico');
         if (pillIco) pillIco.textContent = isEV ? '⚡' : (isGas ? '🔥' : '⛽');
         const dual = !editingId && isDualFuelActive();
@@ -15855,6 +15865,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
         deepNavRaf = requestAnimationFrame(waitForTargetReady);
       }
 
+      function openFuelEntry() {
+        navigateToVehicleSubTool('fuellog');
+        // Reuse the existing form without resetting an unfinished entry or edit.
+        if (!flFormOpen) btnFlToggle.click();
+        document.getElementById('fl-form-wrap').scrollIntoView({behavior:'instant', block:'start'});
+      }
+      document.getElementById('btn-today-fuel').addEventListener('click', openFuelEntry);
+
       const btnCareHomeView = document.getElementById('btn-care-home-view');
       if (btnCareHomeView) {
         btnCareHomeView.addEventListener('click', () => {
@@ -16729,13 +16747,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
       updateTodayCalc();
       renderHistory();
       renderFuelLogbook();
-      // Use the existing panels for the installed app shortcuts. Today is the default.
-      const shortcut = new URLSearchParams(location.search).get('shortcut');
-      if (shortcut === 'summary') switchTab('history');
-      if (shortcut === 'fuel') {
-        switchTab('tools');
-        document.getElementById('driver-vehicle-open').click();
-        switchSubToolV13('fuellog');
+      // Older installations still launch ?shortcut= links. Today is the default.
+      const launchParams = new URLSearchParams(location.search);
+      const action = launchParams.get('action') ?? launchParams.get('shortcut');
+      if (action === 'summary') switchTab('history');
+      if (action === 'fuel') {
+        if (launchParams.has('action')) openFuelEntry();
+        else navigateToVehicleSubTool('fuellog');
       }
       checkInAppBrowser();
       fetchLiveOilPrices();

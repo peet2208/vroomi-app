@@ -129,7 +129,9 @@ async function getShell(request, event) {
 
 async function getPublicResource(request, path, event) {
   const cache = await caches.open(STATIC_CACHE);
-  if (path !== OIL_PATH) {
+  // Installed shortcuts can change without changing the shell release.
+  const manifest = path === '/manifest.json';
+  if (path !== OIL_PATH && !manifest) {
     const cached = await cache.match(request);
     if (cached) return cached;
   }
@@ -152,6 +154,10 @@ async function getPublicResource(request, path, event) {
       return new Response(cached.body, { status: cached.status, headers });
     }
   } else {
+    if (manifest) {
+      const saved = await cache.match(request);
+      if (saved) return saved;
+    }
     const previous = await caches.match(request, { cacheName: PREVIOUS_STATIC_CACHE })
       || await caches.match(request, { cacheName: LEGACY_CACHE });
     if (previous) return previous;

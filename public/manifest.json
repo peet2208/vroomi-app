@@ -23,22 +23,22 @@
   ],
   "shortcuts": [
     {
-      "name": "จดยอดวันนี้",
-      "short_name": "จดยอด",
+      "name": "📝 จดยอดวันนี้",
+      "short_name": "📝 จดยอดวันนี้",
       "description": "เปิดแอปเพื่อจดรายรับวันนี้",
-      "url": "/?shortcut=today"
+      "url": "/?action=today"
     },
     {
-      "name": "ดูสรุปเดือน",
-      "short_name": "สรุปเดือน",
-      "description": "เปิดแอปเพื่อดูสรุปยอดรายเดือน",
-      "url": "/?shortcut=summary"
+      "name": "⛽ จดเติมน้ำมัน",
+      "short_name": "⛽ จดเติมน้ำมัน",
+      "description": "เปิดสมุดเพื่อบันทึกการเติมน้ำมัน",
+      "url": "/?action=fuel"
     },
     {
-      "name": "สมุดเติมน้ำมัน",
-      "short_name": "เติมน้ำมัน",
-      "description": "เปิดแอปเพื่อดูสมุดเติมน้ำมัน",
-      "url": "/?shortcut=fuel"
+      "name": "📊 สรุปยอด",
+      "short_name": "📊 สรุปยอด",
+      "description": "เปิดแอปเพื่อดูสรุปยอด",
+      "url": "/?action=summary"
     }
   ]
 }
