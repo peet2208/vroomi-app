@@ -3099,7 +3099,7 @@ test('TASK 04 & 05D Responsive + Visual: vehicle card copy, 44px SOS touch targe
   await page.setViewportSize({ width: 360, height: 800 });
   await page.click('#tab-btn-tools');
   const noteEl = page.locator('#driver-vehicle-open .tool-note');
-  assert.equal((await noteEl.innerText()).trim(), 'ราคาน้ำมัน • สมุดเติม • พ.ร.บ.');
+  assert.equal((await noteEl.innerText()).trim(), 'ราคาพลังงาน • สมุดเติม • พ.ร.บ.');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
   assert.equal(await page.locator('#dot-card-vehicle').getAttribute('data-severity'), 'urgent');
   assert.deepEqual(errors, []);
@@ -3634,3 +3634,110 @@ test('FUEL-A11 expiry after 5 seconds cannot restore, including after reload',as
   await p.reload();
   assert.deepEqual(await costStored(p,'fuel_logs'),[fuelEnds[0]]);
 });
+
+for (const width of [320,360,390]) for(const dark of [false,true]){
+  test(`ENERGY-B01–B17 manual station, legacy cache only, feed rejection and failure ${width} dark=${dark}`,async t=>{
+    let reply={status:503,json:{ok:false}};
+    const fuelId=width===360?'g95':width===320?'lpg':'ngv';
+    const {page:p,errors}=await openCostTool(t,width,dark,{vroomi_cfg_v1:{
+      fuelId,manualPrice:true,price:23.45,eff:13
+    }},(_req,url)=>url.pathname==='/api/oil-prices'?reply:undefined,'oil');
+    const cfg=await costStored(p,'cfg'),daily=await costStored(p,'logs');
+    const source=()=>p.innerText('#lpg-source'), value=()=>p.innerText('#lpg-value');
+    const refresh=async()=>{
+      await p.click('#btn-refresh-oil');
+      await p.waitForSelector('#btn-refresh-oil:enabled');
+    };
+    assert.match(await p.innerText('#sub-panel-oil'),/ราคาพลังงานวันนี้/);
+    assert.match(await p.innerText('#lpg-row'),/บาท\/ลิตร/);
+    const empty=async()=>{
+      assert.equal(await source(),'ยังไม่ได้ตั้งราคา LPG');
+      assert.equal(await value(),'—');
+      assert.equal(await p.innerText('#lpg-open'),'ตั้งราคาปั๊มประจำ');
+      assert.ok(await p.isVisible('#lpg-open'));
+    };
+    await empty();
+    if(width===390) await costShot(p,'B-empty-'+dark,'#lpg-row');
+    const reference={provider:'EPPO',product:'automotive-lpg',area:'Bangkok',unit:'THB/L',date:'2026-12-12',price:15.25};
+    const feed={schema:'v251',ok:true,live:true,prices:{ngv:19.55,g95:33.44},yesterdayDiff:{g95:1},
+      priceMeta:{ngv:{live:true,provider:'PTT'},g95:{live:true,provider:'Bangchak'}}};
+    for (const price of [30,15.25]){
+      reply={json:{...feed,lpgReference:{...reference,live:true,price}}};
+      await refresh();
+      await empty();
+      assert.equal(await costStored(p,'lpg_reference'),null);
+      assert.equal(await p.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.vroomi_oil_cache_v2).data,'lpgReference')),false);
+    }
+    assert.match(await p.innerText('[data-oil-fuel="ngv"]'),/19\.55/);
+    assert.match(await p.innerText('[data-oil-fuel="g95"]'),/เทียบรอบก่อน/);
+    await p.click('#lpg-open');
+    await checkCostLayout(p,'#lpg-row');
+    for(const raw of ['0','-2','NaN','Infinity','2x','1e3','1.005']){
+      await p.fill('#lpg-price',raw);
+      await p.click('#lpg-save');
+      assert.match(await p.innerText('#lpg-error'),/มากกว่า 0/);
+      await empty();
+      assert.equal(await costStored(p,'lpg_station'),null);
+    }
+    await p.fill('#lpg-price','16.80');
+    if(width===390) await costShot(p,'B-form-'+dark,'#lpg-row');
+    await p.click('#lpg-save');
+    assert.equal(await value(),'16.80');
+    assert.match(await source(),/ราคาที่คุณตั้งเอง.*12 ธ.ค. 2569/);
+    if(width===390) await costShot(p,'B-manual-'+dark,'#lpg-row');
+    await p.click('#lpg-open');
+    assert.equal(await p.inputValue('#lpg-price'),'16.80');
+    await p.fill('#lpg-price','16.01');
+    await p.click('#lpg-save');
+    assert.deepEqual(await costStored(p,'lpg_station'),{price:16.01,date:reference.date});
+    await refresh();
+    assert.equal(await value(),'16.01');
+    reply={status:503,json:{ok:false}};
+    await p.clock.setFixedTime(new Date('2026-12-13T03:00:00Z'));
+    const reopen=async()=>{
+      await p.reload();
+      await p.click('#tab-btn-tools');
+      await p.click('#driver-vehicle-open');
+      await p.click('#sub-btn-oil');
+    };
+    await reopen();
+    assert.equal(await value(),'16.01');
+    assert.match(await source(),/ราคาที่คุณตั้งเอง.*12 ธ.ค. 2569/);
+    await p.click('#lpg-open');
+    await p.click('#lpg-clear');
+    await empty();
+    assert.equal(await costStored(p,'lpg_station'),null);
+    await reopen();
+    await empty();
+    const seed=quote=>p.evaluate(q=>localStorage.setItem('vroomi_lpg_reference_v1',JSON.stringify(q)),quote);
+    for(const patch of [{price:30},{date:null},{provider:null},{unit:'THB/kg'}]){
+      await seed({...reference,...patch});
+      await refresh();
+      await empty();
+    }
+    await seed(reference);
+    await reopen();
+    assert.equal(await value(),'15.25');
+    await p.click('#lpg-open');
+    await p.fill('#lpg-price','17.20');
+    await p.click('#lpg-save');
+    assert.equal(await value(),'17.20');
+    assert.match(await source(),/ราคาที่คุณตั้งเอง.*13 ธ.ค. 2569/);
+    assert.deepEqual(await costStored(p,'lpg_reference'),reference);
+    await p.click('#lpg-open');
+    await p.click('#lpg-clear');
+    assert.match(await source(),/ราคาอ้างอิงล่าสุด.*สนพ.*12 ธ.ค. 2569/);
+    assert.match(await p.innerText('#lpg-note'),/อาจไม่ใช่ราคาวันนี้/);
+    assert.equal(await value(),'15.25');
+    if(width===390) await costShot(p,'B-cache-'+dark,'#lpg-row');
+    for(const invalid of [null,{...reference,price:0},{...reference,unit:'THB/kg',price:450},{...reference,live:true,price:30}]){
+      reply={json:{...feed,lpgReference:invalid}};
+      await refresh();
+      assert.equal(await value(),'15.25');
+      assert.deepEqual(await costStored(p,'lpg_reference'),reference);
+    }
+    assert.deepEqual(await costStored(p,'cfg'),cfg);
+    assert.deepEqual(await costStored(p,'logs'),daily);
+    assert.deepEqual(errors,[]);
+  });
+}

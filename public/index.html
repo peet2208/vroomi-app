@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-wXwFFbgkDaFFaUd2mRldn+Y0CoJdnntnpQU5IXE5i5g=' 'sha256-xvNFCPsj7B/daxG+IEpfLX+h7NNXO3zj6LSht0+/Mo4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0HJNQ53jKnhrJIGguGJ6tCxoxK+sS0dGy7Wwe4KCST8=' 'sha256-IkiWOkmVhi8NckY8FOHFqEJu7jaJ+BmBHeFAA5qUbEY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1954,6 +1954,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #fl-form-wrap #fl-prev-odo-lbl { white-space:normal; overflow-wrap:anywhere; flex-shrink:1 }
     #fl-form-wrap #fl-prev-delta { white-space:normal; text-align:right }
     #fl-form-wrap #fl-quick-baht { grid-template-columns:repeat(auto-fit,minmax(3.5rem,1fr)) }
+    #tools-sub-bar button, #btn-refresh-oil, #lpg-row :is(button,input) { min-height:2.75rem; min-width:2.75rem }
+    #tools-sub-bar #sub-btn-oil { white-space:normal; line-height:1.25 }
+    #lpg-row { background:var(--bg-cream); color:var(--ink-main); border:1px solid var(--border-warm); border-radius:1rem; padding:.875rem; font-size:.875rem; overflow-wrap:anywhere }
+    #lpg-row strong { font-size:1rem }
+    #lpg-row [hidden] { display:none }
+    #lpg-row button { padding:.5rem .75rem; font-weight:700; border-radius:1rem }
+    #lpg-row .lpg-actions { display:flex; flex-wrap:wrap; gap:.375rem }
   </style>
 </head>
 
@@ -3167,7 +3174,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <span id="dot-card-vehicle" class="vroomi-alert-dot hidden" data-severity="none" aria-label=""></span>
             <span class="text-3xl mb-3" aria-hidden="true">🚗</span>
             <span class="tool-title">ดูแลรถของฉัน</span>
-            <span class="tool-note">ราคาน้ำมัน • สมุดเติม • พ.ร.บ.</span>
+            <span class="tool-note">ราคาพลังงาน • สมุดเติม • พ.ร.บ.</span>
           </button>
         </div>
         <details class="cozy-card wellness" id="life-goal">
@@ -3192,7 +3199,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <button id="driver-vehicle-back" type="button" class="min-h-12 px-4 text-base font-bold rounded-2xl bg-[#eaf5ef] text-[#236a4a]">← กลับไปเครื่องมือ</button>
       <!-- Sub-tool Segmented Bar (4 Tools for Fuel/Gas, 3 Tools for EV — Single-Line 360px Safe) -->
       <div id="tools-sub-bar" class="bg-[#efe9df] p-1 rounded-2xl grid grid-cols-4 gap-1 text-[11px] font-semibold">
-        <button id="sub-btn-oil" type="button" class="filter-pill relative active py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ราคาน้ำมัน<span id="dot-sub-oil" class="vroomi-alert-dot hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]" data-severity="none" aria-label=""></span></button>
+        <button id="sub-btn-oil" aria-label="ราคาพลังงานวันนี้" type="button" class="filter-pill relative active py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ราคาพลังงาน<span id="dot-sub-oil" class="vroomi-alert-dot hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]" data-severity="none" aria-label=""></span></button>
         <button id="sub-btn-fuellog" type="button" class="filter-pill py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">เติมน้ำมัน</button>
         <button id="sub-btn-care" type="button" class="filter-pill relative py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">ดูแลรถ<span id="dot-sub-care" class="vroomi-alert-dot hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#eb7a6b]" data-severity="none" aria-label=""></span></button>
         <button id="sub-btn-sos" type="button" class="filter-pill py-2 px-1 rounded-xl cursor-pointer whitespace-nowrap">SOS</button>
@@ -3205,7 +3212,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div class="flex items-center gap-2.5 min-w-0">
               <div id="oil-mascot-mini" class="w-12 h-12 rounded-2xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
               <div class="min-w-0">
-                <div class="text-sm font-bold text-[#2e261f]">ราคาน้ำมันวันนี้ (กทม.)</div>
+                <div class="text-sm font-bold text-[#2e261f]">ราคาพลังงานวันนี้ (กทม.)</div>
                 <div id="oil-card-source" class="text-[11px] text-[#489b75] font-semibold">แหล่งราคาแยกตามรายการ</div>
               </div>
             </div>
@@ -3219,10 +3226,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
 
           <div id="oil-price-board" class="mt-3 space-y-2"></div>
+          <section id="lpg-row" aria-labelledby="lpg-title" class="mt-3 space-y-2">
+            <div class="flex flex-wrap justify-between gap-2"><strong id="lpg-title">LPG รถยนต์</strong>
+              <span><strong id="lpg-value" class="tabular"></strong> บาท/ลิตร</span></div>
+            <p id="lpg-source" role="status"></p>
+            <p id="lpg-note" class="text-xs"></p>
+            <button id="lpg-open" class="vec-chip active w-full" type="button" aria-expanded="false" aria-controls="lpg-form">ตั้งราคาปั๊มประจำ</button>
+            <form id="lpg-form" hidden class="space-y-2" novalidate>
+              <label for="lpg-price">ราคาที่ปั๊มของคุณ (บาท/ลิตร)</label>
+              <input id="lpg-price" inputmode="decimal" autocomplete="off" class="soft-input w-full rounded-xl p-3 text-base" placeholder="กรอกราคาต่อลิตร" />
+              <p class="text-xs">ใช้แสดงในหน้านี้เท่านั้น ราคาคำนวณต้นทุนในตั้งค่ารถยังเหมือนเดิม</p>
+              <p id="lpg-error" role="alert"></p>
+              <div class="lpg-actions">
+                <button type="submit" class="btn-sage" id="lpg-save">บันทึก</button>
+                <button type="button" class="vec-chip" id="lpg-cancel">ยกเลิก</button>
+                <button type="button" class="vec-chip" id="lpg-clear">ล้างราคาที่ตั้งเอง</button>
+              </div>
+            </form>
+          </section>
 
           <div class="mt-4 pt-3.5 border-t border-[#f0e9de] flex items-center gap-2">
             <button id="btn-download-oil-card" type="button" class="btn-sage flex-1 py-3 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer">
-              <span id="dl-oil-lbl">เซฟรูปการ์ดราคาน้ำมันแชร์ลงกลุ่ม</span>
+              <span id="dl-oil-lbl">เซฟรูปการ์ดราคาพลังงานแชร์ลงกลุ่ม</span>
             </button>
           </div>
         </div>
@@ -4419,7 +4444,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1',
         'vroomi_daily_tax_v1', 'vroomi_live_trips_v1', 'vroomi_fuel_logs_v1',
         'vroomi_midday_sub_v1', 'vroomi_shift_timer_v1', 'vroomi_tip_draft_v1',
-        'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2'
+        'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2'
       ]);
       function accountScope(sub,generation=null) {
         if(typeof sub!=='string'||!sub.length)return null;
@@ -11969,6 +11994,74 @@ body:not(.dark-mode) #vroomi-preview-bar {
         );
       });
 
+      // This row is display-only. Never mix station or reference quotes into vehicle defaults.
+      const LPG_STATION = 'vroomi_lpg_station_v1';
+      const LPG_CACHE = 'vroomi_lpg_reference_v1';
+      const stationForm = document.getElementById('lpg-form');
+      const stationOpen = document.getElementById('lpg-open');
+      const stationPrice = document.getElementById('lpg-price');
+      const stationError = document.getElementById('lpg-error');
+
+      function validLpgPrice(price) {
+        return Number.isFinite(price) && price >= 0.01 && Number.isSafeInteger(Math.round(price * 100))
+          && Math.round(price * 100) / 100 === price;
+      }
+      function validLpgReference(q, today) {
+        // V3 reads dated legacy references only. Exclude the unverified 30.00 placeholder.
+        return q?.provider === 'EPPO' && q.price !== 30 && q.product === 'automotive-lpg' && q.unit === 'THB/L'
+          && q.area === 'Bangkok' && isBackupDate(q.date) && q.date <= today && validLpgPrice(q.price);
+      }
+      function stationQuote() {
+        const q = readJSON(LPG_STATION, null);
+        return q && validLpgPrice(q.price) && isBackupDate(q.date) && q.date <= todayISO() ? q : null;
+      }
+      function cachedLpg() {
+        const q = readJSON(LPG_CACHE, null);
+        return validLpgReference(q, todayISO()) ? q : null;
+      }
+      function renderLpg() {
+        const manual = stationQuote();
+        const q = manual || cachedLpg();
+        const label = manual ? 'ราคาที่คุณตั้งเอง' : 'ราคาอ้างอิงล่าสุด · สนพ.';
+        document.getElementById('lpg-value').textContent = q ? q.price.toFixed(2) : '—';
+        document.getElementById('lpg-source').textContent = q
+          ? `${label} · ${formatThaiDate(q.date)}` : 'ยังไม่ได้ตั้งราคา LPG';
+        document.getElementById('lpg-note').textContent = !q || manual ? ''
+          : 'ข้อมูลอาจไม่ใช่ราคาวันนี้ · กทม. · ราคาจริงอาจแตกต่างกันตามสถานีบริการ';
+        document.getElementById('lpg-clear').hidden = !manual;
+      }
+      function showStationForm(open) {
+        stationForm.hidden = !open;
+        stationOpen.setAttribute('aria-expanded', String(open));
+        stationError.textContent = '';
+        if (open) {
+          stationPrice.value = stationQuote()?.price.toFixed(2) || '';
+          stationPrice.focus();
+        } else stationOpen.focus();
+      }
+      function saveStation(value) {
+        if (!workspaceActive() || !writeJSON(LPG_STATION, value, false)) {
+          stationError.textContent = 'บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
+          return;
+        }
+        showStationForm(false);
+        renderLpg();
+      }
+      stationPrice.addEventListener('input', () => { stationError.textContent = ''; });
+      stationOpen.addEventListener('click', () => showStationForm(stationForm.hidden));
+      document.getElementById('lpg-clear').addEventListener('click', () => saveStation(null));
+      document.getElementById('lpg-cancel').addEventListener('click', () => showStationForm(false));
+      stationForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const raw = stationPrice.value.trim();
+        if (!/^\d+(?:\.\d{1,2})?$/.test(raw) || !validLpgPrice(Number(raw))) {
+          stationError.textContent = 'กรอกราคามากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง';
+          stationPrice.focus();
+          return;
+        }
+        saveStation({price:Number(raw), date:todayISO()});
+      });
+
       const OIL_CACHE_KEY = 'vroomi_oil_cache_v2';
       const OIL_FEED_SCHEMA = 'v251';
       const OIL_PROVIDER_NAMES = { PTT: 'ปตท.', Bangchak: 'บางจาก' };
@@ -12086,6 +12179,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             return;
           }
           const data = keepLastVerifiedOilQuotes(incoming, latest);
+          // Do not persist unverified LPG from the oil feed, even if it looks like a valid quote.
+          delete data.lpgReference;
           const live = data.schema === OIL_FEED_SCHEMA && data.live;
           if (live) writeJSON(OIL_CACHE_KEY, { fetchedAt: Date.now(), data });
           applyOilPriceData({ ...data, offline: !live });
@@ -12218,7 +12313,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         g.fillStyle = '#2e261f';
         g.font = '700 40px "IBM Plex Sans Thai", sans-serif';
-        g.fillText('ราคาน้ำมันวันนี้ (กทม.)', 92, 174);
+        g.fillText('ราคาพลังงานวันนี้ (กทม.)', 92, 174);
 
         g.fillStyle = '#489b75';
         g.font = '600 22px "IBM Plex Sans Thai", sans-serif';
@@ -12274,8 +12369,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           a.download = 'vroomi-oil-price-today.png';
           a.href = c.toDataURL('image/png');
           a.click();
-          lbl.textContent = 'เซฟรูปการ์ดราคาน้ำมันแล้ว!';
-          setTimeout(() => { lbl.textContent = 'เซฟรูปการ์ดราคาน้ำมันแชร์ลงกลุ่ม'; }, 2200);
+          lbl.textContent = 'เซฟรูปการ์ดราคาพลังงานแล้ว!';
+          setTimeout(() => { lbl.textContent = 'เซฟรูปการ์ดราคาพลังงานแชร์ลงกลุ่ม'; }, 2200);
         } catch { /* ignore */ }
       });
 
@@ -15541,6 +15636,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function renderOilBoard() {
+        renderLpg();
         renderOilBoardHeading();
         const statusBox = document.getElementById('oil-tomorrow-status');
         if (statusBox) {
@@ -17247,8 +17343,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         // Top Brand Pill
         const pillText = isSpecial
-          ? (!isShift ? '🧶 VROOMI SPECIAL • ราคาน้ำมัน' : (hideAmounts ? '🧶 VROOMI SPECIAL • แชร์ความขยัน' : '🧶 VROOMI SPECIAL • สรุปยอดวิ่ง'))
-          : (!isShift ? 'VROOMI  •  ราคาน้ำมันวันนี้' : (hideAmounts ? 'VROOMI  •  แชร์ความขยันวันนี้' : 'VROOMI  •  สรุปยอดวิ่งวันนี้'));
+          ? (!isShift ? '🧶 VROOMI SPECIAL • ราคาพลังงาน' : (hideAmounts ? '🧶 VROOMI SPECIAL • แชร์ความขยัน' : '🧶 VROOMI SPECIAL • สรุปยอดวิ่ง'))
+          : (!isShift ? 'VROOMI  •  ราคาพลังงานวันนี้' : (hideAmounts ? 'VROOMI  •  แชร์ความขยันวันนี้' : 'VROOMI  •  สรุปยอดวิ่งวันนี้'));
         roundRectPath(ctx, 64, 58, isSpecial ? 480 : (hideAmounts ? 415 : 375), 54, 27);
         ctx.fillStyle = isDark ? '#28362e' : (isSpecial ? '#fffcf6' : '#e6f4ec');
         ctx.fill();
@@ -17600,7 +17696,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         vpsTheme = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
         const titleEl = document.getElementById('vps-title');
         if (titleEl) {
-          titleEl.textContent = mode === 'oil' ? 'การ์ดราคาน้ำมัน' : '🖼️ การ์ดสรุป';
+          titleEl.textContent = mode === 'oil' ? 'การ์ดราคาพลังงาน' : '🖼️ การ์ดสรุป';
         }
         syncPosterButtons();
         renderEditorialPoster();

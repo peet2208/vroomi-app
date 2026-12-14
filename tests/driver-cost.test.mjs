@@ -37,3 +37,22 @@ test('FUEL-A14 real merge handles delayed edit, delete-wins, restore and stale t
   const undo={restoredIds:{fuel_1:15},fuelLogs:[{...a,updatedAt:16}]};
   assert.deepEqual(merge(merge(merge(gone,undo),undo),deletion).fuelLogs,undo.fuelLogs);
 });
+
+const {validLpgReference,validLpgPrice}=new Function(
+  section('isBackupDate','isBackupId')+section('validLpgPrice','stationQuote')+'return {validLpgReference,validLpgPrice}')();
+test('ENERGY-B08 B10 B11 B16 B17 reject bad currencies, dates and non-station quotes',()=>{
+  const q={provider:'EPPO',area:'Bangkok',date:'2026-12-12',price:15.83,product:'automotive-lpg',unit:'THB/L'};
+  assert.ok(validLpgReference(q,q.date));
+  for(const patch of [{area:'unknown'},{date:'2026-02-29'},{date:'2026-12-13'},{unit:'THB/kg'},
+    {unit:'THB/tank'},{product:'cooking-gas'},{provider:'manual'},{provider:undefined},{price:30},{price:'30.00'},{price:0},{date:undefined}]){
+    assert.equal(validLpgReference({...q,...patch},q.date),false);
+  }
+  for(const price of [-1,0,0.001,NaN,Infinity,null,'14.5',true]) assert.equal(validLpgPrice(price),false);
+});
+
+test('ENERGY-B06 unverified 30.00 is never a reference, even with plausible metadata',()=>{
+  const quote={provider:'EPPO',area:'Bangkok',date:'2026-12-12',product:'automotive-lpg',unit:'THB/L',price:30};
+  assert.equal(validLpgReference(quote,'2026-12-13'),false);
+  assert.equal(validLpgPrice(30),true); // manual station entry remains independent
+  assert.equal(validLpgReference({...quote,price:14.99},'2026-12-13'),true);
+});
