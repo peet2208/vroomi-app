@@ -636,4 +636,102 @@ test('AI Scan Breathable Modal Layout: Camera vs Gallery, 390px 1-line buttons, 
   assert.deepEqual(eErrors, []);
 });
 
+test('V3.0 Final UX Polish: Plus Visual Identity vs Free isolation, compact fuel hint disclosure, timer idle label, Daily Log Save & 320/360/390/430px', async (t) => {
+  // 1. Free mode: zero Plus visuals, Cash Quick Add free & outside Plus bar, unfolded core inputs, compact fuel hint, timer idle label, Daily Log Save
+  const { page: freePage, errors: freeErrors, nativeDialogs: freeDialogs } = await openApp(t, { query: '', viewport: { width: 390, height: 844 } });
+
+  assert.equal(await freePage.locator('#vroomi-plus-header-badge').isVisible(), false, 'Free users must NOT see Plus badge');
+  assert.equal(await freePage.evaluate(() => document.body.classList.contains('vroomi-plus-active')), false);
+  assert.equal(await freePage.locator('#plus-assist-bar').isVisible(), false);
+  assert.equal(await freePage.locator('#btn-cash-quick-toggle').isVisible(), true);
+  assert.equal(await freePage.evaluate(() => document.getElementById('plus-assist-bar').contains(document.getElementById('btn-cash-quick-toggle'))), false, 'Cash Quick Add must remain outside Plus assist bar');
+
+  // Core inputs unfolded & ready immediately
+  assert.equal(await freePage.locator('#inp-payout').isVisible(), true);
+  assert.equal(await freePage.locator('#inp-km').isVisible(), true);
+
+  // Timer idle label polish only -> ▶ เริ่มจับเวลา
+  assert.equal((await freePage.locator('#btn-timer-start').textContent()).trim(), '▶ เริ่มจับเวลา');
+
+  // Compact fuel-mode-warning native <details> disclosure
+  await freePage.fill('#inp-payout', '1350');
+  await freePage.fill('#inp-km', '120');
+  const warnDetails = freePage.locator('details#fuel-mode-warning');
+  assert.equal(await warnDetails.isVisible(), true);
+  assert.equal(await warnDetails.evaluate((el) => el.open), false, 'Fuel warning explanation must be collapsed by default');
+  const sumBox = await warnDetails.locator('summary').boundingBox();
+  assert.ok(sumBox && sumBox.height >= 44, `Fuel warning summary touch target must be >=44px, got ${sumBox?.height}`);
+  assert.ok((await warnDetails.locator('summary').textContent()).includes('ใช้วิธีเดิมต่อเนื่อง เพื่อไม่หักซ้ำ'));
+
+  // Toggle open & close -> does NOT change Fuel Mode, inputs, or submit form
+  await warnDetails.locator('summary').click();
+  assert.equal(await warnDetails.evaluate((el) => el.open), true);
+  assert.ok((await warnDetails.locator('.vroomi-fuel-hint-body').textContent()).includes('ป้องกันการนับค่าน้ำมันซ้ำซ้อน'));
+  assert.equal(await freePage.inputValue('#inp-payout'), '1350');
+  assert.equal(await freePage.inputValue('#inp-km'), '120');
+  assert.ok(await freePage.locator('#mode-btn-auto').evaluate((el) => el.classList.contains('active')));
+  await warnDetails.locator('summary').click();
+  assert.equal(await warnDetails.evaluate((el) => el.open), false);
+
+  // Timer state machine still works intact (start -> pause -> stop)
+  await freePage.click('#btn-timer-start');
+  assert.equal(await freePage.locator('#timer-active-row').isVisible(), true);
+  await freePage.click('#btn-timer-pause');
+  await freePage.click('#btn-timer-stop');
+  assert.equal(await freePage.locator('#btn-timer-start').isVisible(), true);
+
+  // Daily Log Save regression
+  await freePage.click('#btn-save-today');
+  await freePage.waitForTimeout(150);
+  const savedCount = await freePage.evaluate(() => {
+    const raw = localStorage.getItem('vroomi_logs_v1');
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.length : 0;
+  });
+  assert.equal(savedCount, 1, 'Daily log save should persist 1 shift');
+  assert.deepEqual(freeDialogs, []);
+  assert.deepEqual(freeErrors, []);
+
+  // 2. Plus Preview mode: Cozy Premium Identity (✦ PLUS ทดลอง, Hero gold highlight, ✦ ผู้ช่วย Plus frame) + responsive Light/Dark/Eye Shield/enlarged text
+  const { page: plusPage, errors: plusErrors, nativeDialogs: plusDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
+
+  assert.equal(await plusPage.locator('#vroomi-plus-header-badge').isVisible(), true);
+  assert.equal((await plusPage.locator('#vroomi-plus-header-badge').textContent()).trim(), '✦ PLUS ทดลอง');
+  assert.equal(await plusPage.evaluate(() => document.body.classList.contains('vroomi-plus-active')), true);
+  assert.equal(await plusPage.locator('#plus-assist-bar').isVisible(), true);
+  assert.ok((await plusPage.locator('#plus-assist-bar .vroomi-plus-assist-hdr').textContent()).includes('ผู้ช่วย Plus'));
+  assert.equal(await plusPage.evaluate(() => document.getElementById('plus-assist-bar').contains(document.getElementById('btn-cash-quick-toggle'))), false);
+
+  await plusPage.evaluate(() => {
+    document.body.classList.remove('dark-mode', 'eye-shield-on');
+  });
+  const heroBorderLight = await plusPage.locator('#hero-mascot-card').evaluate((el) => getComputedStyle(el).borderTopColor);
+  assert.equal(heroBorderLight, 'rgb(199, 167, 97)', `Expected Muted Gold #C7A761 border on Hero card (Light), got ${heroBorderLight}`);
+  await plusPage.evaluate(() => {
+    document.body.classList.add('dark-mode', 'eye-shield-on');
+  });
+  const heroBorderDark = await plusPage.locator('#hero-mascot-card').evaluate((el) => getComputedStyle(el).borderTopColor);
+  assert.equal(heroBorderDark, 'rgba(199, 167, 97, 0.62)', `Expected Muted Gold border on Hero card (Dark/Eye Shield), got ${heroBorderDark}`);
+
+  // Responsive zero-overflow check across 320, 360, 390, 430 × (Light, Dark+Eye Shield) × (normal, enlarged font)
+  for (const width of [320, 360, 390, 430]) {
+    await plusPage.setViewportSize({ width, height: 844 });
+    for (const dark of [false, true]) {
+      for (const enlarged of [false, true]) {
+        await plusPage.evaluate(({ d, lg }) => {
+          document.body.classList.toggle('dark-mode', d);
+          document.body.classList.toggle('eye-shield-on', d);
+          document.documentElement.classList.toggle('vroomi-font-lg', lg);
+          document.body.classList.toggle('vroomi-font-lg', lg);
+        }, { d: dark, lg: enlarged });
+        const overflow = await plusPage.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
+        assert.equal(overflow, false, `Horizontal overflow at width=${width}, dark=${dark}, enlarged=${enlarged}`);
+      }
+    }
+  }
+  assert.deepEqual(plusDialogs, []);
+  assert.deepEqual(plusErrors, []);
+});
+
+
 
