@@ -536,7 +536,8 @@ test('Installed shortcuts open the requested panels without exposing Care or Plu
 
 test('One-tap fuel entry below prices preserves drafts, header and existing vehicle menu', async t => {
   const {page,errors}=await openFixture(t,{storage:{vroomi_logs_v1:[record(72)]}});
-  const fuel=page.getByRole('button',{name:'⛽ เติมน้ำมัน',exact:true});
+  const fuel=page.getByRole('button',{name:'เติมน้ำมัน',exact:true});
+  assert.equal(await fuel.locator('img[src="/icons/icon-fuel.webp"]').count(), 1);
   for (const width of [320,360,390]) for (const dark of [false,true]) {
     await page.setViewportSize({width,height:740});
     await page.evaluate(d=>document.body.classList.toggle('dark-mode',d),dark);
@@ -2085,7 +2086,8 @@ test('WP2-007 moto hides airports and opens events with weather, car restores ai
   const {page,errors}=await openFixture(t,{storage:{vroomi_cfg_v1:{vehicleType:'moto',fontScale:'lg'}},viewport:{width:360,height:800}});
   await page.click('#tab-btn-tools');
   assert.match(await page.innerText('#driver-hotspots-open'),/ฝน • PM2\.5 • งานใหญ่เลิก/);
-  assert.match(await page.innerText('#driver-vehicle-open'),/🏍️/);
+  assert.equal(await page.getAttribute('#driver-vehicle-open', 'data-vehicle'), 'moto');
+  assert.equal(await page.locator('#driver-vehicle-open img[src="/icons/icon-carcare.webp"]').count(), 1);
   assert.ok(await page.locator('#driver-vehicle-open .tool-title').evaluate(n=>
     n.innerText==='ดูแลรถของฉัน' && n.offsetHeight<=parseFloat(getComputedStyle(n).lineHeight)+1 &&
     n.getBoundingClientRect().right<=n.parentElement.getBoundingClientRect().right));
@@ -2099,7 +2101,7 @@ test('WP2-007 moto hides airports and opens events with weather, car restores ai
   await page.click('#cfg-veh-car');
   await page.click('#btn-save-vehicle');
   await page.click('#btn-cf-fuel-ok');
-  assert.match(await page.innerText('#driver-vehicle-open'),/🚗/);
+  assert.equal(await page.getAttribute('#driver-vehicle-open', 'data-vehicle'), 'car');
   assert.match(await page.innerText('#driver-hotspots-open'),/ฝน • สนามบิน • งานเลิก/);
   await page.click('#driver-hotspots-open');
   assert.equal(await page.isVisible('#driver-hotspots-air-tab'),true);

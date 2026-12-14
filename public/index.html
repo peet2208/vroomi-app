@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0-rc5">
+  <meta name="vroomi-release" content="v3.0.0-rc6">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-CIz84frLnQ8Pz6VdKurLH9CwlrlH9yiXkE/OrNLwV8Y=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-YnIRm+mC0AtYlHX2q9HPOz8C5dqI0TdeCWkncLCt+pk=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1598,10 +1598,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body.dark-mode .vroomi-alert-dot[data-severity="urgent"] { background: #ff6b5c !important; box-shadow: 0 0 0 1.5px var(--card-bg, #1e1b18); }
     #dot-card-vehicle { position: absolute; top: .75rem; right: .75rem; width: .625rem; height: .625rem; border-radius: 999px; pointer-events: none; }
     #btn-today-fuel {
-      min-width:44px; min-height:44px; width:100%; padding:.5rem .75rem;
-      border:1px solid #bde3ce; border-radius:1rem; background:var(--sage-soft);
+      width:fit-content; min-width:176px; max-width:100%; min-height:44px;
+      margin-inline:auto; align-self:center; padding:9px 22px;
+      border:1px solid #bde3ce; border-radius:999px; background:var(--sage-soft);
       color:#20543d; font-size:.9375rem; font-weight:700; cursor:pointer;
-      display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
+      display:inline-flex; align-items:center; justify-content:center; gap:.45rem;
     }
     body.dark-mode #btn-today-fuel { border-color:#356449; color:#baebcf }
     #btn-today-fuel:focus-visible { outline:2px solid var(--sage); outline-offset:2px }
@@ -2060,10 +2061,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.45rem;
       width: 100%;
-      background: #F2F5EC;
-      border: 1px solid #C7A761;
-      border-radius: 1rem;
-      padding: 0.4rem 0.45rem 0.45rem;
+      background: linear-gradient(180deg, #FAFDF7 0%, #EEF5EB 56%, #E7F0E3 100%);
+      border: 1px solid #D8C9A3;
+      border-bottom: 2.5px solid #C7B484;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(23, 77, 60, 0.06);
+      border-radius: 1.125rem;
+      padding: 0.45rem 0.5rem 0.5rem;
     }
     .vroomi-plus-assist-hdr {
       grid-column: 1 / -1;
@@ -2080,9 +2083,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       display: inline-flex;
       align-items: center;
       gap: 0.18rem;
-      background: #174D3C;
+      background: linear-gradient(180deg, #1E614C 0%, #174D3C 100%);
       color: #F4DCA0;
       border: 1px solid #C7A761;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
       border-radius: 9999px;
       padding: 0.12rem 0.45rem;
       font-size: 0.64rem;
@@ -2101,18 +2105,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .vroomi-plus-badge.hidden { display: none !important; }
     body.vroomi-plus-active #hero-mascot-card.cozy-card {
       border: 1px solid #C7A761;
-      background: linear-gradient(180deg, #DFE9DB 0%, #F4F8F1 34%, #FFFEF9 72%, #FFFEF9 100%);
-      box-shadow: 0 6px 20px rgba(23, 77, 60, 0.08);
+      border-bottom: 2.5px solid #C7B484;
+      background: linear-gradient(180deg, #E2EDE0 0%, #F4F8F1 34%, #FFFEF9 72%, #FFFEF9 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 6px 20px rgba(23, 77, 60, 0.08);
     }
     /* Eye Shield can stay enabled in daylight. Only dark mode changes the palette. */
     body.dark-mode.vroomi-plus-active #hero-mascot-card.cozy-card {
       border-color: rgba(199, 167, 97, 0.62) !important;
-      background: linear-gradient(180deg, #253F34 0%, #1D2C25 34%, var(--card-bg) 72%);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+      border-bottom-width: 2.5px;
+      background: linear-gradient(180deg, #284539 0%, #1D2E27 36%, var(--card-bg) 74%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 20px rgba(0, 0, 0, 0.22);
     }
     body.dark-mode #plus-assist-bar:not(.hidden) {
-      background: #20362C;
-      border-color: rgba(199, 167, 97, 0.48);
+      background: linear-gradient(180deg, #233C31 0%, #1B2F26 60%, #172720 100%);
+      border-color: rgba(199, 167, 97, 0.52);
+      border-bottom: 2.5px solid rgba(199, 167, 97, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.22);
     }
     body.dark-mode .vroomi-plus-assist-hdr {
       color: #F4DCA0;
@@ -2141,13 +2149,43 @@ body:not(.dark-mode) #vroomi-preview-bar {
       white-space: normal;
       cursor: pointer;
     }
-    #plus-assist-bar .vroomi-assist-btn {
-      padding-inline: 0.375rem;
-      background: var(--card-bg);
-      border: 1px solid #B9D4C4;
+    #plus-assist-bar .vroomi-assist-btn,
+    #btn-fl-ai-scan {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7FAF4 52%, #EDF5EC 100%);
+      border: 1px solid #D8C9A3;
+      border-bottom: 2.5px solid #C7B484;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 2px 6px rgba(23, 77, 60, 0.06);
+      color: #174D3C;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
-    body.dark-mode #plus-assist-bar .vroomi-assist-btn { border-color: var(--sage); }
-    #btn-fl-ai-scan { padding-inline: 0.5rem; flex-wrap: wrap; }
+    #plus-assist-bar .vroomi-assist-btn {
+      padding: 0.45rem 0.45rem;
+      gap: 0.4rem;
+      line-height: 1.25;
+      text-align: left;
+    }
+    #btn-fl-ai-scan {
+      padding: 0.5rem 0.65rem;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    #plus-assist-bar .vroomi-assist-btn:active,
+    #btn-fl-ai-scan:active {
+      transform: translateY(1.5px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(23, 77, 60, 0.05);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #plus-assist-bar .vroomi-assist-btn:active,
+      #btn-fl-ai-scan:active { transform: none; }
+    }
+    body.dark-mode #plus-assist-bar .vroomi-assist-btn,
+    body.dark-mode #btn-fl-ai-scan {
+      background: linear-gradient(180deg, #274437 0%, #1D342A 56%, #172A22 100%);
+      border: 1px solid rgba(199, 167, 97, 0.5);
+      border-bottom: 2.5px solid rgba(199, 167, 97, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.24);
+      color: #f3ede3;
+    }
     .vroomi-p1-modal-sheet {
       background: var(--card-bg);
       color: var(--ink-main);
@@ -2305,34 +2343,47 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: var(--sage);
       color: var(--ink-main);
     }
-    .vroomi-ico-btn {
-      width: 1.125rem;
-      height: 1.125rem;
+    .vroomi-ico-plus,
+    .vroomi-ico-cash,
+    .vroomi-ico-fuel {
       object-fit: contain;
       flex-shrink: 0;
       display: inline-block;
       vertical-align: middle;
     }
+    .vroomi-ico-plus { width: 40px; height: 40px; }
+    .vroomi-ico-cash { width: 30px; height: 30px; }
+    .vroomi-ico-fuel { width: 28px; height: 28px; }
     .vroomi-ico-tool {
-      width: 2.25rem;
-      height: 2.25rem;
+      width: 60px;
+      height: 60px;
       object-fit: contain;
-      margin-bottom: 0.75rem;
+      margin-bottom: 0.65rem;
       flex-shrink: 0;
       display: block;
+    }
+    @media (max-width: 359px) {
+      .vroomi-ico-plus { width: 32px; height: 32px; }
+      .vroomi-ico-cash { width: 26px; height: 26px; }
+      .vroomi-ico-fuel { width: 24px; height: 24px; }
+      .vroomi-ico-tool { width: 48px; height: 48px; margin-bottom: 0.5rem; }
     }
     /* V3.0 Final UI Polish: Cozy Minimal Pills, Chips, Steppers & Spaced Coach/Tax Dialog */
     .sr-only {
       position: absolute !important;
-      width: 1px !important;
-      height: 1px !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 44px !important;
+      height: 44px !important;
       padding: 0 !important;
-      margin: -1px !important;
+      margin: 0 !important;
+      opacity: 0 !important;
       overflow: hidden !important;
-      clip: rect(0, 0, 0, 0) !important;
       white-space: nowrap !important;
       border: 0 !important;
       pointer-events: none !important;
+      color: var(--ink-main) !important;
+      background: var(--card-bg) !important;
     }
     .vroomi-cozy-pills {
       display: flex;
@@ -2362,19 +2413,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .vroomi-cozy-pill.active {
       background: #e7f4ec !important;
       border-color: #1f7a53 !important;
-      color: #145338 !important;
+      color: #0f422b !important;
     }
     body.dark-mode .plus-dialog .vroomi-cozy-pill[aria-pressed="true"],
     body.dark-mode .plus-dialog .vroomi-cozy-pill.active,
     body.dark-mode .vroomi-cozy-pill[aria-pressed="true"],
-    body.dark-mode .vroomi-cozy-pill.active,
-    body.eye-shield-on .plus-dialog .vroomi-cozy-pill[aria-pressed="true"],
-    body.eye-shield-on .plus-dialog .vroomi-cozy-pill.active,
-    body.eye-shield-on .vroomi-cozy-pill[aria-pressed="true"],
-    body.eye-shield-on .vroomi-cozy-pill.active {
-      background: #1d4d3a !important;
+    body.dark-mode .vroomi-cozy-pill.active {
+      background: #12392a !important;
       border-color: #4ade80 !important;
-      color: #f3ede3 !important;
+      color: #ffffff !important;
     }
     .vroomi-cozy-stepper {
       display: flex;
@@ -2404,6 +2451,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .vroomi-cozy-stepper-btn:disabled {
       opacity: 0.4;
       cursor: not-allowed;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .vroomi-cozy-pill,
+      .vroomi-cozy-stepper-btn {
+        transition: none !important;
+      }
     }
     .vroomi-cozy-stepper-lbl {
       flex: 1;
@@ -2435,26 +2488,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
       background: var(--bg-cream);
       padding: 0;
     }
-    .plus-tax-note-details > summary {
+    .plus-tax-note-details > button {
+      width: 100%;
       min-height: 44px;
       padding: 0.5rem 0.75rem;
       font-size: 0.78rem;
       font-weight: 700;
       color: var(--ink-soft);
+      background: transparent;
+      border: 0;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      list-style: none;
+      text-align: left;
     }
-    .plus-tax-note-details > summary::-webkit-details-marker { display: none; }
     .plus-tax-note-details > p {
       margin: 0;
       padding: 0 0.75rem 0.7rem;
       font-size: 0.78rem;
       line-height: 1.55;
     }
-    #pocket-add[aria-disabled="true"] {
+    #pocket-add[data-need-jar="true"] {
       opacity: 0.62;
     }
   </style>
@@ -2573,7 +2628,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
     <main id="view-today" class="flex-1 flex flex-col gap-2.5">
 
-      <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog"><img id="btn-today-fuel-ico" src="/icons/icon-fuel.webp" alt="" aria-hidden="true" class="vroomi-ico-btn"><span id="btn-today-fuel-lbl">เติมน้ำมัน</span></button>
+      <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog"><img id="btn-today-fuel-ico" src="/icons/icon-fuel.webp" alt="" aria-hidden="true" class="vroomi-ico-fuel"><span id="btn-today-fuel-lbl">เติมน้ำมัน</span></button>
 
       <!-- Tomorrow 05:00 AM Oil Price Alert Banner (Auto-shown when PTT/Bangchak announces price change) -->
       <div id="oil-tomorrow-banner" class="hidden px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs">
@@ -2806,17 +2861,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div class="space-y-2">
             <div class="vroomi-p1-actions-stack">
               <button id="btn-cash-quick-toggle" type="button" class="vroomi-cash-toggle" aria-expanded="false" aria-controls="cash-quick-drawer">
-                <img src="/icons/icon-cash.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
+                <img src="/icons/icon-cash.webp" alt="" aria-hidden="true" class="vroomi-ico-cash">
                 <span>+ บวกเงินสด / งานนอก</span>
               </button>
               <div id="plus-assist-bar" class="hidden">
                 <div class="vroomi-plus-assist-hdr">✦ ผู้ช่วย Plus</div>
                 <button id="btn-open-ai-scan" type="button" class="vroomi-assist-btn">
-                  <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
+                  <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-plus">
                   <span>สแกนสรุปยอด</span>
                 </button>
                 <button id="btn-open-voice-log" type="button" class="vroomi-assist-btn">
-                  <img src="/icons/icon-mic.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
+                  <img src="/icons/icon-mic.webp" alt="" aria-hidden="true" class="vroomi-ico-plus">
                   <span>พูดจดยอด</span>
                 </button>
               </div>
@@ -3855,7 +3910,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <h3 id="fl-form-title" class="text-base font-bold"></h3>
             <div id="fl-ai-scan-row" class="hidden space-y-1.5">
               <button id="btn-fl-ai-scan" type="button" class="vroomi-assist-btn w-full">
-                <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
+                <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-fuel">
                 <span>สแกนบิลเติมพลังงาน <span class="whitespace-nowrap">(น้ำมัน / LPG / EV)</span></span>
                 <span class="vroomi-plus-badge">✦ PLUS</span>
               </button>
@@ -4987,10 +5042,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <input id="plus-tax-custom" type="text" inputmode="decimal" maxlength="6" placeholder="0–100" class="soft-input">
         </label>
         <div id="plus-tax-result" role="status"></div>
-        <details class="plus-tax-note-details">
-          <summary><span>หมายเหตุสำคัญเรื่องภาษี</span><span aria-hidden="true">▾</span></summary>
-          <p class="plus-muted">ใช้ลองเทียบเท่านั้น ยังไม่ได้คิดภาษีที่ต้องจ่าย ค่าลดหย่อน หรือภาษีที่นำมาใช้หักได้ อัตราที่เลือกเป็นตัวเลขสมมติ รายจ่ายที่จดอาจใช้หักภาษีไม่ได้ ให้เช็กประเภทของรายได้ ปีที่ยื่น และหลักฐานก่อนใช้ตัวเลขนี้ ข้อมูลนี้ใช้แทนคำแนะนำเรื่องภาษีหรือการยืนยันสิทธิ์จากกรมสรรพากรไม่ได้</p>
-        </details>
+        <div class="plus-tax-note-details">
+          <button id="btn-plus-tax-note-toggle" type="button" aria-expanded="false" aria-controls="plus-tax-note-body"><span>หมายเหตุสำคัญเรื่องภาษี</span><span aria-hidden="true">▾</span></button>
+          <p id="plus-tax-note-body" class="plus-muted" hidden>ใช้ลองเทียบเท่านั้น ยังไม่ได้คิดภาษีที่ต้องจ่าย ค่าลดหย่อน หรือภาษีที่นำมาใช้หักได้ อัตราที่เลือกเป็นตัวเลขสมมติ รายจ่ายที่จดอาจใช้หักภาษีไม่ได้ ให้เช็กประเภทของรายได้ ปีที่ยื่น และหลักฐานก่อนใช้ตัวเลขนี้ ข้อมูลนี้ใช้แทนคำแนะนำเรื่องภาษีหรือการยืนยันสิทธิ์จากกรมสรรพากรไม่ได้</p>
+        </div>
         <a href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">ดูเกณฑ์ของกรมสรรพากร</a>
       </details>
     </div>
@@ -5022,10 +5077,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <span id="plus-print-month-label" class="vroomi-cozy-stepper-lbl">ธันวาคม 2569</span>
           <button id="plus-print-month-next" type="button" class="vroomi-cozy-stepper-btn" aria-label="เดือนถัดไป">›</button>
         </div>
-        <div class="sr-only">
-          <label for="plus-print-month-name">เดือน<select id="plus-print-month-name" tabindex="-1"></select></label>
-          <label for="plus-print-month-year">ปี พ.ศ.<select id="plus-print-month-year" tabindex="-1"></select></label>
-        </div>
+        <select id="plus-print-month-name" class="sr-only" aria-label="เดือน" tabindex="-1"></select>
+        <select id="plus-print-month-year" class="sr-only" aria-label="ปี พ.ศ." tabindex="-1"></select>
         <input id="plus-print-month" type="hidden">
       </div>
       <div id="plus-print-year-wrap" class="hidden space-y-1.5">
@@ -5034,7 +5087,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <span id="plus-print-year-label" class="vroomi-cozy-stepper-lbl">พ.ศ. 2569</span>
           <button id="plus-print-year-next" type="button" class="vroomi-cozy-stepper-btn" aria-label="ปีถัดไป">›</button>
         </div>
-        <label class="sr-only">ปี พ.ศ.<select id="plus-print-year" tabindex="-1"></select></label>
+        <select id="plus-print-year" class="sr-only" aria-label="ปี พ.ศ." tabindex="-1"></select>
       </div>
       <button id="plus-print-button" type="button" class="plus-action">พิมพ์ A4 / บันทึก PDF</button>
       <p id="plus-print-status" class="plus-muted" role="status">เลือกบันทึกเป็น PDF ในหน้าต่างพิมพ์ถ้าเครื่องรองรับ ไฟล์อยู่ในเครื่องของคุณ</p>
@@ -7331,7 +7384,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const moto = config.vehicleType === 'moto';
         document.querySelector('#driver-hotspots-open .tool-note').textContent =
           moto ? 'ฝน • PM2.5 • งานใหญ่เลิก' : 'ฝน • สนามบิน • งานเลิก';
-        document.querySelector('#driver-vehicle-open [aria-hidden]').textContent = moto ? '🏍️' : '🚗';
+        const vehCard = document.getElementById('driver-vehicle-open');
+        if (vehCard) vehCard.dataset.vehicle = moto ? 'moto' : 'car';
         document.getElementById('driver-hotspots-rider')?.classList.add('hidden');
         document.getElementById('driver-hotspots-car')?.classList.remove('hidden');
         const airTabBtn = document.getElementById('driver-hotspots-air-tab');
@@ -10365,7 +10419,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           : 'แบ่งตามแผนที่เหลือวันนี้ หรือแตะกระปุกเพื่อเก็บหรือถอนเฉพาะใบนั้น';
         const addBtn = well('pocket-add');
         if (addBtn) {
-          addBtn.setAttribute('aria-disabled', String(needJarFirst));
+          addBtn.dataset.needJar = String(needJarFirst);
           addBtn.textContent = needJarFirst ? 'แตะเลือกกระปุกด้านบนก่อน' : '+ ฉันแยกเงินจริงไว้แล้ว';
         }
         for (const j of jars) {
@@ -17409,6 +17463,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
         document.getElementById('plus-tax-rate')?.addEventListener('change', syncTaxRatePills);
         document.getElementById('plus-coach-open')?.addEventListener('click', syncTaxRatePills);
+        document.getElementById('btn-plus-tax-note-toggle')?.addEventListener('click', (e) => {
+          const btn = e.currentTarget;
+          const body = document.getElementById('plus-tax-note-body');
+          if (!body) return;
+          const open = body.hidden;
+          body.hidden = !open;
+          btn.setAttribute('aria-expanded', String(open));
+        });
 
         const syncPrintPeriodChips = () => {
           const val = document.getElementById('plus-print-period')?.value ?? 'month';
