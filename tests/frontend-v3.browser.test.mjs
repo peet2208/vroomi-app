@@ -99,6 +99,47 @@ for (const preview of [false, true]) {
   });
 }
 
+test('FIN-01 saved tip reconciles the exported CSV, A4 income rows and unchanged net', async t => {
+  const {page, errors} = await openFixture(t, {query:'?plus=preview'});
+  await page.click('#mode-btn-bill');
+  await page.fill('#inp-bill','100');
+  await page.fill('#inp-payout','1000');
+  await page.click('#btn-toggle-tip');
+  await page.click('[data-tip-add="50"]');
+  await page.click('#btn-save-today');
+  await page.click('#tab-btn-history');
+  await page.click('[data-filter="all"]');
+  const download = page.waitForEvent('download');
+  await page.click('#btn-export-csv');
+  const csv = await readFile(await (await download).path(), 'utf8');
+  const [header, row] = csv.trim().split(/\r?\n/).map(line => line.split(','));
+  const field = name => row[header.indexOf(name)];
+  assert.equal(field('รายรับรวมทิป'), '1050.00');
+  assert.equal(field('ทิป'), '50.00');
+  assert.equal(field('กำไรสุทธิ(กะ)'), '950.00');
+
+  await page.click('#plus-print-open');
+  await page.selectOption('#plus-print-period','all');
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.click('#plus-print-button');
+  const report = await page.locator('#plus-print-sheet tbody tr').evaluateAll(rows =>
+    Object.fromEntries(rows.map(r => [r.cells[0].textContent, r.cells[1].textContent.replaceAll(',', '')])));
+  assert.equal(report['ยอดรับสุทธิ (ไม่รวมทิป)'], '1000.00');
+  assert.equal(report['ทิป'], field('ทิป'));
+  assert.equal(report['รายรับรวมทิป'], field('รายรับรวมทิป'));
+  assert.equal(report['กำไรจากที่จดไว้ (ไม่หักค่าธรรมเนียมและภาษีซ้ำ)'], field('กำไรสุทธิ(กะ)'));
+  const pdf = await page.pdf({preferCSSPageSize:true});
+  assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
+  const parsed = spawnSync('pdftotext',['-layout','-','-'],{input:pdf,encoding:'utf8'});
+  if (parsed.error?.code === 'ENOENT') t.diagnostic('Install Poppler to also inspect embedded PDF text');
+  else {
+    assert.equal(parsed.status,0);
+    const text = parsed.stdout.replace(/[\s,]/g,'');
+    for (const label of ['ทิป','รายรับรวมทิป']) assert.ok(text.includes(label + field(label)), label);
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('Preview renders the Coach, produces an A4 PDF and clears the print DOM', async t => {
   const {page,errors} = await openFixture(t, {query:'?plus=preview',storage:{vroomi_logs_v1:[record(815)]}});
   await page.locator('#tab-btn-history').click();

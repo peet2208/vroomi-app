@@ -11,6 +11,16 @@ function runPlus003Tests(html){
  const rows=[],test=(name,fn)=>{try{rows.push({name,pass:fn()===true})}catch(e){rows.push({name,pass:false,error:String(e)})}};
  const d='2026-12-01',s=()=>shift(d,{plusFinance:finance});
  test('empty unknown',()=>{const r=build([],{},'all');return r.gross.value===null&&r.net===null&&r.first===null});
+ test('FIN-01 legacy shifts, satang, and quick costs keep tip totals independent of profit',()=>{
+   const a=shift(d,{tip:50.25,tipItems:[20,30.25],cashFlow:850.25,plusFinance:finance});
+   const r=build([a,shift(d),quick(d)],{},'all');
+   return r.payout.value===2000&&r.tips.value===50.25&&r.incomeWithTips.value===2050.25
+     &&r.incomeWithTips.total===2&&r.incomeWithTips.known===2&&r.net===1400.25&&r.review===0;
+ });
+ test('FIN-01 empty and invalid totals stay unknown',()=>{
+   const empty=build([],{},'all'), bad=build([shift(d,{payout:null,tip:25})],{},'all');
+   return empty.tips.value===null&&empty.incomeWithTips.value===null&&bad.incomeWithTips.known===0;
+ });
  test('gross coverage',()=>{const r=build([s(),shift(d)],{},'all');return r.gross.value===1300&&r.gross.known===1&&r.gross.total===2});
  test('explicit zero',()=>{const r=build([shift(d,{plusFinance:{...finance,withholdingSatang:0}})],{},'month');return r.wht.value===0&&r.wht.known===1});
  test('fixed and quick once',()=>{const r=build([s(),s(),quick(d),quick('2026-12-02')],{[d]:200,'2026-12-02':300},'all');return r.net===1100&&r.fixed.value===200&&r.extras.value===300});

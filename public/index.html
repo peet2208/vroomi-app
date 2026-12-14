@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-tBvm/MC+baJ2PInYal25eWtsYQ1wZWFV5aQooVrRQXI=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-4bcZi3tmu+4ZqgWaMfwi6u9HWNJKv0kQZBajpjrLtvc=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -5623,6 +5623,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const num=(r,key,min=0)=>coachNumber(r[key],min);
         const fin=key=>amount(shifts,r=>{const n=readPlusFinance(r)?.[key];return n==null?null:n/100;});
         const days=[...new Set(shifts.map(r=>r.isoDate))];
+        // Older shifts have no tip field. Like CSV, use the saved tip once, never tipItems or cashFlow.
+        const tip = r => coachNumber(r.tip ?? 0, 0);
+        const tips = amount(shifts, tip);
+        const incomeWithTips = amount(shifts, r => {
+          const payout = num(r,'payout'), gratuity = tip(r);
+          return payout === null || gratuity === null ? null : Number((payout + gratuity).toFixed(2));
+        });
         const drivingFixed=amount(days,d=>Object.hasOwn(fixed||{},d)?coachNumber(fixed[d],0):0);
         const categories=new Map();let categoryReview=0,categoryKnown=0;
         for(const r of valid){
@@ -5634,7 +5641,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const energy=(mode)=>amount(shifts.filter(r=>r.mode===mode),r=>num(r,'energyCost'));
         const otherEnergy=amount(shifts.filter(r=>r.mode!=='auto'&&r.mode!=='bill'),r=>num(r,'energyCost'));
         return {filter,first:dates[0]||null,last:dates.at(-1)||null,records:records.length,invalid:a.invalidDate,shifts:shifts.length,quick:valid.length-shifts.length,days:a.dayCount,
-          payout:amount(shifts,r=>num(r,'payout')),gross:fin('grossSatang'),fees:fin('platformFeeSatang'),wht:fin('withholdingSatang'),
+          payout:amount(shifts,r=>num(r,'payout')),tips,incomeWithTips,gross:fin('grossSatang'),fees:fin('platformFeeSatang'),wht:fin('withholdingSatang'),
           extras:amount(valid,r=>num(r,'extra')),bill:energy('bill'),estimate:energy('auto'),otherEnergy,
           wear:amount(valid,r=>num(r,'wearCost')),fixed:drivingFixed,net:a.totalNet,
           reserve:amount(days,d=>Object.hasOwn(reserves,d)?coachNumber(reserves[d],0):0),
@@ -5710,7 +5717,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ใส่ไม่ถูก '+r.invalid+' รายการ');
           if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่ใส่วันที่ไม่ถูก จึงไม่รวมในช่วงนี้ เช็กวันที่อีกครั้งก่อนใช้รายงาน');
           add('h2','1. รายได้และยอดที่ถูกหัก');
-          table([['ยอดรับสุทธิ',r.payout],['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมที่แอปหัก',r.fees],['ภาษีที่ถูกหักไว้ (ไม่นับเป็นรายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
+          table([
+            ['ยอดรับสุทธิ (ไม่รวมทิป)',r.payout],['ทิป',r.tips],['รายรับรวมทิป',r.incomeWithTips],
+            ['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมที่แอปหัก',r.fees],['ภาษีที่ถูกหักไว้ (ไม่นับเป็นรายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
           add('p','— คือไม่มีข้อมูล 0 คือใส่ศูนย์หรือไม่มีค่าใช้รถประจำวันตามสมุด ยอดที่กรอกไม่ครบเป็นเพียงยอดบางส่วน เช็กใบสรุปจากแอป: '+r.review+' กะที่ไม่ตรง');
           add('h2','2. ค่าใช้จ่ายและกำไรจากสมุด');
           table([['รายจ่ายอื่น (นับรายการด่วนครั้งเดียว)',r.extras],['ค่าน้ำมันหรือไฟตามบิล',r.bill],['ค่าน้ำมันหรือไฟที่กะไว้',r.estimate],['ค่าน้ำมันหรือไฟที่ไม่รู้ประเภท',r.otherEnergy],['ค่าใช้รถประจำวัน (นับครั้งเดียวต่อวันวิ่ง)',r.fixed],['เงินกัน พ.ร.บ. ภาษีรถ และประกัน (ต่อวันวิ่ง)',r.reserve],['ค่าเสื่อมรถที่กะไว้',r.wear]].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([['กำไรจากที่จดไว้ (ไม่หักค่าธรรมเนียมและภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด']]));
