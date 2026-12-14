@@ -778,5 +778,148 @@ test('V3.0 Final UX Polish: Plus Visual Identity vs Free isolation, compact fuel
   assert.deepEqual(plusErrors, []);
 });
 
+test('P1 Cloud Sync Bugfix: stale remote dailyFixed/dailyTax never overwrite newer local shift after delete+save, and deleted-only days stay cleared', async (t) => {
+  const owner = 'sub-sync-fix';
+  const scopePrefix = `vroomi_trust_scope_v1:account:${owner}:`;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  t.after(() => context.close());
+
+  await context.addInitScript(({ ownerSub, prefix }) => {
+    localStorage.setItem('vroomi_trust_active_v1', `account:${ownerSub}`);
+    localStorage.setItem(prefix + 'vroomi_logs_v1', JSON.stringify([
+      { id: 200, updatedAt: 2000, isoDate: '2026-12-14', payout: 1500, km: 100, energyCost: 200, net: 745, cashFlow: 745, platform: 'Grab', mode: 'auto' }
+    ]));
+    localStorage.setItem(prefix + 'vroomi_meta_v1', JSON.stringify({
+      deletedIds: { '100': 1500, '101': 1600 },
+      restoredIds: {}
+    }));
+    localStorage.setItem(prefix + 'vroomi_daily_fixed_v1', JSON.stringify({ '2026-12-14': 500 }));
+    localStorage.setItem(prefix + 'vroomi_daily_tax_v1', JSON.stringify({ '2026-12-14': 55 }));
+  }, { ownerSub: owner, prefix: scopePrefix });
+
+  await context.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/api/me') {
+      return route.fulfill({
+        json: { configured: true, loggedIn: true, user: { id: owner, sub: owner, email: 'sync@example.invalid' } }
+      });
+    }
+    if (url.pathname === '/api/sync') {
+      if (route.request().method() === 'GET') {
+        return route.fulfill({
+          json: {
+            ok: true,
+            accountId: owner,
+            owner,
+            updatedAt: 101,
+            payload: {
+              logs: [
+                { id: 100, updatedAt: 1000, isoDate: '2026-12-14', payout: 1000, km: 80, energyCost: 150, net: 417, cashFlow: 417, platform: 'Grab', mode: 'auto' },
+                { id: 101, updatedAt: 1100, isoDate: '2026-12-13', payout: 900, km: 70, energyCost: 140, net: 327, cashFlow: 327, platform: 'Bolt', mode: 'auto' }
+              ],
+              dailyFixed: { '2026-12-14': 400, '2026-12-13': 400 },
+              dailyTax: { '2026-12-14': 33, '2026-12-13': 33 },
+              deletedIds: {},
+              restoredIds: {}
+            }
+          }
+        });
+      }
+      const body = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true, owner, updatedAt: 102, payload: body.payload, conflicts: [] } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: { ok: false } });
+    const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
+    try {
+      const body = await readFile(new URL(rel, publicRoot));
+      return route.fulfill({ body, contentType: types[extname(rel)] || 'application/octet-stream' });
+    } catch {
+      return route.fulfill({ status: 404, body: 'not found' });
+    }
+  });
+
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#inp-payout');
+  await page.waitForTimeout(350);
+
+  const synced = await page.evaluate((prefix) => ({
+    fixed: JSON.parse(localStorage.getItem(prefix + 'vroomi_daily_fixed_v1') || '{}'),
+    tax: JSON.parse(localStorage.getItem(prefix + 'vroomi_daily_tax_v1') || '{}'),
+    logs: JSON.parse(localStorage.getItem(prefix + 'vroomi_logs_v1') || '[]')
+  }), scopePrefix);
+
+  assert.equal(synced.fixed['2026-12-14'], 500, 'dailyFixed must keep new local 500 and NOT bounce back to stale remote 400');
+  assert.equal(synced.tax['2026-12-14'], 55, 'dailyTax must keep new local 55 and NOT bounce back to stale remote 33');
+  assert.equal(Object.prototype.hasOwnProperty.call(synced.fixed, '2026-12-13'), false, 'Deleted-only day must not resurrect dailyFixed');
+  assert.equal(Object.prototype.hasOwnProperty.call(synced.tax, '2026-12-13'), false, 'Deleted-only day must not resurrect dailyTax');
+  assert.deepEqual(synced.logs.map((r) => r.id), [200]);
+  assert.deepEqual(errors, []);
+});
+
+test('Surgical UI Polish (UI-1..UI-5): wear presets & hint, Cozy Coach pills & folded tax note, Cozy PDF chips & steppers, Smart Pocket guidance & Life Goal copy', async (t) => {
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
+
+  // UI-1: Car settings depreciation unit, presets & dynamic 100 km hint
+  await page.click('#btn-open-vehicle');
+  await page.check('#cfg-wear');
+  assert.equal(await page.locator('#cfg-wear-wrap').isVisible(), true);
+  assert.ok((await page.locator('#cfg-wear-wrap').textContent()).includes('บ./กม.'));
+  await page.click('.cfg-wear-preset[data-wear-preset="0.5"]');
+  assert.equal(await page.inputValue('#cfg-wear-rate'), '0.5');
+  assert.ok((await page.locator('#cfg-wear-hint').textContent()).includes('฿50'));
+  await page.click('.cfg-wear-preset[data-wear-preset="1.5"]');
+  assert.equal(await page.inputValue('#cfg-wear-rate'), '1.5');
+  assert.ok((await page.locator('#cfg-wear-hint').textContent()).includes('฿150'));
+  await page.click('#btn-close-vehicle');
+
+  // Switch to History tab for UI-2, UI-3, UI-4, UI-5
+  await page.click('#tab-btn-history');
+
+  // UI-5: Life Goal Planner copy updated (no "กระปุกที่ 3")
+  const lifeText = await page.locator('#life-goal').textContent();
+  assert.ok(lifeText.includes('รวมถึงเป้ากำไรในหน้าแบ่งเงินหลังเลิกงาน'));
+  assert.ok(!lifeText.includes('กระปุกที่ 3'));
+
+  // UI-4: Smart Pocket clear jar-first guidance when no daily plan left
+  await page.locator('#smart-pocket > summary').click();
+  assert.equal((await page.locator('#pocket-hint').textContent()).trim(), 'แตะเลือกกระปุกด้านบนก่อนใส่ยอดเก็บเพิ่ม/ถอน');
+  assert.equal(await page.locator('#pocket-add').getAttribute('aria-disabled'), 'true');
+  assert.equal((await page.locator('#pocket-add').textContent()).trim(), 'แตะเลือกกระปุกด้านบนก่อน');
+  await page.click('#pocket-card-wear');
+  assert.equal(await page.locator('#pocket-add').getAttribute('aria-disabled'), 'false');
+  assert.equal((await page.locator('#pocket-add').textContent()).trim(), '+ ฉันแยกเงินจริงไว้แล้ว');
+
+  // UI-2: Coach modal Cozy Pills + folded tax disclaimer
+  await page.click('#plus-coach-open');
+  await page.locator('#plus-coach .plus-tax-box > summary').click();
+  assert.equal(await page.locator('#plus-coach .plus-tax-note-details').evaluate((el) => el.open), false, 'Long tax note must be collapsed by default');
+  await page.click('#plus-tax-rate-pills [data-tax-rate="50"]');
+  assert.equal(await page.inputValue('#plus-tax-rate'), '50');
+  assert.equal(await page.locator('#plus-tax-rate-pills [data-tax-rate="50"]').getAttribute('aria-pressed'), 'true');
+  await page.locator('#plus-coach form[method="dialog"] button').click();
+
+  // UI-3: PDF Print modal Cozy Chips & < เดือน พ.ศ. > / < พ.ศ. > Steppers
+  await page.click('#plus-print-open');
+  const beforeMonth = await page.inputValue('#plus-print-month');
+  await page.click('#plus-print-month-prev');
+  const afterMonth = await page.inputValue('#plus-print-month');
+  assert.notEqual(afterMonth, beforeMonth, 'Month stepper prev must change selected month');
+  await page.click('#plus-print-period-chips [data-print-period="year"]');
+  assert.equal(await page.inputValue('#plus-print-period'), 'year');
+  assert.equal(await page.locator('#plus-print-year-wrap').isVisible(), true);
+  assert.equal(await page.locator('#plus-print-month-wrap').isVisible(), false);
+  const beforeYear = await page.inputValue('#plus-print-year');
+  await page.click('#plus-print-year-prev');
+  assert.equal(Number(await page.inputValue('#plus-print-year')), Number(beforeYear) - 1);
+
+  assert.deepEqual(nativeDialogs, []);
+  assert.deepEqual(errors, []);
+});
+
+
 
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-4bcZi3tmu+4ZqgWaMfwi6u9HWNJKv0kQZBajpjrLtvc=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-DBQ2YSBj1U9hkUFZfrCQW2CPH6cWcDZI0MafXyot5kc=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -2304,6 +2304,123 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: var(--sage);
       color: var(--ink-main);
     }
+    /* V3.0 Final UI Polish: Cozy Minimal Pills, Chips, Steppers & Spaced Coach/Tax Dialog */
+    .vroomi-cozy-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .vroomi-cozy-pill {
+      min-height: 44px;
+      padding: 0.45rem 0.85rem;
+      border-radius: 9999px;
+      border: 1.5px solid var(--border-warm);
+      background: var(--bg-cream);
+      color: var(--ink-main);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .vroomi-cozy-pill[aria-pressed="true"],
+    .vroomi-cozy-pill.active {
+      background: var(--sage-soft);
+      border-color: var(--sage);
+      color: #174D3C;
+    }
+    body.dark-mode .vroomi-cozy-pill[aria-pressed="true"],
+    body.dark-mode .vroomi-cozy-pill.active,
+    body.eye-shield-on .vroomi-cozy-pill[aria-pressed="true"],
+    body.eye-shield-on .vroomi-cozy-pill.active {
+      background: var(--sage-soft);
+      border-color: var(--sage);
+      color: #dcfce7;
+    }
+    .vroomi-cozy-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--bg-cream);
+      border: 1.5px solid var(--border-warm);
+      border-radius: 1rem;
+      padding: 0.3rem;
+    }
+    .vroomi-cozy-stepper-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 0.75rem;
+      border: 1px solid var(--border-warm);
+      background: var(--card-bg);
+      color: var(--ink-main);
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .vroomi-cozy-stepper-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .vroomi-cozy-stepper-lbl {
+      flex: 1;
+      text-align: center;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--ink-main);
+      padding: 0 0.25rem;
+    }
+    #plus-coach .plus-dialog-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      line-height: 1.6;
+    }
+    #plus-coach .plus-muted,
+    #plus-print-dialog .plus-muted {
+      line-height: 1.55;
+      margin-top: 0.25rem;
+    }
+    #plus-coach .plus-tax-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .plus-tax-note-details {
+      border: 1px solid var(--border-warm);
+      border-radius: 0.85rem;
+      background: var(--bg-cream);
+      padding: 0;
+    }
+    .plus-tax-note-details > summary {
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+    }
+    .plus-tax-note-details > summary::-webkit-details-marker { display: none; }
+    .plus-tax-note-details > p {
+      margin: 0;
+      padding: 0 0.75rem 0.7rem;
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+    #pocket-add[aria-disabled="true"] {
+      opacity: 0.62;
+    }
   </style>
 </head>
 
@@ -3582,7 +3699,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
             <label>จำนวนวันวิ่งต่อเดือน (1–31 วัน)<input class="soft-input" name="days" inputmode="numeric" maxlength="2"></label>
             <output class="well-note" id="life-preview"></output>
-            <p>ใช้เป็นเป้ากำไรประจำวันทั้งแอป รวมถึงเงินเหลือในกระปุกที่ 3 แทนเป้าพิเศษของวันนี้ วันอื่นที่ตั้งแยกไว้ยังอยู่</p>
+            <p>ใช้เป็นเป้ากำไรประจำวันทั้งแอป รวมถึงเป้ากำไรในหน้าแบ่งเงินหลังเลิกงาน แทนเป้าพิเศษของวันนี้ วันอื่นที่ตั้งแยกไว้ยังอยู่</p>
             <button class="btn-sage" type="submit">ใช้เป้านี้ทั้งแอป</button>
             <p id="life-message" role="status"></p>
           </form>
@@ -4398,9 +4515,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
             <input id="cfg-wear" type="checkbox" class="w-5 h-5 accent-[#489b75] cursor-pointer" />
           </label>
-          <div id="cfg-wear-wrap" class="hidden">
-            <input id="cfg-wear-rate" aria-label="ค่าเสื่อมรถ บาทต่อกิโลเมตร" type="number" step="any" min="0" placeholder="เช่น 1.0 บาท/กม."
-              class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
+          <div id="cfg-wear-wrap" class="hidden space-y-2">
+            <div class="relative flex items-center">
+              <input id="cfg-wear-rate" aria-label="ค่าเสื่อมรถ บาทต่อกิโลเมตร" type="number" step="any" min="0" placeholder="เช่น 1.0"
+                class="soft-input w-full rounded-xl pl-3 pr-16 py-2 text-sm font-bold tabular" />
+              <span class="pointer-events-none absolute right-3 text-xs font-semibold text-[#75685c] whitespace-nowrap">บ./กม.</span>
+            </div>
+            <div id="cfg-wear-hint" class="text-[11px] text-[#75685c] leading-snug tabular">
+              หักตามระยะทางที่วิ่งจริง (เช่น วิ่ง 100 กม. = กันไว้ ฿100)
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-wear-preset="0.5" class="cfg-wear-preset py-1.5 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] cursor-pointer tabular">฿0.5</button>
+              <button type="button" data-wear-preset="1" class="cfg-wear-preset py-1.5 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] cursor-pointer tabular">฿1</button>
+              <button type="button" data-wear-preset="1.5" class="cfg-wear-preset py-1.5 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] cursor-pointer tabular">฿1.5</button>
+            </div>
           </div>
           <button id="wear-recover" type="button" class="vec-chip w-full" hidden>ย้อนคืนการแก้ค่าเสื่อมล่าสุด</button>
         </div>
@@ -4811,13 +4939,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </section>
       <details class="plus-tax-box">
         <summary>ลองเทียบรายจ่ายสำหรับภาษี</summary>
-        <label for="plus-tax-rate">ลองหักค่าใช้จ่ายแบบเหมา</label>
-        <select id="plus-tax-rate" class="soft-input"><option value="">เลือกอัตรา</option><option value="50">50%</option><option value="60">60%</option><option value="custom">กรอกเอง</option></select>
+        <label for="plus-tax-rate" class="text-xs font-semibold">ลองหักค่าใช้จ่ายแบบเหมา</label>
+        <div id="plus-tax-rate-pills" class="vroomi-cozy-pills" role="group" aria-label="เลือกอัตราหักค่าใช้จ่ายแบบเหมา">
+          <button type="button" class="vroomi-cozy-pill" data-tax-rate="" aria-pressed="true">ไม่เลือก</button>
+          <button type="button" class="vroomi-cozy-pill" data-tax-rate="50" aria-pressed="false">50%</button>
+          <button type="button" class="vroomi-cozy-pill" data-tax-rate="60" aria-pressed="false">60%</button>
+          <button type="button" class="vroomi-cozy-pill" data-tax-rate="custom" aria-pressed="false">กรอกเอง</button>
+        </div>
+        <select id="plus-tax-rate" class="sr-only" tabindex="-1"><option value="">เลือกอัตรา</option><option value="50">50%</option><option value="60">60%</option><option value="custom">กรอกเอง</option></select>
         <label id="plus-tax-custom-wrap" class="hidden">อัตราที่อยากลอง (%)
           <input id="plus-tax-custom" type="text" inputmode="decimal" maxlength="6" placeholder="0–100" class="soft-input">
         </label>
         <div id="plus-tax-result" role="status"></div>
-        <p class="plus-muted">ใช้ลองเทียบเท่านั้น ยังไม่ได้คิดภาษีที่ต้องจ่าย ค่าลดหย่อน หรือภาษีที่นำมาใช้หักได้ อัตราที่เลือกเป็นตัวเลขสมมติ รายจ่ายที่จดอาจใช้หักภาษีไม่ได้ ให้เช็กประเภทของรายได้ ปีที่ยื่น และหลักฐานก่อนใช้ตัวเลขนี้ ข้อมูลนี้ใช้แทนคำแนะนำเรื่องภาษีหรือการยืนยันสิทธิ์จากกรมสรรพากรไม่ได้</p>
+        <details class="plus-tax-note-details">
+          <summary><span>หมายเหตุสำคัญเรื่องภาษี</span><span aria-hidden="true">▾</span></summary>
+          <p class="plus-muted">ใช้ลองเทียบเท่านั้น ยังไม่ได้คิดภาษีที่ต้องจ่าย ค่าลดหย่อน หรือภาษีที่นำมาใช้หักได้ อัตราที่เลือกเป็นตัวเลขสมมติ รายจ่ายที่จดอาจใช้หักภาษีไม่ได้ ให้เช็กประเภทของรายได้ ปีที่ยื่น และหลักฐานก่อนใช้ตัวเลขนี้ ข้อมูลนี้ใช้แทนคำแนะนำเรื่องภาษีหรือการยืนยันสิทธิ์จากกรมสรรพากรไม่ได้</p>
+        </details>
         <a href="https://www.rd.go.th/2375.html" target="_blank" rel="noopener noreferrer">ดูเกณฑ์ของกรมสรรพากร</a>
       </details>
     </div>
@@ -4829,24 +4966,40 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <form method="dialog"><button type="submit">ปิด</button></form>
     </header>
     <div class="plus-dialog-body">
-      <label for="plus-print-period">เลือกช่วงที่จะพิมพ์</label>
-      <select id="plus-print-period" class="soft-input" autofocus>
+      <label for="plus-print-period" class="text-xs font-semibold">เลือกช่วงที่จะพิมพ์</label>
+      <div id="plus-print-period-chips" class="vroomi-cozy-pills" role="group" aria-label="เลือกช่วงเวลาที่ต้องการพิมพ์">
+        <button type="button" class="vroomi-cozy-pill" data-print-period="7d" aria-pressed="false">7 วันล่าสุด</button>
+        <button type="button" class="vroomi-cozy-pill" data-print-period="month" aria-pressed="true">เลือกเดือน</button>
+        <button type="button" class="vroomi-cozy-pill" data-print-period="6m" aria-pressed="false">6 เดือนล่าสุด</button>
+        <button type="button" class="vroomi-cozy-pill" data-print-period="12m" aria-pressed="false">12 เดือนล่าสุด</button>
+        <button type="button" class="vroomi-cozy-pill" data-print-period="year" aria-pressed="false">เลือกปี</button>
+        <button type="button" class="vroomi-cozy-pill" data-print-period="all" aria-pressed="false">ทั้งหมด</button>
+      </div>
+      <select id="plus-print-period" class="sr-only" tabindex="-1">
         <option value="7d">7 วันล่าสุด</option><option value="month" selected>เลือกเดือน</option>
         <option value="6m">6 เดือนล่าสุด (รวมเดือนนี้)</option><option value="12m">12 เดือนล่าสุด (รวมเดือนนี้)</option>
         <option value="year">เลือกปี (ม.ค.–ธ.ค.)</option><option value="all">ทั้งหมด</option>
       </select>
-      <div id="plus-print-month-wrap" class="plus-month-picker">
-        <label for="plus-print-month-name">เดือน
-          <select id="plus-print-month-name" class="soft-input"></select>
-        </label>
-        <label for="plus-print-month-year">ปี พ.ศ.
-          <select id="plus-print-month-year" class="soft-input"></select>
-        </label>
+      <div id="plus-print-month-wrap" class="space-y-1.5">
+        <div class="vroomi-cozy-stepper" aria-label="เลือกเดือนและปี พ.ศ.">
+          <button id="plus-print-month-prev" type="button" class="vroomi-cozy-stepper-btn" aria-label="เดือนก่อนหน้า">‹</button>
+          <span id="plus-print-month-label" class="vroomi-cozy-stepper-lbl">ธันวาคม 2569</span>
+          <button id="plus-print-month-next" type="button" class="vroomi-cozy-stepper-btn" aria-label="เดือนถัดไป">›</button>
+        </div>
+        <div class="sr-only">
+          <label for="plus-print-month-name">เดือน<select id="plus-print-month-name" tabindex="-1"></select></label>
+          <label for="plus-print-month-year">ปี พ.ศ.<select id="plus-print-month-year" tabindex="-1"></select></label>
+        </div>
         <input id="plus-print-month" type="hidden">
       </div>
-      <label id="plus-print-year-wrap" class="hidden">ปี พ.ศ.
-        <select id="plus-print-year" class="soft-input"></select>
-      </label>
+      <div id="plus-print-year-wrap" class="hidden space-y-1.5">
+        <div class="vroomi-cozy-stepper" aria-label="เลือกปี พ.ศ.">
+          <button id="plus-print-year-prev" type="button" class="vroomi-cozy-stepper-btn" aria-label="ปีก่อนหน้า">‹</button>
+          <span id="plus-print-year-label" class="vroomi-cozy-stepper-lbl">พ.ศ. 2569</span>
+          <button id="plus-print-year-next" type="button" class="vroomi-cozy-stepper-btn" aria-label="ปีถัดไป">›</button>
+        </div>
+        <label class="sr-only">ปี พ.ศ.<select id="plus-print-year" tabindex="-1"></select></label>
+      </div>
       <button id="plus-print-button" type="button" class="plus-action">พิมพ์ A4 / บันทึก PDF</button>
       <p id="plus-print-status" class="plus-muted" role="status">เลือกบันทึกเป็น PDF ในหน้าต่างพิมพ์ถ้าเครื่องรองรับ ไฟล์อยู่ในเครื่องของคุณ</p>
       <p class="plus-muted">เดือนนี้และปีนี้นับถึงวันนี้ตามเวลาไทย ข้อมูลนี้มาจากที่คุณจด ใช้เป็นเอกสารรับรองจากธนาคารหรือกรมสรรพากรไม่ได้</p>
@@ -10162,14 +10315,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const raw = pocketInput.value.trim(), amount = parseWellAmount(raw);
         const split = !selectedJar && allocatePocket(raw ? amount : state.left,state);
         const manual = selectedJar !== null;
+        const needJarFirst = !manual && (state.rest || !state.left);
         well('pocket-auto').hidden = !manual;
         well('pocket-take').hidden = !manual;
         well('pocket-label').textContent = manual ? 'จำนวนเงิน • '+pocketNames[selectedJar]+' (บาท)' : 'ยอดรวมที่แยกไว้ (บาท)';
         well('pocket-hint').textContent = state.abnormal ? 'กรุณาทวนรายการ'
           : manual ? 'เลือกเฉพาะ '+pocketNames[selectedJar]+' • แตะซ้ำเพื่อยกเลิก'
-          : state.rest || !state.left ? 'ถ้าต้องการเก็บเพิ่มหรือถอน แตะเลือกกระปุกได้เลย'
+          : needJarFirst ? 'แตะเลือกกระปุกด้านบนก่อนใส่ยอดเก็บเพิ่ม/ถอน'
           : amount>state.left ? 'ยอดเกินแผนที่เหลือ แตะเลือกกระปุกเดียวเพื่อเก็บทั้งจำนวน'
           : 'แบ่งตามแผนที่เหลือวันนี้ หรือแตะกระปุกเพื่อเก็บหรือถอนเฉพาะใบนั้น';
+        const addBtn = well('pocket-add');
+        if (addBtn) {
+          addBtn.setAttribute('aria-disabled', String(needJarFirst));
+          addBtn.textContent = needJarFirst ? 'แตะเลือกกระปุกด้านบนก่อน' : '+ ฉันแยกเงินจริงไว้แล้ว';
+        }
         for (const j of jars) {
           cards[j].setAttribute('aria-pressed',String(j===selectedJar));
           well('pocket-part-'+j).textContent = split ? 'แบ่ง '+pocketBaht(split[j])
@@ -14505,6 +14664,54 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return [...records.values()];
       }
 
+      function mergeDailyDayMap(localMap, remoteMap, mergedLogs, localLogs, remoteLogs, deletedIds, hasPending) {
+        const localObj = isRecord(localMap) ? localMap : {};
+        const remoteObj = isRecord(remoteMap) ? remoteMap : {};
+        const activeDays = new Set();
+        const localLatest = new Map();
+        const remoteLatest = new Map();
+        const remoteDeletedDays = new Set();
+        const tsOf = (r) => Number(r?.updatedAt) || Number(r?.id) || 0;
+
+        for (const r of (Array.isArray(mergedLogs) ? mergedLogs : [])) {
+          if (r && r.isoDate && !isQuickExpenseRec(r)) activeDays.add(r.isoDate);
+        }
+        for (const r of (Array.isArray(localLogs) ? localLogs : [])) {
+          if (!r || !r.isoDate || isQuickExpenseRec(r)) continue;
+          const id = String(r.id);
+          if (deletedIds?.[id] && tsOf(r) <= deletedIds[id]) continue;
+          localLatest.set(r.isoDate, Math.max(localLatest.get(r.isoDate) || 0, tsOf(r)));
+        }
+        for (const r of (Array.isArray(remoteLogs) ? remoteLogs : [])) {
+          if (!r || !r.isoDate || isQuickExpenseRec(r)) continue;
+          const id = String(r.id);
+          if (deletedIds?.[id] && tsOf(r) <= deletedIds[id]) {
+            remoteDeletedDays.add(r.isoDate);
+            continue;
+          }
+          remoteLatest.set(r.isoDate, Math.max(remoteLatest.get(r.isoDate) || 0, tsOf(r)));
+        }
+
+        const out = {};
+        const allDays = new Set([...Object.keys(localObj), ...Object.keys(remoteObj)]);
+        for (const iso of allDays) {
+          if (!activeDays.has(iso)) continue;
+          const hasLocal = Object.prototype.hasOwnProperty.call(localObj, iso);
+          const hasRemote = Object.prototype.hasOwnProperty.call(remoteObj, iso);
+          if (hasLocal && !hasRemote) { out[iso] = localObj[iso]; continue; }
+          if (!hasLocal && hasRemote) { out[iso] = remoteObj[iso]; continue; }
+          if (localObj[iso] === remoteObj[iso]) { out[iso] = localObj[iso]; continue; }
+          const lTs = localLatest.get(iso) || 0;
+          const rTs = remoteLatest.get(iso) || 0;
+          if (lTs > rTs || (remoteDeletedDays.has(iso) && lTs > 0) || (hasPending && lTs >= rTs && lTs > 0)) {
+            out[iso] = localObj[iso];
+          } else {
+            out[iso] = remoteObj[iso];
+          }
+        }
+        return out;
+      }
+
       function mergeCanonical(data) {
         if (!isRecord(data.payload) || !Number.isSafeInteger(data.updatedAt)) throw new Error('invalid_sync_reply');
         syncRevision = data.updatedAt;
@@ -14529,8 +14736,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           logs = mergeClientLedger(logs, remote.logs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
           liveTrips = mergeClientLedger(liveTrips, remote.liveTrips, 'trip_');
           fuelLogs = mergeClientLedger(fuelLogs, remote.fuelLogs, 'fuel_');
-          dailyFixed = { ...dailyFixed, ...remote.dailyFixed };
-          dailyTax = { ...dailyTax, ...remote.dailyTax };
+          dailyFixed = mergeDailyDayMap(dailyFixed, remote.dailyFixed, logs, localHistory, remote.logs, appMeta.deletedIds, pendingSync);
+          dailyTax = mergeDailyDayMap(dailyTax, remote.dailyTax, logs, localHistory, remote.logs, appMeta.deletedIds, pendingSync);
 
           const settings = {
             config: { ...config, ...remote.config,
@@ -17137,7 +17344,134 @@ body:not(.dark-mode) #vroomi-preview-bar {
         window.addEventListener('afterprint',clearPlusReport);
         document.getElementById('plus-tax-rate').addEventListener('change', () => renderPlusCoach(getHistoryPeriod().list));
         document.getElementById('plus-tax-custom').addEventListener('input', () => renderPlusCoach(getHistoryPeriod().list));
+
+        // UI-2 & UI-3: 2-way sync for Cozy Minimal Pills, Chips & Steppers (no native Android dark dropdowns)
+        const syncTaxRatePills = () => {
+          const val = document.getElementById('plus-tax-rate')?.value ?? '';
+          document.querySelectorAll('#plus-tax-rate-pills [data-tax-rate]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.taxRate === val));
+          });
+        };
+        document.querySelectorAll('#plus-tax-rate-pills [data-tax-rate]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sel = document.getElementById('plus-tax-rate');
+            if (!sel) return;
+            sel.value = btn.dataset.taxRate;
+            syncTaxRatePills();
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+        });
+        document.getElementById('plus-tax-rate')?.addEventListener('change', syncTaxRatePills);
+        document.getElementById('plus-coach-open')?.addEventListener('click', syncTaxRatePills);
+
+        const syncPrintPeriodChips = () => {
+          const val = document.getElementById('plus-print-period')?.value ?? 'month';
+          document.querySelectorAll('#plus-print-period-chips [data-print-period]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.printPeriod === val));
+          });
+        };
+        const syncPrintSteppers = () => {
+          const today = plusReportToday();
+          const [curY, curM] = today.split('-').map(Number);
+          const mSel = document.getElementById('plus-print-month-name');
+          const mySel = document.getElementById('plus-print-month-year');
+          const mLbl = document.getElementById('plus-print-month-label');
+          const mPrev = document.getElementById('plus-print-month-prev');
+          const mNext = document.getElementById('plus-print-month-next');
+          if (mSel && mySel && mLbl) {
+            const yNum = Number(mySel.value) || curY;
+            const mNum = Number(mSel.value) || curM;
+            const mName = mSel.selectedOptions[0]?.textContent || '';
+            mLbl.textContent = `${mName} ${yNum + 543}`;
+            if (mPrev) mPrev.disabled = yNum <= 1900 && mNum <= 1;
+            if (mNext) mNext.disabled = yNum > curY || (yNum === curY && mNum >= curM);
+          }
+          const ySel = document.getElementById('plus-print-year');
+          const yLbl = document.getElementById('plus-print-year-label');
+          const yPrev = document.getElementById('plus-print-year-prev');
+          const yNext = document.getElementById('plus-print-year-next');
+          if (ySel && yLbl) {
+            const yNum = Number(ySel.value) || curY;
+            yLbl.textContent = `พ.ศ. ${yNum + 543}`;
+            if (yPrev) yPrev.disabled = yNum <= 1900;
+            if (yNext) yNext.disabled = yNum >= curY;
+          }
+        };
+        document.querySelectorAll('#plus-print-period-chips [data-print-period]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sel = document.getElementById('plus-print-period');
+            if (!sel) return;
+            sel.value = btn.dataset.printPeriod;
+            syncPrintPeriodChips();
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            syncPrintSteppers();
+          });
+        });
+        document.getElementById('plus-print-period')?.addEventListener('change', () => {
+          syncPrintPeriodChips();
+          syncPrintSteppers();
+        });
+        document.getElementById('plus-print-month-name')?.addEventListener('change', syncPrintSteppers);
+        document.getElementById('plus-print-month-year')?.addEventListener('change', syncPrintSteppers);
+        document.getElementById('plus-print-year')?.addEventListener('change', syncPrintSteppers);
+        document.getElementById('plus-print-open')?.addEventListener('click', () => {
+          syncPrintPeriodChips();
+          syncPrintSteppers();
+        });
+        const stepPrintMonth = (delta) => {
+          const today = plusReportToday();
+          const [curY, curM] = today.split('-').map(Number);
+          const mSel = document.getElementById('plus-print-month-name');
+          const mySel = document.getElementById('plus-print-month-year');
+          if (!mSel || !mySel) return;
+          let yNum = Number(mySel.value) || curY;
+          let mNum = (Number(mSel.value) || curM) + delta;
+          if (mNum < 1) { mNum = 12; yNum -= 1; }
+          if (mNum > 12) { mNum = 1; yNum += 1; }
+          if (yNum < 1900 || yNum > curY || (yNum === curY && mNum > curM)) return;
+          mySel.value = String(yNum);
+          mSel.value = String(mNum).padStart(2, '0');
+          syncPlusReportMonth(today);
+          syncPrintSteppers();
+        };
+        document.getElementById('plus-print-month-prev')?.addEventListener('click', () => stepPrintMonth(-1));
+        document.getElementById('plus-print-month-next')?.addEventListener('click', () => stepPrintMonth(1));
+        const stepPrintYear = (delta) => {
+          const [curY] = plusReportToday().split('-').map(Number);
+          const ySel = document.getElementById('plus-print-year');
+          if (!ySel) return;
+          const nextY = (Number(ySel.value) || curY) + delta;
+          if (nextY < 1900 || nextY > curY) return;
+          ySel.value = String(nextY);
+          ySel.dispatchEvent(new Event('change', { bubbles: true }));
+          syncPrintSteppers();
+        };
+        document.getElementById('plus-print-year-prev')?.addEventListener('click', () => stepPrintYear(-1));
+        document.getElementById('plus-print-year-next')?.addEventListener('click', () => stepPrintYear(1));
       }
+
+      // UI-1: Dynamic wear-rate 100 km example hint & quick presets (฿0.5, ฿1, ฿1.5)
+      const updateCfgWearHint = () => {
+        const hintEl = document.getElementById('cfg-wear-hint');
+        const rateEl = document.getElementById('cfg-wear-rate');
+        if (!hintEl || !rateEl) return;
+        const val = Number(rateEl.value);
+        const rate = Number.isFinite(val) && val >= 0 ? val : 0;
+        const per100 = Math.round(rate * 100 * 100) / 100;
+        hintEl.textContent = `หักตามระยะทางที่วิ่งจริง (เช่น วิ่ง 100 กม. = กันไว้ ฿${per100.toLocaleString('th-TH', { maximumFractionDigits: 2 })})`;
+      };
+      document.getElementById('cfg-wear-rate')?.addEventListener('input', updateCfgWearHint);
+      document.getElementById('cfg-wear')?.addEventListener('change', updateCfgWearHint);
+      document.getElementById('btn-open-vehicle')?.addEventListener('click', () => setTimeout(updateCfgWearHint, 0));
+      document.querySelectorAll('.cfg-wear-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rateEl = document.getElementById('cfg-wear-rate');
+          if (!rateEl) return;
+          rateEl.value = btn.dataset.wearPreset || '1';
+          rateEl.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+      updateCfgWearHint();
       // Init
       restoreShiftDraft();
       ['input', 'change', 'click'].forEach((event) => document.getElementById('view-today')
