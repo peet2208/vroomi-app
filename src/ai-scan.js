@@ -2,7 +2,7 @@
  * Vroomi Plus Phase 1 — Zero-Fixed-Cost AI Scan Engine (Cloudflare Workers)
  *
  * Security & Financial Guardrails:
- * - Default model: gemini-2.5-flash-lite (strict allowlist; never auto-upgrades to pricier models)
+ * - Default model: gemini-3.5-flash-lite (strict allowlist; never auto-upgrades to pricier models)
  * - GEMINI_API_KEY is read from Worker Secret only; never logged or exposed
  * - Strict magic-byte MIME validation, payload cap, max 4 images/request
  * - Untrusted OCR text sanitized; prompt-injection hardened; strict JSON schema validation
@@ -11,11 +11,11 @@
  *   exact + semantic dedup, overlapping period detection, PromptPay direction guard
  */
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const ALLOWED_GEMINI_MODELS = Object.freeze([
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash-lite-preview-06-17',
-  'gemini-2.0-flash-lite'
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash-lite'
 ]);
 
 export const AI_SCAN_MAX_IMAGES = 4;
@@ -853,6 +853,11 @@ async function callGeminiSingleImage(img, mode, env, fetchImpl = fetch) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
   const prompt = mode === 'energy' ? ENERGY_SYSTEM_PROMPT : INCOME_SYSTEM_PROMPT;
 
+  const isGemini3 = /^gemini-3\./i.test(model);
+  const generationConfig = isGemini3
+    ? { maxOutputTokens: 512, responseMimeType: 'application/json' }
+    : { temperature: 0.1, maxOutputTokens: 512, responseMimeType: 'application/json' };
+
   const body = {
     contents: [{
       role: 'user',
@@ -861,11 +866,7 @@ async function callGeminiSingleImage(img, mode, env, fetchImpl = fetch) {
         { inlineData: { mimeType: img.mimeType, data: img.dataBase64 } }
       ]
     }],
-    generationConfig: {
-      temperature: 0.1,
-      maxOutputTokens: 512,
-      responseMimeType: 'application/json'
-    }
+    generationConfig
   };
 
   const ctrl = new AbortController();

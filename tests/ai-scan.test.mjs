@@ -95,11 +95,36 @@ function mockGeminiResponse(jsonObj, status = 200) {
   }), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-test('model allowlist defaults to gemini-2.5-flash-lite and blocks expensive models', () => {
-  assert.equal(resolveGeminiModel({}).model, DEFAULT_GEMINI_MODEL);
+test('model allowlist defaults to gemini-3.5-flash-lite, supports allowlisted overrides, blocks expensive models, and omits deprecated Gemini 3 sampling params', async () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite');
+  assert.equal(resolveGeminiModel({}).model, 'gemini-3.5-flash-lite');
+  assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-3.5-flash-lite' }).allowed, true);
+  assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-3.8-flash' }).allowed, true);
   assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-2.5-flash-lite' }).allowed, true);
   assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-2.5-pro' }).allowed, false);
   assert.equal(isAiScanEnabled({ GEMINI_API_KEY: 'k', AI_SCAN_ALLOW_IN_MEMORY_RL: '1', GEMINI_MODEL: 'gemini-2.5-pro' }).ok, false);
+
+  let sentBody = null;
+  let sentUrl = '';
+  await processAiScanRequest({
+    mode: 'income',
+    images: [{ mimeType: 'image/png', dataBase64: makeFakePng(99) }],
+    env: { GEMINI_API_KEY: 'test-key' },
+    fetchImpl: async (url, opts) => {
+      sentUrl = String(url);
+      sentBody = JSON.parse(opts.body);
+      return mockGeminiResponse({
+        documentType: 'app_summary', platform: 'Grab', periodType: 'daily',
+        periodStart: '2026-12-14', amount: 500, amountLabel: 'รายได้สุทธิ', isNetAfterCommission: true, confidence: 'high'
+      });
+    }
+  });
+  assert.ok(sentUrl.includes('/models/gemini-3.5-flash-lite:generateContent'));
+  assert.equal(sentBody.generationConfig.responseMimeType, 'application/json');
+  assert.equal(sentBody.generationConfig.maxOutputTokens, 512);
+  assert.equal('temperature' in sentBody.generationConfig, false);
+  assert.equal('topP' in sentBody.generationConfig, false);
+  assert.equal('topK' in sentBody.generationConfig, false);
 });
 
 test('kill switch, missing key, and missing rate limit binding fail closed (DISABLED)', () => {
