@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-B4pV8ca1ADttV3DbGuFASqtqOefXs6BUEEYmO7uJXNo=' 'sha256-IkiWOkmVhi8NckY8FOHFqEJu7jaJ+BmBHeFAA5qUbEY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-GSbXJnppvOCau5q/qjSEzruiRAVQ256EmDajlUQzr0E=' 'sha256-1SRd3Hd37DJJUrxqSY9RQLI38yaTMbzQyMCaboM4pko=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1946,11 +1946,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #fl-history-list button { border:1px solid var(--border-warm); border-radius:1rem; background:var(--bg-cream); color:var(--ink-main); font-size:1.15rem }
     #fl-history-list .fl-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.375rem; overflow-wrap:anywhere }
     #fl-history-list .fl-head > div { flex-wrap:wrap; max-width:100% }
-    #fl-form-wrap .fl-date { position:relative; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; min-height:3rem; padding:.625rem; gap:.3rem; font-size:.9rem; color:var(--ink-main) }
-    .fl-date input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer }
-    .fl-date:focus-within { outline:2px solid var(--sage) }
-    .fl-date input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer }
-    #fl-form-wrap #inp-fl-date { display:block }
+    #fl-date-row { position:relative }
+    #fl-date-trigger { display:flex; width:100%; align-items:center; justify-content:space-between; flex-wrap:wrap; min-height:3rem; padding:.625rem; gap:.3rem; font-size:.9rem; color:var(--ink-main) }
+    #fl-date-trigger:focus-visible { outline:2px solid var(--sage) }
+    #fl-form-wrap #inp-fl-date { display:block; position:absolute; inset:0; opacity:0; pointer-events:none }
+    #vroomi-dp-sheet[data-fuel] button { min-width:44px; min-height:44px }
+    #vroomi-dp-sheet[data-fuel] #vdp-month-label { text-align:center }
+    #vroomi-dp-sheet[data-fuel] button:disabled { opacity:.35; cursor:not-allowed; pointer-events:none }
+    @media (max-width:370px) {
+      #vroomi-dp-sheet[data-fuel] .grid-cols-7 { column-gap:0; margin-inline:min(0px, 50vw - 173px) }
+    }
     #fl-form-wrap #fl-prev-odo-lbl { white-space:normal; overflow-wrap:anywhere; flex-shrink:1 }
     #fl-form-wrap #fl-prev-delta { white-space:normal; text-align:right }
     #fl-form-wrap #fl-quick-baht { grid-template-columns:repeat(auto-fit,minmax(3.5rem,1fr)) }
@@ -3323,10 +3328,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <!-- Collapsible Smart 2-Field Form -->
           <div id="fl-form-wrap" class="hidden pt-3 border-t border-dashed border-[#e7ded0] space-y-3">
             <h3 id="fl-form-title" class="text-base font-bold"></h3>
-            <label id="fl-date-row" class="soft-input rounded-2xl fl-date">
-              วันที่เติม <strong id="fl-date-label"></strong>
-              <input id="inp-fl-date" type="date" aria-label="วันที่เติม" required />
-            </label>
+            <div id="fl-date-row">
+              <!-- Keep ISO value and native validity, but only the Thai picker receives taps and focus. -->
+              <input id="inp-fl-date" type="date" aria-label="วันที่เติม" required inert tabindex="-1" />
+              <button id="fl-date-trigger" type="button" class="soft-input rounded-2xl tabular"
+                aria-haspopup="dialog" aria-controls="vroomi-dp-backdrop">
+                วันที่เติม <strong id="fl-date-label"></strong>
+              </button>
+            </div>
             <p id="fl-idle-tip" class="text-sm">รถติด เปิดแอร์ และจอดรอ ทำให้ใช้น้ำมันมากขึ้น ลองจดเติมเต็มถังเพื่อดู กม./ลิตร ที่ใกล้เคียงการใช้งานจริง</p>
             <!-- Dual-Fuel Fuel Kind Toggle (Shown ONLY when Dual-Fuel is ON) -->
             <div id="fl-dual-kind-wrap" class="hidden grid grid-cols-2 gap-1.5 text-xs">
@@ -12970,7 +12979,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           (formatThaiDate(flDate.value) || 'เลือกวันที่') + ' ▾';
       }
       flDate.addEventListener('input', () => { refreshFuelDate(); updateFlFormPreview(); });
-      flDate.addEventListener('focus', refreshFuelDate);
+      const flDateTrigger = document.getElementById('fl-date-trigger');
+      flDateTrigger.addEventListener('focus', refreshFuelDate);
       let flDualKind = 'main'; // 'main' | 'petrol' (used when Dual-Fuel is ON)
       let flBrand = 'ปตท.';
       let flFullTank = true;
@@ -13718,7 +13728,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               flDate.value = isBackupDate(target.isoDate) ? target.isoDate : '';
               flPriceEditRow.classList.remove('hidden');
               renderFuelLogbook();
-              flDate.focus({preventScroll:true});
+              flDateTrigger.focus({preventScroll:true});
               document.getElementById('fl-form-wrap').scrollIntoView({block:'start'});
             }));
             histEl.querySelectorAll('[data-fl-del]').forEach((btn) => {
@@ -13872,7 +13882,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!entry) {
           const wrongDate = !info.isEV && (!isBackupDate(flDate.value) || flDate.value > todayISO());
           showToast(wrongDate ? 'เลือกวันที่เติมไม่เกินวันนี้' : 'กรุณาตรวจสอบยอดเงิน ราคา และเลขไมล์ ต้องมากกว่า 0', true);
-          if (wrongDate) flDate.focus();
+          if (wrongDate) flDateTrigger.focus();
           else flPriceEditRow.classList.remove('hidden');
           return;
         }
@@ -17172,7 +17182,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let dpPickedISO = '';
 
       function syncDateTriggerLabel(inp) {
-        if (!inp || !inp._vdpTrigger) return;
+        // The fuel form owns its label and refreshes it on the input event.
+        if (!inp?._vdpTrigger || inp.id === 'inp-fl-date') return;
         const ph = inp.id === 'inp-date' ? 'เลือกวันที่' : 'ตั้งวันหมดอายุ';
         const txt = formatThaiDateChip(inp.value, ph);
         inp._vdpTrigger.innerHTML = `<span>📅</span><span>${txt}</span><span style="opacity:0.6;font-size:.625rem;">▾</span>`;
@@ -17188,7 +17199,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const pickedDt = parseISO(dpPickedISO);
         prevLbl.textContent = formatThaiDateFull(pickedDt);
 
-        const todayIso = toISO(pickerToday());
+        const today = pickerToday();
+        const todayIso = toISO(today);
+        const fuel = dpActiveInput?.id === 'inp-fl-date';
+        const monthsAhead = (dpViewYear - today.getFullYear()) * 12 + dpViewMonth - today.getMonth();
+        document.getElementById('vdp-next-mo').disabled = fuel && monthsAhead >= 0;
+        document.getElementById('vdp-next-yr').disabled = fuel && monthsAhead + 12 > 0;
+        document.getElementById('vdp-btn-confirm').disabled = fuel && (!dpPickedISO || dpPickedISO > todayIso);
         const firstDay = new Date(dpViewYear, dpViewMonth, 1).getDay();
         const daysInMonth = new Date(dpViewYear, dpViewMonth + 1, 0).getDate();
 
@@ -17199,7 +17216,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const cls = ['vdp-day'];
           if (iso === todayIso) cls.push('today');
           if (iso === dpPickedISO) cls.push('selected');
-          cells += `<button type="button" class="${cls.join(' ')}" data-vdp-iso="${iso}">${d}</button>`;
+          const disabled = fuel && iso > todayIso ? ' disabled' : '';
+          cells += `<button type="button" class="${cls.join(' ')}" data-vdp-iso="${iso}"${disabled}>${d}</button>`;
         }
         const refocusDay = grid.contains(document.activeElement);
         grid.innerHTML = cells;
@@ -17213,9 +17231,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const btnClear = document.getElementById('vdp-btn-clear');
         if (!backdrop || !sub || !qRow) return;
         dpActiveInput = inp;
+        const fuel = inp.id === 'inp-fl-date';
+        document.getElementById('vroomi-dp-sheet').toggleAttribute('data-fuel', fuel);
 
         const isExpiry = inp.id === 'care-prb-date' || inp.id === 'care-tax-date' || inp.id === 'care-ins-date' || inp.id === 'care-gas-date';
-        sub.textContent = inp.id === 'care-ins-date'
+        sub.textContent = fuel ? 'เลือกวันที่เติมน้ำมัน' : inp.id === 'care-ins-date'
           ? 'วันหมดอายุประกันภัยรถ (เตือนล่วงหน้า 90 วัน)'
           : (inp.id === 'care-prb-date'
             ? 'วันหมดอายุ พ.ร.บ. รถ (เตือนล่วงหน้า 90 วัน)'
@@ -17224,8 +17244,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
               : (inp.id === 'care-gas-date' ? 'วันหมดอายุใบรับรองตรวจถังแก๊ส (ตรอ.แก๊ส)' : 'เลือกวันที่บันทึกยอด')));
         if (btnClear) btnClear.hidden = !isExpiry;
 
-        const base = parseISO(inp.value) || pickerToday();
-        dpPickedISO = inp.value || toISO(base);
+        if (fuel) inp.max = toISO(pickerToday());
+        const value = fuel && inp.value > inp.max ? '' : inp.value;
+        const base = parseISO(value) || pickerToday();
+        dpPickedISO = fuel ? value : value || toISO(base);
         dpViewYear = base.getFullYear();
         dpViewMonth = base.getMonth();
 
@@ -17258,6 +17280,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function commitDatePicker(val) {
         if (!dpActiveInput || (!val && dpActiveInput.id === 'inp-date')) return;
+        if (dpActiveInput.id === 'inp-fl-date' && (!val || val > toISO(pickerToday()))) return;
         dpActiveInput.value = val;
         syncDateTriggerLabel(dpActiveInput);
         dpActiveInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -17266,6 +17289,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function setupCustomDatePickers() {
+        const fuelInput = document.getElementById('inp-fl-date');
+        fuelInput._vdpTrigger = document.getElementById('fl-date-trigger');
+        fuelInput._vdpTrigger.addEventListener('click', () => openVroomiDatePicker(fuelInput));
         ['inp-date', 'care-prb-date', 'care-tax-date', 'care-ins-date', 'care-gas-date'].forEach((id) => {
           const inp = document.getElementById(id);
           if (!inp || inp._vdpTrigger) return;
@@ -17301,7 +17327,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (event.key === 'Escape') closeVroomiDatePicker();
           if (event.key !== 'Tab') return;
           const first = document.getElementById('vdp-btn-close');
-          const last = document.getElementById('vdp-btn-confirm');
+          const confirm = document.getElementById('vdp-btn-confirm');
+          const last = confirm.disabled ? document.getElementById('vdp-btn-cancel') : confirm;
           if (event.target === (event.shiftKey ? first : last)) {
             event.preventDefault();
             (event.shiftKey ? last : first).focus();
@@ -17327,7 +17354,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         document.getElementById('vdp-days-grid')?.addEventListener('click', (e) => {
           const btn = e.target && e.target.closest ? e.target.closest('[data-vdp-iso]') : null;
-          if (!btn) return;
+          if (!btn || btn.disabled) return;
           dpPickedISO = btn.getAttribute('data-vdp-iso') || '';
           renderDPGrid();
         });

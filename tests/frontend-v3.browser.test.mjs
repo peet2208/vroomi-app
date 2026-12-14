@@ -3532,6 +3532,57 @@ async function checkCostLayout(page,selector) {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }
 for (const width of [320,360,390]) for (const dark of [false,true]) {
+  test(`Fuel Thai picker uses the shared sheet, Bangkok limit and original edit ID ${width} dark=${dark}`,async t=>{
+    const {page:p,errors}=await openCostTool(t,width,dark,{vroomi_fuel_logs_v1:fuelEnds});
+    const trigger=p.getByRole('button',{name:/^วันที่เติม/});
+    const sheet=p.locator('#vroomi-dp-backdrop.open');
+    const date=()=>p.inputValue('#inp-fl-date');
+    const shiftDate=await p.inputValue('#inp-date');
+    await p.click('#btn-fl-toggle-form');
+    assert.equal(await p.locator('#inp-fl-date').evaluate(e=>e.inert),true);
+    await trigger.click();
+    assert.equal(await sheet.locator('#vdp-subtitle').innerText(),'เลือกวันที่เติมน้ำมัน');
+    assert.equal(await sheet.locator('#vdp-month-label').innerText(),'ธันวาคม 2569');
+    assert.equal(await sheet.locator('.today.selected').getAttribute('data-vdp-iso'),'2026-12-12');
+    assert.equal(await sheet.locator('.vdp-day:disabled').count(),19);
+    for (const id of ['vdp-next-mo','vdp-next-yr']) assert.ok(await p.isDisabled('#'+id));
+    assert.ok(await p.isHidden('#vdp-btn-clear'));
+    await checkCostLayout(p,'#vroomi-dp-sheet');
+    await costShot(p,`fuel-picker-${width}-${dark}`,'#vroomi-dp-sheet');
+    await sheet.getByText('เมื่อวาน',{exact:true}).click();
+    assert.equal(await date(),'2026-12-12');
+    await p.click('#vdp-btn-confirm');
+    assert.equal(await date(),'2026-12-11');
+    assert.match(await trigger.innerText(),/11 ธ.ค. 2569/);
+    assert.ok(await trigger.evaluate(e=>e===document.activeElement));
+    await trigger.click();
+    await sheet.getByText('วันนี้',{exact:true}).click();
+    await p.click('#vdp-btn-confirm');
+    assert.equal(await date(),'2026-12-12');
+    await p.click('#btn-fl-cancel');
+    await p.click('[data-fl-edit="83"]');
+    await trigger.click();
+    assert.equal(await sheet.locator('.selected').getAttribute('data-vdp-iso'),'2026-12-03');
+    await p.click('#vdp-prev-mo');
+    await p.click('[data-vdp-iso="2026-11-30"]');
+    await p.click('#vdp-btn-cancel');
+    assert.equal(await date(),'2026-12-03');
+    await trigger.click();
+    await p.click('[data-vdp-iso="2026-12-04"]');
+    await p.click('#vdp-btn-confirm');
+    await p.click('#btn-fl-save');
+    await p.waitForSelector('#fl-form-wrap',{state:'hidden'});
+    assert.deepEqual(await costStored(p,'fuel_logs'),[fuelEnds[0],{
+      ...fuelEnds[1],dualFuel:false,isoDate:'2026-12-04',updatedAt:Date.parse('2026-12-11T17:03:00Z')
+    }]);
+    assert.equal(await p.inputValue('#inp-date'),shiftDate);
+    await p.click('#sub-btn-care');
+    await p.click('#care-prb-date + button');
+    assert.ok(await p.isEnabled('#vdp-next-yr'));
+    assert.ok(await p.isEnabled('[data-vdp-iso="2026-12-13"]'));
+    assert.deepEqual(errors,[]);
+  });
+
   test(`FUEL-A01 A02 A03 A04 A05 A06 A07 A08 A11 A15 A16 ${width} dark=${dark}`,async t=>{
     const {page:p,errors}=await openCostTool(t,width,dark,{vroomi_fuel_logs_v1:fuelEnds});
     const read=()=>costStored(p,'fuel_logs');
@@ -3591,6 +3642,25 @@ for (const width of [320,360,390]) for (const dark of [false,true]) {
     assert.deepEqual(errors,[]);
   });
 }
+test('Fuel Thai picker keeps unknown dates blank and refreshes at Bangkok New Year',async t=>{
+  const {page:p,errors}=await openCostTool(t,360,false,{vroomi_fuel_logs_v1:[costFuel(31,undefined,3500,4)]});
+  await p.clock.setFixedTime(new Date('2026-12-31T16:59:59Z'));
+  await p.click('[data-fl-edit="31"]');
+  await p.click('#fl-date-trigger');
+  assert.ok(await p.isDisabled('#vdp-btn-confirm'));
+  assert.equal(await p.locator('.vdp-day.selected').count(),0);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.inputValue('#inp-fl-date'),'');
+  await p.clock.setFixedTime(new Date('2026-12-31T17:00:00Z'));
+  await p.click('#fl-date-trigger');
+  assert.equal(await p.getAttribute('#inp-fl-date','max'),'2027-01-01');
+  assert.equal(await p.innerText('#vdp-month-label'),'มกราคม 2570');
+  assert.ok(await p.isDisabled('[data-vdp-iso="2027-01-02"]'));
+  await p.click('[data-vdp-add="-1"]');
+  await p.click('#vdp-btn-confirm');
+  assert.equal(await p.inputValue('#inp-fl-date'),'2026-12-31');
+  assert.deepEqual(errors,[]);
+});
 test('FUEL-A09 A10 A12 A13 A17 reset, unknown date and failure preserve inputs',async t=>{
   const legacy=costFuel(31,undefined,3500,4);
   const {page:p,errors}=await openCostTool(t,360,false,{vroomi_fuel_logs_v1:[...fuelEnds,legacy]});
