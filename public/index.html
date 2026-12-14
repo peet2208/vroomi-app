@@ -2305,18 +2305,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
       color: var(--ink-main);
     }
     /* V3.0 Final UI Polish: Cozy Minimal Pills, Chips, Steppers & Spaced Coach/Tax Dialog */
+    .sr-only {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+      pointer-events: none !important;
+    }
     .vroomi-cozy-pills {
       display: flex;
       flex-wrap: wrap;
       gap: 0.45rem;
     }
+    .plus-dialog .vroomi-cozy-pill,
     .vroomi-cozy-pill {
       min-height: 44px;
       padding: 0.45rem 0.85rem;
       border-radius: 9999px;
-      border: 1.5px solid var(--border-warm);
-      background: var(--bg-cream);
-      color: var(--ink-main);
+      border: 1.5px solid var(--border-warm) !important;
+      background: var(--bg-cream) !important;
+      color: var(--ink-main) !important;
       font-size: 0.8125rem;
       font-weight: 700;
       cursor: pointer;
@@ -2326,19 +2339,25 @@ body:not(.dark-mode) #vroomi-preview-bar {
       white-space: nowrap;
       transition: background 0.15s ease, border-color 0.15s ease;
     }
+    .plus-dialog .vroomi-cozy-pill[aria-pressed="true"],
+    .plus-dialog .vroomi-cozy-pill.active,
     .vroomi-cozy-pill[aria-pressed="true"],
     .vroomi-cozy-pill.active {
-      background: var(--sage-soft);
-      border-color: var(--sage);
-      color: #174D3C;
+      background: #e7f4ec !important;
+      border-color: #1f7a53 !important;
+      color: #145338 !important;
     }
+    body.dark-mode .plus-dialog .vroomi-cozy-pill[aria-pressed="true"],
+    body.dark-mode .plus-dialog .vroomi-cozy-pill.active,
     body.dark-mode .vroomi-cozy-pill[aria-pressed="true"],
     body.dark-mode .vroomi-cozy-pill.active,
+    body.eye-shield-on .plus-dialog .vroomi-cozy-pill[aria-pressed="true"],
+    body.eye-shield-on .plus-dialog .vroomi-cozy-pill.active,
     body.eye-shield-on .vroomi-cozy-pill[aria-pressed="true"],
     body.eye-shield-on .vroomi-cozy-pill.active {
-      background: var(--sage-soft);
-      border-color: var(--sage);
-      color: #dcfce7;
+      background: #1d4d3a !important;
+      border-color: #4ade80 !important;
+      color: #f3ede3 !important;
     }
     .vroomi-cozy-stepper {
       display: flex;
