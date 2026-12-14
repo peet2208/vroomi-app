@@ -2051,13 +2051,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     #btn-cash-quick-toggle { width: 100%; }
     #btn-cash-quick-close { white-space: nowrap; flex-shrink: 0; }
+    body.vroomi-plus-active header.flex { row-gap: 0.375rem; }
+    body.vroomi-plus-active header nav[aria-label="สลับหน้า"] { flex-basis: 100%; }
+    body.vroomi-plus-active header nav .pill-tab { flex: 1; }
     #plus-assist-bar:not(.hidden) {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.45rem;
       width: 100%;
-      background: #F7F5ED;
-      border: 1px solid rgba(199, 167, 97, 0.55);
+      background: #F2F5EC;
+      border: 1px solid #C7A761;
       border-radius: 1rem;
       padding: 0.4rem 0.45rem 0.45rem;
     }
@@ -2096,23 +2099,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     .vroomi-plus-badge.hidden { display: none !important; }
     body.vroomi-plus-active #hero-mascot-card.cozy-card {
-      border: 1.5px solid #C7A761 !important;
-      background: linear-gradient(180deg, #F7F5ED 0%, var(--card-bg) 32%);
-      box-shadow: 0 10px 26px rgba(199, 167, 97, 0.14);
+      border: 1px solid #C7A761;
+      background: linear-gradient(180deg, #DFE9DB 0%, #F4F8F1 34%, #FFFEF9 72%, #FFFEF9 100%);
+      box-shadow: 0 6px 20px rgba(23, 77, 60, 0.08);
     }
-    body.dark-mode.vroomi-plus-active #hero-mascot-card.cozy-card,
-    body.eye-shield-on.vroomi-plus-active #hero-mascot-card.cozy-card {
+    /* Eye Shield can stay enabled in daylight. Only dark mode changes the palette. */
+    body.dark-mode.vroomi-plus-active #hero-mascot-card.cozy-card {
       border-color: rgba(199, 167, 97, 0.62) !important;
-      background: linear-gradient(180deg, #242018 0%, var(--card-bg) 36%);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      background: linear-gradient(180deg, #253F34 0%, #1D2C25 34%, var(--card-bg) 72%);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     }
-    body.dark-mode #plus-assist-bar:not(.hidden),
-    body.eye-shield-on #plus-assist-bar:not(.hidden) {
-      background: #1a241f;
+    body.dark-mode #plus-assist-bar:not(.hidden) {
+      background: #20362C;
       border-color: rgba(199, 167, 97, 0.48);
     }
-    body.dark-mode .vroomi-plus-assist-hdr,
-    body.eye-shield-on .vroomi-plus-assist-hdr {
+    body.dark-mode .vroomi-plus-assist-hdr {
       color: #F4DCA0;
     }
     .vroomi-cash-toggle:hover { background: var(--sage-soft); border-color: var(--sage); }
@@ -2136,9 +2137,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
       align-items: center;
       justify-content: center;
       gap: 0.375rem;
-      white-space: nowrap;
+      white-space: normal;
       cursor: pointer;
     }
+    #plus-assist-bar .vroomi-assist-btn {
+      padding-inline: 0.375rem;
+      background: var(--card-bg);
+      border: 1px solid #B9D4C4;
+    }
+    body.dark-mode #plus-assist-bar .vroomi-assist-btn { border-color: var(--sage); }
+    #btn-fl-ai-scan { padding-inline: 0.5rem; }
     .vroomi-p1-modal-sheet {
       background: var(--card-bg);
       color: var(--ink-main);
@@ -3690,7 +3698,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div id="fl-ai-scan-row" class="hidden space-y-1.5">
               <button id="btn-fl-ai-scan" type="button" class="vroomi-assist-btn w-full">
                 <span>📷</span>
-                <span>สแกนบิลเติมพลังงาน (น้ำมัน / LPG / EV)</span>
+                <span>สแกนบิลเติมพลังงาน <span class="whitespace-nowrap">(น้ำมัน / LPG / EV)</span></span>
+                <span class="vroomi-plus-badge">✦ PLUS</span>
               </button>
               <div id="fl-ai-scan-banner" role="status" class="hidden vroomi-p1-warn text-xs leading-relaxed"></div>
             </div>
