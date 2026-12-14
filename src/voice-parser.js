@@ -107,15 +107,12 @@ const INCOME_PLATFORMS = [
   { name: 'Taxi', pattern: '(?:แท็กซี่|แทกซี่|taxi)' }
 ];
 
-const GENERAL_INCOME_PAT = '(?:ขับรถได้|วิ่งรถได้|วิ่งได้|ขับรถ|ได้เงิน|รายได้|รายรับ|ยอดวันนี้|วันนี้ได้|รวมได้|ได้ทั้งหมด|ทั้งหมด|ยอดรวม|เก็บได้|รับมา|ได้มา)';
+const GENERAL_INCOME_PAT = '(?:ขับรถได้เงิน|วิ่งรถได้เงิน|ขับรถได้|วิ่งรถได้|วิ่งได้|ขับรถ|ได้เงิน|รายได้|รายรับ|ยอดวันนี้|วันนี้ได้|รวมได้|ได้ทั้งหมด|ทั้งหมด|ยอดรวม|เก็บได้|รับมา|ได้มา)';
 
-const EXPENSE_PATTERNS = [
-  { label: 'ค่าทางด่วน', pattern: '(?:ค่าทางด่วน|ทางด่วน)' },
-  { label: 'ค่าจอดรถ', pattern: '(?:ค่าจอดรถ|ค่าจอด|จอดรถ)' },
-  { label: 'ค่าล้างรถ', pattern: '(?:ค่าล้างรถ|ล้างรถ)' },
-  { label: 'ค่าอาหาร', pattern: '(?:ค่าข้าว|ค่าอาหาร|ค่ากิน)' },
-  { label: 'ค่าซ่อมรถ', pattern: '(?:ค่าซ่อม|ค่าบำรุง|เปลี่ยนยาง)' }
-];
+const ENERGY_PAT = '(?:มี)?(?:เติมน้ำมัน|ค่าน้ำมัน|น้ำมัน|เติมแก๊ส|ค่าแก๊ส|แก๊ส|lpg|ค่าชาร์จ(?:ไฟ|อีวี|\\s*ev)?|ชาร์จ(?:ไฟ|อีวี|\\s*ev)|ค่าไฟ\\s*ev|ค่าไฟรถ)';
+
+const EXPENSE_TRIGGER_RE = /(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไปกับ|หมดไป|ค่า|ซื้อ|จ่าย|กิน|เสีย|มี)/;
+const EXPENSE_MULTI_TRIGGER_RE = /(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไปกับ|หมดไป|ซื้อ|จ่าย|กิน|เสีย|ค่า)/g;
 
 export function dedupeTranscriptChunks(prevFinal, nextChunk) {
   const prev = String(prevFinal || '').trim();
@@ -125,6 +122,16 @@ export function dedupeTranscriptChunks(prevFinal, nextChunk) {
   if (prev === next || prev.endsWith(next)) return prev;
   if (next.startsWith(prev)) return next;
   return `${prev} ${next}`.replace(/\s+/g, ' ').trim();
+}
+
+function cleanExpenseLabel(rawSeg) {
+  let s = String(rawSeg || '').replace(/\s+/g, ' ').trim();
+  // Strip leading connectors / redundant "มี" when followed by actual item or "ค่า..."
+  s = s.replace(/^(?:และ|กับ|แล้วก็|ส่วน|อีก|ด้วย|วันนี้)\s*/g, '').trim();
+  s = s.replace(/^มี(?=\S)/, '').trim();
+  // Strip trailing filler verbs/prepositions right before the amount
+  s = s.replace(/\s*(?:ไป|มา|ประมาณ|รวม|อยู่ที่|อยู่|เป็นเงิน|ทั้งหมด|ราคา)$/g, '').trim();
+  return s;
 }
 
 export function parseThaiVoiceCommand(transcript) {
@@ -140,7 +147,9 @@ export function parseThaiVoiceCommand(transcript) {
     hours: null,
     mins: null,
     expenses: [],
+    totalExpensesSatang: 0,
     energy: null,
+    energyItems: [],
     ambiguous: false,
     warnings: []
   };
@@ -187,8 +196,8 @@ export function parseThaiVoiceCommand(transcript) {
     }
   }
 
-  // 3. Distance (km: กิโลเมตร / กิโล / กม. / โล)
-  const kmRe = new RegExp(`(?:มีระยะทาง|ระยะทาง|วิ่ง|ไป)\\s*(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i');
+  // 3. Distance (km: กิโลเมตร / กิโล / กม. / โล — supports "มีระยะทางทั้งหมด 200 กม")
+  const kmRe = new RegExp(`(?:มีระยะทาง|ระยะทาง|วิ่ง|ไป)\\s*(?:ทั้งหมด|รวม|ประมาณ)?\\s*(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i');
   const kmMatch = remaining.match(kmRe) || remaining.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'));
   if (kmMatch) {
     const kmVal = parseThaiNumber(kmMatch[1]);
@@ -200,7 +209,7 @@ export function parseThaiVoiceCommand(transcript) {
   }
 
   // 4. Work duration (hours / mins)
-  const hrRe = new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)\\s*(${NUM_WORD_PAT})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i');
+  const hrRe = new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)\\s*(?:ทั้งหมด|รวม|ประมาณ)?\\s*(${NUM_WORD_PAT})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i');
   const hrMatch = remaining.match(hrRe) || remaining.match(new RegExp(`(${NUM_WORD_PAT})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'));
   if (hrMatch) {
     let hVal = parseThaiNumber(hrMatch[1]);
@@ -223,38 +232,29 @@ export function parseThaiVoiceCommand(transcript) {
     }
   }
 
-  // 5. Expenses (tolls, parking, etc.)
-  for (const exp of EXPENSE_PATTERNS) {
-    const re = new RegExp(`(?:มี)?${exp.pattern}\\s*(${NUM_WORD_PAT})`, 'gi');
-    let em;
-    while ((em = re.exec(remaining)) !== null) {
-      const val = parseThaiNumber(em[1]);
-      if (val !== null && val > 0 && val <= 100000) {
-        const satang = Math.round(val * 100);
-        result.expenses.push({ label: exp.label, amountSatang: satang, amount: satang / 100 });
-        matchedAny = true;
-        remaining = maskMatch(remaining, em.index, em[0].length);
-      }
-    }
-  }
-
-  // 6. Energy refuel/charge
-  const energyRe = new RegExp(`(?:เติมน้ำมัน|น้ำมัน|เติมแก๊ส|แก๊ส|lpg|ชาร์จไฟ|ชาร์จอีวี|ชาร์จ\\s*ev)\\s*(${NUM_WORD_PAT})`, 'i');
-  const enMatch = remaining.match(energyRe);
-  if (enMatch) {
+  // 5. Energy refuel/charge (PRIORITY over generic expenses — never enters Other Expenses)
+  const energyRe = new RegExp(`${ENERGY_PAT}\\s*(?:ไป|รวม|ทั้งหมด|ประมาณ)?\\s*(${NUM_WORD_PAT})`, 'gi');
+  let enMatch;
+  while ((enMatch = energyRe.exec(remaining)) !== null) {
     const val = parseThaiNumber(enMatch[1]);
     if (val !== null && val > 0 && val <= 50000) {
       const head = enMatch[0].toLowerCase();
-      const family = /แก๊ส|lpg/.test(head) ? 'lpg' : (/ชาร์จ|ev/.test(head) ? 'ev' : 'fuel');
+      const family = /แก๊ส|lpg/.test(head) ? 'lpg' : (/ชาร์จ|ev|ค่าไฟ/.test(head) ? 'ev' : 'fuel');
       const satang = Math.round(val * 100);
-      result.energy = { family, amountSatang: satang, amount: satang / 100 };
+      result.energyItems.push({ family, amountSatang: satang, amount: satang / 100 });
+      if (!result.energy) {
+        result.energy = { family, amountSatang: satang, amount: satang / 100 };
+      } else {
+        result.energy.amountSatang += satang;
+        result.energy.amount = result.energy.amountSatang / 100;
+      }
       matchedAny = true;
       remaining = maskMatch(remaining, enMatch.index, enMatch[0].length);
     }
   }
 
-  // 7. Natural general income phrases (without requiring an app name; keeps existing form platforms untouched)
-  const genRe = new RegExp(`${GENERAL_INCOME_PAT}\\s*(?:ทั้งหมด|รวม|ประมาณ|อยู่)?\\s*(${NUM_WORD_PAT})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))`, 'gi');
+  // 6. Natural general income phrases (without requiring an app name; keeps existing form platforms untouched)
+  const genRe = new RegExp(`(?:วันนี้)?\\s*${GENERAL_INCOME_PAT}\\s*(?:เงิน|ทั้งหมด|รวม|ประมาณ|อยู่)?\\s*(${NUM_WORD_PAT})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))`, 'gi');
   let gm;
   while ((gm = genRe.exec(remaining)) !== null) {
     const val = parseThaiNumber(gm[1]);
@@ -267,9 +267,42 @@ export function parseThaiVoiceCommand(transcript) {
     }
   }
 
+  // 7. Universal Dynamic Thai Expenses (handles arbitrary food/place/item names, no-space text, and missing prices)
+  const numFinder = new RegExp(`(${NUM_WORD_PAT})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))(?=\\s*บาท|\\s|$|มี|ค่า|ซื้อ|จ่าย|กิน|เสีย|หมด)`, 'g');
+  let cursor = 0;
+  let nm;
+  while ((nm = numFinder.exec(remaining)) !== null) {
+    const val = parseThaiNumber(nm[1]);
+    if (val === null || val <= 0 || val > 100000) continue;
+    const rawSeg = remaining.slice(cursor, nm.index);
+    cursor = nm.index + nm[0].length;
+    if (!EXPENSE_TRIGGER_RE.test(rawSeg)) continue;
+
+    // Warn if multiple distinct expense items appeared before a single amount (e.g. "ซื้อไก่ทอด ซื้อขนม 75")
+    const distinctTriggers = rawSeg.trim().split(/\s+/).filter((tok) => /^(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไป|ซื้อ|จ่าย|เสีย|ค่า)/.test(tok));
+    if (distinctTriggers.length >= 2) {
+      const warnMsg = 'พบรายการที่ไม่ได้ระบุราคา ระบบไม่ได้เดาราคาหรือสร้างยอด 0 บาทให้ กรุณาตรวจสอบก่อนยืนยัน';
+      if (!result.warnings.includes(warnMsg)) result.warnings.push(warnMsg);
+    }
+
+    const label = cleanExpenseLabel(rawSeg);
+    if (!label) continue;
+    const satang = Math.round(val * 100);
+    result.expenses.push({ label, amountSatang: satang, amount: satang / 100 });
+    result.totalExpensesSatang += satang;
+    matchedAny = true;
+  }
+
+  // Check for trailing unpriced expense mention after last matched number
+  const tailSeg = cleanExpenseLabel(remaining.slice(cursor));
+  if (tailSeg && EXPENSE_TRIGGER_RE.test(tailSeg)) {
+    const warnMsg = 'พบรายการที่ไม่ได้ระบุราคา ระบบไม่ได้เดาราคาหรือสร้างยอด 0 บาทให้ กรุณาตรวจสอบก่อนยืนยัน';
+    if (!result.warnings.includes(warnMsg)) result.warnings.push(warnMsg);
+  }
+
   if (!matchedAny) {
     result.ambiguous = true;
-    result.warnings.push('คำสั่งเสียงไม่ชัดเจนหรือไม่ระบุประเภท กรุณาตรวจสอบและกรอกเอง');
+    result.warnings.push('คำสั่งเสียงไม่ชัดเจนหรือไม่ระบุจำนวนเงิน กรุณาตรวจสอบและกรอกเอง');
   }
 
   return result;

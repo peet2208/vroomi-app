@@ -72,6 +72,63 @@ test('Thai voice parser supports natural general income phrases without requirin
   assert.deepEqual(h1.platforms, ['Grab', 'Bolt', 'LINE MAN', 'InDrive']);
 });
 
+test('Universal Thai Expense Parser: Mandatory Acceptance Fixtures Case A, B, C & generalized dynamic expenses', () => {
+  // Case A
+  const caseA = parseThaiVoiceCommand('วันนี้ขับรถได้เงิน 1,500 บาทซื้อข้าวกินไป 50 บาทมีกาแฟ 75 บาทมีค่าน้ำมัน 800 บาทมีค่าทางด่วน 50 บาทมีระยะทางทั้งหมด 200 กม');
+  assert.equal(caseA.ambiguous, false);
+  assert.equal(caseA.totalIncomeSatang, 150000);
+  assert.equal(caseA.km, 200);
+  assert.equal(caseA.expenses.length, 3);
+  assert.deepEqual(caseA.expenses.map((e) => e.amount), [50, 75, 50]);
+  assert.equal(caseA.totalExpensesSatang, 17500);
+  assert.deepEqual(caseA.energy, { family: 'fuel', amountSatang: 80000, amount: 800 });
+
+  // Case B
+  const caseB = parseThaiVoiceCommand('วันนี้ขับรถได้ 150 บาทระยะทาง 5 กิโลเมตรมีค่าข้าวผัดกระเพราหมูกรอบ 25 บาทมีค่ากาแฟ 30 บาท มีค่าที่จอดรถที่จตุจักร 20 บาท');
+  assert.equal(caseB.ambiguous, false);
+  assert.equal(caseB.totalIncomeSatang, 15000);
+  assert.equal(caseB.km, 5);
+  assert.equal(caseB.expenses.length, 3);
+  assert.equal(caseB.expenses[0].label, 'ค่าข้าวผัดกระเพราหมูกรอบ');
+  assert.equal(caseB.expenses[0].amount, 25);
+  assert.equal(caseB.expenses[1].label, 'ค่ากาแฟ');
+  assert.equal(caseB.expenses[1].amount, 30);
+  assert.equal(caseB.expenses[2].label, 'ค่าที่จอดรถที่จตุจักร');
+  assert.equal(caseB.expenses[2].amount, 20);
+  assert.equal(caseB.totalExpensesSatang, 7500);
+
+  // Case C (expense-only + missing price on ซื้อไก่ทอด -> 3 items, total 145, no 0-baht 4th item!)
+  const caseC = parseThaiVoiceCommand('ซื้อข้าว 20 บาท ซื้อกาแฟ 50 บาท ซื้อไก่ทอด ซื้อขนม 75');
+  assert.equal(caseC.ambiguous, false);
+  assert.equal(caseC.totalIncomeSatang, 0);
+  assert.equal(caseC.km, null);
+  assert.equal(caseC.expenses.length, 3);
+  assert.deepEqual(caseC.expenses.map((e) => e.amount), [20, 50, 75]);
+  assert.equal(caseC.totalExpensesSatang, 14500);
+  assert.ok(caseC.expenses[2].label.includes('ซื้อขนม'));
+  assert.ok(caseC.warnings.length > 0);
+
+  // Generalized dynamic expenses + LPG / EV energy priority (never leaks into Other Expenses)
+  const genLpg = parseThaiVoiceCommand('จ่ายค่าก๋วยเตี๋ยวเรือรังสิต 65 บาทเสียค่าล้างรถสี่แยกบางนา 180 บาทมีค่าแก๊ส LPG 350 บาท');
+  assert.equal(genLpg.expenses.length, 2);
+  assert.equal(genLpg.expenses[0].amount, 65);
+  assert.ok(genLpg.expenses[0].label.includes('ก๋วยเตี๋ยวเรือรังสิต'));
+  assert.equal(genLpg.expenses[1].amount, 180);
+  assert.ok(genLpg.expenses[1].label.includes('ล้างรถสี่แยกบางนา'));
+  assert.equal(genLpg.totalExpensesSatang, 24500);
+  assert.deepEqual(genLpg.energy, { family: 'lpg', amountSatang: 35000, amount: 350 });
+
+  const genEv = parseThaiVoiceCommand('หมดไปกับชาเขียว 45 ค่าไฟ EV 210 บาท');
+  assert.equal(genEv.expenses.length, 1);
+  assert.equal(genEv.expenses[0].amount, 45);
+  assert.deepEqual(genEv.energy, { family: 'ev', amountSatang: 21000, amount: 210 });
+
+  // Unpriced expense only -> never creates 0-baht item
+  const noPrice = parseThaiVoiceCommand('ซื้อไก่ทอด');
+  assert.equal(noPrice.expenses.length, 0);
+  assert.equal(noPrice.ambiguous, true);
+});
+
 test('Voice parser flags ambiguous speech and deduplicates repeated interim/final transcripts', () => {
   const amb = parseThaiVoiceCommand('ห้าร้อย');
   assert.equal(amb.ambiguous, true);

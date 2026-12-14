@@ -38,14 +38,19 @@ async function openApp(t, { query = '', viewport = { width: 390, height: 844 }, 
   });
   const page = await context.newPage();
   const errors = [];
+  const nativeDialogs = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('dialog', async (d) => {
+    nativeDialogs.push({ type: d.type(), message: d.message() });
+    await d.dismiss();
+  });
   await page.goto(`${origin}/${query}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#inp-payout', { state: 'attached' });
-  return { page, errors };
+  return { page, errors, nativeDialogs };
 }
 
-test('Free Cash Quick Add: visible without Plus, 1200+500=1700, preserves note, ticks งานนอก, manual edit reconcile + Undo, >=44px touch target', async (t) => {
-  const { page, errors } = await openApp(t, { query: '' });
+test('Free Cash Quick Add: visible without Plus, 1200+500=1700, Cozy Edit (zero prompt), preserves note, ticks งานนอก, manual edit reconcile + Undo, >=44px touch target', async (t) => {
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '' });
 
   // Plus assist bar MUST be hidden when ?plus=preview is OFF
   assert.equal(await page.locator('#plus-assist-bar').isVisible(), false);
@@ -69,16 +74,24 @@ test('Free Cash Quick Add: visible without Plus, 1200+500=1700, preserves note, 
   assert.equal(await page.inputValue('#inp-note'), 'กะเช้า | เงินสด/งานนอก +500 บาท');
   assert.ok(await page.locator('#platform-chips-wrap [data-plat="งานนอก"]').evaluate((el) => el.classList.contains('active')));
 
-  // User manually edits payout 1700 -> 1900, then clicks Undo on +500 -> becomes 1400
-  await page.fill('#inp-payout', '1900');
+  // Edit via Shared Cozy Dialog (500 -> 650 => 1850, zero native prompt!)
+  await page.locator('#cash-quick-list button', { hasText: 'แก้' }).click();
+  assert.equal(await page.locator('#modal-p1-cozy-dialog').isVisible(), true);
+  await page.fill('#inp-p1-cozy-val', '650');
+  await page.click('#btn-p1-cozy-confirm');
+  assert.equal(await page.inputValue('#inp-payout'), '1850');
+
+  // User manually edits payout 1850 -> 2050, then clicks Undo on +650 -> becomes 1400
+  await page.fill('#inp-payout', '2050');
   await page.locator('#cash-quick-list button', { hasText: 'ยกเลิก' }).click();
   assert.equal(await page.inputValue('#inp-payout'), '1400');
   assert.equal(await page.inputValue('#inp-note'), 'กะเช้า');
+  assert.deepEqual(nativeDialogs, []);
   assert.deepEqual(errors, []);
 });
 
-test('Plus Preview: Thai Voice Logging modal parses speech, blocks ambiguous, applies without auto-save, handles unsupported browser', async (t) => {
-  const { page, errors } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
+test('Plus Preview: Thai Voice Logging modal parses speech, blocks ambiguous, applies without auto-save, high-contrast listening button', async (t) => {
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
 
   assert.equal(await page.locator('#plus-assist-bar').isVisible(), true);
   // Verify 390px 2-row layout: full-width cash button + 50/50 AI/Voice buttons + nowrap close button
@@ -130,13 +143,129 @@ test('Plus Preview: Thai Voice Logging modal parses speech, blocks ambiguous, ap
   assert.equal(await page.inputValue('#inp-hours'), '8');
   assert.ok(await page.locator('#platform-chips-wrap [data-plat="Grab"]').evaluate((el) => el.classList.contains('active')));
   assert.ok(await page.locator('#platform-chips-wrap [data-plat="Bolt"]').evaluate((el) => el.classList.contains('active')));
-  // Expense row added
   assert.ok(await page.locator('#expense-rows input[data-exp-amt]').count() >= 1);
+  assert.deepEqual(nativeDialogs, []);
+  assert.deepEqual(errors, []);
+});
+
+test('Voice UX Polish: Case A selectable checkboxes, Fuel Double-Count Guard (Auto vs Bill), Case C expense-only, Double-Apply guard', async (t) => {
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
+
+  // 1. Case A in Auto Distance Mode
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'วันนี้ขับรถได้เงิน 1,500 บาทซื้อข้าวกินไป 50 บาทมีกาแฟ 75 บาทมีค่าน้ำมัน 800 บาทมีค่าทางด่วน 50 บาทมีระยะทางทั้งหมด 200 กม');
+
+  // 3 selectable expense checkboxes (50, 75, 50 = 175), Energy 800 strictly separated!
+  assert.equal(await page.locator('#voice-expense-list input[type="checkbox"]').count(), 3);
+  assert.equal(await page.locator('#voice-expense-subtotal').textContent(), 'รวม ฿175');
+  const guardTxt = await page.locator('#voice-energy-guard').textContent();
+  assert.ok(guardTxt.includes('ไม่หักซ้ำในโหมดตามระยะทาง (แนะนำบันทึกในสมุดเติมพลังงาน)'));
+
+  // Deselect first expense (50) -> subtotal immediately recalculates to 125
+  await page.locator('#voice-expense-list input[type="checkbox"]').nth(0).uncheck();
+  assert.equal(await page.locator('#voice-expense-subtotal').textContent(), 'รวม ฿125');
+
+  // Apply -> income 1500, km 200, only 2 expenses (75, 50), Energy 800 NOT in Other Expenses!
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.inputValue('#inp-payout'), '1500');
+  assert.equal(await page.inputValue('#inp-km'), '200');
+  const expVals = await page.locator('#expense-rows input[data-exp-amt]').evaluateAll((els) => els.map((e) => e.value));
+  assert.deepEqual(expVals, ['75', '50']);
+
+  // Double-Apply guard: re-opening with exact same transcript keeps Apply disabled
+  await page.click('#btn-open-voice-log');
+  assert.equal(await page.locator('#btn-voice-apply').isDisabled(), true);
+
+  // 2. Case C (expense-only) preserves existing payout 1500 & km 200
+  await page.fill('#inp-voice-transcript', 'ซื้อข้าว 20 บาท ซื้อกาแฟ 50 บาท ซื้อไก่ทอด ซื้อขนม 75');
+  assert.equal(await page.locator('#voice-expense-list input[type="checkbox"]').count(), 3);
+  assert.equal(await page.locator('#voice-expense-subtotal').textContent(), 'รวม ฿145');
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.inputValue('#inp-payout'), '1500');
+  assert.equal(await page.inputValue('#inp-km'), '200');
+  assert.equal(await page.locator('#expense-rows input[data-exp-amt]').count(), 5);
+
+  // 3. Switch to Bill Mode -> Energy goes ONLY to #inp-bill, never Other Expenses
+  await page.click('#mode-btn-bill');
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'มีค่าแก๊ส LPG 350 บาท ซื้อกาแฟ 40 บาท');
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.inputValue('#inp-bill'), '350');
+  const finalExpVals = await page.locator('#expense-rows input[data-exp-amt]').evaluateAll((els) => els.map((e) => e.value));
+  assert.ok(!finalExpVals.includes('350'), 'Energy must never enter Other Expenses');
+  assert.equal(finalExpVals[finalExpVals.length - 1], '40');
+
+  assert.deepEqual(nativeDialogs, []);
+  assert.deepEqual(errors, []);
+});
+
+test('Voice Error State & Shared Cozy Confirm: stale onerror ignored, Keep / Escape / Replace work with zero native confirm()', async (t) => {
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
+
+  // Mock SpeechRecognition to test error clear + stale onerror race protection
+  await page.evaluate(() => {
+    window.__mockRecs = [];
+    window.SpeechRecognition = class MockSR {
+      start() {
+        window.__mockRecs.push(this);
+        this.onstart?.();
+      }
+      abort() {}
+    };
+  });
+
+  await page.click('#btn-open-voice-log');
+  await page.click('#btn-voice-toggle');
+  // 1. Trigger error on empty transcript -> red banner appears
+  await page.evaluate(() => window.__mockRecs[0].onerror({ error: 'no-speech' }));
+  assert.equal(await page.locator('#voice-status').isVisible(), true);
+
+  // 2. Start new session & receive valid transcript -> error clears immediately
+  await page.click('#btn-voice-toggle');
+  await page.evaluate(() => {
+    const rec = window.__mockRecs[1];
+    rec.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'วิ่ง 150 กิโล' } }] });
+    // Fire late stale onerror from session 0 -> MUST NOT show red error or wipe transcript!
+    window.__mockRecs[0].onerror({ error: 'network' });
+  });
+  assert.equal(await page.locator('#voice-status.vroomi-p1-err').count(), 0);
+  assert.equal(await page.inputValue('#inp-voice-transcript'), 'วิ่ง 150 กิโล');
+  await page.click('#btn-voice-cancel');
+
+  // 3. Shared Cozy Confirm: pre-fill km = 200, try to apply 150 km
+  await page.fill('#inp-km', '200');
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'วิ่ง 150 กิโล');
+
+  // Keep original value
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.locator('#modal-p1-cozy-dialog').isVisible(), true);
+  assert.equal(await page.locator('#btn-p1-cozy-cancel').textContent(), 'คงค่าเดิม (200 กม.)');
+  assert.equal(await page.locator('#btn-p1-cozy-confirm').textContent(), 'แทนที่ด้วย 150 กม.');
+  await page.click('#btn-p1-cozy-cancel');
+  assert.equal(await page.inputValue('#inp-km'), '200');
+
+  // Escape dismiss -> no mutation
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'วิ่ง 160 กิโล');
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.locator('#modal-p1-cozy-dialog').isVisible(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('#inp-km'), '200');
+
+  // Replace -> updates km to 150
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'วิ่ง 150 กิโล');
+  await page.click('#btn-voice-apply');
+  await page.click('#btn-p1-cozy-confirm');
+  assert.equal(await page.inputValue('#inp-km'), '150');
+
+  assert.deepEqual(nativeDialogs, []);
   assert.deepEqual(errors, []);
 });
 
 test('Plus Preview: Energy Receipt AI Scan applies readable fields only, never changes Fuel Mode or overwrites ODO, and works in Dark Mode at 360px', async (t) => {
-  const { page, errors } = await openApp(t, { query: '?plus=preview&action=fuel', viewport: { width: 360, height: 800 } });
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview&action=fuel', viewport: { width: 360, height: 800 } });
 
   await page.waitForSelector('#btn-fl-ai-scan', { state: 'visible' });
   assert.equal(await page.locator('#btn-fl-ai-scan').isVisible(), true);
@@ -173,5 +302,6 @@ test('Plus Preview: Energy Receipt AI Scan applies readable fields only, never c
   await page.evaluate(() => document.body.classList.add('dark-mode'));
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
   assert.equal(overflow, false, 'Unexpected horizontal overflow at 360px');
+  assert.deepEqual(nativeDialogs, []);
   assert.deepEqual(errors, []);
 });

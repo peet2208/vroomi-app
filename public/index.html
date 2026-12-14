@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-fNsdZkaPYBRoYwCbD0tB8/BlLOpnzBZz5Hm9nu21WlM=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SpxX4gKESUk0zVOng2gYhXoIWJWa403WM/AkLrBTYoY=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -16982,6 +16982,106 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
 
         // ------------------------------------------
+        // 0. SHARED COZY CONFIRM / PROMPT / NOTICE DIALOG (Zero native alert/confirm/prompt)
+        // ------------------------------------------
+        const cozyDialog = document.getElementById('modal-p1-cozy-dialog');
+        const cozyTitle = document.getElementById('p1-cozy-title');
+        const cozyBody = document.getElementById('p1-cozy-body');
+        const cozyInputWrap = document.getElementById('p1-cozy-input-wrap');
+        const cozyInputLbl = document.getElementById('p1-cozy-input-lbl');
+        const cozyInput = document.getElementById('inp-p1-cozy-val');
+        const cozyInputErr = document.getElementById('p1-cozy-input-err');
+        const btnCozyX = document.getElementById('btn-p1-cozy-x');
+        const btnCozyCancel = document.getElementById('btn-p1-cozy-cancel');
+        const btnCozyConfirm = document.getElementById('btn-p1-cozy-confirm');
+        let cozyActive = null;
+
+        function closeCozyDialog(result) {
+          if (!cozyActive) return;
+          const { resolve, prevFocus } = cozyActive;
+          cozyActive = null;
+          cozyDialog?.classList.add('hidden');
+          cozyInputErr?.classList.add('hidden');
+          if (btnCozyConfirm) btnCozyConfirm.disabled = false;
+          try { prevFocus?.focus?.(); } catch {}
+          resolve(result);
+        }
+
+        function openCozyDialog({ title = 'ยืนยันการเปลี่ยนแปลง', lines = [], confirmLabel = 'ยืนยัน', cancelLabel = 'คงค่าเดิม', input = null } = {}) {
+          if (!cozyDialog) return Promise.resolve({ confirmed: false, value: null });
+          // Cancel any stale unresolved dialog safely before opening a new one
+          if (cozyActive) closeCozyDialog({ confirmed: false, value: null });
+          return new Promise((resolve) => {
+            const prevFocus = document.activeElement;
+            cozyActive = { resolve, prevFocus, input, submitting: false };
+            if (cozyTitle) cozyTitle.textContent = title;
+            if (cozyBody) {
+              cozyBody.replaceChildren();
+              for (const line of lines) {
+                const div = document.createElement('div');
+                div.className = 'vroomi-p1-card text-xs font-semibold';
+                div.textContent = line;
+                cozyBody.append(div);
+              }
+            }
+            if (input && cozyInputWrap && cozyInput) {
+              cozyInputWrap.classList.remove('hidden');
+              if (cozyInputLbl) cozyInputLbl.textContent = input.label || 'กรอกจำนวนเงิน (บาท)';
+              cozyInput.value = input.defaultValue ?? '';
+              cozyInput.placeholder = input.placeholder || '';
+              cozyInputErr?.classList.add('hidden');
+            } else {
+              cozyInputWrap?.classList.add('hidden');
+              cozyInputErr?.classList.add('hidden');
+            }
+            if (btnCozyCancel) btnCozyCancel.textContent = cancelLabel;
+            if (btnCozyConfirm) {
+              btnCozyConfirm.textContent = confirmLabel;
+              btnCozyConfirm.disabled = false;
+            }
+            cozyDialog.classList.remove('hidden');
+            if (input && cozyInput) cozyInput.focus();
+            else btnCozyConfirm?.focus();
+          });
+        }
+
+        btnCozyX?.addEventListener('click', () => closeCozyDialog({ confirmed: false, value: null }));
+        btnCozyCancel?.addEventListener('click', () => closeCozyDialog({ confirmed: false, value: null }));
+        cozyDialog?.addEventListener('click', (e) => {
+          if (e.target === cozyDialog) closeCozyDialog({ confirmed: false, value: null });
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && cozyActive) {
+            e.preventDefault();
+            closeCozyDialog({ confirmed: false, value: null });
+          }
+        });
+        btnCozyConfirm?.addEventListener('click', () => {
+          if (!cozyActive || cozyActive.submitting) return;
+          cozyActive.submitting = true;
+          if (btnCozyConfirm) btnCozyConfirm.disabled = true;
+          if (cozyActive.input && cozyInput) {
+            const val = cozyInput.value;
+            if (typeof cozyActive.input.validate === 'function') {
+              const errMsg = cozyActive.input.validate(val);
+              if (errMsg) {
+                if (cozyInputErr) {
+                  cozyInputErr.textContent = errMsg;
+                  cozyInputErr.classList.remove('hidden');
+                }
+                cozyActive.submitting = false;
+                if (btnCozyConfirm) btnCozyConfirm.disabled = false;
+                cozyInput.focus();
+                return;
+              }
+            }
+            closeCozyDialog({ confirmed: true, value: val });
+            return;
+          }
+          closeCozyDialog({ confirmed: true, value: null });
+        });
+
+        // ------------------------------------------
         // 1. FREE UTILITY: Cash / Off-App Quick Add
         // ------------------------------------------
         const cashState = { baseSatang: 0, entries: [], lastAppliedTotalSatang: 0, lastAddAt: 0, nextId: 1 };
@@ -17054,14 +17154,25 @@ body:not(.dark-mode) #vroomi-preview-bar {
             btnEdit.type = 'button';
             btnEdit.className = 'px-2.5 py-1 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold cursor-pointer';
             btnEdit.textContent = 'แก้';
-            btnEdit.addEventListener('click', () => {
-              const nextVal = window.prompt('แก้ไขยอดเงินสด/งานนอก (บาท)', formatBahtLocal(entry.amountSatang));
-              if (nextVal === null) return;
-              const nextSatang = toSatangLocal(nextVal);
-              if (!nextSatang || nextSatang <= 0 || nextSatang > 50_000_000) {
-                showCashStatus('กรุณากรอกจำนวนเงินที่มากกว่า 0', true);
-                return;
-              }
+            btnEdit.addEventListener('click', async () => {
+              const res = await openCozyDialog({
+                title: 'แก้ไขยอดเงินสด / งานนอก',
+                lines: [`ยอดเดิม: ฿${fmtMoneyTh(entry.amountSatang)}`],
+                confirmLabel: 'บันทึกยอดใหม่',
+                cancelLabel: 'คงค่าเดิม',
+                input: {
+                  label: 'ยอดเงินสด/งานนอกใหม่ (บาท)',
+                  defaultValue: formatBahtLocal(entry.amountSatang),
+                  placeholder: 'เช่น 500',
+                  validate: (v) => {
+                    const st = toSatangLocal(v);
+                    return (!st || st <= 0 || st > 50_000_000) ? 'กรุณากรอกจำนวนเงินที่มากกว่า 0' : null;
+                  }
+                }
+              });
+              if (!res.confirmed) return;
+              const nextSatang = toSatangLocal(res.value);
+              if (!nextSatang || nextSatang <= 0 || nextSatang > 50_000_000) return;
               const curTotal = reconcileCashManualEdit();
               const delta = nextSatang - entry.amountSatang;
               entry.amountSatang = nextSatang;
@@ -17628,9 +17739,26 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return Number.isFinite(total) ? total : null;
         }
 
+        function cleanExpenseLabelLocal(rawSeg) {
+          let s = String(rawSeg || '').replace(/\s+/g, ' ').trim();
+          s = s.replace(/^(?:และ|กับ|แล้วก็|ส่วน|อีก|ด้วย|วันนี้)\s*/g, '').trim();
+          s = s.replace(/^มี(?=\S)/, '').trim();
+          s = s.replace(/\s*(?:ไป|มา|ประมาณ|รวม|อยู่ที่|อยู่|เป็นเงิน|ทั้งหมด|ราคา)$/g, '').trim();
+          return s;
+        }
+
         function parseVoiceLocal(text) {
           const raw = String(text || '').replace(/[๐-๙]/g, (c) => THAI_D[c] || c).replace(/\s+/g, ' ').trim();
-          const out = { incomeItems: [], totalIncomeSatang: 0, cashItems: [], totalCashSatang: 0, platforms: [], km: null, hours: null, mins: null, expenses: [], energy: null, ambiguous: false };
+          const out = {
+            transcript: raw,
+            incomeItems: [], totalIncomeSatang: 0,
+            cashItems: [], totalCashSatang: 0,
+            platforms: [],
+            km: null, hours: null, mins: null,
+            expenses: [], totalExpensesSatang: 0,
+            energy: null, energyItems: [],
+            ambiguous: false, warnings: []
+          };
           if (!raw) { out.ambiguous = true; return out; }
           const NUM = '(?:\\d+(?:[,.]\\d+)?|(?:แสน|หมื่น|พัน|ร้อย|สิบ|ศูนย์|หนึ่ง|เอ็ด|สอง|ยี่|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|\\s)+)(?:\\s*บาท(?:\\s*(?:\\d+|(?:สิบ|หนึ่ง|เอ็ด|สอง|ยี่|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า)+)\\s*สตางค์)?)?(?:\\s*ครึ่ง)?';
           const plats = [
@@ -17642,12 +17770,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
             ['Lalamove', '(?:ลาล่ามูฟ|ลาลามูฟ|lalamove)'],
             ['Taxi', '(?:แท็กซี่|แทกซี่|taxi)']
           ];
-          const genPat = '(?:ขับรถได้|วิ่งรถได้|วิ่งได้|ขับรถ|ได้เงิน|รายได้|รายรับ|ยอดวันนี้|วันนี้ได้|รวมได้|ได้ทั้งหมด|ทั้งหมด|ยอดรวม|เก็บได้|รับมา|ได้มา)';
+          const genPat = '(?:ขับรถได้เงิน|วิ่งรถได้เงิน|ขับรถได้|วิ่งรถได้|วิ่งได้|ขับรถ|ได้เงิน|รายได้|รายรับ|ยอดวันนี้|วันนี้ได้|รวมได้|ได้ทั้งหมด|ทั้งหมด|ยอดรวม|เก็บได้|รับมา|ได้มา)';
+          const energyPat = '(?:มี)?(?:เติมน้ำมัน|ค่าน้ำมัน|น้ำมัน|เติมแก๊ส|ค่าแก๊ส|แก๊ส|lpg|ค่าชาร์จ(?:ไฟ|อีวี|\\s*ev)?|ชาร์จ(?:ไฟ|อีวี|\\s*ev)|ค่าไฟ\\s*ev|ค่าไฟรถ)';
+          const expTriggerRe = /(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไปกับ|หมดไป|ค่า|ซื้อ|จ่าย|กิน|เสีย|มี)/;
+
           let matched = false;
           let rem = raw;
           const maskSpan = (str, idx, len) => str.slice(0, idx) + ' '.repeat(len) + str.slice(idx + len);
           const addP = (p) => { if (!out.platforms.includes(p)) out.platforms.push(p); };
 
+          // 1. Platform income
           for (const [name, pat] of plats) {
             const re = new RegExp(`${pat}\\s*(?:ได้|ยอด|รับ|สุทธิ)?\\s*(${NUM})`, 'gi');
             let m;
@@ -17663,6 +17795,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               }
             }
           }
+          // 2. Cash / off-app
           const cashRe = new RegExp(`(?:เงินสดนอกแอป|เงินสด|งานนอก|เหมา)\\s*(?:ได้|รับ|เพิ่ม|บวก)?\\s*(${NUM})`, 'gi');
           let cm;
           while ((cm = cashRe.exec(rem)) !== null) {
@@ -17676,7 +17809,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
               rem = maskSpan(rem, cm.index, cm[0].length);
             }
           }
-          const kmM = rem.match(new RegExp(`(?:มีระยะทาง|ระยะทาง|วิ่ง|ไป)\\s*(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'))
+          // 3. Distance (km)
+          const kmM = rem.match(new RegExp(`(?:มีระยะทาง|ระยะทาง|วิ่ง|ไป)\\s*(?:ทั้งหมด|รวม|ประมาณ)?\\s*(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'))
             || rem.match(new RegExp(`(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'));
           if (kmM) {
             const v = parseThaiNumLocal(kmM[1]);
@@ -17686,7 +17820,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
               rem = maskSpan(rem, kmM.index, kmM[0].length);
             }
           }
-          const hrM = rem.match(new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)\\s*(${NUM})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'))
+          // 4. Work duration (hours / mins)
+          const hrM = rem.match(new RegExp(`(?:ทำงาน|วิ่งงาน|ขับ|เวลา)\\s*(?:ทั้งหมด|รวม|ประมาณ)?\\s*(${NUM})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'))
             || rem.match(new RegExp(`(${NUM})\\s*(?:ชั่วโมง|ชม\\.?)(\\s*ครึ่ง)?`, 'i'));
           if (hrM) {
             let v = parseThaiNumLocal(hrM[1]);
@@ -17708,34 +17843,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
               rem = maskSpan(rem, minM.index, minM[0].length);
             }
           }
-          const expDefs = [
-            ['ค่าทางด่วน', '(?:ค่าทางด่วน|ทางด่วน)'], ['ค่าจอดรถ', '(?:ค่าจอดรถ|ค่าจอด|จอดรถ)'],
-            ['ค่าล้างรถ', '(?:ค่าล้างรถ|ล้างรถ)'], ['ค่าอาหาร', '(?:ค่าข้าว|ค่าอาหาร|ค่ากิน)'],
-            ['ค่าซ่อมรถ', '(?:ค่าซ่อม|ค่าบำรุง|เปลี่ยนยาง)']
-          ];
-          for (const [lbl, pat] of expDefs) {
-            const re = new RegExp(`(?:มี)?${pat}\\s*(${NUM})`, 'gi');
-            let em;
-            while ((em = re.exec(rem)) !== null) {
-              const v = parseThaiNumLocal(em[1]);
-              if (v > 0 && v <= 100000) {
-                out.expenses.push({ label: lbl, amountSatang: Math.round(v * 100) });
-                matched = true;
-                rem = maskSpan(rem, em.index, em[0].length);
-              }
-            }
-          }
-          const enM = rem.match(new RegExp(`(?:เติมน้ำมัน|น้ำมัน|เติมแก๊ส|แก๊ส|lpg|ชาร์จไฟ|ชาร์จอีวี|ชาร์จ\\s*ev)\\s*(${NUM})`, 'i'));
-          if (enM) {
+          // 5. Energy (PRIORITY over generic expenses — never leaks into Other Expenses)
+          const enRe = new RegExp(`${energyPat}\\s*(?:ไป|รวม|ทั้งหมด|ประมาณ)?\\s*(${NUM})`, 'gi');
+          let enM;
+          while ((enM = enRe.exec(rem)) !== null) {
             const v = parseThaiNumLocal(enM[1]);
             if (v > 0 && v <= 50000) {
-              const fam = /แก๊ส|lpg/i.test(enM[0]) ? 'lpg' : (/ชาร์จ|ev/i.test(enM[0]) ? 'ev' : 'fuel');
-              out.energy = { family: fam, amountSatang: Math.round(v * 100) };
+              const fam = /แก๊ส|lpg/i.test(enM[0]) ? 'lpg' : (/ชาร์จ|ev|ค่าไฟ/i.test(enM[0]) ? 'ev' : 'fuel');
+              const st = Math.round(v * 100);
+              out.energyItems.push({ family: fam, amountSatang: st });
+              if (!out.energy) out.energy = { family: fam, amountSatang: st };
+              else out.energy.amountSatang += st;
               matched = true;
               rem = maskSpan(rem, enM.index, enM[0].length);
             }
           }
-          const genRe = new RegExp(`${genPat}\\s*(?:ทั้งหมด|รวม|ประมาณ|อยู่)?\\s*(${NUM})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))`, 'gi');
+          // 6. Natural general income phrases
+          const genRe = new RegExp(`(?:วันนี้)?\\s*${genPat}\\s*(?:เงิน|ทั้งหมด|รวม|ประมาณ|อยู่)?\\s*(${NUM})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))`, 'gi');
           let gm;
           while ((gm = genRe.exec(rem)) !== null) {
             const v = parseThaiNumLocal(gm[1]);
@@ -17747,15 +17871,64 @@ body:not(.dark-mode) #vroomi-preview-bar {
               rem = maskSpan(rem, gm.index, gm[0].length);
             }
           }
+          // 7. Universal Dynamic Thai Expenses
+          const numFinder = new RegExp(`(${NUM})(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))(?=\\s*บาท|\\s|$|มี|ค่า|ซื้อ|จ่าย|กิน|เสีย|หมด)`, 'g');
+          let cursor = 0;
+          let nm;
+          while ((nm = numFinder.exec(rem)) !== null) {
+            const v = parseThaiNumLocal(nm[1]);
+            if (v === null || v <= 0 || v > 100000) continue;
+            const rawSeg = rem.slice(cursor, nm.index);
+            cursor = nm.index + nm[0].length;
+            if (!expTriggerRe.test(rawSeg)) continue;
+            const distinctTriggers = rawSeg.trim().split(/\s+/).filter((tok) => /^(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไป|ซื้อ|จ่าย|เสีย|ค่า)/.test(tok));
+            if (distinctTriggers.length >= 2) {
+              const w = 'พบรายการที่ไม่ได้ระบุราคา ระบบไม่ได้เดาราคาหรือสร้างยอด 0 บาทให้ กรุณาตรวจสอบก่อนยืนยัน';
+              if (!out.warnings.includes(w)) out.warnings.push(w);
+            }
+            const label = cleanExpenseLabelLocal(rawSeg);
+            if (!label) continue;
+            const st = Math.round(v * 100);
+            out.expenses.push({ label, amountSatang: st, selected: true });
+            out.totalExpensesSatang += st;
+            matched = true;
+          }
+          const tailSeg = cleanExpenseLabelLocal(rem.slice(cursor));
+          if (tailSeg && expTriggerRe.test(tailSeg)) {
+            const w = 'พบรายการที่ไม่ได้ระบุราคา ระบบไม่ได้เดาราคาหรือสร้างยอด 0 บาทให้ กรุณาตรวจสอบก่อนยืนยัน';
+            if (!out.warnings.includes(w)) out.warnings.push(w);
+          }
           if (!matched) out.ambiguous = true;
           return out;
         }
 
+        let voiceSessionId = 0;
+        let voiceApplying = false;
+        let lastAppliedVoiceSig = '';
+
+        function isAutoFuelModeActive() {
+          return typeof entryMode === 'string'
+            ? entryMode !== 'bill'
+            : Boolean(document.getElementById('field-bill-wrap')?.classList.contains('hidden'));
+        }
+
         function setVoiceStatus(msg, isErr = false) {
           if (!voiceStatus) return;
+          // Never display a red error banner over a non-empty valid transcript
+          if (isErr && String(inpVoiceText?.value || '').trim().length > 0) {
+            voiceStatus.classList.add('hidden');
+            return;
+          }
           voiceStatus.textContent = msg;
           voiceStatus.className = isErr ? 'vroomi-p1-err text-xs font-semibold' : 'text-xs font-semibold text-[#276348]';
           voiceStatus.classList.remove('hidden');
+        }
+
+        function clearVoiceErrorBanner() {
+          if (voiceStatus && voiceStatus.classList.contains('vroomi-p1-err')) {
+            voiceStatus.textContent = '';
+            voiceStatus.classList.add('hidden');
+          }
         }
 
         function stopVoiceListening() {
@@ -17770,42 +17943,140 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
 
-        function updateVoicePreview() {
-          const parsed = parseVoiceLocal(inpVoiceText?.value || '');
-          lastParsedVoice = parsed;
+        function computeSelectedVoiceExpensesSatang(parsed) {
+          if (!parsed || !Array.isArray(parsed.expenses)) return 0;
+          return parsed.expenses.reduce((s, e) => (e.selected ? s + e.amountSatang : s), 0);
+        }
+
+        function voiceApplySignature(parsed) {
+          if (!parsed) return '';
+          return parsed.transcript || '';
+        }
+
+        function hasVoiceApplicableContent(parsed) {
+          if (!parsed || parsed.ambiguous) return false;
+          const autoMode = isAutoFuelModeActive();
+          const hasEnergyForBill = Boolean(parsed.energy && !autoMode);
+          const selExpSatang = computeSelectedVoiceExpensesSatang(parsed);
+          return parsed.totalIncomeSatang > 0 || parsed.totalCashSatang > 0 || parsed.km !== null
+            || parsed.hours !== null || parsed.mins !== null || selExpSatang > 0 || hasEnergyForBill;
+        }
+
+        function renderVoicePreviewBody(parsed) {
           if (!voicePreview) return;
           voicePreview.replaceChildren();
-          if (!inpVoiceText?.value.trim()) {
+          const rawText = String(inpVoiceText?.value || '').trim();
+          if (!rawText) {
             voicePreview.classList.add('hidden');
             if (btnVoiceApply) btnVoiceApply.disabled = true;
             return;
           }
+          // Non-empty transcript clears any stale red error banner immediately
+          clearVoiceErrorBanner();
           voicePreview.classList.remove('hidden');
           if (parsed.ambiguous) {
             const w = document.createElement('div');
             w.className = 'vroomi-p1-warn';
-            w.textContent = '⚠️ คำสั่งเสียงยังไม่ชัดเจน กรุณาระบุประเภทรายการ เช่น "ขับรถได้ 1,500 บาท" หรือ "แกร็บ 1200"';
+            w.textContent = '⚠️ คำสั่งเสียงยังไม่ชัดเจน กรุณาระบุประเภทรายการ เช่น "ขับรถได้ 1,500 บาท" หรือ "ซื้อกาแฟ 50 บาท"';
             voicePreview.append(w);
             if (btnVoiceApply) btnVoiceApply.disabled = true;
             return;
           }
-          const lines = [];
-          if (parsed.totalIncomeSatang > 0) {
-            lines.push(`รายรับ: +฿${fmtMoneyTh(parsed.totalIncomeSatang)} (${parsed.incomeItems.map((i) => `${i.platform || i.label || 'รายรับรวม'} ฿${fmtMoneyTh(i.amountSatang)}`).join(', ')})`);
-          }
-          if (parsed.totalCashSatang > 0) lines.push(`เงินสด/งานนอก: +฿${fmtMoneyTh(parsed.totalCashSatang)}`);
-          if (parsed.km !== null) lines.push(`ระยะทาง: ${parsed.km} กม.`);
-          if (parsed.hours !== null) lines.push(`เวลาวิ่ง: ${parsed.hours} ชม.${parsed.mins ? ` ${parsed.mins} น.` : ''}`);
-          if (parsed.expenses.length) lines.push(`ค่าใช้จ่าย: ${parsed.expenses.map((e) => `${e.label} ฿${fmtMoneyTh(e.amountSatang)}`).join(', ')}`);
-          if (parsed.energy) lines.push(`เติมพลังงาน (${parsed.energy.family}): ฿${fmtMoneyTh(parsed.energy.amountSatang)}`);
 
-          for (const line of lines) {
+          const addLine = (text, cls = 'font-semibold text-[#276348]') => {
             const p = document.createElement('div');
-            p.className = 'font-semibold text-[#276348]';
-            p.textContent = `✓ ${line}`;
+            p.className = cls;
+            p.textContent = text;
             voicePreview.append(p);
+          };
+
+          if (parsed.totalIncomeSatang > 0) {
+            addLine(`✓ รายรับ: +฿${fmtMoneyTh(parsed.totalIncomeSatang)} (${parsed.incomeItems.map((i) => `${i.platform || i.label || 'รายรับรวม'} ฿${fmtMoneyTh(i.amountSatang)}`).join(', ')})`);
           }
-          if (btnVoiceApply) btnVoiceApply.disabled = lines.length === 0;
+          if (parsed.totalCashSatang > 0) addLine(`✓ เงินสด/งานนอก: +฿${fmtMoneyTh(parsed.totalCashSatang)}`);
+          if (parsed.km !== null) addLine(`✓ ระยะทาง: ${parsed.km} กม.`);
+          if (parsed.hours !== null) addLine(`✓ เวลาวิ่ง: ${parsed.hours} ชม.${parsed.mins ? ` ${parsed.mins} น.` : ''}`);
+
+          // Selectable Expenses with individual checkboxes + live integer satang subtotal
+          if (parsed.expenses.length > 0) {
+            const expWrap = document.createElement('div');
+            expWrap.id = 'voice-expense-list';
+            expWrap.className = 'space-y-1.5 pt-1.5 border-t border-[#e7ded0]';
+            const expHeader = document.createElement('div');
+            expHeader.className = 'flex items-center justify-between gap-2 text-xs font-bold';
+            const expTitle = document.createElement('span');
+            expTitle.textContent = 'ค่าใช้จ่ายอื่น (ติ๊กเลือกก่อนนำเข้า):';
+            const expSub = document.createElement('span');
+            expSub.id = 'voice-expense-subtotal';
+            expSub.className = 'tabular text-[#276348]';
+            const selSum = computeSelectedVoiceExpensesSatang(parsed);
+            expSub.textContent = `รวม ฿${fmtMoneyTh(selSum)}`;
+            expHeader.append(expTitle, expSub);
+            expWrap.append(expHeader);
+
+            parsed.expenses.forEach((exp, idx) => {
+              const row = document.createElement('label');
+              row.className = 'flex items-center justify-between gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl bg-white/80 border border-[#e7ded0] cursor-pointer';
+              const left = document.createElement('span');
+              left.className = 'flex items-center gap-2 min-w-0';
+              const chk = document.createElement('input');
+              chk.type = 'checkbox';
+              chk.checked = Boolean(exp.selected);
+              chk.dataset.voiceExpIdx = String(idx);
+              chk.className = 'w-4 h-4 accent-[#489b75] shrink-0';
+              chk.addEventListener('change', () => {
+                exp.selected = chk.checked;
+                lastAppliedVoiceSig = '';
+                const nextSub = computeSelectedVoiceExpensesSatang(parsed);
+                expSub.textContent = `รวม ฿${fmtMoneyTh(nextSub)}`;
+                if (btnVoiceApply) btnVoiceApply.disabled = !hasVoiceApplicableContent(parsed);
+              });
+              const txt = document.createElement('span');
+              txt.className = 'text-xs font-semibold truncate';
+              txt.textContent = exp.label;
+              left.append(chk, txt);
+
+              const amt = document.createElement('span');
+              amt.className = 'text-xs font-bold tabular shrink-0 text-[#5a4e43]';
+              amt.textContent = `฿${fmtMoneyTh(exp.amountSatang)}`;
+              row.append(left, amt);
+              expWrap.append(row);
+            });
+            voicePreview.append(expWrap);
+          }
+
+          // Fuel Double-Count Guard (Energy strictly separated from Other Expenses!)
+          if (parsed.energy) {
+            const famLabel = parsed.energy.family === 'lpg' ? 'แก๊ส LPG' : (parsed.energy.family === 'ev' ? 'ชาร์จไฟ EV' : 'น้ำมัน');
+            const energyBox = document.createElement('div');
+            energyBox.id = 'voice-energy-guard';
+            if (isAutoFuelModeActive()) {
+              energyBox.className = 'vroomi-p1-warn text-xs leading-relaxed';
+              energyBox.textContent = `⛽ พลังงาน (${famLabel}) ฿${fmtMoneyTh(parsed.energy.amountSatang)} — ไม่หักซ้ำในโหมดตามระยะทาง (แนะนำบันทึกในสมุดเติมพลังงาน)`;
+            } else {
+              energyBox.className = 'vroomi-p1-card text-xs font-semibold text-[#276348]';
+              energyBox.textContent = `⛽ บิลเติมพลังงาน (${famLabel}): ฿${fmtMoneyTh(parsed.energy.amountSatang)} (จะกรอกลงช่องบิลเติมวันนี้ ไม่รวมในค่าใช้จ่ายอื่น)`;
+            }
+            voicePreview.append(energyBox);
+          }
+
+          for (const w of (parsed.warnings || [])) {
+            const wb = document.createElement('div');
+            wb.className = 'vroomi-p1-warn text-xs';
+            wb.textContent = `⚠️ ${w}`;
+            voicePreview.append(wb);
+          }
+
+          if (btnVoiceApply) {
+            const canApply = hasVoiceApplicableContent(parsed) && voiceApplySignature(parsed) !== lastAppliedVoiceSig;
+            btnVoiceApply.disabled = !canApply;
+          }
+        }
+
+        function updateVoicePreview() {
+          const parsed = parseVoiceLocal(inpVoiceText?.value || '');
+          lastParsedVoice = parsed;
+          renderVoicePreviewBody(parsed);
         }
 
         function startVoiceListening() {
@@ -17814,10 +18085,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
             setVoiceStatus('เบราว์เซอร์นี้ไม่รองรับการสั่งงานด้วยเสียง กรุณาพิมพ์ข้อความด้านล่างหรือกรอกในฟอร์มเอง', true);
             return;
           }
+          clearVoiceErrorBanner();
           if (!navigator.onLine) {
             setVoiceStatus('ขณะนี้ออฟไลน์ การแปลงเสียงอาจไม่ทำงาน กรุณาพิมพ์ข้อความด้านล่างหรือกรอกเอง', true);
           }
           stopVoiceListening();
+          const sid = ++voiceSessionId;
           try {
             const rec = new SpeechRec();
             rec.lang = 'th-TH';
@@ -17825,7 +18098,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             rec.interimResults = true;
             voiceFinalText = String(inpVoiceText?.value || '').trim();
             rec.onstart = () => {
+              if (sid !== voiceSessionId) return;
               voiceListening = true;
+              clearVoiceErrorBanner();
               if (btnVoiceToggle) {
                 btnVoiceToggle.textContent = '⏹ กำลังฟัง... แตะเพื่อหยุด';
                 btnVoiceToggle.classList.add('vroomi-voice-listening');
@@ -17833,6 +18108,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               setVoiceStatus('กำลังฟังภาษาไทย... พูดได้เลยครับ');
             };
             rec.onresult = (event) => {
+              if (sid !== voiceSessionId) return;
               let interim = '';
               for (let i = event.resultIndex; i < event.results.length; i++) {
                 const seg = String(event.results[i][0]?.transcript || '').trim();
@@ -17848,38 +18124,53 @@ body:not(.dark-mode) #vroomi-preview-bar {
               }
               if (inpVoiceText) {
                 inpVoiceText.value = interim ? `${voiceFinalText} ${interim}`.trim() : voiceFinalText;
+                lastAppliedVoiceSig = '';
+                clearVoiceErrorBanner();
                 updateVoicePreview();
               }
             };
             rec.onerror = (ev) => {
+              if (sid !== voiceSessionId) return;
               const code = ev?.error || 'unknown';
-              if (code === 'not-allowed' || code === 'service-not-allowed') {
-                setVoiceStatus('ไม่ได้รับอนุญาตใช้ไมโครโฟน กรุณาเปิดสิทธิ์ไมค์หรือพิมพ์/กรอกยอดเอง', true);
-              } else if (code === 'no-speech') {
-                setVoiceStatus('ไม่ได้ยินเสียงพูด กรุณาลองใหม่อีกครั้งหรือกรอกเอง', true);
-              } else if (code === 'audio-capture') {
-                setVoiceStatus('ไม่พบไมโครโฟนหรือสภาพแวดล้อมมีเสียงรบกวน กรุณากรอกเอง', true);
+              const hasText = String(inpVoiceText?.value || '').trim().length > 0;
+              if (!hasText) {
+                if (code === 'not-allowed' || code === 'service-not-allowed') {
+                  setVoiceStatus('ไม่ได้รับอนุญาตใช้ไมโครโฟน กรุณาเปิดสิทธิ์ไมค์หรือพิมพ์/กรอกยอดเอง', true);
+                } else if (code === 'no-speech') {
+                  setVoiceStatus('ไม่ได้ยินเสียงพูด กรุณาลองใหม่อีกครั้งหรือกรอกเอง', true);
+                } else if (code === 'audio-capture') {
+                  setVoiceStatus('ไม่พบไมโครโฟนหรือสภาพแวดล้อมมีเสียงรบกวน กรุณากรอกเอง', true);
+                } else {
+                  setVoiceStatus('แปลงเสียงไม่สำเร็จ กรุณาพิมพ์ข้อความด้านล่างหรือกรอกในฟอร์มเอง', true);
+                }
               } else {
-                setVoiceStatus('แปลงเสียงไม่สำเร็จ กรุณาพิมพ์ข้อความด้านล่างหรือกรอกในฟอร์มเอง', true);
+                clearVoiceErrorBanner();
               }
               stopVoiceListening();
             };
-            rec.onend = () => stopVoiceListening();
+            rec.onend = () => {
+              if (sid !== voiceSessionId) return;
+              stopVoiceListening();
+            };
             recognition = rec;
             rec.start();
           } catch {
-            setVoiceStatus('ไม่สามารถเริ่มฟังเสียงได้ กรุณาพิมพ์หรือกรอกยอดเอง', true);
-            stopVoiceListening();
+            if (sid === voiceSessionId) {
+              setVoiceStatus('ไม่สามารถเริ่มฟังเสียงได้ กรุณาพิมพ์หรือกรอกยอดเอง', true);
+              stopVoiceListening();
+            }
           }
         }
 
         function closeVoiceModal() {
+          voiceSessionId++;
           stopVoiceListening();
           voiceModal?.classList.add('hidden');
         }
 
         document.getElementById('btn-open-voice-log')?.addEventListener('click', () => {
           if (!PLUS_PREVIEW || !voiceModal) return;
+          clearVoiceErrorBanner();
           voiceStatus?.classList.add('hidden');
           voiceModal.classList.remove('hidden');
           updateVoicePreview();
@@ -17887,76 +18178,144 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('btn-voice-x')?.addEventListener('click', closeVoiceModal);
         document.getElementById('btn-voice-cancel')?.addEventListener('click', closeVoiceModal);
         btnVoiceToggle?.addEventListener('click', () => {
-          if (voiceListening) stopVoiceListening();
-          else startVoiceListening();
+          if (voiceListening) {
+            voiceSessionId++;
+            stopVoiceListening();
+          } else {
+            startVoiceListening();
+          }
         });
         btnVoiceClear?.addEventListener('click', () => {
+          voiceSessionId++;
           stopVoiceListening();
           voiceFinalText = '';
+          lastAppliedVoiceSig = '';
           if (inpVoiceText) inpVoiceText.value = '';
           updateVoicePreview();
           voiceStatus?.classList.add('hidden');
         });
-        inpVoiceText?.addEventListener('input', updateVoicePreview);
+        inpVoiceText?.addEventListener('input', () => {
+          lastAppliedVoiceSig = '';
+          if (String(inpVoiceText.value || '').trim().length > 0) clearVoiceErrorBanner();
+          updateVoicePreview();
+        });
 
         // PWA lifecycle safety: stop microphone immediately when tab hidden / screen locked / page hidden
-        document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoiceListening(); });
-        window.addEventListener('pagehide', () => stopVoiceListening());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { voiceSessionId++; stopVoiceListening(); } });
+        window.addEventListener('pagehide', () => { voiceSessionId++; stopVoiceListening(); });
 
-        btnVoiceApply?.addEventListener('click', () => {
+        btnVoiceApply?.addEventListener('click', async () => {
+          if (voiceApplying) return;
           const p = lastParsedVoice;
-          if (!p || p.ambiguous) return;
-          // Apply income (additive, preserves existing manual value)
-          if (p.totalIncomeSatang > 0 && el.inpPayout) {
-            const cur = toSatangLocal(el.inpPayout.value) ?? 0;
-            el.inpPayout.value = formatBahtLocal(cur + p.totalIncomeSatang);
-            el.inpPayout.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          // Apply cash items via Cash Quick Add engine (adds note + งานนอก)
-          for (const c of p.cashItems) {
-            cashState.lastAddAt = 0;
-            addCashAmount(formatBahtLocal(c.amountSatang));
-          }
-          addPlatformsToSelection(p.platforms);
+          if (!p || !hasVoiceApplicableContent(p)) return;
+          const sig = voiceApplySignature(p);
+          if (sig && sig === lastAppliedVoiceSig) return;
 
-          // Distance & hours: never silently overwrite existing manual input
-          if (p.km !== null && el.inpKm) {
-            if (!el.inpKm.value || window.confirm(`แทนที่ระยะทางเดิม (${el.inpKm.value} กม.) ด้วย ${p.km} กม.?`)) {
-              el.inpKm.value = String(p.km);
-              el.inpKm.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          }
-          if (p.hours !== null && el.inpHours) {
-            if (!el.inpHours.value || window.confirm(`แทนที่เวลาวิ่งเดิม (${el.inpHours.value} ชม.) ด้วย ${p.hours} ชม.?`)) {
-              el.inpHours.value = String(p.hours);
-              if (p.mins && el.inpMins) el.inpMins.value = String(p.mins);
-              el.inpHours.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          }
-          // Expenses
-          if (p.expenses.length > 0) {
-            const extraWrap = document.getElementById('extra-wrap');
-            if (extraWrap && extraWrap.classList.contains('hidden')) {
-              document.getElementById('btn-toggle-extra')?.click();
-            }
-            for (const exp of p.expenses) {
-              addExpenseRow(exp.label, formatBahtLocal(exp.amountSatang));
-            }
-          }
-          // Energy: if bill mode, fill bill; otherwise notify user to log in fuel book
-          if (p.energy) {
+          voiceApplying = true;
+          if (btnVoiceApply) btnVoiceApply.disabled = true;
+
+          try {
+            // Re-check current Fuel Mode at Apply time!
+            const autoFuelMode = isAutoFuelModeActive();
             const inpBill = document.getElementById('inp-bill');
-            if (inpBill && !document.getElementById('field-bill-wrap')?.classList.contains('hidden')) {
-              if (!inpBill.value) {
-                inpBill.value = formatBahtLocal(p.energy.amountSatang);
-                inpBill.dispatchEvent(new Event('input', { bubbles: true }));
+
+            // Collect ALL overwrite conflicts into ONE single Cozy Confirm modal (never nested!)
+            const conflicts = [];
+            if (p.km !== null && el.inpKm && String(el.inpKm.value || '').trim() !== '' && Number(el.inpKm.value) !== p.km) {
+              conflicts.push({ field: 'km', oldLabel: `${el.inpKm.value} กม.`, newLabel: `${p.km} กม.` });
+            }
+            if (p.hours !== null && el.inpHours && String(el.inpHours.value || '').trim() !== '' && Number(el.inpHours.value) !== p.hours) {
+              conflicts.push({ field: 'hours', oldLabel: `${el.inpHours.value} ชม.`, newLabel: `${p.hours} ชม.` });
+            }
+            if (p.energy && !autoFuelMode && inpBill && String(inpBill.value || '').trim() !== '') {
+              conflicts.push({ field: 'bill', oldLabel: `฿${inpBill.value}`, newLabel: `฿${fmtMoneyTh(p.energy.amountSatang)}` });
+            }
+
+            let replaceConflicts = true;
+            if (conflicts.length > 0) {
+              const single = conflicts.length === 1 ? conflicts[0] : null;
+              const dlg = await openCozyDialog({
+                title: 'พบข้อมูลเดิมในฟอร์ม',
+                lines: conflicts.map((c) => `ค่าเดิม: ${c.oldLabel} → ค่าใหม่: ${c.newLabel}`),
+                cancelLabel: single ? `คงค่าเดิม (${single.oldLabel})` : 'คงค่าเดิมทั้งหมด',
+                confirmLabel: single ? `แทนที่ด้วย ${single.newLabel}` : 'แทนที่ด้วยค่าใหม่'
+              });
+              replaceConflicts = Boolean(dlg.confirmed);
+            }
+
+            // Apply income (additive, preserves existing manual value)
+            if (p.totalIncomeSatang > 0 && el.inpPayout) {
+              const cur = toSatangLocal(el.inpPayout.value) ?? 0;
+              el.inpPayout.value = formatBahtLocal(cur + p.totalIncomeSatang);
+              el.inpPayout.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            // Apply cash items via Cash Quick Add engine (adds note + งานนอก)
+            for (const c of p.cashItems) {
+              cashState.lastAddAt = 0;
+              addCashAmount(formatBahtLocal(c.amountSatang));
+            }
+            if (p.platforms.length > 0) addPlatformsToSelection(p.platforms);
+
+            // Distance & hours (missing fields NEVER overwrite existing data!)
+            if (p.km !== null && el.inpKm) {
+              const hasExisting = String(el.inpKm.value || '').trim() !== '';
+              if (!hasExisting || replaceConflicts) {
+                el.inpKm.value = String(p.km);
+                el.inpKm.dispatchEvent(new Event('input', { bubbles: true }));
               }
-            } else if (typeof showToast === 'function') {
-              showToast(`รับยอดเติมพลังงาน ฿${fmtMoneyTh(p.energy.amountSatang)} แล้ว — แนะนำจดในสมุดเติมพลังงานเพื่อกันนับซ้ำ`);
+            }
+            if (p.hours !== null && el.inpHours) {
+              const hasExisting = String(el.inpHours.value || '').trim() !== '';
+              if (!hasExisting || replaceConflicts) {
+                el.inpHours.value = String(p.hours);
+                if (p.mins && el.inpMins) el.inpMins.value = String(p.mins);
+                el.inpHours.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            }
+
+            // Selectable Expenses ONLY (Energy NEVER enters extraExpenses!)
+            const selectedExpenses = (p.expenses || []).filter((e) => e.selected && e.amountSatang > 0);
+            if (selectedExpenses.length > 0) {
+              const extraWrap = document.getElementById('extra-wrap');
+              if (extraWrap && extraWrap.classList.contains('hidden')) {
+                document.getElementById('btn-toggle-extra')?.click();
+              }
+              for (const exp of selectedExpenses) {
+                const emptyRow = Array.isArray(extraExpenses) ? extraExpenses.find((x) => x && !x.label && !x.amount) : null;
+                if (emptyRow) {
+                  emptyRow.label = exp.label;
+                  emptyRow.amount = formatBahtLocal(exp.amountSatang);
+                  renderExpenseRows();
+                } else {
+                  addExpenseRow(exp.label, formatBahtLocal(exp.amountSatang));
+                }
+              }
+            }
+
+            // Fuel Double-Count Guard at Apply time:
+            // Auto Distance Mode -> NEVER deduct energy in Other Expenses or Bill!
+            // Bill Mode -> Fill ONLY #inp-bill (respecting Cozy Confirm if already filled), NEVER Other Expenses!
+            if (p.energy) {
+              if (!autoFuelMode && inpBill) {
+                const hasExistingBill = String(inpBill.value || '').trim() !== '';
+                if (!hasExistingBill || replaceConflicts) {
+                  inpBill.value = formatBahtLocal(p.energy.amountSatang);
+                  inpBill.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+              } else if (typeof showToast === 'function') {
+                showToast(`ไม่หักค่าน้ำมัน/พลังงาน ฿${fmtMoneyTh(p.energy.amountSatang)} ซ้ำในโหมดตามระยะทาง (แนะนำบันทึกในสมุดเติมพลังงาน)`);
+              }
+            }
+
+            lastAppliedVoiceSig = sig;
+            if (typeof updateTodayCalc === 'function') updateTodayCalc();
+            closeVoiceModal();
+          } finally {
+            voiceApplying = false;
+            if (btnVoiceApply) {
+              btnVoiceApply.disabled = !hasVoiceApplicableContent(lastParsedVoice) || voiceApplySignature(lastParsedVoice) === lastAppliedVoiceSig;
             }
           }
-          if (typeof updateTodayCalc === 'function') updateTodayCalc();
-          closeVoiceModal();
         });
 
         // ------------------------------------------
@@ -18094,6 +18453,26 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div class="flex items-center gap-2 pt-1">
         <button id="btn-voice-cancel" type="button" class="vroomi-cash-toggle px-4">ปิด</button>
         <button id="btn-voice-apply" type="button" disabled class="btn-sage vroomi-p1-btn-sm flex-1 disabled:opacity-50">นำเข้าฟอร์ม (ยังไม่บันทึก)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vroomi Plus Phase 1: Shared Cozy Confirm / Prompt / Notice Dialog (Zero native alert/confirm/prompt) -->
+  <div id="modal-p1-cozy-dialog" class="fixed inset-0 z-[124] bg-[#2e261f]/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="p1-cozy-title" aria-describedby="p1-cozy-body">
+    <div class="vroomi-p1-modal-sheet space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="p1-cozy-title" class="text-base font-bold brand-font">ยืนยันการเปลี่ยนแปลง</h3>
+        <button id="btn-p1-cozy-x" type="button" class="vroomi-p1-btn-sm bg-[#faf7f2] border border-[#e7ded0] text-[#5a4e43]" aria-label="ปิดหน้าต่างยืนยัน">✕</button>
+      </div>
+      <div id="p1-cozy-body" class="space-y-2 text-xs leading-relaxed"></div>
+      <div id="p1-cozy-input-wrap" class="hidden space-y-1">
+        <label id="p1-cozy-input-lbl" for="inp-p1-cozy-val" class="block text-xs font-semibold text-[#5a4e43]"></label>
+        <input id="inp-p1-cozy-val" type="number" inputmode="decimal" min="0" step="0.01" class="soft-input w-full rounded-2xl px-3.5 py-2.5 text-base font-bold tabular" />
+        <div id="p1-cozy-input-err" role="alert" class="hidden vroomi-p1-err text-xs font-semibold"></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button id="btn-p1-cozy-cancel" type="button" class="vroomi-cash-toggle flex-1 min-w-[120px]">คงค่าเดิม</button>
+        <button id="btn-p1-cozy-confirm" type="button" class="btn-sage vroomi-p1-btn-sm flex-1 min-w-[120px]">ยืนยัน</button>
       </div>
     </div>
   </div>
