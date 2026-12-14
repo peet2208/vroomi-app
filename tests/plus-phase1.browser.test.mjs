@@ -78,9 +78,21 @@ test('Free Cash Quick Add: visible without Plus, 1200+500=1700, preserves note, 
 });
 
 test('Plus Preview: Thai Voice Logging modal parses speech, blocks ambiguous, applies without auto-save, handles unsupported browser', async (t) => {
-  const { page, errors } = await openApp(t, { query: '?plus=preview' });
+  const { page, errors } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
 
   assert.equal(await page.locator('#plus-assist-bar').isVisible(), true);
+  // Verify 390px 2-row layout: full-width cash button + 50/50 AI/Voice buttons + nowrap close button
+  const cashBox = await page.locator('#btn-cash-quick-toggle').boundingBox();
+  const scanBox = await page.locator('#btn-open-ai-scan').boundingBox();
+  const voiceBox = await page.locator('#btn-open-voice-log').boundingBox();
+  assert.ok(cashBox && cashBox.width >= 260 && cashBox.height >= 44 && cashBox.height <= 60, `Unexpected cash toggle box: ${JSON.stringify(cashBox)}`);
+  assert.ok(scanBox && voiceBox && Math.abs(scanBox.y - voiceBox.y) < 2 && Math.abs(scanBox.width - voiceBox.width) <= 4, `Expected 50/50 AI/Voice row: ${JSON.stringify({ scanBox, voiceBox })}`);
+  assert.ok(scanBox.height >= 44 && scanBox.height <= 60 && voiceBox.height >= 44 && voiceBox.height <= 60, 'AI/Voice buttons should not wrap to multiple lines');
+  await page.click('#btn-cash-quick-toggle');
+  const closeBox = await page.locator('#btn-cash-quick-close').boundingBox();
+  assert.ok(closeBox && closeBox.height <= 36, `Expected single-line close button, got ${JSON.stringify(closeBox)}`);
+  await page.click('#btn-cash-quick-close');
+
   await page.click('#btn-open-voice-log');
   assert.equal(await page.locator('#modal-voice-log').isVisible(), true);
 
