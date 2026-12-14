@@ -129,6 +129,85 @@ test('Universal Thai Expense Parser: Mandatory Acceptance Fixtures Case A, B, C 
   assert.equal(noPrice.ambiguous, true);
 });
 
+test('P1 Semantic Classification: mandatory regression fixture, natural connectors, inclusive total, numeric backtracking, and app-expense manual review', () => {
+  // Mandatory Regression Fixture (Section 5)
+  const main = parseThaiVoiceCommand(
+    'วันนี้ขับรถได้เงิน 2,000 บาทขับรถไป 200 กิโลเมตร ซื้อข้าว 70 บาทซื้อกาแฟ 50 บาทเติมน้ำมัน 350 บาท แวะซื้อ KFC 199 บาท ขับรถไปทั้งหมด 7 ชั่วโมง 50 นาที มีขับ Grab ด้วยได้เงินมาประมาณ 300 บาท มีขับ LINE Man ได้อีก 200'
+  );
+  assert.equal(main.ambiguous, false);
+  assert.equal(main.generalIncomeSatang, 200000);
+  assert.equal(main.platformIncomeSatang, 50000);
+  assert.equal(main.totalIncomeSatang, 250000);
+  assert.deepEqual(main.platforms, ['Grab', 'LINE MAN']);
+  assert.equal(main.km, 200);
+  assert.equal(main.hours, 7);
+  assert.equal(main.mins, 50);
+  assert.equal(main.expenses.length, 3);
+  assert.deepEqual(main.expenses.map((e) => [e.label, e.amount]), [
+    ['ซื้อข้าว', 70],
+    ['ซื้อกาแฟ', 50],
+    ['แวะซื้อ KFC', 199]
+  ]);
+  assert.equal(main.totalExpensesSatang, 31900);
+  assert.deepEqual(main.energy, { family: 'fuel', amountSatang: 35000, amount: 350 });
+  assert.ok(!main.expenses.some((e) => /grab|line/i.test(e.label)));
+
+  // Individual Section 7 regression phrases
+  const g1 = parseThaiVoiceCommand('มีขับ Grab ด้วยได้เงินมาประมาณ 300 บาท');
+  assert.equal(g1.totalIncomeSatang, 30000);
+  assert.deepEqual(g1.platforms, ['Grab']);
+  assert.equal(g1.expenses.length, 0);
+
+  const l1 = parseThaiVoiceCommand('มีขับ LINE Man ได้อีก 200');
+  assert.equal(l1.totalIncomeSatang, 20000);
+  assert.deepEqual(l1.platforms, ['LINE MAN']);
+  assert.equal(l1.expenses.length, 0);
+
+  const b1 = parseThaiVoiceCommand('โบลท์ได้เงินมาอีก 500 งานนอกได้ประมาณพันสอง');
+  assert.equal(b1.totalIncomeSatang, 50000);
+  assert.equal(b1.totalCashSatang, 120000);
+  assert.deepEqual(b1.platforms, ['Bolt', 'งานนอก']);
+
+  const c1 = parseThaiVoiceCommand('มีค่ากาแฟ 30 บาท');
+  assert.equal(c1.expenses.length, 1);
+  assert.equal(c1.expenses[0].amount, 30);
+
+  const c2 = parseThaiVoiceCommand('มีกาแฟ 75 บาท');
+  assert.equal(c2.expenses.length, 1);
+  assert.equal(c2.expenses[0].amount, 75);
+
+  // Inclusive total guard: "รายรับรวมทั้งหมด 2000 บาท ในนี้ Grab 300 บาท" -> stays 2000, NOT 2300!
+  const inc = parseThaiVoiceCommand('รายรับรวมทั้งหมด 2000 บาท ในนี้ Grab 300 บาท');
+  assert.equal(inc.totalIncomeSatang, 200000);
+  assert.deepEqual(inc.platforms, ['Grab']);
+  assert.equal(inc.expenses.length, 0);
+  assert.ok(inc.warnings.length > 0);
+
+  // Duration & Distance only: NEVER parsed as income or numeric backtracking (e.g. 200 กม -> NOT 20 baht!)
+  const durOnly = parseThaiVoiceCommand('ขับรถไปทั้งหมด 7 ชั่วโมง 50 นาที');
+  assert.equal(durOnly.hours, 7);
+  assert.equal(durOnly.mins, 50);
+  assert.equal(durOnly.totalIncomeSatang, 0);
+  assert.equal(durOnly.expenses.length, 0);
+
+  const kmOnly = parseThaiVoiceCommand('ขับรถไป 200 กิโลเมตร');
+  assert.equal(kmOnly.km, 200);
+  assert.equal(kmOnly.totalIncomeSatang, 0);
+  assert.equal(kmOnly.expenses.length, 0);
+
+  // App name without amount -> never invents income
+  const appNoAmt = parseThaiVoiceCommand('มีขับ Grab ด้วย');
+  assert.equal(appNoAmt.totalIncomeSatang, 0);
+  assert.equal(appNoAmt.ambiguous, true);
+
+  // App name in explicit expense context -> Manual Review (neither income nor auto expense)
+  const appExp = parseThaiVoiceCommand('จ่ายค่าเช่ารถ Grab 500');
+  assert.equal(appExp.totalIncomeSatang, 0);
+  assert.equal(appExp.expenses.length, 0);
+  assert.equal(appExp.manualReviewItems.length, 1);
+  assert.ok(appExp.warnings.length > 0);
+});
+
 test('Voice parser flags ambiguous speech and deduplicates repeated interim/final transcripts', () => {
   const amb = parseThaiVoiceCommand('ห้าร้อย');
   assert.equal(amb.ambiguous, true);

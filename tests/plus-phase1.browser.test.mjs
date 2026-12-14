@@ -264,6 +264,45 @@ test('Voice Error State & Shared Cozy Confirm: stale onerror ignored, Keep / Esc
   assert.deepEqual(errors, []);
 });
 
+test('P1 Semantic Classification E2E: mandatory regression fixture preview, apply, platform tag preservation, fuel guard, zero native dialogs', async (t) => {
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
+
+  // Pre-select Bolt to confirm existing platform tags are preserved when Grab + LINE MAN are added
+  await page.click('#platform-chips-wrap [data-plat="Bolt"]');
+
+  await page.click('#btn-open-voice-log');
+  await page.fill(
+    '#inp-voice-transcript',
+    'วันนี้ขับรถได้เงิน 2,000 บาทขับรถไป 200 กิโลเมตร ซื้อข้าว 70 บาทซื้อกาแฟ 50 บาทเติมน้ำมัน 350 บาท แวะซื้อ KFC 199 บาท ขับรถไปทั้งหมด 7 ชั่วโมง 50 นาที มีขับ Grab ด้วยได้เงินมาประมาณ 300 บาท มีขับ LINE Man ได้อีก 200'
+  );
+
+  // Preview assertions
+  const previewText = await page.locator('#voice-parsed-preview').textContent();
+  assert.ok(previewText.includes('2,500'), `Expected +฿2,500 in preview, got: ${previewText}`);
+  assert.ok(previewText.includes('Grab'));
+  assert.ok(previewText.includes('LINE MAN'));
+  assert.equal(await page.locator('#voice-expense-list input[type="checkbox"]').count(), 3);
+  assert.equal(await page.locator('#voice-expense-subtotal').textContent(), 'รวม ฿319');
+  assert.ok((await page.locator('#voice-energy-guard').textContent()).includes('ไม่หักซ้ำในโหมดตามระยะทาง (แนะนำบันทึกในสมุดเติมพลังงาน)'));
+
+  // Apply and verify exact form values
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.inputValue('#inp-payout'), '2500');
+  assert.equal(await page.inputValue('#inp-km'), '200');
+  assert.equal(await page.inputValue('#inp-hours'), '7');
+  assert.equal(await page.inputValue('#inp-mins'), '50');
+  assert.ok(await page.locator('#platform-chips-wrap [data-plat="Bolt"]').evaluate((el) => el.classList.contains('active')));
+  assert.ok(await page.locator('#platform-chips-wrap [data-plat="Grab"]').evaluate((el) => el.classList.contains('active')));
+  assert.ok(await page.locator('#platform-chips-wrap [data-plat="LINE MAN"]').evaluate((el) => el.classList.contains('active')));
+
+  const expAmounts = await page.locator('#expense-rows input[data-exp-amt]').evaluateAll((els) => els.map((e) => e.value));
+  const expLabels = await page.locator('#expense-rows input[data-exp-lbl]').evaluateAll((els) => els.map((e) => e.value));
+  assert.deepEqual(expAmounts, ['70', '50', '199']);
+  assert.deepEqual(expLabels, ['ซื้อข้าว', 'ซื้อกาแฟ', 'แวะซื้อ KFC']);
+  assert.deepEqual(nativeDialogs, []);
+  assert.deepEqual(errors, []);
+});
+
 test('Plus Preview: Energy Receipt AI Scan applies readable fields only, never changes Fuel Mode or overwrites ODO, and works in Dark Mode at 360px', async (t) => {
   const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview&action=fuel', viewport: { width: 360, height: 800 } });
 
