@@ -4543,7 +4543,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </div>
       <h3 id="sync-modal-title" class="text-base font-bold text-[#2e261f]">สำรองข้อมูลบนคลาวด์ด้วย Google</h3>
       <p id="sync-modal-desc" class="text-xs text-[#75685c] mt-2 leading-relaxed">
-        ผูกบัญชี Google เพื่อซิงก์ยอดที่จดไว้ทั้งหมดขึ้น Cloudflare Cloud อัตโนมัติ เปลี่ยนมือถือหรือล้างเครื่องข้อมูลก็ไม่หาย
+        จดยอดเก็บไว้ในเครื่องได้ เมื่อคุณเลือกเข้าสู่ระบบด้วย Google เพื่อเปิดซิงก์ Vroomi จะซิงก์ข้อมูลของบัญชีนี้กับ Cloudflare D1 อัตโนมัติ
       </p>
 
       <div id="sync-inapp-note" class="hidden mt-3 p-2.5 rounded-xl bg-[#fdf4e3] border border-[#f2d69b] text-[11px] text-[#8a5a10]">
@@ -18910,12 +18910,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <button id="btn-ai-scan-x" type="button" class="vroomi-p1-btn-sm bg-[#faf7f2] border border-[#e7ded0] text-[#5a4e43]" aria-label="ปิดหน้าต่างสแกน">✕</button>
       </div>
       <div id="ai-scan-pdpa-notice" class="vroomi-p1-warn text-xs leading-relaxed">
-        🔒 ส่งภาพให้ Google Gemini เพื่ออ่านข้อมูล ไม่เก็บภาพบนเซิร์ฟเวอร์ Vroomi กรุณาตรวจสอบข้อมูลก่อนยืนยัน
+        🔒 ภาพที่เลือกจะส่งผ่าน Vroomi ไปยัง Google Gemini API เพื่ออ่านยอดและรายละเอียดบิล Vroomi ไม่เก็บภาพไว้บนเซิร์ฟเวอร์ กรุณาปิดข้อมูลส่วนตัวก่อนเลือกรูป
         <a href="/privacy.html" target="_blank" rel="noopener" class="underline font-bold ml-1 whitespace-nowrap">นโยบายความเป็นส่วนตัว</a>
       </div>
       <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
         <input id="ai-scan-mask-pii" type="checkbox" checked class="w-4 h-4 accent-[#489b75] shrink-0" />
-        <span>ลบ EXIF และปิดแถบสถานะบน-ล่างของภาพอัตโนมัติก่อนส่ง</span>
+        <span>ปิดแถบบนและล่างก่อนส่ง (ลบ EXIF ในเครื่องเสมอ)</span>
       </label>
       <input id="inp-ai-scan-camera" type="file" accept="image/*" capture="environment" class="hidden" />
       <input id="inp-ai-scan-files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="hidden" />
@@ -18951,7 +18951,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <button id="btn-voice-x" type="button" class="vroomi-p1-btn-sm bg-[#faf7f2] border border-[#e7ded0] text-[#5a4e43]" aria-label="ปิดหน้าต่างพูดจดยอด">✕</button>
       </div>
       <div class="vroomi-p1-warn text-xs leading-relaxed">
-        ⚠️ กรุณาใช้เมื่อจอดรถปลอดภัยเท่านั้น • แปลงเสียงผ่านเบราว์เซอร์บนเครื่อง (ไม่ส่งเสียงไป AI) • ตรวจแก้ข้อความก่อนนำเข้าฟอร์มทุกครั้ง
+        ⚠️ ใช้เมื่อจอดรถแล้วเท่านั้น เบราว์เซอร์อาจส่งเสียงไปถอดข้อความออนไลน์ Vroomi ไม่ส่งเสียงให้ Gemini หรือเซิร์ฟเวอร์ของเรา ตรวจข้อความก่อนนำเข้า
       </div>
       <div class="flex items-center gap-2">
         <button id="btn-voice-toggle" type="button" class="btn-sage vroomi-p1-btn-sm flex-1">🎙 แตะเพื่อเริ่มพูด</button>
