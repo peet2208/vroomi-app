@@ -10,3 +10,20 @@ binding = "ASSETS"
 binding = "DB"
 database_name = "vroomi-db"
 database_id = "ad5c250d-88f9-499a-9462-56ebb24dfcc5"
+
+[env.staging]
+name = "vroomi-app-staging"
+
+[env.staging.assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/index.html", "/guide", "/guide.html", "/privacy", "/privacy.html", "/robots.txt", "/sitemap.xml"]
+
+[env.staging.vars]
+APP_ENV = "staging"
+AUTH_ALLOWED_ORIGINS = "https://vroomi-app-staging.peet2208.workers.dev"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "vroomi-db-staging"
+database_id = "7df3888d-8e67-4d68-b8c7-5479c7d2ffc4"

@@ -20,5 +20,25 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "📝 จดยอดวันนี้",
+      "short_name": "📝 จดยอดวันนี้",
+      "description": "เปิดแอปเพื่อจดรายรับวันนี้",
+      "url": "/?action=today"
+    },
+    {
+      "name": "⛽ จดเติมน้ำมัน",
+      "short_name": "⛽ จดเติมน้ำมัน",
+      "description": "เปิดสมุดเพื่อบันทึกการเติมน้ำมัน",
+      "url": "/?action=fuel"
+    },
+    {
+      "name": "📊 สรุปยอด",
+      "short_name": "📊 สรุปยอด",
+      "description": "เปิดแอปเพื่อดูสรุปยอด",
+      "url": "/?action=summary"
+    }
   ]
 }

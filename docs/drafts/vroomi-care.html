@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#489b75">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+  <title>Vroomi Care — ฉบับร่างเพื่อส่งตรวจ</title>
+  <!--
+    INTERNAL REVIEW DRAFT — NOT APPROVED FOR PUBLICATION.
+    Must receive AIA approval of advertising/solicitation copy and applicable
+    OIC/legal/PDPA clearance before any public linking or production release.
+    No form, cookies, analytics, remote font, script, or insurance payments.
+  -->
+  <style>
+    :root {
+      color-scheme: light;
+      --cream: #faf7f2;
+      --paper: #fffdf9;
+      --white: #ffffff;
+      --green: #327c5a;
+      --green-dark: #22533d;
+      --mint: #eaf5ef;
+      --ink: #2e261f;
+      --muted: #625449;
+      --border: #e8dfd2;
+      --warning-bg: #fff0d5;
+      --warning-ink: #6c3c09;
+      --focus: #1954a6;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 280px;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: "IBM Plex Sans Thai", "Noto Sans Thai", Tahoma, "Leelawadee UI", system-ui, sans-serif;
+      font-size: 17px;
+      line-height: 1.7;
+      -webkit-text-size-adjust: 100%;
+    }
+    a { color: inherit; }
+    .shell { width: min(100% - 32px, 820px); margin: 0 auto; }
+    .draft {
+      background: var(--warning-bg);
+      border-bottom: 2px solid #e4b65d;
+      color: var(--warning-ink);
+      font-weight: 700;
+      padding: 13px 0;
+      font-size: 14px;
+      line-height: 1.55;
+      text-align: center;
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0 8px; }
+    .brand { font-size: 23px; line-height: 1.2; font-weight: 800; letter-spacing: -.5px; color: var(--green-dark); }
+    .brand small { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+    .edition { padding: 5px 10px; font-size: 12px; line-height: 1.5; border: 1px solid #dfc189; border-radius: 999px; color: var(--warning-ink); background: #fff5e6; white-space: nowrap; }
+    main { padding-bottom: 36px; }
+    .hero { margin: 18px 0 22px; padding: 28px 22px; border-radius: 24px; background: linear-gradient(140deg, #eaf5ef, #fdfaf3 78%); border: 1px solid #d9e9de; }
+    .eyebrow { display: inline-block; color: var(--green-dark); font-weight: 800; font-size: 14px; margin-bottom: 12px; }
+    h1 { margin: 0 0 16px; font-size: clamp(25px, 6.4vw, 38px); line-height: 1.38; letter-spacing: -.6px; color: var(--green-dark); text-wrap: pretty; }
+    .hero p { margin: 0; color: var(--muted); font-size: 16px; }
+    h2 { font-size: 22px; line-height: 1.45; margin: 24px 0 7px; color: var(--ink); }
+    .intro { margin: 0 0 18px; color: var(--muted); }
+    .topics { display: grid; gap: 13px; }
+    details {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 19px;
+      box-shadow: 0 2px 12px rgb(44 65 45 / 5%);
+      overflow: hidden;
+    }
+    details[open] { border-color: #9bcdb1; }
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 20px 18px;
+      min-height: 90px;
+      cursor: pointer;
+      list-style: none;
+      font-weight: 750;
+      line-height: 1.5;
+    }
+    summary::-webkit-details-marker { display: none; }
+    .symbol { display: grid; place-items: center; flex: 0 0 47px; width: 47px; height: 47px; background: var(--mint); border-radius: 15px; font-size: 23px; }
+    .topic-label { flex: 1; min-width: 0; }
+    .topic-name { display: block; font-size: 17px; }
+    .topic-hint { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+    .chevron { font-size: 20px; color: var(--green-dark); transition: transform 160ms; }
+    details[open] .chevron { transform: rotate(180deg); }
+    .detail-body { margin: 0; padding: 0 20px 21px 79px; font-size: 15px; color: var(--muted); }
+    .action-panel { margin: 22px 0 0; padding: 22px 18px; border-radius: 20px; background: var(--paper); border: 1px solid var(--border); text-align: center; }
+    .action-panel h2 { font-size: 20px; margin: 0 0 8px; }
+    .action-panel p { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+    .button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
+      min-height: 58px;
+      padding: 14px 16px;
+      border-radius: 15px;
+      font-size: 17px;
+      line-height: 1.5;
+      font-weight: 800;
+      text-decoration: none;
+      border: 2px solid transparent;
+      transition: background 140ms ease, transform 140ms ease;
+    }
+    .button:active { transform: scale(.99); }
+    .button-primary { background: var(--green); color: white; }
+    .button-primary:hover { background: var(--green-dark); }
+    .button-secondary { background: white; color: var(--green-dark); border-color: #b9d5c4; margin-top: 12px; }
+    .button-secondary:hover { background: var(--mint); }
+    .fineprint { margin-top: 20px; padding: 19px; border: 1px solid var(--border); background: #f5f0e7; border-radius: 18px; }
+    .fineprint h2 { margin: 0 0 9px; font-size: 18px; }
+    .fineprint p { margin: 0 0 10px; font-size: 14px; line-height: 1.8; color: #51463c; }
+    .fineprint p:last-child { margin-bottom: 0; }
+    footer { padding: 12px 0 28px; text-align: center; color: var(--muted); font-size: 13px; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    @media (min-width: 720px) {
+      .hero { padding: 36px 38px; }
+      .topics { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+      summary { min-height: 160px; flex-wrap: wrap; align-content: start; gap: 8px; }
+      .symbol { flex-basis: 100%; background: transparent; justify-content: start; }
+      .topic-label { flex: 1; }
+      .chevron { align-self: start; }
+      .detail-body { padding: 0 18px 20px; }
+      .action-panel { padding: 26px 30px; }
+      .button { max-width: 550px; margin-left: auto; margin-right: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="draft" role="status">
+    <div class="shell">ฉบับร่างเพื่อตรวจสอบข้อกำหนด (DRAFT — รอการอนุมัติก่อนเปิดใช้งานจริง)</div>
+  </div>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">Vroomi <small>Care · เรื่องการดูแลตัวเอง</small></div>
+      <span class="edition">เพื่อส่งตรวจเท่านั้น</span>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <span class="eyebrow">💚 คนขับก็สำคัญเหมือนรถที่รัก</span>
+        <h1 id="hero-title">ดูแลรถแล้ว อย่าลืมดูแลตัวเอง — เพราะทุกวันที่หยุดขับ คือวันที่รายได้หยุดไปด้วย</h1>
+        <p>ลองทำความรู้จักความคุ้มครองแต่ละแบบก่อนตัดสินใจ ค่อย ๆ ศึกษาได้ ไม่มีความจำเป็นต้องซื้อในทันที</p>
+      </section>
+
+      <section aria-labelledby="topics-title">
+        <h2 id="topics-title">อยากรู้เรื่องไหนก่อน?</h2>
+        <p class="intro">แตะหัวข้อเพื่ออ่านสั้น ๆ ได้เลย</p>
+        <div class="topics">
+          <details>
+            <summary>
+              <span class="symbol" aria-hidden="true">🛡️</span>
+              <span class="topic-label"><span class="topic-name">ความคุ้มครองอุบัติเหตุระหว่างทำงาน (PA)</span><span class="topic-hint">แตะเพื่ออ่านเพิ่มเติม</span></span>
+              <span class="chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <p class="detail-body">ประกันอุบัติเหตุมีหลายแบบ ความคุ้มครองอาจต่างกันตามอาชีพและลักษณะการขับรับจ้าง ต้องตรวจว่าการขับงานของคุณอยู่ในเงื่อนไขหรือไม่ รวมถึงข้อยกเว้นก่อนสมัคร</p>
+          </details>
+          <details>
+            <summary>
+              <span class="symbol" aria-hidden="true">🏥</span>
+              <span class="topic-label"><span class="topic-name">เงินชดเชยรายได้เมื่อต้องนอนโรงพยาบาล</span><span class="topic-hint">แตะเพื่ออ่านเพิ่มเติม</span></span>
+              <span class="chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <p class="detail-body">ความคุ้มครองประเภทนี้อาจมีเงินชดเชยตามจำนวนวันที่เข้ารักษาตัว เมื่อเข้าเกณฑ์ของแบบประกันที่เลือก ต้องอ่านเงื่อนไข วันรอคอย วงเงิน และข้อยกเว้นให้ครบ</p>
+          </details>
+          <details>
+            <summary>
+              <span class="symbol" aria-hidden="true">💚</span>
+              <span class="topic-label"><span class="topic-name">ความมั่นคงสำหรับคนข้างหลัง (ประกันชีวิต)</span><span class="topic-hint">แตะเพื่ออ่านเพิ่มเติม</span></span>
+              <span class="chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <p class="detail-body">ประกันชีวิตเป็นทางเลือกหนึ่งในการวางแผนดูแลครอบครัว หากเกิดเหตุที่ระบุไว้ในกรมธรรม์ ควรเลือกตามความจำเป็นและความสามารถในการจ่ายเบี้ยของตนเอง</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="action-panel" aria-labelledby="action-title">
+        <h2 id="action-title">มีคำถาม? พูดคุยเพื่อทำความเข้าใจก่อนได้</h2>
+        <p>ข้อมูลในหน้านี้เป็นความรู้ทั่วไป ไม่ใช่ข้อเสนอผลิตภัณฑ์หรือการรับประกันว่าจะได้รับความคุ้มครอง</p>
+        <a class="button button-primary" href="https://lin.ee/759yQP1" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ขอคำปรึกษาฟรีกับตัวแทน AIA (ไม่มีข้อผูกมัด)</a>
+        <a class="button button-secondary" href="/">กลับหน้าหลัก Vroomi</a>
+      </section>
+
+      <aside class="fineprint" aria-labelledby="disclaimer-title">
+        <h2 id="disclaimer-title">หมายเหตุสำคัญก่อนตัดสินใจ</h2>
+        <p>หน้านี้เป็น <strong>ฉบับร่างสำหรับตรวจสอบ</strong> ยังไม่ได้รับการอนุมัติให้นำไปโฆษณา ชักชวน หรือเผยแพร่เพื่อเสนอขายประกันภัย ต้องผ่านการตรวจข้อความและสิทธิ์ของผู้เสนอขายจาก AIA และหน่วยงานที่เกี่ยวข้องก่อนเปิดใช้งานจริง</p>
+        <p>การพิจารณารับประกัน ความคุ้มครอง การจ่ายผลประโยชน์ เงื่อนไข และข้อยกเว้น เป็นไปตามหลักเกณฑ์และกรมธรรม์ของบริษัทประกันภัยแต่ละผลิตภัณฑ์ ไม่ใช่ทุกอาชีพหรือทุกกิจกรรมจะได้รับความคุ้มครองเหมือนกัน</p>
+        <p><strong>Vroomi ไม่เก็บข้อมูลสุขภาพหรือเลขบัตรประชาชนผ่านหน้านี้ และไม่รับชำระเบี้ยประกันภัยผ่านเว็บไซต์</strong> ไม่มีแบบฟอร์มสมัคร ไม่มีการตรวจสุขภาพ และไม่มีการส่งข้อมูลผู้ใช้ Vroomi ไปยังบริษัทประกันจากหน้านี้</p>
+        <p>ลิงก์คำปรึกษาจะพาออกจากเว็บไซต์ไปยัง LINE ซึ่งมีเงื่อนไขการใช้บริการและนโยบายข้อมูลส่วนบุคคลของช่องทางนั้นเอง โปรดตรวจสอบผู้ให้คำปรึกษาและข้อมูลผลิตภัณฑ์กับช่องทางที่ได้รับอนุญาตก่อนตัดสินใจ</p>
+      </aside>
+    </main>
+    <footer>Vroomi Care · ร่างภายในเพื่อพิจารณาเท่านั้น · 12 ธันวาคม 2569</footer>
+  </div>
+</body>
+</html>

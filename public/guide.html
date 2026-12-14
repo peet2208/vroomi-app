@@ -3,36 +3,51 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>คู่มือการใช้งาน Vroomi V2.4 — สมุดจดยอดคนขับ</title>
+  <title>คู่มือการใช้งาน Vroomi V2.5 — สมุดจดยอดคนขับ</title>
   <meta name="theme-color" content="#489b75" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="canonical" href="https://vroomi-app.peet2208.workers.dev/guide" />
-  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V2.4 สมุดจดยอดคนขับรถยนต์และไรเดอร์มอเตอร์ไซค์ รู้กำไรสุทธิจริงใน 10 วิ ฟรี 100% ไม่มีโฆษณา" />
+  <link rel="canonical" href="https://vroomi.app/guide" />
+  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V2.5 สมุดจดยอดคนขับรถยนต์และไรเดอร์มอเตอร์ไซค์ รู้กำไรสุทธิจริงใน 10 วิ ฟรี 100% ไม่มีโฆษณา" />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://vroomi-app.peet2208.workers.dev/guide" />
-  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V2.4 — สมุดจดยอดคนขับ" />
+  <meta property="og:url" content="https://vroomi.app/guide" />
+  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V2.5 — สมุดจดยอดคนขับ" />
   <meta property="og:description" content="ดูคลิปแนะนำพร้อมวิธีใช้ครบทุกฟีเจอร์ จดยอด 10 วิ เลขไมล์ ODO สรุปกำไรรายวัน วิเคราะห์เวลา ราคาน้ำมันสด ดูแลรถ และซิงก์ Google ฟรี" />
-  <meta property="og:image" content="https://vroomi-app.peet2208.workers.dev/og-image.png" />
+  <meta property="og:image" content="https://vroomi.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://vroomi-app.peet2208.workers.dev/og-image.png" />
+  <meta name="twitter:image" content="https://vroomi.app/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Quicksand:wght@600;700&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
   <style>
+    @font-face {
+      font-family: 'Vroomi Guide Thai';
+      src: url('/fonts/ibm-plex-sans-thai-400.2d66381c26d3.woff2') format('woff2');
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Vroomi Guide Thai';
+      src: url('/fonts/ibm-plex-sans-thai-700.0862e44c0076.woff2') format('woff2');
+      font-weight: 700;
+      font-display: swap;
+    }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: 'IBM Plex Sans Thai', 'Quicksand', system-ui, -apple-system, sans-serif;
+      font-family: 'Vroomi Guide Thai', 'IBM Plex Sans Thai', 'Quicksand', system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
     }
     .brand-font { font-family: 'Quicksand', 'IBM Plex Sans Thai', sans-serif; }
-    .mono-font { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .mono-font { font-family: 'JetBrains Mono', 'Vroomi Guide Thai', ui-monospace, monospace; }
     .tabular { font-variant-numeric: tabular-nums; }
+    #guide-video { object-fit: contain; }
+    #btn-video-sound { min-height: 2.75rem; }
+    .video-frame:has(video[controls]) + .mascot-tile { display: none; }
 
     /* Warm editorial dot-grid */
     .dot-bg {
@@ -252,13 +267,13 @@
     <!-- Sticky Header -->
     <header class="sticky top-0 z-40 sticky-bar bg-[#f5efe5]/92 backdrop-blur-md border-b border-[#e6dccd]">
       <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
-        <a href="/" class="flex items-center gap-2.5 min-w-0 no-underline">
+        <a href="https://vroomi.app/" class="flex items-center gap-2.5 min-w-0 no-underline">
           <img src="/icon-192.png" alt="Vroomi" class="w-9 h-9 rounded-xl border border-[#e3d9ca] shrink-0 shadow-xs" />
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="brand-font font-bold text-base tracking-tight ink-main">Vroomi</span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full sage-box bg-[#eaf5ef] text-[#276348] sage-ink text-[11px] mono-font font-bold">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V2.4
+                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V2.5
               </span>
             </div>
             <div class="text-[11px] text-[#75685c] ink-soft truncate">คู่มือ &amp; วิดีโอแนะนำ</div>
@@ -273,7 +288,7 @@
           <button id="btn-guide-theme" type="button" aria-label="สลับโหมดกลางคืน" class="pill-neutral w-9 h-9 rounded-full bg-white border border-[#e3d9ca] text-sm flex items-center justify-center cursor-pointer">
             🌙
           </button>
-          <a href="/" class="px-3.5 py-2 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-xs font-bold no-underline shadow-xs">
+          <a href="https://vroomi.app/" class="px-3.5 py-2 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-xs font-bold no-underline shadow-xs">
             เปิดแอปฟรี →
           </a>
         </div>
@@ -294,19 +309,19 @@
                 <div class="video-frame relative rounded-[32px] overflow-hidden bg-[#2b241d] border-[6px] border-[#2b241d]" style="aspect-ratio: 9 / 16;">
                   <video
                     id="guide-video"
-                    src="/vroomi-guide.mp4"
-                    poster="/guide-poster.jpg"
+                    src="/vroomi-guide.mp4?v=102"
+                    poster="/guide-poster.jpg?v=83"
+                    aria-label="แนะนำ Vroomi V2.5 ใช้ฟรีวันนี้ และตัวอย่าง V3.0 พบกันเร็ว ๆ นี้ มีเสียงพากย์และซับไทย"
                     playsinline
                     muted
                     loop
-                    preload="metadata"
-                    class="w-full h-full object-cover block bg-[#2b241d]"
+                    preload="none"
+                    class="w-full h-full block bg-[#2b241d]"
                   ></video>
-
                   <!-- Top-left live badge on video -->
                   <div id="video-top-badge" class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#2a2118]/80 backdrop-blur-xs text-[#faf7f2] text-[11px] font-bold flex items-center gap-1.5 pointer-events-none">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#52ad82] live-dot"></span>
-                    <span>คลิปแนะนำ • 1:20 นาที</span>
+                    <span>คลิปแนะนำ • 1:42 นาที</span>
                   </div>
 
                   <!-- Floating Mute/Unmute + Play CTA Pill (like mandaacademyth.com/ai/) -->
@@ -316,7 +331,7 @@
                     class="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#2a2118]/90 hover:bg-[#2a2118] text-[#faf7f2] border border-white/15 text-xs font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer backdrop-blur-xs transition"
                   >
                     <span id="btn-video-sound-ico">🔊</span>
-                    <span id="btn-video-sound-lbl">แตะเพื่อดูพร้อมเสียงพากย์</span>
+                    <span id="btn-video-sound-lbl">ดูพร้อมเสียงพากย์</span>
                   </button>
                 </div>
 
@@ -331,7 +346,7 @@
             <div id="hero-parallax" class="md:col-span-7 text-center md:text-left space-y-4 will-change-transform">
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill-neutral bg-white/95 border border-[#e5dbcc] text-[11px] mono-font text-[#6b5d4c] ink-soft shadow-xs">
                 <span>// DRIVER PROFIT LOGBOOK</span>
-                <span class="text-[#489b75] font-bold">· V2.4</span>
+                <span class="text-[#489b75] font-bold">· V2.5</span>
               </div>
 
               <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] ink-main">
@@ -353,7 +368,7 @@
 
               <!-- Action Buttons -->
               <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
-                <a href="/" class="px-5 py-3 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-sm font-bold no-underline shadow-md transition">
+                <a href="https://vroomi.app/" class="px-5 py-3 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-sm font-bold no-underline shadow-md transition">
                   เริ่มจดยอดฟรีเลย →
                 </a>
                 <a href="#demo" class="pill-neutral px-4 py-3 rounded-full bg-white border border-[#e3d9ca] hover:border-[#489b75] text-xs font-bold text-[#5a4e43] no-underline transition">
@@ -703,8 +718,22 @@
         <div class="dyn-card editorial-card rounded-3xl p-5 space-y-4">
           <div class="border-l-2 border-[#489b75] pl-4 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V2.4</span>
-              <span class="text-xs font-bold text-[#489b75]">เวอร์ชันปัจจุบัน · Clean Pro Calendar</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V2.5</span>
+              <span class="text-xs font-bold text-[#489b75]">บันทึกรอบวิ่ง ทิป และดูแลรถ</span>
+            </div>
+            <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
+              <li><strong>ปิดกะหลายแอป</strong> จดยอดในแท็บระหว่างวัน กดดึงยอด แล้วกรอกระยะทางกับเวลารวมของกะ</li>
+              <li><strong>กระปุกทิปและบิลย่อย</strong> ใส่ทิปแต่ละครั้งได้ก่อนบันทึกกะ และส่งออก CSV ที่มีคอลัมน์ทิปแยก</li>
+              <li><strong>การ์ดสรุป 3 ธีม</strong> เปิดจากยอดที่กรอก หรือเลือกวันที่มีกะที่บันทึกไว้ มีขนาดโพสต์และสตอรี่ พร้อม QR เข้าหน้าคู่มือ</li>
+              <li><strong>เลิกทำการลบ</strong> แตะเลิกทำภายใน 5 วินาทีเพื่อคืนเฉพาะรายการที่เพิ่งลบ</li>
+              <li><strong>ดูแลรถ</strong> เช็กนัดบำรุงรักษาและเอกสารรถผ่านการ์ดดูแลรถ พร้อมดูแบนเนอร์เตือนรอบวันเสาร์</li>
+            </ul>
+          </div>
+
+          <div class="border-l-2 border-[#e0d6c7] pl-4 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full soft-sub mono-font text-xs font-bold ink-main">V2.4</span>
+              <span class="text-xs ink-muted">Clean Pro Calendar</span>
             </div>
             <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
               <li><strong>ปฏิทินกำไรแบบเห็นตัวเลขทันที</strong> แสดงกำไรสุทธิย่อในช่องวัน (<code>+1.6k</code>, <code>+766</code>) พร้อมมงกุฎ <code>👑</code> วันทำยอดสูงสุดของเดือน และแตะดูบิลย่อย / จดย้อนหลัง / มาร์ควันหยุดพักผ่อน (<code>พัก</code>) ได้ในแตะเดียว</li>
@@ -799,7 +828,7 @@
               <span class="faq-plus text-lg font-bold text-[#489b75] shrink-0">+</span>
             </summary>
             <p class="text-xs ink-soft mt-2.5 leading-relaxed">
-              ใช้งานได้ทันทีโดยไม่ต้องสมัครสมาชิก ข้อมูลเก็บในเครื่องของคุณเอง ส่วนถ้าผูก Google จะซิงก์สำรองไว้บน Cloudflare D1 เพื่อใช้ข้ามเครื่องได้ ไม่ขายหรือแชร์ให้บุคคลที่สาม (<a href="/privacy" class="text-[#489b75] underline">อ่านนโยบายความเป็นส่วนตัว</a>)
+              ใช้งานได้ทันทีโดยไม่ต้องสมัครสมาชิก ข้อมูลเก็บในเครื่องของคุณเอง ส่วนถ้าผูก Google จะซิงก์สำรองไว้บน Cloudflare D1 เพื่อใช้ข้ามเครื่องได้ ไม่ขายหรือแชร์ให้บุคคลที่สาม (<a href="https://vroomi.app/privacy" class="text-[#489b75] underline">อ่านนโยบายความเป็นส่วนตัว</a>)
             </p>
           </details>
 
@@ -828,11 +857,11 @@
       <!-- Minimal Footer -->
       <footer class="max-w-3xl mx-auto px-4 pt-4 pb-6 text-center text-xs ink-muted space-y-2">
         <div class="flex flex-wrap items-center justify-center gap-3">
-          <a href="/" class="font-bold text-[#489b75] hover:underline no-underline">← กลับหน้าแอป Vroomi</a>
+          <a href="https://vroomi.app/" class="font-bold text-[#489b75] hover:underline no-underline">← กลับหน้าแอป Vroomi</a>
           <span aria-hidden="true">•</span>
-          <a href="/privacy" class="ink-soft hover:underline no-underline">นโยบายความเป็นส่วนตัว</a>
+          <a href="https://vroomi.app/privacy" class="ink-soft hover:underline no-underline">นโยบายความเป็นส่วนตัว</a>
         </div>
-        <div class="mono-font text-[11px]">Vroomi V2.4 · สมุดจดยอดคนขับ</div>
+        <div class="mono-font text-[11px]">Vroomi V2.5 · สมุดจดยอดคนขับ</div>
       </footer>
     </div>
 
@@ -840,10 +869,10 @@
     <div id="floating-cta" class="floating-cta fixed bottom-3 left-0 right-0 z-40 px-4 pointer-events-none">
       <div class="max-w-xl mx-auto pointer-events-auto rounded-full bg-[#2a2118]/95 backdrop-blur-md text-[#faf7f2] pl-4 pr-2 py-2 shadow-xl border border-white/10 flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V2.4</span> · ฟรี 100%</div>
+          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V2.5</span> · ฟรี 100%</div>
           <div class="text-[11px] text-[#cfc5b9] truncate">ไม่ต้องสมัครสมาชิก • จดยอดได้ทันที</div>
         </div>
-        <a href="/" class="shrink-0 px-4 py-2 rounded-full bg-[#489b75] hover:bg-[#3d8966] text-white text-xs font-bold no-underline shadow-sm">
+        <a href="https://vroomi.app/" class="shrink-0 px-4 py-2 rounded-full bg-[#489b75] hover:bg-[#3d8966] text-white text-xs font-bold no-underline shadow-sm">
           เปิดแอปจดยอด →
         </a>
       </div>
@@ -853,32 +882,22 @@
   <script>
     (function () {
       // ==========================================
-      // 1. Hero 9:16 Video Player Controls (Unmute & Play/Pause)
+      // 1. Guide video player
       // ==========================================
       const vid = document.getElementById('guide-video');
       const soundBtn = document.getElementById('btn-video-sound');
-      const soundIco = document.getElementById('btn-video-sound-ico');
-      const soundLbl = document.getElementById('btn-video-sound-lbl');
       const topBadge = document.getElementById('video-top-badge');
 
       if (vid && soundBtn) {
-        // Gentle muted preview autoplay if browser allows
-        vid.play().catch(() => {});
-
-        soundBtn.addEventListener('click', () => {
-          if (vid.muted) {
-            vid.muted = false;
-            vid.controls = true;
-            if (vid.currentTime > 1.5 && vid.currentTime < 10) {
-              vid.currentTime = 0;
-            }
-            vid.play().catch(() => {});
+        soundBtn.addEventListener('click', async () => {
+          vid.muted = false;
+          vid.controls = true;
+          try {
+            await vid.play();
             soundBtn.classList.add('hidden');
             if (topBadge) topBadge.classList.add('hidden');
-          } else {
-            vid.muted = true;
-            soundIco.textContent = '🔊';
-            soundLbl.textContent = 'แตะเพื่อดูพร้อมเสียงพากย์';
+          } catch {
+            vid.controls = false;
           }
         });
       }
