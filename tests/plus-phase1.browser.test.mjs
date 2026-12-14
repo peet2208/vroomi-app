@@ -148,6 +148,51 @@ test('Plus Preview: Thai Voice Logging modal parses speech, blocks ambiguous, ap
   assert.deepEqual(errors, []);
 });
 
+test('UI-DARK-01 voice expenses retain light styling and readable labels and amounts under Eye Shield', async t => {
+  const { page, errors } = await openApp(t, { query: '?plus=preview', viewport: { width: 360, height: 800 } });
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'วันนี้ขับรถได้เงิน 1,500 บาทซื้อข้าวกินไป 50 บาทมีกาแฟ 75 บาทมีค่าทางด่วน 50 บาท');
+  const rows = page.locator('#modal-voice-log #voice-expense-list label');
+  assert.equal(await rows.count(), 3);
+  await rows.first().locator('input').uncheck();
+  for (const [dark, shield] of [[false, true], [true, false], [true, true], [false, false]]) {
+    await page.evaluate(([dark, shield]) => {
+      document.body.classList.toggle('dark-mode', dark);
+      document.body.classList.toggle('eye-shield-on', shield);
+    }, [dark, shield]);
+    await page.waitForFunction(active => Number(getComputedStyle(document.querySelector('#vroomi-night-shield')).opacity) === Number(active), dark && shield);
+    const result = await rows.evaluateAll(labels => {
+      const overlay = getComputedStyle(document.querySelector('#vroomi-night-shield'));
+      const rgba = css => css.match(/[\d.]+/g).map(Number);
+      const [r,g,b,alpha] = rgba(overlay.backgroundColor);
+      const tint = [r,g,b];
+      const strength = alpha * Number(overlay.opacity);
+      const luminance = css => rgba(css).slice(0,3).reduce((sum,c,i) => {
+        const x = (c + (tint[i] - c) * strength) / 255;
+        return sum + [0.2126,0.7152,0.0722][i] * (x <= 0.04045 ? x/12.92 : ((x+0.055)/1.055)**2.4);
+      }, 0);
+      return labels.map(row => {
+        const {backgroundColor, borderTopColor} = getComputedStyle(row);
+        const textNodes = [row.querySelector('.truncate'), row.querySelector('.tabular')];
+        const ratios = textNodes.map(el => (luminance(getComputedStyle(el).color)+0.05)/(luminance(backgroundColor)+0.05));
+        return {backgroundColor, borderTopColor, ratios};
+      });
+    });
+    for (const row of result) {
+      if (!dark) {
+        assert.equal(row.backgroundColor, 'rgba(255, 255, 255, 0.8)');
+        assert.equal(row.borderTopColor, 'rgb(231, 222, 208)');
+      } else {
+        assert.equal(row.backgroundColor, 'rgb(30, 27, 24)');
+        assert.equal(row.borderTopColor, 'rgb(60, 52, 43)');
+        assert.ok(Math.min(...row.ratios) >= 7);
+      }
+    }
+    if (dark) t.diagnostic('Minimum voice contrast (shield=' + shield + '): ' + Math.min(...result.flatMap(r => r.ratios)).toFixed(2));
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('Voice UX Polish: Case A selectable checkboxes, Fuel Double-Count Guard (Auto vs Bill), Case C expense-only, Double-Apply guard', async (t) => {
   const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
 
