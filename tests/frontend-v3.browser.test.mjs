@@ -3497,3 +3497,140 @@ test('WK-011, WK-012, WK-014, WK-015, WK-016, WK-018: Empty/negative week, Save 
 
 
 
+
+// Driver costs. Reuse the isolated app, fixed clock and real controls above.
+async function costShot(page,name,selector) {
+  if (!process.env.COST_SHOTS) return;
+  const target = selector ? page.locator(selector) : page;
+  await target.screenshot({path:`${process.env.COST_SHOTS}/${name}.png`,animations:'disabled'});
+}
+const costStored = (page,key) => page.evaluate(k=>JSON.parse(localStorage.getItem('vroomi_'+k+'_v1')),key);
+const costFuel = (id,isoDate,odo,liters,fullTank=true)=>({
+  id,isoDate,odo,liters,baht:liters*30,price:30,brand:'ปตท.',fullTank,fuelId:'g95',unit:'ลิตร',fuelKind:'main',extraMeta:'keep'
+});
+const fuelEnds=[costFuel(81,'2026-12-01',10000,45),costFuel(83,'2026-12-03',10300,20)];
+async function openCostTool(t,width,dark,storage={},api,tab='fuellog') {
+  const fixture=await openFixture(t,{storage:{vroomi_cfg_v1:{fuelId:'g95',manualPrice:true,price:30,eff:14},
+    vroomi_logs_v1:[record(121,{shortDate:'11 ธ.ค.'})],vroomi_dark_mode_v1:dark,vroomi_theme_override_v1:{periodKey:'2026-12-11-night',isDark:dark},...storage},
+    api,viewport:{width,height:850}});
+  const {page}=fixture;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-11T17:03:00Z'));
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-vehicle-open');
+  await page.click('#sub-btn-'+tab);
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('dark-mode')),dark);
+  return fixture;
+}
+async function checkCostLayout(page,selector) {
+  const bad=await page.locator(selector).evaluate(el=>[...el.querySelectorAll('input,button')].filter(b=>{
+    const r=b.getBoundingClientRect();
+    return r.width && (r.width<43.99 || r.height<43.99 || r.left < -1 || r.right > innerWidth+1);
+  }).map(b=>b.id||b.outerHTML.slice(0,70)));
+  assert.deepEqual(bad,[]);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}
+for (const width of [320,360,390]) for (const dark of [false,true]) {
+  test(`FUEL-A01 A02 A03 A04 A05 A06 A07 A08 A11 A15 A16 ${width} dark=${dark}`,async t=>{
+    const {page:p,errors}=await openCostTool(t,width,dark,{vroomi_fuel_logs_v1:fuelEnds});
+    const read=()=>costStored(p,'fuel_logs');
+    const avg=()=>p.innerText('#fl-kpi-eff');
+    assert.match(await avg(),/^15\.0 /);
+    await p.click('#btn-fl-toggle-form');
+    const date=p.locator('#inp-fl-date');
+    assert.equal(await date.inputValue(),'2026-12-12');
+    assert.equal(await date.getAttribute('max'),'2026-12-12');
+    await date.fill('2026-12-13');
+    assert.equal(await date.evaluate(e=>e.validity.rangeOverflow),true);
+    await p.fill('#inp-fl-baht','300');
+    await p.fill('#inp-fl-odo','10100');
+    await p.click('#btn-fl-part');
+    await p.click('#btn-fl-save');
+    assert.deepEqual(await read(),fuelEnds);
+    await date.fill('2026-12-02');
+    assert.match(await p.innerText('#fl-date-label'),/2569/);
+    await checkCostLayout(p,'#fl-form-wrap');
+    await checkCostLayout(p,'#fl-history-list');
+    if(width===390) await costShot(p,'A-backdate-'+dark,'#fl-form-wrap');
+    await p.click('#btn-fl-save');
+    await p.waitForSelector('#fl-form-wrap',{state:'hidden'});
+    const rows=await read();
+    assert.equal(rows.length,3);
+    assert.match(await avg(),/^10\.0 /);
+    const id=rows.find(r=>r.isoDate==='2026-12-02').id;
+    assert.deepEqual(await p.locator('[data-fl-edit]').evaluateAll(bs=>bs.map(b=>+b.dataset.flEdit)),[83,id,81]);
+    await p.click('[data-fl-edit="83"]');
+    assert.equal(await p.inputValue('#inp-fl-baht'),'600');
+    await p.fill('#inp-fl-baht','900');
+    await p.click('#btn-fl-cancel');
+    assert.deepEqual(await read(),rows);
+    await p.click('[data-fl-edit="83"]');
+    assert.equal(await p.innerText('#btn-fl-save'),'บันทึกการแก้ไข');
+    if(width===390) await costShot(p,'A-edit-'+dark,'#fl-form-wrap');
+    await p.fill('#inp-fl-baht','900');
+    await p.click('#btn-fl-save');
+    await p.waitForSelector('#fl-form-wrap',{state:'hidden'});
+    assert.match(await avg(),/^7\.5 /);
+    assert.equal((await read()).length,3);
+    assert.equal((await read()).find(r=>r.id===83).extraMeta,'keep');
+    await p.click(`[data-fl-del="${id}"]`);
+    await p.click('#btn-confirm-ok');
+    await p.waitForSelector('#vroomi-undo-bar.show');
+    assert.match(await p.innerText('#vroomi-undo-msg'),/ลบรายการเติมน้ำมันแล้ว/);
+    assert.match(await avg(),/^10\.0 /);
+    if(width===390) await costShot(p,'A-undo-'+dark,'#vroomi-undo-bar');
+    await p.click('#btn-vroomi-undo');
+    await p.waitForFunction(()=>JSON.parse(localStorage.vroomi_fuel_logs_v1).length===3);
+    assert.match(await avg(),/^7\.5 /);
+    const meta=await costStored(p,'meta');
+    assert.ok(meta.restoredIds['fuel_'+id] && !meta.deletedIds['fuel_'+id]);
+    assert.equal((await read()).filter(r=>r.id===id).length,1);
+    assert.equal((await costStored(p,'cfg')).eff,14);
+    assert.deepEqual(await costStored(p,'logs'),[record(121,{shortDate:'11 ธ.ค.'})]);
+    assert.deepEqual(errors,[]);
+  });
+}
+test('FUEL-A09 A10 A12 A13 A17 reset, unknown date and failure preserve inputs',async t=>{
+  const legacy=costFuel(31,undefined,3500,4);
+  const {page:p,errors}=await openCostTool(t,360,false,{vroomi_fuel_logs_v1:[...fuelEnds,legacy]});
+  assert.match(await p.innerText('#fl-history-list'),/ไม่ทราบวันที่/);
+  await p.click('[data-fl-edit="31"]');
+  assert.equal(await p.inputValue('#inp-fl-date'),'');
+  await p.click('#btn-fl-cancel');
+  await p.click('[data-fl-edit="83"]');
+  await p.fill('#inp-fl-odo','10');
+  await p.click('#btn-fl-save');
+  await p.waitForSelector('#btn-confirm-ok');
+  await p.click('#btn-confirm-cancel');
+  await p.click('#btn-fl-save');
+  await p.click('#btn-confirm-ok');
+  await p.waitForSelector('#fl-form-wrap',{state:'hidden'});
+  assert.equal(await p.innerText('#fl-kpi-eff'),'—');
+  await p.click('[data-fl-edit="83"]');
+  const before=await costStored(p,'fuel_logs');
+  await p.fill('#inp-fl-price','-1');
+  await p.click('#btn-fl-save');
+  assert.deepEqual(await costStored(p,'fuel_logs'),before);
+  await p.fill('#inp-fl-price','35');
+  await p.fill('#inp-fl-odo','10400');
+  await p.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){if(k==='vroomi_fuel_logs_v1') throw new DOMException('full','QuotaExceededError');return set.call(this,k,v)};
+  });
+  await p.click('#btn-fl-save');
+  await p.waitForSelector('#vroomi-undo-bar.show');
+  assert.deepEqual(await costStored(p,'fuel_logs'),before);
+  assert.equal(await p.inputValue('#inp-fl-odo'),'10400');
+  assert.deepEqual(errors,[]);
+});
+
+test('FUEL-A11 expiry after 5 seconds cannot restore, including after reload',async t=>{
+  const {page:p}=await openCostTool(t,320,false,{vroomi_fuel_logs_v1:fuelEnds});
+  await p.click('[data-fl-del="83"]');
+  await p.click('#btn-confirm-ok');
+  await p.waitForSelector('#vroomi-undo-bar.show');
+  await p.waitForSelector('#vroomi-undo-bar.show',{state:'detached',timeout:6500});
+  await p.evaluate(()=>document.getElementById('btn-vroomi-undo').click());
+  await p.reload();
+  assert.deepEqual(await costStored(p,'fuel_logs'),[fuelEnds[0]]);
+});

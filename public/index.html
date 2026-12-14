@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Of6GuQJEEL1r0dZ64FaxdVo4MJFtPDKqY6UW5WLwHg0=' 'sha256-e8pUtj3pRekV5IijwVYxrjfuwwfEx4nYNxGhbti6ZMM=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-wXwFFbgkDaFFaUd2mRldn+Y0CoJdnntnpQU5IXE5i5g=' 'sha256-xvNFCPsj7B/daxG+IEpfLX+h7NNXO3zj6LSht0+/Mo4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1942,6 +1942,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .vec-chip { min-height: 2.75rem; padding: .45rem .65rem; border-radius: .75rem; border: 1px solid var(--border-warm); background: var(--bg-cream); color: var(--ink-main); font-size: .75rem; font-weight: 700; cursor: pointer; text-align: center; line-height: 1.25; }
     .vec-chip.active { background: var(--sage-soft); border-color: var(--sage); color: var(--ink-main); box-shadow: inset 0 0 0 1px var(--sage); }
     .vec-chip[disabled] { opacity: .5; cursor: not-allowed; }
+    #sub-panel-fuellog :is(input,button), #btn-vroomi-undo { min-height:2.75rem; min-width:2.75rem }
+    #fl-history-list button { border:1px solid var(--border-warm); border-radius:1rem; background:var(--bg-cream); color:var(--ink-main); font-size:1.15rem }
+    #fl-history-list .fl-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.375rem; overflow-wrap:anywhere }
+    #fl-history-list .fl-head > div { flex-wrap:wrap; max-width:100% }
+    #fl-form-wrap .fl-date { position:relative; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; min-height:3rem; padding:.625rem; gap:.3rem; font-size:.9rem; color:var(--ink-main) }
+    .fl-date input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer }
+    .fl-date:focus-within { outline:2px solid var(--sage) }
+    .fl-date input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer }
+    #fl-form-wrap #inp-fl-date { display:block }
+    #fl-form-wrap #fl-prev-odo-lbl { white-space:normal; overflow-wrap:anywhere; flex-shrink:1 }
+    #fl-form-wrap #fl-prev-delta { white-space:normal; text-align:right }
+    #fl-form-wrap #fl-quick-baht { grid-template-columns:repeat(auto-fit,minmax(3.5rem,1fr)) }
   </style>
 </head>
 
@@ -3250,6 +3262,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
 
+          <p id="fl-insufficient" class="text-sm" role="status"></p>
           <!-- 1-Tap Calibration Banner (Syncs Real Efficiency -> Vehicle Settings & ODO -> Car Care) -->
           <div id="fl-sync-banner" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#bde3ce] space-y-2">
             <div id="fl-sync-txt" class="text-[11.5px] font-bold text-[#276348] leading-snug"></div>
@@ -3268,6 +3281,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           <!-- Collapsible Smart 2-Field Form -->
           <div id="fl-form-wrap" class="hidden pt-3 border-t border-dashed border-[#e7ded0] space-y-3">
+            <h3 id="fl-form-title" class="text-base font-bold"></h3>
+            <label id="fl-date-row" class="soft-input rounded-2xl fl-date">
+              วันที่เติม <strong id="fl-date-label"></strong>
+              <input id="inp-fl-date" type="date" aria-label="วันที่เติม" required />
+            </label>
+            <p id="fl-idle-tip" class="text-sm">รถติด เปิดแอร์ และจอดรอ ทำให้ใช้น้ำมันมากขึ้น ลองจดเติมเต็มถังเพื่อดู กม./ลิตร ที่ใกล้เคียงการใช้งานจริง</p>
             <!-- Dual-Fuel Fuel Kind Toggle (Shown ONLY when Dual-Fuel is ON) -->
             <div id="fl-dual-kind-wrap" class="hidden grid grid-cols-2 gap-1.5 text-xs">
               <button id="fl-kind-gas" type="button" class="plat-chip active py-1.5 rounded-xl text-center cursor-pointer">🔥 เติมแก๊ส</button>
@@ -12582,6 +12601,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // 15B. V2.5 Smart Fuel Logbook Engine (Zero Double-Counting + Calibration)
       // ==========================================
       let flFormOpen = false;
+      let flEditing = null;
+      const flDate = document.getElementById('inp-fl-date');
+      function refreshFuelDate() {
+        flDate.max = todayISO();
+        document.getElementById('fl-date-label').textContent =
+          (formatThaiDate(flDate.value) || 'เลือกวันที่') + ' ▾';
+      }
+      flDate.addEventListener('input', () => { refreshFuelDate(); updateFlFormPreview(); });
+      flDate.addEventListener('focus', refreshFuelDate);
       let flDualKind = 'main'; // 'main' | 'petrol' (used when Dual-Fuel is ON)
       let flBrand = 'ปตท.';
       let flFullTank = true;
@@ -12860,13 +12888,30 @@ body:not(.dark-mode) #vroomi-preview-bar {
         ];
       }
 
-      function analyzeFuelLogs(activeKind, evMode = isEVFuel()) {
+      function compareFuelDates(a, b) {
+        const day = r => isBackupDate(r.isoDate) ? r.isoDate : '';
+        // IDs are stable for display only. Backfilled IDs do not encode time at the pump.
+        return day(a).localeCompare(day(b)) || String(a.id).localeCompare(String(b.id), 'en', { numeric:true });
+      }
+
+      function fuelOdoConflict(rows, entry) {
+        const ordered = rows.filter(r => r !== entry && isBackupDate(r.isoDate)
+          && r.fuelId === entry.fuelId && (r.fuelKind || 'main') === entry.fuelKind
+          && Number.isFinite(Number(r.odo)) && Number(r.odo) > 0).sort(compareFuelDates);
+        const before = ordered.filter(r => r.isoDate < entry.isoDate).at(-1);
+        const after = ordered.find(r => r.isoDate > entry.isoDate);
+        return ordered.some(r => (r.isoDate === before?.isoDate && Number(r.odo) >= entry.odo)
+          || (r.isoDate === after?.isoDate && Number(r.odo) <= entry.odo)
+          || (r.isoDate === entry.isoDate && Number(r.odo) === entry.odo));
+      }
+
+      function analyzeFuelLogs(activeKind, evMode = isEVFuel(), source = fuelLogs) {
         const now = localCalendarToday();
         const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
         const curFam = evMode ? 'ev' : getFuelFamilySafe(config.fuelId);
         const dualActive = isDualFuelActive();
 
-        const familyLogs = fuelLogs.filter((r) => {
+        const familyLogs = source.filter((r) => {
           if (!r) return false;
           const rFam = getFuelFamilySafe(r.fuelId);
           const rKind = r.fuelKind || 'main';
@@ -12880,13 +12925,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
 
         const monthLogs = familyLogs.filter((r) => String(r.isoDate || '').startsWith(curYM));
-        const monthBaht = monthLogs.reduce((s, r) => s + (Number(r.baht) || 0), 0);
+        const monthBaht = monthLogs.reduce((s,r) => s + (Number.isFinite(+r.baht) && +r.baht > 0 ? +r.baht : 0), 0);
         const monthCount = monthLogs.length;
 
         const activeFuelId = activeKind === 'petrol' ? config.secondaryFuelId : config.fuelId;
         const scoped = familyLogs
           .filter((r) => (r.fuelKind || 'main') === activeKind && (evMode || r.fuelId === activeFuelId))
-          .sort((a, b) => (Number(a.odo) || 0) - (Number(b.odo) || 0) || (Number(a.id) || 0) - (Number(b.id) || 0));
+          .sort(compareFuelDates);
 
         const metaById = new Map();
         const brandTotals = Object.create(null);
@@ -12898,11 +12943,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
         let totalTrackedLiters = 0;
         let totalTrackedBaht = 0;
 
-        for (const r of (dualActive ? [] : scoped.filter((r) => !r.dualFuel))) {
-          const odo = Number(r.odo) || 0;
-          const liters = Number(r.liters) || 0;
-          const baht = Number(r.baht) || 0;
-          const isFull = r.fullTank !== false;
+        let priorOdo = null;
+        const days = new Map();
+        for (const row of scoped) days.set(row.isoDate, (days.get(row.isoDate) || 0) + 1);
+        for (const r of (dualActive ? [] : scoped)) {
+          const odo = Number(r.odo), liters = Number(r.liters), baht = Number(r.baht);
+          // A date alone cannot order two fills. Break the entire uncertain interval.
+          const usable = isBackupDate(r.isoDate) && r.isoDate <= todayISO() && days.get(r.isoDate) === 1
+            && !r.dualFuel && typeof r.fullTank === 'boolean'
+            && [odo, liters, baht].every(n => Number.isFinite(n) && n > 0 && n <= Number.MAX_SAFE_INTEGER)
+            && (!r.unit || r.unit === getFuelMeta(r.fuelId).unit);
+          if (!usable || (priorOdo !== null && odo <= priorOdo)) {
+            lastFullOdo = null;
+            pendingLiters = pendingBaht = pendingCount = 0;
+          }
+          priorOdo = usable ? odo : null;
+          if (!usable) continue;
+          const isFull = r.fullTank;
           if (lastFullOdo === null) {
             if (isFull) {
               lastFullOdo = odo;
@@ -12919,7 +12976,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             const deltaKm = odo - lastFullOdo;
             const segLiters = pendingLiters + liters;
             const segBaht = pendingBaht + baht;
-            if (deltaKm > 0 && segLiters > 0) {
+            if (deltaKm > 0 && segLiters > 0 && Number.isFinite(deltaKm / segLiters) && Number.isFinite(segBaht / deltaKm)) {
               const kml = deltaKm / segLiters;
               const bkm = segBaht / deltaKm;
               totalTrackedKm += deltaKm;
@@ -12944,7 +13001,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         const avgKml = totalTrackedLiters > 0 ? totalTrackedKm / totalTrackedLiters : 0;
         const avgBkm = totalTrackedKm > 0 ? totalTrackedBaht / totalTrackedKm : 0;
-        const latestOdo = scoped.length > 0 ? Math.max(...scoped.map((r) => Number(r.odo) || 0)) : (Number(config.lastOdo) || 0);
+        const latestOdo = Number(scoped.at(-1)?.odo) || Number(config.lastOdo) || 0;
         const brandStats = Object.values(brandTotals)
           .filter((b) => b.liters > 0 && b.km > 0)
           .map((b) => ({ ...b, avgKml: b.km / b.liters, avgBkm: b.baht / b.km }))
@@ -12973,15 +13030,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const inpOdo = document.getElementById('inp-fl-odo');
         const litEl = document.getElementById('fl-prev-liters');
         const deltaEl = document.getElementById('fl-prev-delta');
-        const price = Math.max(0.1, parseFloat(inpPrice && inpPrice.value) || info.defaultPrice || 38.19);
+        const price = Number(inpPrice.value);
         const baht = Math.max(0, parseFloat(inpBaht && inpBaht.value) || 0);
         const odo = Math.max(0, parseFloat(inpOdo && inpOdo.value) || 0);
-        const liters = baht > 0 ? baht / price : 0;
+        const liters = baht > 0 && price >= 0.1 && Number.isFinite(baht / price) ? baht / price : 0;
 
-        if (btnEditPrice) btnEditPrice.textContent = `฿${price.toFixed(2)}/${info.unitShort} ✎`;
+        if (btnEditPrice) btnEditPrice.textContent = price < 0.1 ? 'แก้ราคา ✎' : `฿${price.toFixed(2)}/${info.unitShort} ✎`;
         if (litEl) litEl.textContent = `ได้ ${liters.toFixed(2)} ${info.meta.unit}`;
 
-        const stats = analyzeFuelLogs(info.usePetrol ? 'petrol' : 'main');
+        const draft = fuelDraft(info, flEditing?.id ?? 'preview');
+        const stats = draft && analyzeFuelLogs(draft.fuelKind, info.isEV,
+          [...fuelLogs.filter(r => r.id !== draft.id), draft]);
         if (!deltaEl) return;
         if (baht <= 0 || odo <= 0) {
           deltaEl.textContent = 'กรอกเงินและไมล์';
@@ -12998,19 +13057,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           deltaEl.className = 'font-bold text-[#9a6714] whitespace-nowrap truncate';
           return;
         }
-        if (stats.lastFullOdo !== null && odo > stats.lastFullOdo) {
-          const dKm = odo - stats.lastFullOdo;
-          const totalL = stats.pendingLiters + liters;
-          const estKml = totalL > 0 ? dKm / totalL : 0;
-          deltaEl.textContent = `+${Math.round(dKm).toLocaleString()} กม. ≈ ${estKml.toFixed(1)} กม./${info.unitShort}`;
-          deltaEl.className = 'font-bold text-[#489b75] whitespace-nowrap truncate';
-        } else if (stats.lastFullOdo !== null && odo <= stats.lastFullOdo) {
-          deltaEl.textContent = `ไมล์ย้อนหลัง (บันทึกเก็บประวัติได้)`;
-          deltaEl.className = 'font-bold text-[#9a6714] whitespace-nowrap truncate';
-        } else {
-          deltaEl.textContent = info.isEV ? 'ตั้งต้นวัดระยะรอบแรก ✓' : 'ตั้งต้นวัดระยะถังแรก ✓';
-          deltaEl.className = 'font-bold text-[#489b75] whitespace-nowrap truncate';
-        }
+        const segment = stats?.metaById.get(String(draft.id));
+        deltaEl.textContent = segment?.kind === 'full'
+          ? `+${segment.deltaKm.toLocaleString('th-TH')} กม. ≈ ${segment.kml.toFixed(1)} กม./${info.unitShort}`
+          : 'ข้อมูลยังไม่พอสำหรับคำนวณ';
       }
 
       function renderFuelLogbook() {
@@ -13045,6 +13095,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (effEl) effEl.textContent = stats.avgKml > 0 ? `${stats.avgKml.toFixed(1)} กม./${info.unitShort}` : '—';
         if (bkmEl) bkmEl.textContent = stats.avgBkm > 0 ? `฿${stats.avgBkm.toFixed(2)}` : '—';
 
+        document.getElementById('fl-insufficient').textContent =
+          !info.dual && !stats.avgKml ? 'ข้อมูลยังไม่พอสำหรับคำนวณ' : '';
+        document.getElementById('fl-form-title').textContent = flEditing ? 'แก้ไขรายการเติมน้ำมัน'
+          : info.isEV ? 'บันทึกการชาร์จไฟ' : 'บันทึกการเติมน้ำมัน';
+        document.getElementById('btn-fl-save').textContent = flEditing ? 'บันทึกการแก้ไข' : 'บันทึกรายการนี้';
+        document.getElementById('fl-date-row').style.display = info.isEV ? 'none' : '';
+        document.getElementById('fl-idle-tip').hidden = info.isEV || info.meta.unit !== 'ลิตร';
+        refreshFuelDate();
         // 1-Tap Calibration Sync Banner
         const syncBanner = document.getElementById('fl-sync-banner');
         const syncTxt = document.getElementById('fl-sync-txt');
@@ -13110,11 +13168,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (priceEditLbl) priceEditLbl.textContent = info.isEV ? 'แก้ค่าไฟต่อหน่วย:' : 'แก้ราคาหน้าหัวจ่าย:';
 
         const brands = getFlBrandList(info);
+        if (flEditing && flBrand && !brands.some(b => b.name === flBrand)) brands.push({name:flBrand});
         if (!brands.some((b) => b.name === flBrand)) flBrand = brands[0].name;
         const brandWrap = document.getElementById('fl-brand-chips');
         if (brandWrap) {
           brandWrap.innerHTML = brands.map((b) =>
-            `<button type="button" data-fl-brand="${b.name}" class="plat-chip ${b.name === flBrand ? 'active' : ''} px-2.5 py-1 rounded-full font-semibold cursor-pointer whitespace-nowrap">${b.name}</button>`
+            `<button type="button" data-fl-brand="${escapeHtml(b.name)}" class="plat-chip ${b.name === flBrand ? 'active' : ''} px-2.5 py-1 rounded-full font-semibold cursor-pointer whitespace-nowrap">${escapeHtml(b.name)}</button>`
           ).join('');
           brandWrap.querySelectorAll('[data-fl-brand]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -13172,7 +13231,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tankHint.textContent = flFullTank
             ? (info.isEV
               ? `✓ ชาร์จเต็ม: คำนวณ กม./${info.unitShort} เป๊ะของรอบนี้ทันที`
-              : `✓ เต็มถัง: คำนวณ กม./${info.unitShort} เป๊ะของถังนี้ทันที`)
+              : `เติมเต็มถัง 2 ครั้ง เพื่อวัด กม./${info.unitShort} รวมยอดเติมระหว่างรอบ`)
             : (info.isEV
               ? `⚡ ชาร์จบางส่วน: จดยอดเงินไว้ แล้วทบ${info.meta.unit}ไปคำนวณรอบชาร์จเต็มถัดไป (เลขไม่เพี้ยน)`
               : `⚡ ไม่เต็มถัง: จดยอดเงินไว้ แล้วทบ${info.meta.unit}ไปคำนวณรอบเต็มถังถัดไป (เลขไม่เพี้ยน)`);
@@ -13229,7 +13288,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               return rFam === 'oil' && rKind === 'main';
             })
             .slice()
-            .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || (Number(b.odo) || 0) - (Number(a.odo) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0));
+            .sort((a,b) => compareFuelDates(b,a));
 
           if (allSorted.length === 0) {
             histEl.innerHTML = `
@@ -13253,7 +13312,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
               let statBadge = info.dual
                 ? '<span class="text-[10.5px] text-[#8c7e70]">เก็บยอดเติมแยกตามเชื้อเพลิง</span>'
-                : '<span class="text-[10.5px] text-[#8c7e70]">จุดตั้งต้นวัดระยะ</span>';
+                : '<span class="text-[10.5px] text-[#8c7e70]">ข้อมูลยังไม่พอสำหรับคำนวณ</span>';
               if (rMeta && rMeta.kind === 'full') {
                 const rollTxt = rMeta.rolledCount > 0 ? ` (+ทบ ${rMeta.rolledCount})` : '';
                 statBadge = `<span class="font-bold text-[#3567a3] tabular">+${fmt(rMeta.deltaKm)} กม. • ${rMeta.kml.toFixed(1)} กม./${escapeHtml(uShort)} (฿${rMeta.bkm.toFixed(2)}/กม.)${rollTxt}</span>`;
@@ -13263,16 +13322,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
               return `
                 <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1.5">
-                  <div class="flex items-center justify-between gap-2">
+                  <div class="fl-head">
                     <div class="flex items-center gap-1.5 min-w-0">
                       <span class="px-2 py-0.5 rounded-lg bg-white border border-[#e7ded0] text-[11px] font-bold text-[#2e261f] shrink-0">${escapeHtml(r.brand || 'อื่นๆ')}</span>
                       ${kindBadge}
-                      <span class="text-[11px] text-[#75685c] truncate">${escapeHtml(formatThaiDate(r.isoDate))}</span>
+                      <span class="text-[11px] text-[#75685c] truncate">${isBackupDate(r.isoDate) ? escapeHtml(formatThaiDate(r.isoDate)) : 'ไม่ทราบวันที่'}</span>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
                       <span class="text-sm font-extrabold text-[#2e261f] tabular">฿${fmt(r.baht)}</span>
-                      <button type="button" data-fl-del="${escapeHtml(r.id)}" aria-label="ลบรายการนี้"
-                        class="w-6 h-6 rounded-lg bg-white border border-[#e7ded0] text-[#a6998c] hover:text-[#eb7a6b] text-[11px] font-bold cursor-pointer">✕</button>
+                      ${info.isEV ? '' : `<button type="button" data-fl-edit="${escapeHtml(r.id)}" aria-label="แก้ไขรายการเติมน้ำมัน ${escapeHtml(formatThaiDate(r.isoDate))}">✎</button>`}
+                      <button type="button" data-fl-del="${escapeHtml(r.id)}" aria-label="ลบรายการนี้">✕</button>
                     </div>
                   </div>
                   <div class="flex items-center justify-between gap-2 text-[11px] text-[#75685c] tabular">
@@ -13284,30 +13343,33 @@ body:not(.dark-mode) #vroomi-preview-bar {
               `;
             }).join('');
 
+            histEl.querySelectorAll('[data-fl-edit]').forEach(btn => btn.addEventListener('click', () => {
+              const target = fuelLogs.find(r => String(r.id) === btn.dataset.flEdit);
+              if (!target) return;
+              flEditing = { ...target };
+              flFormOpen = flPriceEdited = true;
+              flBrand = target.brand || 'อื่น ๆ';
+              flDualKind = target.fuelKind || 'main';
+              flFullTank = target.fullTank !== false;
+              inpFlPrice.value = target.price ?? '';
+              inpFlBaht.value = target.baht ?? '';
+              inpFlOdo.value = target.odo ?? '';
+              flDate.value = isBackupDate(target.isoDate) ? target.isoDate : '';
+              flPriceEditRow.classList.remove('hidden');
+              renderFuelLogbook();
+              flDate.focus({preventScroll:true});
+              document.getElementById('fl-form-wrap').scrollIntoView({block:'start'});
+            }));
             histEl.querySelectorAll('[data-fl-del]').forEach((btn) => {
               btn.addEventListener('click', () => {
                 const delId = btn.getAttribute('data-fl-del');
                 const target = fuelLogs.find((x) => String(x.id) === String(delId));
                 const title = info.isEV ? 'ลบประวัติการชาร์จนี้ใช่ไหม?' : 'ลบประวัติการเติมนี้ใช่ไหม?';
                 const desc = target
-                  ? `${target.brand || 'อื่นๆ'} • ฿${fmt(target.baht)} (${formatThaiDate(target.isoDate)})\nลบแล้วไม่สามารถกู้คืนอัตโนมัติได้`
+                  ? `${target.brand || 'อื่นๆ'} • ฿${fmt(target.baht)} (${formatThaiDate(target.isoDate)})\nลบแล้วเลิกทำได้ภายใน 5 วินาที`
                   : 'ต้องการลบรายการนี้ใช่ไหม?';
                 openConfirm(title, desc, 'ลบเลย', '#eb7a6b', () => {
-                  if (!target) return;
-                  fuelLogs = fuelLogs.filter((x) => x !== target);
-                  const key = 'fuel_' + delId;
-                  appMeta.deletedIds[key] = Date.now();
-                  writeJSON(META_KEY, appMeta);
-                  writeJSON(FUEL_LOG_KEY, fuelLogs);
-                  renderFuelLogbook();
-                  offerUndo(() => {
-                    fuelLogs.push({ ...target, updatedAt: restoredEntryTime(key) });
-                    writeJSON(META_KEY, appMeta);
-                    writeJSON(FUEL_LOG_KEY, fuelLogs);
-                    renderFuelLogbook();
-                    return true;
-                  });
-                  showToast(info.isEV ? 'ลบรายการชาร์จไฟแล้ว' : 'ลบรายการเติมน้ำมันแล้ว');
+                  withLogLock(() => deleteFuel(target, info.isEV));
                 });
               });
             });
@@ -13332,6 +13394,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       if (btnFlToggle) {
         btnFlToggle.addEventListener('click', () => {
+          flEditing = null;
+          flDate.value = todayISO();
           flFormOpen = true;
           flPriceEdited = false;
           if (flPriceEditRow) flPriceEditRow.classList.add('hidden');
@@ -13341,6 +13405,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       if (btnFlCancel) {
         btnFlCancel.addEventListener('click', () => {
+          flEditing = null;
           flFormOpen = false;
           flPriceEdited = false;
           if (flPriceEditRow) flPriceEditRow.classList.add('hidden');
@@ -13387,66 +13452,95 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
-      if (btnFlSave) {
-        btnFlSave.addEventListener('click', () => {
-          const info = getFlActiveFuelInfo();
-          const baht = Math.round(numVal(inpFlBaht) * 100) / 100;
-          const odo = Math.round(parseFloat(inpFlOdo && inpFlOdo.value) || 0);
-          const price = Math.max(0.1, parseFloat(inpFlPrice && inpFlPrice.value) || info.defaultPrice || 38.19);
-          if (baht <= 0) {
-            showToast(info.isEV ? 'กรุณากรอกจำนวนเงินที่ชาร์จก่อนนะ' : 'กรุณากรอกจำนวนเงินที่เติมก่อนนะ', true);
-            if (inpFlBaht) {
-              markFieldInvalid(inpFlBaht);
-              inpFlBaht.focus();
-            }
-            return;
-          }
-          if (odo <= 0) {
-            showToast(info.isEV ? 'กรุณากรอกเลขไมล์หน้าปัดรถเพื่อวัด กม./หน่วย จริงนะ' : `กรุณากรอกเลขไมล์หน้าปัดรถเพื่อวัด กม./${info.meta.unit} จริงนะ`, true);
-            if (inpFlOdo) {
-              markFieldInvalid(inpFlOdo);
-              inpFlOdo.focus();
-            }
-            return;
-          }
-          const rec = {
-            id: createRecordId(),
-            updatedAt: Date.now(),
-            isoDate: todayISO(),
-            brand: flBrand || 'อื่น ๆ',
-            fuelId: info.fid,
-            fuelKind: info.usePetrol ? 'petrol' : 'main',
-            dualFuel: info.dual,
-            unit: info.meta.unit,
-            baht,
-            price: Math.round(price * 100) / 100,
-            liters: Math.round((baht / price) * 100) / 100,
-            odo,
-            fullTank: Boolean(flFullTank)
-          };
-          delete appMeta.deletedIds['fuel_' + rec.id];
-          fuelLogs.unshift(rec);
-          if (!writeJSON(FUEL_LOG_KEY, fuelLogs, false)) { fuelLogs.shift(); return; }
-
-          // Auto-sync latest ODO to Today's ODO drawer & config.lastOdo (never double-counts daily profit!)
-          if (odo > (Number(config.lastOdo) || 0)) {
-            config.lastOdo = odo;
-            writeJSON(CFG_KEY, config);
-            if (typeof inpOdoStart !== 'undefined' && inpOdoStart && !inpOdoStart.value) {
-              inpOdoStart.value = odo;
-            }
-          }
-
-          flFormOpen = false;
-          flPriceEdited = false;
-          if (flPriceEditRow) flPriceEditRow.classList.add('hidden');
-          if (inpFlBaht) inpFlBaht.value = '';
-          if (inpFlOdo) inpFlOdo.value = '';
-          renderFuelLogbook();
-          if (typeof renderCarCare === 'function') renderCarCare();
-          showToast(info.isEV ? 'บันทึกลงสมุดชาร์จไฟแล้ว (ไม่หักซ้ำกำไรวันนี้ ✓)' : 'บันทึกลงสมุดน้ำมันแล้ว (ไม่หักซ้ำกำไรวันนี้ ✓)');
-        });
+      function commitFuel(next, meta = appMeta) {
+        const prior = readJSON(META_KEY, {});
+        if (!workspaceActive() || !sameValue(readJSON(FUEL_LOG_KEY, []), fuelLogs)
+            || ['deletedIds','restoredIds'].some(k => !sameValue(prior[k] || {}, appMeta[k] || {}))) {
+          return logChangeError('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาเปิดหน้าใหม่');
+        }
+        const writes = [[FUEL_LOG_KEY, next]];
+        if (meta !== appMeta) writes.unshift([META_KEY, { ...prior, deletedIds:meta.deletedIds, restoredIds:meta.restoredIds }]);
+        if (!writeWorkspaceBatch(writes)) return logChangeError('บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง');
+        fuelLogs = next;
+        appMeta = meta;
+        scheduleCloudSync();
+        renderFuelLogbook();
+        return true;
       }
+
+      function deleteFuel(target, ev) {
+        if (!target || !fuelLogs.includes(target)) return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+        const key = 'fuel_' + target.id;
+        const time = Math.max(Date.now(), (Number(target.updatedAt) || 0) + 1, (appMeta.restoredIds?.[key] || 0) + 1);
+        const meta = { ...appMeta, deletedIds:{ ...appMeta.deletedIds, [key]:time } };
+        if (!commitFuel(fuelLogs.filter(r => r !== target), meta)) return;
+        if (flEditing && target.id === flEditing.id) btnFlCancel.click();
+        const label = ev ? 'ลบรายการชาร์จไฟแล้ว' : 'ลบรายการเติมน้ำมันแล้ว';
+        const undo = () => withLogLock(() => {
+          if (appMeta.deletedIds[key] !== time || fuelLogs.some(r => String(r.id) === String(target.id))) {
+            return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+          }
+          const restored = { ...appMeta, deletedIds:{ ...appMeta.deletedIds }, restoredIds:{ ...appMeta.restoredIds } };
+          return commitFuel([...fuelLogs, { ...target, updatedAt:restoredEntryTime(key, restored) }], restored);
+        });
+        offerUndo(Object.assign(undo, {label}));
+      }
+
+      function fuelDraft(info, id) {
+        const old = flEditing;
+        const isoDate = info.isEV ? todayISO() : flDate.value;
+        const baht = Math.round(Number(inpFlBaht.value) * 100) / 100;
+        const price = Math.round(Number(inpFlPrice.value) * 100) / 100;
+        if (price < 0.1) return null;
+        const odo = Math.round(Number(inpFlOdo.value));
+        const liters = old && Number(old.liters) > 0 && Number(old.baht) === baht && Number(old.price) === price
+          ? Number(old.liters) : Math.round(baht / price * 100) / 100;
+        if (!isBackupDate(isoDate) || isoDate > todayISO()
+          || ![baht,price,odo,liters].every(n => Number.isFinite(n) && n > 0 && n <= Number.MAX_SAFE_INTEGER)) return null;
+        const fuelKind = info.usePetrol ? 'petrol' : 'main';
+        const keepFuel = old && (old.fuelKind || 'main') === fuelKind;
+        return { ...old, id, isoDate, brand:flBrand, baht, price, liters, odo, fullTank:flFullTank,
+          fuelKind, fuelId:keepFuel ? old.fuelId : info.fid, dualFuel:old?.dualFuel ?? info.dual,
+          unit:keepFuel ? old.unit || info.meta.unit : info.meta.unit };
+      }
+
+      if (btnFlSave) btnFlSave.addEventListener('click', () => {
+        const info = getFlActiveFuelInfo();
+        const old = flEditing;
+        const entry = fuelDraft(info, old?.id ?? createRecordId());
+        if (!entry) {
+          const wrongDate = !info.isEV && (!isBackupDate(flDate.value) || flDate.value > todayISO());
+          showToast(wrongDate ? 'เลือกวันที่เติมไม่เกินวันนี้' : 'กรุณาตรวจสอบยอดเงิน ราคา และเลขไมล์ ต้องมากกว่า 0', true);
+          if (wrongDate) flDate.focus();
+          else flPriceEditRow.classList.remove('hidden');
+          return;
+        }
+        const source = fuelLogs;
+        const proposed = old ? source.map(r => r.id === old.id ? entry : r) : [entry, ...source];
+        const save = () => withLogLock(() => {
+          if (!flFormOpen || old !== flEditing || source !== fuelLogs
+            || (old && !sameValue(old, source.find(r => r.id === old.id)))
+            || appMeta.deletedIds['fuel_' + entry.id] || entry.isoDate > todayISO()) {
+            return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+          }
+          entry.updatedAt = Math.max(Date.now(), (Number(old?.updatedAt) || 0) + 1);
+          if (!commitFuel(proposed)) return;
+          if (!old && entry.isoDate === todayISO() && entry.odo > (Number(config.lastOdo) || 0)) {
+            const next = { ...config, lastOdo:entry.odo };
+            if (writeJSON(CFG_KEY, next, false)) {
+              config = next;
+              if (inpOdoStart && !inpOdoStart.value) inpOdoStart.value = entry.odo;
+            }
+          }
+          btnFlCancel.click();
+          renderCarCare();
+          showToast(old ? 'บันทึกการแก้ไขแล้ว' : info.isEV ? 'บันทึกลงสมุดชาร์จไฟแล้ว' : 'บันทึกลงสมุดน้ำมันแล้ว (ไม่หักซ้ำกำไรวันนี้ ✓)');
+        });
+        if (!info.isEV && fuelOdoConflict(proposed, entry)) {
+          openConfirm('ตรวจสอบเลขไมล์', 'เลขไมล์รายการนี้ไม่สอดคล้องกับประวัติเดิม กรุณาตรวจสอบอีกครั้ง หากคุณเปลี่ยนรถ สามารถยืนยันเพื่อบันทึกได้',
+            'ยืนยันบันทึก', '#276348', save);
+        } else save();
+      });
 
       let sosData = readJSON(SOS_KEY, { insName: '', insTel: '', famName: '', famTel: '' });
       const sosInsName = document.getElementById('sos-ins-name');
@@ -16638,7 +16732,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       document.addEventListener('vroomi:undo-available', (event) => {
         pendingUndo = event.detail;
         undoDeadline = performance.now() + 5000;
-        showUndoBar('ลบรายการแล้ว • กดเลิกทำได้ภายใน 5 วิ', false);
+        showUndoBar(pendingUndo.label || 'ลบรายการแล้ว • กดเลิกทำได้ภายใน 5 วิ', false);
       });
 
       document.addEventListener('vroomi:log-error', (event) => {
