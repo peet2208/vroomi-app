@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-DBQ2YSBj1U9hkUFZfrCQW2CPH6cWcDZI0MafXyot5kc=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-hApH8bCzQO0RMPgeV9yASOwEJlAT3oLix8xpBThuE+0=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -2304,6 +2304,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: var(--sage);
       color: var(--ink-main);
     }
+    .vroomi-cam-svg {
+      width: 1.125rem;
+      height: 1.125rem;
+      color: #174D3C;
+      flex-shrink: 0;
+    }
+    body.dark-mode .vroomi-cam-svg,
+    body.eye-shield-on .vroomi-cam-svg {
+      color: #8fe0b5;
+    }
     /* V3.0 Final UI Polish: Cozy Minimal Pills, Chips, Steppers & Spaced Coach/Tax Dialog */
     .sr-only {
       position: absolute !important;
@@ -2795,7 +2805,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div id="plus-assist-bar" class="hidden">
                 <div class="vroomi-plus-assist-hdr">✦ ผู้ช่วย Plus</div>
                 <button id="btn-open-ai-scan" type="button" class="vroomi-assist-btn">
-                  <span>📷</span>
+                  <svg class="vroomi-cam-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5l-2-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
                   <span>สแกนสรุปยอด</span>
                 </button>
                 <button id="btn-open-voice-log" type="button" class="vroomi-assist-btn">
@@ -3838,7 +3848,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <h3 id="fl-form-title" class="text-base font-bold"></h3>
             <div id="fl-ai-scan-row" class="hidden space-y-1.5">
               <button id="btn-fl-ai-scan" type="button" class="vroomi-assist-btn w-full">
-                <span>📷</span>
+                <svg class="vroomi-cam-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5l-2-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
                 <span>สแกนบิลเติมพลังงาน <span class="whitespace-nowrap">(น้ำมัน / LPG / EV)</span></span>
                 <span class="vroomi-plus-badge">✦ PLUS</span>
               </button>
@@ -4537,7 +4547,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div id="cfg-wear-wrap" class="hidden space-y-2">
             <div class="relative flex items-center">
               <input id="cfg-wear-rate" aria-label="ค่าเสื่อมรถ บาทต่อกิโลเมตร" type="number" step="any" min="0" placeholder="เช่น 1.0"
-                class="soft-input w-full rounded-xl pl-3 pr-16 py-2 text-sm font-bold tabular" />
+                class="soft-input w-full rounded-xl pl-4 pr-16 py-2 text-sm font-bold tabular" />
               <span class="pointer-events-none absolute right-3 text-xs font-semibold text-[#75685c] whitespace-nowrap">บ./กม.</span>
             </div>
             <div id="cfg-wear-hint" class="text-[11px] text-[#75685c] leading-snug tabular">
@@ -14366,7 +14376,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           flPriceEdited = false;
           if (flPriceEditRow) flPriceEditRow.classList.add('hidden');
           renderFuelLogbook();
-          if (inpFlBaht) inpFlBaht.focus();
+          if (inpFlBaht && !document.body.classList.contains('vroomi-plus-active')) inpFlBaht.focus();
         });
       }
       if (btnFlCancel) {
@@ -14717,15 +14727,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (!activeDays.has(iso)) continue;
           const hasLocal = Object.prototype.hasOwnProperty.call(localObj, iso);
           const hasRemote = Object.prototype.hasOwnProperty.call(remoteObj, iso);
-          if (hasLocal && !hasRemote) { out[iso] = localObj[iso]; continue; }
-          if (!hasLocal && hasRemote) { out[iso] = remoteObj[iso]; continue; }
-          if (localObj[iso] === remoteObj[iso]) { out[iso] = localObj[iso]; continue; }
           const lTs = localLatest.get(iso) || 0;
           const rTs = remoteLatest.get(iso) || 0;
-          if (lTs > rTs || (remoteDeletedDays.has(iso) && lTs > 0) || (hasPending && lTs >= rTs && lTs > 0)) {
-            out[iso] = localObj[iso];
-          } else {
+          const localWins = lTs > rTs || (remoteDeletedDays.has(iso) && lTs > 0) || (hasPending && lTs >= rTs && lTs > 0);
+          if (localWins) {
+            if (hasLocal) out[iso] = localObj[iso];
+          } else if (hasRemote) {
             out[iso] = remoteObj[iso];
+          } else if (hasLocal) {
+            out[iso] = localObj[iso];
           }
         }
         return out;
@@ -16502,7 +16512,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
         navigateToVehicleSubTool('fuellog');
         // Reuse the existing form without resetting an unfinished entry or edit.
         if (!flFormOpen) btnFlToggle.click();
-        document.getElementById('fl-form-wrap').scrollIntoView({behavior:'instant', block:'start'});
+        const isPlus = document.body.classList.contains('vroomi-plus-active');
+        if (isPlus && document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+        const target = isPlus
+          ? (document.getElementById('fl-form-title') || document.getElementById('fl-form-wrap'))
+          : document.getElementById('fl-form-wrap');
+        target?.scrollIntoView({behavior:'instant', block:'start'});
       }
       document.getElementById('btn-today-fuel').addEventListener('click', openFuelEntry);
 

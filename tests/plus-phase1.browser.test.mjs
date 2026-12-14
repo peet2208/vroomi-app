@@ -915,6 +915,22 @@ test('Surgical UI Polish (UI-1..UI-5): wear presets & hint, Cozy Coach pills & f
   const beforeYear = await page.inputValue('#plus-print-year');
   await page.click('#plus-print-year-prev');
   assert.equal(Number(await page.inputValue('#plus-print-year')), Number(beforeYear) - 1);
+  await page.locator('#plus-print-dialog form[method="dialog"] button').click();
+
+  // Inline SVG camera icons on #btn-open-ai-scan and #btn-fl-ai-scan
+  await page.click('#tab-btn-today');
+  assert.equal(await page.locator('#btn-open-ai-scan svg.vroomi-cam-svg').count(), 1);
+  // Plus mode: clicking #btn-today-fuel must NOT focus #inp-fl-baht (keeps mobile keyboard down for AI Scan button)
+  await page.click('#btn-today-fuel');
+  await page.waitForSelector('#btn-fl-ai-scan', { state: 'visible' });
+  assert.equal(await page.locator('#btn-fl-ai-scan svg.vroomi-cam-svg').count(), 1);
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'inp-fl-baht', 'Plus mode must NOT auto-focus #inp-fl-baht');
+
+  // Free mode: clicking #btn-today-fuel MUST still focus #inp-fl-baht as before
+  const { page: freeFuelPage, errors: freeFuelErrs } = await openApp(t, { query: '', viewport: { width: 390, height: 844 } });
+  await freeFuelPage.click('#btn-today-fuel');
+  assert.equal(await freeFuelPage.evaluate(() => document.activeElement?.id), 'inp-fl-baht', 'Free mode must keep auto-focusing #inp-fl-baht');
+  assert.deepEqual(freeFuelErrs, []);
 
   assert.deepEqual(nativeDialogs, []);
   assert.deepEqual(errors, []);

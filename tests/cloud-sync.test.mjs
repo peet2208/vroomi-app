@@ -700,3 +700,35 @@ test('DEPR-C21 C22 C23 same shift: concurrent SQLite Worker race and retry keep 
     f.db.close();
   }
 });
+
+test('P1 Server Sync Merge: deleting shift and adding new shift on same day updates dailyFixed and clears stale dailyTax (and removes deleted-only days)', async () => {
+  const f = fixture();
+  const targetDay = '2026-12-14';
+  const deletedOnlyDay = '2026-12-13';
+  const oldShift = ledger(801, { isoDate: targetDay, updatedAt: t, payout: 1000 });
+  const goneShift = ledger(802, { isoDate: deletedOnlyDay, updatedAt: t, payout: 900 });
+  const initial = await f.sync('POST', v25(0, {
+    logs: [oldShift, goneShift],
+    dailyFixed: { [targetDay]: 333, [deletedOnlyDay]: 333 },
+    dailyTax: { [targetDay]: 33, [deletedOnlyDay]: 33 }
+  }));
+  assert.equal(initial.status, 200);
+
+  // Incoming deletes oldShift (801) & goneShift (802), adds newShift (803) on targetDay with dailyFixed=400 and NO dailyTax
+  const newShift = ledger(803, { isoDate: targetDay, updatedAt: t + 50, payout: 1500 });
+  const next = await f.sync('POST', v25(initial.updatedAt, {
+    logs: [newShift],
+    deletedIds: { '801': t + 20, '802': t + 20 },
+    dailyFixed: { [targetDay]: 400 },
+    dailyTax: {}
+  }));
+  assert.equal(next.status, 200);
+  const snap = (await f.sync()).payload;
+  assert.deepEqual(snap.logs.map((r) => r.id), [803]);
+  assert.equal(snap.dailyFixed[targetDay], 400, 'dailyFixed must update to 400, not revert to 333');
+  assert.equal(Object.hasOwn(snap.dailyTax, targetDay), false, 'stale dailyTax 33 must be cleared when incoming omits it');
+  assert.equal(Object.hasOwn(snap.dailyFixed, deletedOnlyDay), false, 'deleted-only day must be removed from dailyFixed');
+  assert.equal(Object.hasOwn(snap.dailyTax, deletedOnlyDay), false, 'deleted-only day must be removed from dailyTax');
+  f.db.close();
+});
+
