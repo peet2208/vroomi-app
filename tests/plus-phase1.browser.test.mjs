@@ -344,3 +344,296 @@ test('Plus Preview: Energy Receipt AI Scan applies readable fields only, never c
   assert.deepEqual(nativeDialogs, []);
   assert.deepEqual(errors, []);
 });
+
+test('AI Scan Polish: hard-block guard (tamper-proof), 100% Thai fallback, mixed batch, modal reset & stale response guard', async (t) => {
+  const pngBuf = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=',
+    'base64'
+  );
+
+  const mockResponseQueue = [];
+  let pendingResolve = null;
+
+  const owner = 'sub-test-driver';
+  const { page, errors, nativeDialogs } = await openApp(t, {
+    query: '?plus=preview',
+    viewport: { width: 390, height: 844 },
+    api: async (_req, url) => {
+      if (url.pathname === '/api/me') {
+        return {
+          json: {
+            configured: true,
+            loggedIn: true,
+            user: { id: owner, sub: owner, email: 'driver@example.com', name: 'Test Driver' },
+            accountGeneration: 1
+          }
+        };
+      }
+      if (url.pathname === '/api/sync') {
+        return { json: { ok: true, accountId: owner, owner, updatedAt: 100, payload: {} } };
+      }
+      if (url.pathname === '/api/ai-scan') {
+        const next = mockResponseQueue.shift();
+        if (next && next.delayUntilResolved) {
+          await new Promise((r) => { pendingResolve = r; });
+        }
+        return {
+          status: next?.status || 200,
+          json: next?.body || { ok: true, items: [], succeededCount: 0, failedCount: 0 }
+        };
+      }
+      return null;
+    }
+  });
+
+  // Wait for /api/me auth state to hydrate
+  await page.waitForTimeout(200);
+
+  // 1. Open Income Scan modal -> verify progressive disclosure & disabled confirm
+  await page.click('#btn-open-ai-scan');
+  assert.equal(await page.locator('#modal-ai-scan').isVisible(), true);
+  assert.equal(await page.locator('#btn-ai-scan-more').isVisible(), false, '+ สแกนเพิ่ม must be hidden before scan');
+  assert.equal(await page.locator('#btn-ai-scan-apply').isDisabled(), true, 'Confirm button must be disabled before scan');
+
+  // 2. Upload mixed batch: valid Grab + PromptPay (needs_review) + 6 blocked items
+  mockResponseQueue.push({
+    body: {
+      ok: true,
+      succeededCount: 8,
+      failedCount: 0,
+      items: [
+        {
+          ok: true, eligibility: 'eligible', canSelect: true, includeByDefault: true, selected: true,
+          documentType: 'app_summary', documentTypeLabel: 'สรุปยอดแอป', platform: 'Grab',
+          periodStart: '2026-12-14', amountSatang: 120000, amountLabel: 'รายได้สุทธิ',
+          confidence: 'high', confidenceLabel: 'มั่นใจสูง', warnings: [], imageHash: 'h-grab'
+        },
+        {
+          ok: true, eligibility: 'needs_review', canSelect: true, includeByDefault: false, selected: false,
+          documentType: 'promptpay_slip', documentTypeLabel: 'สลิปโอนเงิน', platform: 'งานนอก',
+          periodStart: '2026-12-14', amountSatang: 45000, amountLabel: 'รับโอนเงิน',
+          confidence: 'medium', confidenceLabel: 'ควรตรวจสอบ',
+          warnings: [{ code: 'pp', text: 'Simulated English warning should fallback' }], imageHash: 'h-pp'
+        },
+        {
+          ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+          documentType: 'unrelated', documentTypeLabel: 'ภาพไม่เกี่ยวข้อง',
+          amountSatang: 99900, confidence: 'low', confidenceLabel: 'ไม่ชัดเจน',
+          blockedReason: 'ภาพนี้ไม่เกี่ยวข้องหรือไม่ใช่เอกสารรายรับ', warnings: [], imageHash: 'h-unrel'
+        },
+        {
+          ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+          documentType: 'vroomi_summary', documentTypeLabel: 'ภาพไม่เกี่ยวข้อง',
+          amountSatang: 150000, confidence: 'high', confidenceLabel: 'มั่นใจสูง',
+          blockedReason: 'ภาพหน้าจอสรุปยอดของ Vroomi เอง ไม่สามารถนำเข้าเป็นรายได้ซ้ำได้',
+          warnings: [{ code: 'model', text: 'Simulated or custom Vroomi summary screen detected.' }], imageHash: 'h-vroomi'
+        },
+        {
+          ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+          documentType: 'withdrawal', documentTypeLabel: 'สลิปถอนเงิน',
+          amountSatang: 300000, confidence: 'high', confidenceLabel: 'มั่นใจสูง',
+          blockedReason: 'สลิปถอนเงินไม่ใช่รายได้ใหม่ ไม่สามารถนำเข้าได้', warnings: [], imageHash: 'h-wd'
+        },
+        {
+          ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+          documentType: 'credit_topup', documentTypeLabel: 'สลิปเติมเครดิต',
+          amountSatang: 50000, confidence: 'high', confidenceLabel: 'มั่นใจสูง',
+          blockedReason: 'สลิปเติมเครดิตไม่ใช่รายได้ ไม่สามารถนำเข้าได้', warnings: [], imageHash: 'h-topup'
+        },
+        {
+          ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+          documentType: 'outgoing_transfer', documentTypeLabel: 'สลิปโอนออก',
+          amountSatang: 20000, confidence: 'high', confidenceLabel: 'มั่นใจสูง',
+          blockedReason: 'สลิปโอนเงินออกไม่ใช่รายได้ ไม่สามารถนำเข้าได้', warnings: [], imageHash: 'h-out'
+        },
+        {
+          ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+          documentType: 'energy_receipt', documentTypeLabel: 'บิลเติมพลังงาน',
+          amountSatang: 80000, confidence: 'high', confidenceLabel: 'มั่นใจสูง',
+          blockedReason: 'ภาพนี้เป็นบิลเติมพลังงาน กรุณาใช้สแกนในสมุดเติมพลังงานแทน', warnings: [], imageHash: 'h-energy'
+        }
+      ]
+    }
+  });
+
+  await page.setInputFiles('#inp-ai-scan-files', { name: 'grab.png', mimeType: 'image/png', buffer: pngBuf });
+  await page.waitForSelector('#ai-scan-results [data-eligibility="eligible"]');
+
+  // Progressive disclosure: + สแกนเพิ่ม is now visible
+  assert.equal(await page.locator('#btn-ai-scan-more').isVisible(), true, '+ สแกนเพิ่ม should appear after scan');
+  assert.equal(await page.locator('#btn-ai-scan-apply').isDisabled(), false);
+
+  // 100% Thai fallback: zero raw English warning strings leaked into DOM
+  const resultsText = await page.locator('#ai-scan-results').textContent();
+  assert.ok(!resultsText.includes('Simulated or custom Vroomi'), 'English warning leaked into DOM');
+  assert.ok(!resultsText.includes('Simulated English warning'), 'English warning leaked into DOM');
+  assert.ok(resultsText.includes('สรุปยอดแอป'));
+  assert.ok(resultsText.includes('สลิปถอนเงิน'));
+  assert.ok(resultsText.includes('สลิปเติมเครดิต'));
+  assert.ok(resultsText.includes('สลิปโอนออก'));
+  assert.ok(resultsText.includes('ไม่สามารถนำเข้าได้'));
+
+  // All 6 blocked checkboxes MUST be disabled and unchecked
+  const blockedCheckboxes = await page.locator('#ai-scan-results [data-eligibility="blocked"] input[type="checkbox"]').evaluateAll(
+    (els) => els.map((e) => ({ disabled: e.disabled, checked: e.checked }))
+  );
+  assert.equal(blockedCheckboxes.length, 6);
+  for (const cb of blockedCheckboxes) {
+    assert.equal(cb.disabled, true);
+    assert.equal(cb.checked, false);
+  }
+
+  // Tamper test: force-enable & check all blocked checkboxes in DOM -> total & apply MUST still exclude them!
+  await page.evaluate(() => {
+    document.querySelectorAll('#ai-scan-results [data-eligibility="blocked"] input[type="checkbox"]').forEach((cb) => {
+      cb.disabled = false;
+      cb.checked = true;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+  assert.equal(await page.locator('#ai-scan-total-lbl').textContent(), '+฿1,200');
+
+  // Apply -> ONLY valid Grab 1,200 is applied
+  await page.click('#btn-ai-scan-apply');
+  assert.equal(await page.inputValue('#inp-payout'), '1200');
+  assert.ok(await page.locator('#platform-chips-wrap [data-plat="Grab"]').evaluate((e) => e.classList.contains('active')));
+
+  // 3. Stale response & modal reset guard: start slow scan, close & reopen modal -> stale response must be ignored
+  mockResponseQueue.push({
+    delayUntilResolved: true,
+    body: {
+      ok: true, succeededCount: 1, failedCount: 0,
+      items: [{
+        ok: true, eligibility: 'eligible', canSelect: true, includeByDefault: true, selected: true,
+        documentType: 'app_summary', platform: 'Bolt', periodStart: '2026-12-14',
+        amountSatang: 999900, confidence: 'high', warnings: [], imageHash: 'h-stale'
+      }]
+    }
+  });
+  await page.click('#btn-open-ai-scan');
+  await page.setInputFiles('#inp-ai-scan-files', { name: 'slow.png', mimeType: 'image/png', buffer: pngBuf });
+  await page.waitForTimeout(100);
+  // Close modal while request is in-flight, then reopen cleanly
+  await page.click('#btn-ai-scan-cancel');
+  await page.click('#btn-open-ai-scan');
+  if (pendingResolve) pendingResolve();
+  await page.waitForTimeout(150);
+  // Modal must still be empty (stale Bolt 9,999 ignored) and main form payout untouched (still 1200)
+  assert.equal(await page.locator('#ai-scan-results > *').count(), 0);
+  assert.equal(await page.inputValue('#inp-payout'), '1200');
+
+  assert.deepEqual(nativeDialogs, []);
+  assert.deepEqual(errors, []);
+});
+
+test('AI Scan Breathable Modal Layout: Camera vs Gallery, 390px 1-line buttons, Energy wrong-mode block & 320/360/390/430px + enlarged text', async (t) => {
+  const pngBuf = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=',
+    'base64'
+  );
+  const owner = 'sub-test-driver';
+  const authApi = async (_req, url) => {
+    if (url.pathname === '/api/me') {
+      return {
+        json: {
+          configured: true, loggedIn: true,
+          user: { id: owner, sub: owner, email: 'driver@example.com', name: 'Test Driver' },
+          accountGeneration: 1
+        }
+      };
+    }
+    if (url.pathname === '/api/sync') {
+      return { json: { ok: true, accountId: owner, owner, updatedAt: 100, payload: {} } };
+    }
+    if (url.pathname === '/api/ai-scan') {
+      return {
+        json: {
+          ok: true, succeededCount: 1, failedCount: 0,
+          items: [{
+            ok: true, eligibility: 'blocked', canSelect: false, includeByDefault: false, selected: false,
+            documentType: 'app_summary', documentTypeLabel: 'สรุปยอดแอป', confidence: 'high', confidenceLabel: 'มั่นใจสูง',
+            blockedReason: 'ภาพนี้ไม่ใช่บิลเติมพลังงาน ไม่สามารถนำเข้าสมุดเติมพลังงานได้', warnings: []
+          }]
+        }
+      };
+    }
+    return null;
+  };
+
+  // Part A: Income mode at 390px
+  const { page, errors, nativeDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 }, api: authApi });
+
+  // Separate Camera vs Gallery inputs
+  const inputAttrs = await page.evaluate(() => {
+    const cam = document.getElementById('inp-ai-scan-camera');
+    const gal = document.getElementById('inp-ai-scan-files');
+    return {
+      camCapture: cam?.getAttribute('capture'),
+      camMultiple: cam?.hasAttribute('multiple'),
+      galCapture: gal?.getAttribute('capture'),
+      galMultiple: gal?.hasAttribute('multiple')
+    };
+  });
+  assert.equal(inputAttrs.camCapture, 'environment');
+  assert.equal(inputAttrs.camMultiple, false);
+  assert.equal(inputAttrs.galCapture, null);
+  assert.equal(inputAttrs.galMultiple, true);
+
+  await page.click('#btn-open-ai-scan');
+  const incomeBtnBox = await page.locator('#btn-ai-scan-pick').boundingBox();
+  assert.ok(incomeBtnBox.height >= 44 && incomeBtnBox.height <= 56, `Income pick button height=${incomeBtnBox.height}`);
+  assert.ok(incomeBtnBox.width >= 300, `Income pick button should be full width, got ${incomeBtnBox.width}`);
+  assert.equal(await page.locator('#ai-scan-energy-actions').isVisible(), false);
+  assert.equal(await page.locator('#btn-ai-scan-more').isVisible(), false);
+  assert.equal(await page.locator('#btn-ai-scan-apply').isDisabled(), true);
+  assert.deepEqual(nativeDialogs, []);
+  assert.deepEqual(errors, []);
+
+  // Part B: Energy mode at 390px + wrong-mode block + responsive 320/360/390/430 + enlarged text
+  const { page: ePage, errors: eErrors, nativeDialogs: eDialogs } = await openApp(t, {
+    query: '?plus=preview&action=fuel', viewport: { width: 390, height: 844 }, api: authApi
+  });
+  await ePage.waitForTimeout(150);
+  await ePage.waitForSelector('#btn-fl-ai-scan', { state: 'visible' });
+  await ePage.click('#btn-fl-ai-scan');
+  assert.equal(await ePage.locator('#ai-scan-energy-actions').isVisible(), true);
+  assert.equal(await ePage.locator('#ai-scan-income-actions').isVisible(), false);
+  assert.equal(await ePage.locator('#btn-ai-scan-more').isVisible(), false);
+  assert.equal(await ePage.locator('#btn-ai-scan-apply').isDisabled(), true);
+
+  const camBox = await ePage.locator('#btn-ai-scan-camera').boundingBox();
+  const galBox = await ePage.locator('#btn-ai-scan-gallery-energy').boundingBox();
+  assert.ok(camBox.height >= 44 && camBox.height <= 56, `Camera button height=${camBox.height}`);
+  assert.ok(galBox.height >= 44 && galBox.height <= 56, `Gallery button height=${galBox.height}`);
+  assert.ok(Math.abs(camBox.y - galBox.y) < 4, `Energy buttons must be on same row: ${camBox.y} vs ${galBox.y}`);
+  assert.ok(Math.abs(camBox.width - galBox.width) <= 4, `Energy buttons must be 50/50: ${camBox.width} vs ${galBox.width}`);
+
+  // Wrong-mode scan in Energy mode: app_summary must be blocked & apply button stays disabled
+  await ePage.setInputFiles('#inp-ai-scan-camera', { name: 'grab_summary.png', mimeType: 'image/png', buffer: pngBuf });
+  await ePage.waitForSelector('#ai-scan-results [data-eligibility="blocked"]');
+  assert.equal(await ePage.locator('#btn-ai-scan-apply').isDisabled(), true, 'Confirm button must stay disabled when only blocked items exist');
+
+  // Responsive overflow check across 320, 360, 390, 430 + enlarged text (vroomi-font-lg)
+  for (const width of [320, 360, 390, 430]) {
+    await ePage.setViewportSize({ width, height: 844 });
+    for (const enlarged of [false, true]) {
+      await ePage.evaluate((lg) => {
+        document.body.classList.toggle('vroomi-font-lg', lg);
+      }, enlarged);
+      const ov = await ePage.evaluate(() => {
+        const sheet = document.querySelector('#modal-ai-scan .vroomi-p1-modal-sheet');
+        return {
+          docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+          sheetOverflow: sheet ? sheet.scrollWidth > sheet.clientWidth + 2 : false
+        };
+      });
+      assert.equal(ov.docOverflow, false, `Doc overflow at width=${width}, enlarged=${enlarged}`);
+      assert.equal(ov.sheetOverflow, false, `Modal sheet overflow at width=${width}, enlarged=${enlarged}`);
+    }
+  }
+
+  assert.deepEqual(eDialogs, []);
+  assert.deepEqual(eErrors, []);
+});
+
+

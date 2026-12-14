@@ -480,3 +480,124 @@ test('Worker /api/ai-scan enforces auth, entitlement (ignores ?plus=preview), CS
   assert.equal(quotaRes.status, 429);
   assert.equal(quotaRes.error, 'provider_quota_exceeded');
 });
+
+test('3-tier eligibility, hard-blocked document types, wrong-mode guard, 100% Thai fallback & mixed batch', () => {
+  // 1. Blocked types keep specific documentType and enforce canSelect=false, includeByDefault=false
+  const blockedCases = [
+    { documentType: 'unrelated', amount: 500, expectedDoc: 'unrelated', expectedLabel: 'ภาพไม่เกี่ยวข้อง' },
+    { documentType: 'unknown', amount: 500, expectedDoc: 'unknown', expectedLabel: 'ภาพไม่เกี่ยวข้อง' },
+    { documentType: 'vroomi_summary', amount: 1200, expectedDoc: 'vroomi_summary', expectedLabel: 'ภาพไม่เกี่ยวข้อง' },
+    { documentType: 'withdrawal', amount: 2000, expectedDoc: 'withdrawal', expectedLabel: 'สลิปถอนเงิน' },
+    { documentType: 'credit_topup', amount: 300, expectedDoc: 'credit_topup', expectedLabel: 'สลิปเติมเครดิต' },
+    { documentType: 'outgoing_transfer', amount: 450, expectedDoc: 'outgoing_transfer', expectedLabel: 'สลิปโอนออก' },
+    { documentType: 'energy_receipt', amount: 600, expectedDoc: 'energy_receipt', expectedLabel: 'บิลเติมพลังงาน' }
+  ];
+  for (const c of blockedCases) {
+    const isVroomi = c.documentType === 'vroomi_summary';
+    const res = normalizeIncomeExtraction({
+      documentType: c.documentType,
+      platform: 'Grab',
+      periodType: 'daily',
+      periodStart: '2026-12-14',
+      amount: c.amount,
+      amountLabel: isVroomi ? 'Simulated or custom Vroomi summary screen detected.' : 'Detected non-income document',
+      isNetAfterCommission: true,
+      confidence: 'high',
+      warnings: [isVroomi ? 'Simulated or custom Vroomi summary screen detected.' : 'Unrelated or blocked document detected.']
+    }, { imageHash: `blk-${c.documentType}` });
+    assert.equal(res.documentType, c.expectedDoc);
+    assert.equal(res.documentTypeLabel, c.expectedLabel);
+    assert.equal(res.eligibility, 'blocked');
+    assert.equal(res.canSelect, false);
+    assert.equal(res.includeByDefault, false);
+    assert.equal(res.autoInclude, false);
+    assert.ok(res.blockedReason && /[\u0E00-\u0E7F]/.test(res.blockedReason));
+    // English warnings must be converted to Thai fallback
+    for (const w of res.warnings) {
+      assert.ok(!/Simulated or custom Vroomi/i.test(w.text), `Raw English warning leaked: ${w.text}`);
+    }
+  }
+
+  // 2. Auto-detect Vroomi self-summary even if model labels it app_summary
+  const selfVroomi = normalizeIncomeExtraction({
+    documentType: 'app_summary',
+    platform: 'Grab',
+    periodType: 'daily',
+    periodStart: '2026-12-14',
+    amount: 1500,
+    amountLabel: 'Vroomi สรุปรายได้วันนี้',
+    isNetAfterCommission: true,
+    confidence: 'high',
+    warnings: ['Vroomi summary card detected']
+  });
+  assert.equal(selfVroomi.documentType, 'vroomi_summary');
+  assert.equal(selfVroomi.eligibility, 'blocked');
+  assert.equal(selfVroomi.canSelect, false);
+
+  // 3. Unknown enum & confidence Thai mapping
+  const unknownEnum = normalizeIncomeExtraction({
+    documentType: 'mystery_receipt_xyz',
+    platform: 'Grab',
+    periodType: 'daily',
+    periodStart: '2026-12-14',
+    amount: 200,
+    confidence: 'super_sure'
+  });
+  assert.equal(unknownEnum.documentType, 'unknown');
+  assert.equal(unknownEnum.documentTypeLabel, 'ภาพไม่เกี่ยวข้อง');
+  assert.equal(unknownEnum.confidence, 'low');
+  assert.equal(unknownEnum.confidenceLabel, 'ไม่ชัดเจน');
+  assert.equal(unknownEnum.eligibility, 'blocked');
+
+  // 4. Wrong-mode guard in Energy mode: app_summary & unrelated are blocked
+  const wrongEnergy = normalizeEnergyExtraction({
+    documentType: 'app_summary',
+    stationName: 'Grab',
+    totalAmount: 1000,
+    confidence: 'high',
+    warnings: ['Driver app screenshot instead of fuel receipt']
+  });
+  assert.equal(wrongEnergy.eligibility, 'blocked');
+  assert.equal(wrongEnergy.canSelect, false);
+  assert.equal(wrongEnergy.includeByDefault, false);
+  assert.ok(/[\u0E00-\u0E7F]/.test(wrongEnergy.blockedReason));
+  for (const w of wrongEnergy.warnings) {
+    assert.ok(!/Driver app screenshot/i.test(w.text));
+  }
+
+  // 5. Mixed batch: valid Grab + unrelated + withdrawal -> only Grab selected & summed
+  const validGrab = normalizeIncomeExtraction({
+    documentType: 'app_summary',
+    platform: 'Grab',
+    periodType: 'daily',
+    periodStart: '2026-12-14',
+    periodEnd: '2026-12-14',
+    amount: 1200,
+    amountLabel: 'รายได้สุทธิ',
+    isNetAfterCommission: true,
+    confidence: 'high'
+  }, { imageHash: 'valid-grab-1' });
+  const blockedUnrelated = normalizeIncomeExtraction({
+    documentType: 'unrelated',
+    amount: 999,
+    confidence: 'low'
+  }, { imageHash: 'blk-unrel-1' });
+  const blockedWithdraw = normalizeIncomeExtraction({
+    documentType: 'withdrawal',
+    platform: 'Bolt',
+    amount: 3000,
+    confidence: 'high'
+  }, { imageHash: 'blk-wd-1' });
+
+  const mixed = analyzeIncomeBatch([validGrab, blockedUnrelated, blockedWithdraw], [], '2026-12-14');
+  assert.equal(mixed.items[0].eligibility, 'eligible');
+  assert.equal(mixed.items[0].selected, true);
+  assert.equal(mixed.items[1].eligibility, 'blocked');
+  assert.equal(mixed.items[1].canSelect, false);
+  assert.equal(mixed.items[1].selected, false);
+  assert.equal(mixed.items[2].eligibility, 'blocked');
+  assert.equal(mixed.items[2].canSelect, false);
+  assert.equal(mixed.items[2].selected, false);
+  assert.equal(mixed.totalSelectedSatang, 120000);
+});
+

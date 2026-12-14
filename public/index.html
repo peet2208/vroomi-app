@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Sl99bUUxmQ9vOCOIfS2thEPHK/rcyl5tfhhpdfePWS0=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-oEaLM4cWbTmJ3KpqI0IEllmjYqyYJl3npGDbO6ptLWQ=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -2116,6 +2116,81 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: var(--border-warm);
       color: var(--ink-main);
     }
+    .vroomi-scan-energy-grid:not(.hidden) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+    .vroomi-cash-toggle.hidden,
+    .vroomi-p1-btn-sm.hidden,
+    .vroomi-scan-secondary-btn.hidden,
+    .vroomi-scan-primary-full.hidden {
+      display: none !important;
+    }
+    .vroomi-scan-secondary-btn {
+      min-height: 44px;
+      width: 100%;
+      background: var(--bg-cream);
+      border: 1.5px solid var(--sage);
+      color: var(--ink-main);
+      border-radius: 0.875rem;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      padding: 0.45rem 0.65rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .vroomi-scan-secondary-btn:hover { background: var(--sage-soft); }
+    .vroomi-scan-primary-full {
+      min-height: 44px;
+      width: 100%;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      text-align: center;
+    }
+    @media (max-width: 375px) {
+      .vroomi-scan-primary-full,
+      .vroomi-scan-secondary-btn,
+      .vroomi-scan-energy-grid button,
+      #btn-ai-scan-apply {
+        white-space: normal;
+        line-height: 1.25;
+        padding-left: 0.45rem;
+        padding-right: 0.45rem;
+      }
+    }
+    body.vroomi-font-lg .vroomi-scan-primary-full,
+    body.vroomi-font-lg .vroomi-scan-secondary-btn,
+    body.vroomi-font-lg .vroomi-scan-energy-grid button,
+    body.vroomi-font-lg #btn-ai-scan-apply {
+      white-space: normal;
+      line-height: 1.25;
+    }
+    .vroomi-scan-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .vroomi-scan-badge-ok { background: var(--sage-soft); color: #276348; border: 1px solid var(--sage); }
+    .vroomi-scan-badge-review { background: var(--honey-soft); color: #8a5a0e; border: 1px solid var(--honey); }
+    .vroomi-scan-badge-blocked { background: var(--peach-soft); color: #9f2d22; border: 1px solid var(--peach); }
+    body.dark-mode .vroomi-scan-badge-ok { background: var(--sage-soft); color: #8fe0b5; }
+    body.dark-mode .vroomi-scan-badge-review { background: var(--honey-soft); color: #f6cc7a; }
+    body.dark-mode .vroomi-scan-badge-blocked { background: var(--peach-soft); color: #f5a49b; }
+    body.dark-mode .vroomi-scan-secondary-btn { background: var(--bg-cream); border-color: var(--sage); color: var(--ink-main); }
+    #btn-ai-scan-apply:disabled { opacity: 0.45; cursor: not-allowed; }
     body.dark-mode .vroomi-assist-btn {
       background: var(--sage-soft);
       border-color: var(--sage);
@@ -17268,8 +17343,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         // ------------------------------------------
         const scanModal = document.getElementById('modal-ai-scan');
         const scanTitle = document.getElementById('ai-scan-modal-title');
+        const scanCameraInput = document.getElementById('inp-ai-scan-camera');
         const scanFilesInput = document.getElementById('inp-ai-scan-files');
+        const scanIncomeActions = document.getElementById('ai-scan-income-actions');
+        const scanEnergyActions = document.getElementById('ai-scan-energy-actions');
         const btnScanPick = document.getElementById('btn-ai-scan-pick');
+        const btnScanCamera = document.getElementById('btn-ai-scan-camera');
+        const btnScanGalleryEnergy = document.getElementById('btn-ai-scan-gallery-energy');
         const btnScanMore = document.getElementById('btn-ai-scan-more');
         const scanStatus = document.getElementById('ai-scan-status');
         const scanResultsEl = document.getElementById('ai-scan-results');
@@ -17279,11 +17359,99 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const btnScanApply = document.getElementById('btn-ai-scan-apply');
         const maskPiiCheckbox = document.getElementById('ai-scan-mask-pii');
 
-        const scanState = { mode: 'income', busy: false, items: [], pendingFiles: [] };
+        const SCAN_DOC_TYPE_TH = {
+          app_summary: 'สรุปยอดแอป',
+          promptpay_slip: 'สลิปโอนเงิน',
+          bank_slip: 'สลิปโอนเงิน',
+          energy_receipt: 'บิลเติมพลังงาน',
+          withdrawal: 'สลิปถอนเงิน',
+          credit_topup: 'สลิปเติมเครดิต',
+          outgoing_transfer: 'สลิปโอนออก',
+          vroomi_summary: 'ภาพไม่เกี่ยวข้อง',
+          unrelated: 'ภาพไม่เกี่ยวข้อง',
+          unknown: 'ภาพไม่เกี่ยวข้อง'
+        };
+        const SCAN_CONF_TH = {
+          high: 'มั่นใจสูง',
+          medium: 'ควรตรวจสอบ',
+          low: 'ไม่ชัดเจน'
+        };
+        const SCAN_ENERGY_TH = {
+          gasoline: 'น้ำมัน',
+          lpg: 'แก๊ส LPG',
+          ev: 'ชาร์จ EV',
+          unknown: 'พลังงาน'
+        };
+        const SCAN_INCOME_BLOCKED_TYPES = new Set([
+          'unrelated', 'unknown', 'vroomi_summary', 'withdrawal', 'credit_topup', 'outgoing_transfer', 'energy_receipt'
+        ]);
+        const SCAN_ENERGY_BLOCKED_TYPES = new Set([
+          'unrelated', 'unknown', 'vroomi_summary', 'withdrawal', 'credit_topup', 'outgoing_transfer', 'app_summary', 'promptpay_slip', 'bank_slip'
+        ]);
+
+        function toThaiTextOrFallback(val, fallback) {
+          const s = String(val || '').trim();
+          if (!s) return fallback;
+          if (/[\u0E00-\u0E7F]/.test(s)) return s;
+          if (/[A-Za-z]{3,}/.test(s)) return fallback;
+          return s;
+        }
+
+        function scanDocTypeLabel(docType, serverLabel) {
+          const mapped = SCAN_DOC_TYPE_TH[String(docType || '').toLowerCase()];
+          if (mapped) return mapped;
+          return toThaiTextOrFallback(serverLabel, 'ภาพไม่เกี่ยวข้อง');
+        }
+
+        function scanConfLabel(conf, serverLabel) {
+          const mapped = SCAN_CONF_TH[String(conf || '').toLowerCase()];
+          if (mapped) return mapped;
+          return toThaiTextOrFallback(serverLabel, 'ไม่ชัดเจน');
+        }
+
+        function scanBlockedReasonTh(it, mode) {
+          if (it?.blockedReason && /[\u0E00-\u0E7F]/.test(String(it.blockedReason))) {
+            return String(it.blockedReason);
+          }
+          const dt = String(it?.documentType || 'unknown').toLowerCase();
+          if (mode === 'income' && dt === 'energy_receipt') {
+            return 'ภาพนี้เป็นบิลเติมพลังงาน ไม่สามารถนำเข้าเป็นรายรับได้ กรุณาใช้สแกนในสมุดเติมพลังงานแทน';
+          }
+          if (mode === 'energy' && (dt === 'app_summary' || dt === 'promptpay_slip' || dt === 'bank_slip')) {
+            return 'ภาพนี้ไม่ใช่บิลเติมพลังงาน ไม่สามารถนำเข้าสมุดเติมพลังงานได้';
+          }
+          if (dt === 'vroomi_summary') return 'ภาพหน้าจอสรุปยอดของ Vroomi เอง ไม่สามารถนำเข้าเป็นรายได้ซ้ำได้';
+          if (dt === 'withdrawal') return 'สลิปถอนเงินไม่ใช่รายได้ใหม่ ไม่สามารถนำเข้าได้';
+          if (dt === 'credit_topup') return 'สลิปเติมเครดิตไม่ใช่รายได้ ไม่สามารถนำเข้าได้';
+          if (dt === 'outgoing_transfer') return 'สลิปโอนเงินออกไม่ใช่รายได้ ไม่สามารถนำเข้าได้';
+          return 'ภาพนี้ไม่เกี่ยวข้องหรือไม่ใช่เอกสารที่รองรับ ไม่สามารถนำเข้าได้';
+        }
+
+        function isScanItemBlocked(it, mode) {
+          if (!it || !it.ok) return true;
+          if (it.eligibility === 'blocked' || it.canSelect === false) return true;
+          const dt = String(it.documentType || 'unknown').toLowerCase();
+          if (mode === 'energy') {
+            if (SCAN_ENERGY_BLOCKED_TYPES.has(dt)) return true;
+            return false;
+          }
+          if (SCAN_INCOME_BLOCKED_TYPES.has(dt)) return true;
+          return false;
+        }
+
+        function getScanItemEligibility(it, mode) {
+          if (isScanItemBlocked(it, mode)) return 'blocked';
+          if (it.eligibility === 'needs_review' || it.includeByDefault === false || (Array.isArray(it.warnings) && it.warnings.length > 0)) {
+            return 'needs_review';
+          }
+          return 'eligible';
+        }
+
+        const scanState = { mode: 'income', busy: false, applying: false, sessionId: 0, items: [] };
 
         function setScanStatus(msg, kind = 'info') {
           if (!scanStatus) return;
-          scanStatus.textContent = msg;
+          scanStatus.textContent = toThaiTextOrFallback(msg, 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่หรือกรอกเอง');
           scanStatus.className = kind === 'error'
             ? 'vroomi-p1-err text-xs font-semibold'
             : kind === 'warn'
@@ -17292,24 +17460,47 @@ body:not(.dark-mode) #vroomi-preview-bar {
           scanStatus.classList.remove('hidden');
         }
 
+        function setScanInputsDisabled(disabled) {
+          if (btnScanPick) btnScanPick.disabled = disabled;
+          if (btnScanCamera) btnScanCamera.disabled = disabled;
+          if (btnScanGalleryEnergy) btnScanGalleryEnergy.disabled = disabled;
+          if (btnScanMore) btnScanMore.disabled = disabled;
+        }
+
         function closeAiScanModal() {
+          scanState.sessionId += 1;
+          scanState.busy = false;
+          scanState.applying = false;
+          setScanInputsDisabled(false);
           scanModal?.classList.add('hidden');
         }
 
         function openAiScanModal(mode = 'income') {
           if (!PLUS_PREVIEW || !scanModal) return;
+          scanState.sessionId += 1;
           scanState.mode = mode === 'energy' ? 'energy' : 'income';
           scanState.items = [];
           scanState.busy = false;
-          if (scanTitle) scanTitle.textContent = scanState.mode === 'energy' ? '📷 สแกนบิลเติมพลังงาน (น้ำมัน/LPG/EV)' : '📷 สแกนสรุปยอดด้วย AI';
-          if (btnScanPick) btnScanPick.textContent = scanState.mode === 'energy' ? '📷 เลือกภาพบิลพลังงาน (1–4 รูป)' : '📷 เลือกรูปภาพ (สูงสุด 4 รูป)';
+          scanState.applying = false;
+          setScanInputsDisabled(false);
+          if (scanFilesInput) scanFilesInput.value = '';
+          if (scanCameraInput) scanCameraInput.value = '';
+          if (scanTitle) {
+            scanTitle.textContent = scanState.mode === 'energy'
+              ? '📷 สแกนบิลเติมพลังงาน (น้ำมัน/LPG/EV)'
+              : '📷 สแกนสรุปยอดด้วย AI';
+          }
+          if (scanIncomeActions) scanIncomeActions.classList.toggle('hidden', scanState.mode === 'energy');
+          if (scanEnergyActions) scanEnergyActions.classList.toggle('hidden', scanState.mode !== 'energy');
           if (btnScanMore) btnScanMore.classList.add('hidden');
           if (scanStatus) scanStatus.classList.add('hidden');
           if (scanResultsEl) scanResultsEl.replaceChildren();
           if (scanSummaryEl) scanSummaryEl.classList.add('hidden');
           if (btnScanApply) {
             btnScanApply.disabled = true;
-            btnScanApply.textContent = scanState.mode === 'energy' ? 'นำข้อมูลเข้าสมุดเติมพลังงาน' : 'ยืนยันบวกเข้าฟอร์ม';
+            btnScanApply.textContent = scanState.mode === 'energy'
+              ? 'นำข้อมูลเข้าสมุดเติมพลังงาน'
+              : 'ยืนยันบวกเข้าฟอร์ม';
           }
           scanModal.classList.remove('hidden');
         }
@@ -17320,7 +17511,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const mimeLower = String(file.type || '').toLowerCase();
           const isHeic = /heic|heif/.test(mimeLower) || /\.hei[cf]$/.test(nameLower);
           if (isHeic) {
-            // Try native browser decode; if unsupported, return clean fallback error
             try {
               const bmp = await createImageBitmap(file);
               bmp.close();
@@ -17329,7 +17519,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
           }
           if (!isHeic && !['image/jpeg', 'image/png', 'image/webp'].includes(mimeLower)) {
-            return { ok: false, error: 'unsupported_type', message: `ไม่รองรับไฟล์ชนิดนี้ (${file.name || 'unknown'})` };
+            return { ok: false, error: 'unsupported_type', message: 'ไม่รองรับไฟล์ชนิดนี้ กรุณาใช้ไฟล์ JPG, PNG หรือ WebP' };
           }
           try {
             const url = URL.createObjectURL(file);
@@ -17367,19 +17557,41 @@ body:not(.dark-mode) #vroomi-preview-bar {
               URL.revokeObjectURL(url);
             }
           } catch {
-            return { ok: false, error: 'canvas_failed', message: `เตรียมภาพไม่สำเร็จ (${file.name || 'image'}) กรุณาลองใหม่หรือกรอกเอง` };
+            return { ok: false, error: 'canvas_failed', message: 'เตรียมภาพไม่สำเร็จ กรุณาลองใหม่หรือกรอกเอง' };
           }
         }
 
         function computeScanSelectedSatang() {
           return scanState.items.reduce((sum, it) => (
-            it && it.ok && it.selected && Number.isSafeInteger(it.amountSatang) ? sum + it.amountSatang : sum
+            it && it.ok && !isScanItemBlocked(it, 'income') && it.selected && Number.isSafeInteger(it.amountSatang) && it.amountSatang > 0
+              ? sum + it.amountSatang
+              : sum
           ), 0);
+        }
+
+        function getSelectedEnergyItem() {
+          return scanState.items.find((it) => it && it.ok && !isScanItemBlocked(it, 'energy') && it.selected) || null;
+        }
+
+        function createEligibilityBadge(elig) {
+          const badge = document.createElement('span');
+          if (elig === 'blocked') {
+            badge.className = 'vroomi-scan-badge vroomi-scan-badge-blocked';
+            badge.textContent = 'ไม่สามารถนำเข้าได้';
+          } else if (elig === 'needs_review') {
+            badge.className = 'vroomi-scan-badge vroomi-scan-badge-review';
+            badge.textContent = 'ต้องตรวจสอบก่อน';
+          } else {
+            badge.className = 'vroomi-scan-badge vroomi-scan-badge-ok';
+            badge.textContent = 'นำเข้าได้';
+          }
+          return badge;
         }
 
         function renderScanResults() {
           if (!scanResultsEl) return;
           scanResultsEl.replaceChildren();
+          if (btnScanMore) btnScanMore.classList.toggle('hidden', scanState.items.length === 0);
           if (scanState.items.length === 0) {
             scanSummaryEl?.classList.add('hidden');
             if (btnScanApply) btnScanApply.disabled = true;
@@ -17387,73 +17599,128 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
 
           if (scanState.mode === 'energy') {
-            const firstOk = scanState.items.find((it) => it && it.ok);
             for (let idx = 0; idx < scanState.items.length; idx++) {
               const it = scanState.items[idx];
+              const blocked = isScanItemBlocked(it, 'energy');
+              if (blocked) it.selected = false;
+              const elig = it.ok ? getScanItemEligibility(it, 'energy') : 'blocked';
+
               const card = document.createElement('div');
               card.className = 'vroomi-p1-card space-y-1.5 text-xs';
+              card.dataset.eligibility = elig;
+
               const head = document.createElement('div');
               head.className = 'flex items-center justify-between gap-2 font-bold';
+              const left = document.createElement('label');
+              left.className = `flex items-center gap-2 min-w-0 ${blocked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`;
+              if (it.ok) {
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.disabled = blocked;
+                chk.checked = !blocked && Boolean(it.selected);
+                chk.className = 'w-4 h-4 accent-[#489b75] shrink-0';
+                chk.addEventListener('change', () => {
+                  if (isScanItemBlocked(it, 'energy')) {
+                    chk.checked = false;
+                    it.selected = false;
+                    return;
+                  }
+                  for (const other of scanState.items) {
+                    if (other !== it) other.selected = false;
+                  }
+                  it.selected = chk.checked;
+                  renderScanResults();
+                });
+                left.append(chk);
+              }
               const title = document.createElement('span');
+              title.className = 'truncate';
+              const famTh = SCAN_ENERGY_TH[String(it.energyFamily || 'unknown').toLowerCase()] || 'พลังงาน';
+              const docTh = scanDocTypeLabel(it.documentType, it.documentTypeLabel);
+              const confTh = scanConfLabel(it.confidence, it.confidenceLabel);
               title.textContent = it.ok
-                ? `⛽ ${it.stationName || it.stationBrand || 'บิลพลังงาน'} (${it.energyFamily || 'unknown'})`
+                ? (blocked
+                  ? `⛔ ${docTh} (${confTh})`
+                  : `⛽ ${it.stationName || it.stationBrand || 'บิลเติมพลังงาน'} • ${famTh} (${confTh})`)
                 : `⚠️ ภาพที่ ${idx + 1}: สแกนไม่สำเร็จ`;
+              left.append(title);
+
+              const rightTools = document.createElement('div');
+              rightTools.className = 'flex items-center gap-1.5 shrink-0';
+              if (it.ok) rightTools.append(createEligibilityBadge(elig));
               const rm = document.createElement('button');
               rm.type = 'button';
               rm.className = 'text-[#b8493b] font-bold px-2 py-1 cursor-pointer';
               rm.textContent = 'ลบ';
               rm.addEventListener('click', () => { scanState.items.splice(idx, 1); renderScanResults(); });
-              head.append(title, rm);
+              rightTools.append(rm);
+              head.append(left, rightTools);
               card.append(head);
 
               if (!it.ok) {
-                const errP = document.createElement('p');
-                errP.className = 'text-[#b8493b]';
-                errP.textContent = it.message || 'ไม่สามารถอ่านบิลนี้ได้ กรุณากรอกเอง';
+                const errP = document.createElement('div');
+                errP.className = 'vroomi-p1-err';
+                errP.textContent = toThaiTextOrFallback(it.message, 'ไม่สามารถอ่านบิลนี้ได้ กรุณากรอกเอง');
                 card.append(errP);
+              } else if (blocked) {
+                const blk = document.createElement('div');
+                blk.className = 'vroomi-p1-err';
+                blk.textContent = `⛔ ${scanBlockedReasonTh(it, 'energy')}`;
+                card.append(blk);
               } else {
                 const details = document.createElement('div');
                 details.className = 'space-y-0.5 text-[#5a4e43] tabular';
                 const parts = [];
                 if (it.receiptDate) parts.push(`วันที่: ${it.receiptDate}`);
-                if (it.totalSatang !== null) parts.push(`ยอดรวม: ฿${fmtMoneyTh(it.totalSatang)}`);
-                if (it.quantity !== null) parts.push(`ปริมาณ: ${it.quantity} ${it.unit || ''}`);
-                if (it.unitPrice !== null) parts.push(`ราคา/หน่วย: ฿${it.unitPrice}`);
+                if (Number.isSafeInteger(it.totalSatang)) parts.push(`ยอดรวม: ฿${fmtMoneyTh(it.totalSatang)}`);
+                if (it.quantity !== null && it.quantity !== undefined) parts.push(`ปริมาณ: ${it.quantity} ${it.unit || ''}`.trim());
+                if (it.unitPrice !== null && it.unitPrice !== undefined) parts.push(`ราคา/หน่วย: ฿${it.unitPrice}`);
                 if (it.fuelSubtype) parts.push(`ชนิด: ${it.fuelSubtype}`);
-                if (it.parkingFeeSatang) parts.push(`ค่าจอด: ฿${fmtMoneyTh(it.parkingFeeSatang)}`);
-                if (it.idleFeeSatang) parts.push(`Idle fee: ฿${fmtMoneyTh(it.idleFeeSatang)}`);
-                details.textContent = parts.join(' • ') || 'อ่านข้อมูลได้บางส่วน กรุณาตรวจในฟอร์ม';
+                if (Number.isSafeInteger(it.parkingFeeSatang) && it.parkingFeeSatang > 0) parts.push(`ค่าจอด: ฿${fmtMoneyTh(it.parkingFeeSatang)}`);
+                if (Number.isSafeInteger(it.idleFeeSatang) && it.idleFeeSatang > 0) parts.push(`ค่าจอดแช่ (Idle): ฿${fmtMoneyTh(it.idleFeeSatang)}`);
+                details.textContent = parts.join(' • ') || 'อ่านข้อมูลได้บางส่วน กรุณาตรวจสอบในฟอร์ม';
                 card.append(details);
                 for (const w of (it.warnings || [])) {
                   const wb = document.createElement('div');
                   wb.className = 'vroomi-p1-warn';
-                  wb.textContent = `⚠️ ${w.text || w}`;
+                  wb.textContent = `⚠️ ${toThaiTextOrFallback(w?.text || w, 'กรุณาตรวจสอบรายละเอียดบิลก่อนบันทึก')}`;
                   card.append(wb);
                 }
               }
               scanResultsEl.append(card);
             }
             if (scanSummaryEl) scanSummaryEl.classList.add('hidden');
-            if (btnScanApply) btnScanApply.disabled = !firstOk;
+            if (btnScanApply) btnScanApply.disabled = scanState.busy || !getSelectedEnergyItem();
             return;
           }
 
           // Income mode cards
           for (let idx = 0; idx < scanState.items.length; idx++) {
             const it = scanState.items[idx];
+            const blocked = isScanItemBlocked(it, 'income');
+            if (blocked) it.selected = false;
+            const elig = it.ok ? getScanItemEligibility(it, 'income') : 'blocked';
+
             const card = document.createElement('div');
             card.className = 'vroomi-p1-card space-y-2 text-xs';
+            card.dataset.eligibility = elig;
 
             const top = document.createElement('div');
             top.className = 'flex items-center justify-between gap-2';
             const left = document.createElement('label');
-            left.className = 'flex items-center gap-2 font-bold cursor-pointer min-w-0';
+            left.className = `flex items-center gap-2 font-bold min-w-0 ${blocked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`;
             if (it.ok) {
               const chk = document.createElement('input');
               chk.type = 'checkbox';
-              chk.checked = Boolean(it.selected);
+              chk.disabled = blocked;
+              chk.checked = !blocked && Boolean(it.selected);
               chk.className = 'w-4 h-4 accent-[#489b75] shrink-0';
               chk.addEventListener('change', () => {
+                if (isScanItemBlocked(it, 'income')) {
+                  chk.checked = false;
+                  it.selected = false;
+                  return;
+                }
                 it.selected = chk.checked;
                 renderScanResults();
               });
@@ -17461,11 +17728,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
             const titleSpan = document.createElement('span');
             titleSpan.className = 'truncate';
+            const docTh = scanDocTypeLabel(it.documentType, it.documentTypeLabel);
+            const confTh = scanConfLabel(it.confidence, it.confidenceLabel);
             titleSpan.textContent = it.ok
-              ? `${it.platform || 'อื่นๆ'} • ${it.documentType || 'unknown'} (${it.confidence || 'low'})`
+              ? (blocked
+                ? `⛔ ${docTh} (${confTh})`
+                : `${it.platform || 'อื่นๆ'} • ${docTh} (${confTh})`)
               : `⚠️ ภาพที่ ${idx + 1}: สแกนไม่สำเร็จ`;
             left.append(titleSpan);
 
+            const rightTools = document.createElement('div');
+            rightTools.className = 'flex items-center gap-1.5 shrink-0';
+            if (it.ok) rightTools.append(createEligibilityBadge(elig));
             const rmBtn = document.createElement('button');
             rmBtn.type = 'button';
             rmBtn.className = 'text-[#b8493b] font-bold px-2 py-1 shrink-0 cursor-pointer';
@@ -17474,21 +17748,30 @@ body:not(.dark-mode) #vroomi-preview-bar {
               scanState.items.splice(idx, 1);
               renderScanResults();
             });
-            top.append(left, rmBtn);
+            rightTools.append(rmBtn);
+            top.append(left, rightTools);
             card.append(top);
 
             if (!it.ok) {
               const errMsg = document.createElement('div');
               errMsg.className = 'vroomi-p1-err';
-              errMsg.textContent = it.message || 'สแกนภาพนี้ไม่สำเร็จ (ภาพอื่นที่สำเร็จยังอยู่ครบ)';
+              errMsg.textContent = toThaiTextOrFallback(it.message, 'สแกนภาพนี้ไม่สำเร็จ (ภาพอื่นที่สำเร็จยังอยู่ครบ)');
               card.append(errMsg);
+            } else if (blocked) {
+              const blkMsg = document.createElement('div');
+              blkMsg.className = 'vroomi-p1-err';
+              blkMsg.textContent = `⛔ ${scanBlockedReasonTh(it, 'income')}`;
+              card.append(blkMsg);
             } else {
               const metaRow = document.createElement('div');
               metaRow.className = 'flex flex-wrap items-center justify-between gap-2';
               const metaInfo = document.createElement('div');
               metaInfo.className = 'text-[11px] text-[#75685c]';
-              const dateTxt = it.periodStart ? (it.periodEnd && it.periodEnd !== it.periodStart ? `${it.periodStart} ถึง ${it.periodEnd}` : it.periodStart) : 'ไม่ระบุวันที่';
-              metaInfo.textContent = `${dateTxt}${it.amountLabel ? ` • บรรทัด: ${it.amountLabel}` : ''}`;
+              const dateTxt = it.periodStart
+                ? (it.periodEnd && it.periodEnd !== it.periodStart ? `${it.periodStart} ถึง ${it.periodEnd}` : it.periodStart)
+                : 'ไม่ระบุวันที่';
+              const srcLabelTh = it.amountLabel ? toThaiTextOrFallback(it.amountLabel, 'ยอดสุทธิที่อ่านได้') : '';
+              metaInfo.textContent = `${dateTxt}${srcLabelTh ? ` • บรรทัด: ${srcLabelTh}` : ''}`;
 
               const amtInput = document.createElement('input');
               amtInput.type = 'number';
@@ -17501,8 +17784,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
               amtInput.addEventListener('input', () => {
                 const st = toSatangLocal(amtInput.value);
                 it.amountSatang = st && st > 0 ? st : null;
-                if (scanTotalLbl) scanTotalLbl.textContent = `+฿${fmtMoneyTh(computeScanSelectedSatang())}`;
-                if (btnScanApply) btnScanApply.disabled = computeScanSelectedSatang() <= 0;
+                const total = computeScanSelectedSatang();
+                if (scanTotalLbl) scanTotalLbl.textContent = `+฿${fmtMoneyTh(total)}`;
+                if (btnScanApply) btnScanApply.disabled = scanState.busy || total <= 0;
               });
               metaRow.append(metaInfo, amtInput);
               card.append(metaRow);
@@ -17510,13 +17794,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
               if (it.duplicateNote) {
                 const dupDiv = document.createElement('div');
                 dupDiv.className = 'vroomi-p1-warn';
-                dupDiv.textContent = `⚠️ ${it.duplicateNote}`;
+                dupDiv.textContent = `⚠️ ${toThaiTextOrFallback(it.duplicateNote, 'พบรายการที่อาจซ้ำ กรุณาตรวจสอบก่อนยืนยัน')}`;
                 card.append(dupDiv);
               }
               for (const w of (it.warnings || [])) {
                 const wDiv = document.createElement('div');
                 wDiv.className = 'vroomi-p1-warn';
-                wDiv.textContent = `⚠️ ${w.text || w}`;
+                wDiv.textContent = `⚠️ ${toThaiTextOrFallback(w?.text || w, 'กรุณาตรวจสอบข้อมูลจากภาพก่อนยืนยัน')}`;
                 card.append(wDiv);
               }
             }
@@ -17526,30 +17810,41 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const totalSatang = computeScanSelectedSatang();
           if (scanSummaryEl) scanSummaryEl.classList.remove('hidden');
           if (scanTotalLbl) scanTotalLbl.textContent = `+฿${fmtMoneyTh(totalSatang)}`;
-          if (btnScanApply) btnScanApply.disabled = totalSatang <= 0;
+          if (btnScanApply) btnScanApply.disabled = scanState.busy || totalSatang <= 0;
         }
 
-        async function runAiScanFiles(fileList) {
+        async function runAiScanFiles(fileList, source = 'gallery') {
           if (scanState.busy) return;
-          const files = Array.from(fileList || []);
-          if (!files.length) return;
-          if (files.length > 4) {
+          const rawFiles = Array.from(fileList || []);
+          // Cancel file picker -> preserve existing scan results
+          if (!rawFiles.length) return;
+          const maxFiles = source === 'camera' ? 1 : 4;
+          if (rawFiles.length > maxFiles) {
             setScanStatus('เลือกได้สูงสุด 4 รูปต่อรอบ กรุณาเลือกใหม่ (สามารถกด "+ สแกนเพิ่ม" รอบถัดไปได้)', 'warn');
+            if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
             return;
           }
+          const files = rawFiles.slice(0, maxFiles);
           if (!navigator.onLine) {
             setScanStatus('ขณะนี้ออฟไลน์ ไม่สามารถสแกน AI ได้ กรุณากรอกยอดเองตามปกติ (ข้อมูลฟอร์มเดิมยังอยู่)', 'error');
+            if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
             return;
           }
           const owner = currentCloudOwner();
           if (!owner) {
             setScanStatus('กรุณาเข้าสู่ระบบ Google (สิทธิ์ Vroomi Plus Preview) ก่อนใช้งานสแกน AI', 'error');
+            if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
             return;
           }
 
+          const mySessionId = scanState.sessionId;
+          const myMode = scanState.mode;
           scanState.busy = true;
-          if (btnScanPick) btnScanPick.disabled = true;
-          if (btnScanMore) btnScanMore.disabled = true;
+          setScanInputsDisabled(true);
+          if (btnScanApply) btnScanApply.disabled = true;
           setScanStatus(`กำลังเตรียมและสแกน ${files.length} รูป...`, 'info');
 
           try {
@@ -17558,11 +17853,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
             const localErrors = [];
             for (const f of files) {
               const p = await prepareImageForScan(f, maskPii);
+              if (mySessionId !== scanState.sessionId) return;
               if (p.ok) prepared.push(p);
               else localErrors.push({ ok: false, error: p.error, message: p.message, selected: false });
             }
 
             if (prepared.length === 0) {
+              if (mySessionId !== scanState.sessionId) return;
               scanState.items.push(...localErrors);
               renderScanResults();
               setScanStatus('ไม่มีไฟล์ที่รองรับ กรุณาใช้ JPG, PNG หรือ WebP', 'error');
@@ -17580,30 +17877,40 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 ...cloudOwnerHeaders(owner)
               },
               body: JSON.stringify({
-                mode: scanState.mode,
+                mode: myMode,
                 targetIsoDate,
                 images: prepared.map((p) => ({ mimeType: p.mimeType, dataBase64: p.dataBase64 }))
               })
             });
 
+            if (mySessionId !== scanState.sessionId) return;
             const data = await res.json().catch(() => null);
+            if (mySessionId !== scanState.sessionId) return;
+
             if (!res.ok || !data) {
-              const errMsg = data?.message || (res.status === 429
+              const fallbackErr = res.status === 429
                 ? 'สแกนถี่เกินกำหนดหรือโควตาเต็มชั่วคราว กรุณารอสักครู่หรือกรอกเอง'
                 : res.status === 503
                   ? 'ระบบสแกน AI ปิดใช้งานชั่วคราว กรุณากรอกยอดเองตามปกติ'
                   : res.status === 403
                     ? 'บัญชีนี้ยังไม่มีสิทธิ์ Vroomi Plus Preview'
-                    : 'สแกนไม่สำเร็จ กรุณาลองใหม่หรือกรอกยอดเอง');
-              setScanStatus(errMsg, 'error');
+                    : 'สแกนไม่สำเร็จ กรุณาลองใหม่หรือกรอกยอดเอง';
+              setScanStatus(toThaiTextOrFallback(data?.message, fallbackErr), 'error');
               return;
             }
 
             const newItems = Array.isArray(data.items) ? data.items : [];
-            // Local cross-round dedup + history warning for income mode
-            if (scanState.mode === 'income') {
+            if (myMode === 'income') {
               const existingHashes = new Set(scanState.items.map((x) => x.imageHash).filter(Boolean));
               for (const item of newItems) {
+                if (isScanItemBlocked(item, 'income')) {
+                  item.eligibility = 'blocked';
+                  item.canSelect = false;
+                  item.includeByDefault = false;
+                  item.selected = false;
+                  continue;
+                }
+                if (item.includeByDefault === false) item.selected = false;
                 if (item.ok && item.imageHash && existingHashes.has(item.imageHash)) {
                   item.duplicateStatus = 'exact_image';
                   item.duplicateNote = 'ภาพซ้ำกับรอบสแกนก่อนหน้า ระบบไม่บวกซ้ำ';
@@ -17625,19 +17932,43 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   }
                 }
               }
+            } else {
+              let hasSelectedEnergy = Boolean(getSelectedEnergyItem());
+              for (const item of newItems) {
+                if (isScanItemBlocked(item, 'energy')) {
+                  item.eligibility = 'blocked';
+                  item.canSelect = false;
+                  item.includeByDefault = false;
+                  item.selected = false;
+                  continue;
+                }
+                if (!hasSelectedEnergy && item.ok && item.includeByDefault !== false) {
+                  item.selected = true;
+                  hasSelectedEnergy = true;
+                } else {
+                  item.selected = false;
+                }
+              }
             }
 
             scanState.items.push(...localErrors, ...newItems);
             renderScanResults();
-            if (btnScanMore && scanState.mode === 'income') btnScanMore.classList.remove('hidden');
-            setScanStatus(`สแกนเสร็จแล้ว (สำเร็จ ${data.succeededCount || 0} รูป${data.failedCount ? ` • ไม่สำเร็จ ${data.failedCount} รูป` : ''}) กรุณาตรวจสอบก่อนกดยืนยัน`, data.failedCount ? 'warn' : 'info');
+            const blockedCount = newItems.filter((x) => x && x.ok && isScanItemBlocked(x, myMode)).length;
+            const summaryParts = [`สแกนเสร็จแล้ว (สำเร็จ ${data.succeededCount || 0} รูป`];
+            if (blockedCount > 0) summaryParts.push(`• นำเข้าไม่ได้ ${blockedCount} รูป`);
+            if (data.failedCount) summaryParts.push(`• ไม่สำเร็จ ${data.failedCount} รูป`);
+            setScanStatus(`${summaryParts.join(' ')}) กรุณาตรวจสอบก่อนกดยืนยัน`, (data.failedCount || blockedCount) ? 'warn' : 'info');
           } catch {
+            if (mySessionId !== scanState.sessionId) return;
             setScanStatus('เชื่อมต่อบริการสแกนไม่สำเร็จ กรุณากรอกยอดเองตามปกติ (ข้อมูลฟอร์มเดิมยังอยู่)', 'error');
           } finally {
-            scanState.busy = false;
-            if (btnScanPick) btnScanPick.disabled = false;
-            if (btnScanMore) btnScanMore.disabled = false;
+            if (mySessionId === scanState.sessionId) {
+              scanState.busy = false;
+              setScanInputsDisabled(false);
+              renderScanResults();
+            }
             if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
           }
         }
 
@@ -17645,33 +17976,45 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('btn-ai-scan-x')?.addEventListener('click', closeAiScanModal);
         document.getElementById('btn-ai-scan-cancel')?.addEventListener('click', closeAiScanModal);
         btnScanPick?.addEventListener('click', () => scanFilesInput?.click());
+        btnScanCamera?.addEventListener('click', () => scanCameraInput?.click());
+        btnScanGalleryEnergy?.addEventListener('click', () => scanFilesInput?.click());
         btnScanMore?.addEventListener('click', () => scanFilesInput?.click());
-        scanFilesInput?.addEventListener('change', (e) => runAiScanFiles(e.target.files));
+        scanCameraInput?.addEventListener('change', (e) => runAiScanFiles(e.target.files, 'camera'));
+        scanFilesInput?.addEventListener('change', (e) => runAiScanFiles(e.target.files, 'gallery'));
 
         btnScanApply?.addEventListener('click', () => {
-          if (scanState.mode === 'energy') {
-            const picked = scanState.items.find((it) => it && it.ok);
-            if (!picked) return;
-            document.dispatchEvent(new CustomEvent('vroomi:apply-energy-scan', { detail: picked }));
+          if (scanState.busy || scanState.applying) return;
+          scanState.applying = true;
+          try {
+            if (scanState.mode === 'energy') {
+              const picked = getSelectedEnergyItem();
+              if (!picked || isScanItemBlocked(picked, 'energy')) return;
+              document.dispatchEvent(new CustomEvent('vroomi:apply-energy-scan', { detail: picked }));
+              closeAiScanModal();
+              return;
+            }
+            const eligibleSelected = scanState.items.filter((it) => (
+              it && it.ok && !isScanItemBlocked(it, 'income') && it.selected && Number.isSafeInteger(it.amountSatang) && it.amountSatang > 0
+            ));
+            const addSatang = eligibleSelected.reduce((sum, it) => sum + it.amountSatang, 0);
+            if (addSatang <= 0) return;
+            const curSatang = toSatangLocal(el.inpPayout?.value) ?? 0;
+            const nextSatang = curSatang + addSatang;
+            if (el.inpPayout) {
+              el.inpPayout.value = formatBahtLocal(nextSatang);
+              el.inpPayout.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            const selectedPlats = eligibleSelected
+              .map((it) => it.platform)
+              .filter(Boolean);
+            addPlatformsToSelection(selectedPlats);
+            if (typeof updateTodayCalc === 'function') updateTodayCalc();
             closeAiScanModal();
-            return;
-          }
-          const addSatang = computeScanSelectedSatang();
-          if (addSatang <= 0) return;
-          const curSatang = toSatangLocal(el.inpPayout?.value) ?? 0;
-          const nextSatang = curSatang + addSatang;
-          if (el.inpPayout) {
-            el.inpPayout.value = formatBahtLocal(nextSatang);
-            el.inpPayout.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          const selectedPlats = scanState.items
-            .filter((it) => it && it.ok && it.selected && it.platform)
-            .map((it) => it.platform);
-          addPlatformsToSelection(selectedPlats);
-          if (typeof updateTodayCalc === 'function') updateTodayCalc();
-          closeAiScanModal();
-          if (typeof showToast === 'function') {
-            showToast(`บวกยอดสแกน +฿${fmtMoneyTh(addSatang)} เข้าฟอร์มแล้ว (กรุณาตรวจสอบก่อนบันทึก)`);
+            if (typeof showToast === 'function') {
+              showToast(`บวกยอดสแกน +฿${fmtMoneyTh(addSatang)} เข้าฟอร์มแล้ว (กรุณาตรวจสอบก่อนบันทึก)`);
+            }
+          } finally {
+            scanState.applying = false;
           }
         });
 
@@ -18432,18 +18775,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <h2 id="ai-scan-modal-title" class="text-base font-bold brand-font">📷 สแกนสรุปยอดด้วย AI</h2>
         <button id="btn-ai-scan-x" type="button" class="vroomi-p1-btn-sm bg-[#faf7f2] border border-[#e7ded0] text-[#5a4e43]" aria-label="ปิดหน้าต่างสแกน">✕</button>
       </div>
-      <div class="vroomi-p1-warn text-xs leading-relaxed">
-        🔒 ภาพจะถูกส่งไปยัง <strong>Google Gemini API</strong> ชั่วคราวเพื่ออ่านตัวเลขเท่านั้น ไม่ถูกเก็บบนเซิร์ฟเวอร์ Vroomi • กรุณาปิดหรือครอปข้อมูลส่วนตัวก่อนส่ง • ยอดที่ได้ต้องตรวจและกดยืนยันเองทุกครั้ง
+      <div id="ai-scan-pdpa-notice" class="vroomi-p1-warn text-xs leading-relaxed">
+        🔒 ส่งภาพให้ Google Gemini เพื่ออ่านข้อมูล ไม่เก็บภาพบนเซิร์ฟเวอร์ Vroomi กรุณาตรวจสอบข้อมูลก่อนยืนยัน
+        <a href="/privacy.html" target="_blank" rel="noopener" class="underline font-bold ml-1 whitespace-nowrap">นโยบายความเป็นส่วนตัว</a>
       </div>
       <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-        <input id="ai-scan-mask-pii" type="checkbox" checked class="w-4 h-4 accent-[#489b75]" />
+        <input id="ai-scan-mask-pii" type="checkbox" checked class="w-4 h-4 accent-[#489b75] shrink-0" />
         <span>ลบ EXIF และปิดแถบสถานะบน-ล่างของภาพอัตโนมัติก่อนส่ง</span>
       </label>
+      <input id="inp-ai-scan-camera" type="file" accept="image/*" capture="environment" class="hidden" />
       <input id="inp-ai-scan-files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="hidden" />
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btn-ai-scan-pick" type="button" class="btn-sage vroomi-p1-btn-sm flex-1 min-w-[160px]">📷 เลือกรูปภาพ (สูงสุด 4 รูป)</button>
-        <button id="btn-ai-scan-more" type="button" class="hidden vroomi-cash-toggle flex-1 min-w-[130px]">+ สแกนเพิ่ม</button>
+      <div id="ai-scan-income-actions" class="space-y-2">
+        <button id="btn-ai-scan-pick" type="button" class="btn-sage vroomi-p1-btn-sm vroomi-scan-primary-full">🖼️ เลือกรูปสรุปยอด (สูงสุด 4 รูป)</button>
       </div>
+      <div id="ai-scan-energy-actions" class="hidden vroomi-scan-energy-grid">
+        <button id="btn-ai-scan-camera" type="button" class="btn-sage vroomi-p1-btn-sm w-full whitespace-nowrap">📸 ถ่ายรูปบิล</button>
+        <button id="btn-ai-scan-gallery-energy" type="button" class="vroomi-scan-secondary-btn">🖼️ เลือกรูปบิล</button>
+      </div>
+      <button id="btn-ai-scan-more" type="button" class="hidden vroomi-cash-toggle w-full whitespace-nowrap">+ สแกนเพิ่ม</button>
       <div id="ai-scan-status" role="status" class="hidden text-xs font-semibold"></div>
       <div id="ai-scan-results" class="space-y-2.5"></div>
       <div id="ai-scan-summary" class="hidden vroomi-p1-card space-y-1">
@@ -18454,8 +18803,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <p id="ai-scan-summary-note" class="text-[11px] text-[#75685c]">ระยะทางและเวลาวิ่งให้กรอกเองในฟอร์มหลัก • ไม่บันทึกกะอัตโนมัติ</p>
       </div>
       <div class="flex items-center gap-2 pt-1">
-        <button id="btn-ai-scan-cancel" type="button" class="vroomi-cash-toggle px-4">ปิด</button>
-        <button id="btn-ai-scan-apply" type="button" disabled class="btn-sage vroomi-p1-btn-sm flex-1 disabled:opacity-50">ยืนยันบวกเข้าฟอร์ม</button>
+        <button id="btn-ai-scan-cancel" type="button" class="vroomi-cash-toggle px-4 shrink-0 whitespace-nowrap">ปิด</button>
+        <button id="btn-ai-scan-apply" type="button" disabled class="btn-sage vroomi-p1-btn-sm flex-1 whitespace-nowrap">ยืนยันบวกเข้าฟอร์ม</button>
       </div>
     </div>
   </div>
