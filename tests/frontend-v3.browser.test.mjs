@@ -1,3 +1,4 @@
+import {mergeSyncPayload,readSyncInput} from '../src/sync-merge.js';
 import { spawnSync } from "node:child_process";
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -3741,3 +3742,348 @@ for (const width of [320,360,390]) for(const dark of [false,true]){
     assert.deepEqual(errors,[]);
   });
 }
+
+const wearSeed={
+  vroomi_cfg_v1:{fuelId:'g95',includeWear:true,wearRate:3,manualPrice:true,price:35,
+    monthlyFixedByMonth:{'2026-11':novemberTargets},pocketEntries:{
+      x:{day,jar:'wear',at:1,satang:12345},y:{day,jar:'fixed',at:2,satang:500}}},
+  vroomi_logs_v1:[
+    record(701,{updatedAt:1,km:100,wearRate:3,wearCost:300,tip:5,tipItems:[5],cashFlow:400,net:100}),
+    record(702,{updatedAt:2,km:200,wearRate:1,wearCost:200,net:195})],
+  vroomi_daily_fixed_v1:{[day]:30},vroomi_daily_tax_v1:{[day]:10}
+};
+async function changeWear(p,rate='0.5'){
+  await p.click('#btn-open-vehicle');
+  await p.fill('#cfg-wear-rate',rate);
+  await p.click('#btn-save-vehicle');
+}
+async function commitWear(p){
+  await p.click('#wear-confirm');
+  await p.waitForSelector('#modal-vehicle',{state:'hidden'});
+}
+for(const width of [320,360,390]) for(const dark of [false,true]){
+  test(`DEPR-C01–03 C07–16 C20 C24 C25 C33 ${width} dark=${dark}`,async t=>{
+    const {page:p,errors}=await openFixture(t,{storage:{...wearSeed,vroomi_theme_override_v1:{periodKey:'2026-12-11-night',isDark:dark}},viewport:{width,height:840}});
+    await p.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await p.evaluate(()=>document.body.classList.contains('dark-mode')),dark);
+    const initial=await costStored(p,'logs');
+    const cfg=await costStored(p,'cfg');
+    await changeWear(p);
+    assert.deepEqual(await p.locator('#wear-options input').evaluateAll(nodes=>nodes.map(n=>n.value)),['new','month','all']);
+    assert.equal(await p.locator('#wear-options :checked').inputValue(),'new');
+    assert.equal(await p.locator('#wear-dialog [type=date]').count(),0);
+    if(width===390) await costShot(p,'C-options-'+dark,'#wear-dialog');
+    await p.click('#wear-cancel');
+    assert.deepEqual(await costStored(p,'logs'),initial);
+    assert.deepEqual(await costStored(p,'cfg'),cfg);
+    await p.click('#btn-save-vehicle');
+    await p.click('#wear-options [value=all]');
+    assert.ok(await p.isDisabled('#wear-confirm'));
+    const text=await p.innerText('#wear-preview');
+    for(const detail of ['300 กม.','500 → 150','255 → 605','+350 บาท']) assert.ok(text.includes(detail),text);
+    await p.check('#wear-ack');
+    assert.ok(await p.locator('#wear-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth && [...d.querySelectorAll('button,label')].every(e=>e.offsetHeight>=44 && e.offsetWidth>=44)));
+    if(width===390) await costShot(p,'C-preview-'+dark,'#wear-dialog');
+    await p.evaluate(()=>{const b=document.querySelector('#wear-confirm');b.click();b.click()});
+    await p.waitForSelector('#modal-vehicle',{state:'hidden'});
+    const saved=await costStored(p,'logs');
+    assert.equal(saved.length,initial.length);
+    for(const [i,row] of saved.entries()){
+      assert.equal(row.updatedAt,initial[i].updatedAt);
+      assert.ok(Number.isSafeInteger(row.depreciationUpdatedAt) && row.depreciationUpdatedAt>0);
+      const wearCost=initial[i].km*.5;
+      assert.deepEqual(row,{...initial[i],wearRate:.5,wearCost,net:initial[i].cashFlow-wearCost,depreciationUpdatedAt:row.depreciationUpdatedAt});
+    }
+    const after=await costStored(p,'cfg');
+    assert.deepEqual(after.pocketEntries,cfg.pocketEntries);
+    assert.deepEqual(after.monthlyFixedByMonth,cfg.monthlyFixedByMonth);
+    for(const field of ['daily_fixed','daily_tax']) assert.deepEqual(await costStored(p,field),wearSeed['vroomi_'+field+'_v1']);
+    assert.equal((await costStored(p,'wear_recovery')).rows.length,2);
+    await p.click('#tab-btn-history');
+    assert.match(await p.innerText('#sum-total-net'),/605/);
+    assert.match(await p.innerText('#sum-cash-sub'),/765/);
+    if(width===390) await costShot(p,'C-after-'+dark,'#view-history > .cozy-card:first-child');
+    await p.reload();
+    await p.click('#btn-open-vehicle');
+    await p.click('#wear-recover');
+    if(width===390) await costShot(p,'C-recover-'+dark,'#wear-dialog');
+    await commitWear(p);
+    const restored=await costStored(p,'logs');
+    for(const [i,r] of restored.entries()){
+      const {depreciationUpdatedAt,...rest}=r;
+      assert.ok(depreciationUpdatedAt>saved[i].depreciationUpdatedAt);
+      assert.deepEqual(rest,initial[i]);
+    }
+    assert.deepEqual(await costStored(p,'cfg'),after);
+    assert.deepEqual(errors,[]);
+  });
+}
+test('DEPR-C04 C05 C28 C29 unchanged, invalid, empty and zero',async t=>{
+  const {page:p}=await openFixture(t,{storage:wearSeed});
+  const initial=await costStored(p,'logs');
+  await changeWear(p,'3');
+  assert.equal(await p.isVisible('#wear-dialog'),false);
+  await changeWear(p,'-1');
+  assert.ok(await p.isVisible('#modal-vehicle'));
+  await p.fill('#cfg-wear-rate','');
+  await p.click('#btn-save-vehicle');
+  assert.ok(await p.isVisible('#modal-vehicle'));
+  await p.fill('#cfg-wear-rate','0');
+  await p.click('#btn-save-vehicle');
+  await commitWear(p);
+  assert.equal((await costStored(p,'cfg')).wearRate,0);
+  assert.deepEqual(await costStored(p,'logs'),initial);
+  const {page:empty}=await openFixture(t,{storage:{...wearSeed,vroomi_logs_v1:[]}});
+  await changeWear(empty);
+  await empty.click('#wear-options [value=month]');
+  assert.ok(await empty.isDisabled('#wear-confirm'));
+});
+test('DEPR-C06 C19 C30 C32 Bangkok midnight, stale preview, mid-batch rollback',async t=>{
+  const {page:p}=await openFixture(t,{storage:{...wearSeed,vroomi_logs_v1:[
+    {...wearSeed.vroomi_logs_v1[0],isoDate:'2026-12-01'},{...wearSeed.vroomi_logs_v1[1],isoDate:'2026-11-30'}]},
+    beforeGoto:p=>p.clock.setFixedTime(new Date('2026-11-30T17:01:00Z'))});
+  const before=await costStored(p,'logs'),cfg=await costStored(p,'cfg');
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  assert.match(await p.innerText('#wear-preview'),/100 กม./);
+  await p.clock.setFixedTime(new Date('2026-12-01T17:00:00Z'));
+  await p.click('#wear-confirm');
+  await p.waitForFunction(()=>document.querySelector('#wear-status').textContent.includes('ข้อมูลเปลี่ยน'));
+  assert.deepEqual(await costStored(p,'logs'),before);
+  await p.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){if(k==='vroomi_logs_v1') throw new DOMException('quota','QuotaExceededError');return set.call(this,k,v)};
+  });
+  await p.click('#wear-confirm');
+  await p.waitForFunction(()=>document.querySelector('#wear-status').textContent.includes('บันทึกไม่ได้'));
+  assert.deepEqual(await costStored(p,'logs'),before);
+  assert.deepEqual(await costStored(p,'cfg'),cfg);
+  assert.equal(await costStored(p,'wear_recovery'),null);
+  await p.reload();
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  await commitWear(p);
+  const after=await costStored(p,'logs');
+  assert.equal(after[0].wearCost,50);
+  assert.deepEqual(after[1],before[1]);
+});
+
+test('DEPR-C17 C18 later changes and deletes refuse recovery after reload',async t=>{
+  const {page:p}=await openFixture(t,{storage:wearSeed});
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  await commitWear(p);
+  const rows=await costStored(p,'logs');
+  for(const changed of [[{...rows[0],updatedAt:rows[0].updatedAt+1,payout:1200},rows[1]],rows.slice(1)]){
+    await p.evaluate(data=>{localStorage.vroomi_logs_v1=JSON.stringify(data)},changed);
+    await p.reload();
+    await p.click('#btn-open-vehicle');
+    await p.click('#wear-recover');
+    assert.ok(await p.isDisabled('#wear-confirm'));
+    assert.deepEqual(await costStored(p,'logs'),changed);
+  }
+});
+test('DEPR-C30 cloud read arriving during preview refreshes the amounts and clears acknowledgement', async t=>{
+  let release;
+  const pending=new Promise(resolve=>{release=resolve});
+  const storage=Object.fromEntries(Object.entries(wearSeed).map(([k,v])=>[accountPrefix+k,v]));
+  const {page:p,errors}=await openFixture(t,{storage,api:async(req,url)=>{
+    if(url.pathname==='/api/me') return {json:{configured:true,loggedIn:true,user:{sub:'A'}}};
+    if(url.pathname==='/api/sync') {
+      await pending;
+      return {json:{ok:true,owner:'A',accountId:'A',updatedAt:100,payload:{
+        logs:[{...wearSeed.vroomi_logs_v1[0],cashFlow:500,payout:600,net:200,updatedAt:100}]
+      }}};
+    }
+  }});
+  await changeWear(p);
+  await p.click('#wear-options [value=all]');
+  await p.check('#wear-ack');
+  assert.match(await p.innerText('#wear-preview'),/255 → 605/);
+  release();
+  await p.waitForFunction(()=>document.getElementById('wear-preview').textContent.includes('355 → 705'));
+  assert.equal(await p.isChecked('#wear-ack'),false);
+  assert.ok(await p.isDisabled('#wear-confirm'));
+  assert.deepEqual(errors,[]);
+});
+test('DEPR-C19 C30 another tab changed the ledger during preview, no partial write',async t=>{
+  const {page:p}=await openFixture(t,{storage:wearSeed});
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  const before=await costStored(p,'cfg');
+  const other=await p.context().newPage();
+  await other.goto(origin+'/');
+  await other.evaluate(()=>{
+    const list=JSON.parse(localStorage.vroomi_logs_v1);
+    list[0].payout=840;
+    localStorage.vroomi_logs_v1=JSON.stringify(list);
+  });
+  await p.click('#wear-confirm');
+  await p.waitForFunction(()=>document.getElementById('wear-status').textContent.length>0);
+  assert.equal((await costStored(p,'logs'))[0].payout,840);
+  assert.deepEqual(await costStored(p,'cfg'),before);
+  assert.equal(await costStored(p,'wear_recovery'),null);
+});
+
+function wearServer() {
+  const initial=record(701,{km:100,wearRate:3,wearCost:300,payout:1000,updatedAt:1,cashFlow:900,net:600,
+    mode:'auto',unitPrice:14,effUsed:14,energyCost:100,extra:0,fuelId:'g95',tip:0,tipItems:[]});
+  let state={logs:[initial],config:{...wearSeed.vroomi_cfg_v1,eff:14,price:14},dailyFixed:{[day]:0},dailyTax:{[day]:0}};
+  let revision=10, retries=0;
+  const posts=[];
+  const api=(req,url)=>{
+    if(url.pathname==='/api/me')return {json:{configured:true,loggedIn:true,user:{id:'A',sub:'A'}}};
+    if(url.pathname!=='/api/sync')return;
+    assert.equal(req.headers()['x-vroomi-owner'],'A');
+    if(req.method()==='POST'){
+      const input=readSyncInput(req.postDataJSON(),Date.now());
+      assert.equal(input.accountId,'A');
+      assert.ok(!JSON.stringify(input.payload).includes('wear_recovery'));
+      posts.push(input);
+      if(input.baseUpdatedAt!==revision){
+        retries++;
+        return {status:409,json:{ok:false,owner:'A',error:'stale_revision',updatedAt:revision,payload:state}};
+      }
+      const result=mergeSyncPayload(state,input,Date.now());
+      state=result.payload;
+      if(result.changed)revision++;
+      return {json:{ok:true,owner:'A',updatedAt:revision,payload:state,conflicts:result.conflicts}};
+    }
+    return {json:{ok:true,accountId:'A',owner:'A',updatedAt:revision,payload:state}};
+  };
+  const storage={vroomi_trust_active_v1:'account:A',[accountPrefix+'vroomi_logs_v1']:state.logs,
+    [accountPrefix+'vroomi_cfg_v1']:state.config,[accountPrefix+'vroomi_daily_fixed_v1']:state.dailyFixed,
+    [accountPrefix+'vroomi_daily_tax_v1']:state.dailyTax};
+  return {api,storage,posts,state:()=>state,retries:()=>retries};
+}
+const accountCost=(p,name)=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),accountPrefix+'vroomi_'+name+'_v1');
+async function correctOnDevice(p) {
+  await changeWear(p);
+  await p.click('#wear-options [value=all]');
+  await p.check('#wear-ack');
+  assert.ok(await p.isEnabled('#wear-confirm'),await p.innerText('#wear-status'));
+  await commitWear(p);
+  const [row]=await accountCost(p,'logs');
+  assert.equal(row.wearCost,50);
+  assert.ok(row.depreciationUpdatedAt>0);
+}
+async function editDeviceIncome(p){
+  await p.click('#tab-btn-history');
+  await p.locator('#history-list [data-edit="701"]').first().evaluate(b=>b.click());
+  await p.waitForSelector('#inp-payout');
+  await p.fill('#inp-payout','1200');
+  await p.click('#btn-save-today');
+  if(await p.isVisible('#btn-confirm-ok'))await p.click('#btn-confirm-ok');
+  await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k))[0].payout===1200,accountPrefix+'vroomi_logs_v1');
+}
+for(const offline of [false,true])test('DEPR-C21 C22 C23 two independent browsers: stale correction '+(offline?'offline upload':'409 retry'),async t=>{
+  const cloud=wearServer();
+  let connected=!offline;
+  const {page:b,errors:eb}=await openFixture(t,{storage:cloud.storage,api:(req,url)=>connected?cloud.api(req,url):{status:503,json:{ok:false}}});
+  const {page:a,errors:ea}=await openFixture(t,{api:cloud.api});
+  const uploaded=a.waitForResponse(r=>r.url().endsWith('/api/sync')&&r.request().method()==='POST'&&r.ok()&&cloud.state().logs[0].payout===1200);
+  await editDeviceIncome(a);
+  await uploaded;
+  const saved=b.waitForResponse(r=>r.url().endsWith('/api/sync')&&r.request().method()==='POST'&&r.ok()&&cloud.state().logs[0].wearCost===50);
+  await correctOnDevice(b);
+  assert.equal((await accountCost(b,'logs'))[0].payout,1000);
+  if(offline){
+    connected=true;
+    await b.evaluate(()=>window.dispatchEvent(new Event('online')));
+  }
+  await saved;
+  if(!offline)assert.ok(cloud.retries()>=1);
+  assert.equal(cloud.state().config.wearRate,.5);
+  assert.equal(cloud.state().logs.length,1);
+  const [merged]=cloud.state().logs;
+  assert.deepEqual([merged.id,merged.payout,merged.cashFlow,merged.wearCost,merged.net],[701,1200,1100,50,1050]);
+  for(const page of [a,b]){
+    await page.reload();
+    await page.waitForFunction(k=>{const r=JSON.parse(localStorage.getItem(k))[0];return r.payout===1200&&r.wearCost===50&&r.net===1050},accountPrefix+'vroomi_logs_v1');
+    assert.equal((await accountCost(page,'logs')).length,1);
+  }
+  await b.click('#btn-open-vehicle');
+  await b.click('#wear-recover');
+  assert.ok(await b.isDisabled('#wear-confirm')); // later income revision: no stale rollback
+  assert.deepEqual([...ea,...eb],[]);
+});
+test('DEPR-C16 C21 Cloud recovery survives reload and wins over stale correction without changing shift clock',async t=>{
+  const cloud=wearServer();
+  const {page:p,errors}=await openFixture(t,{api:cloud.api});
+  await p.waitForFunction(k=>!!localStorage.getItem(k),accountPrefix+'vroomi_logs_v1');
+  const saved=p.waitForResponse(r=>r.url().endsWith('/api/sync')&&r.ok()&&cloud.state().logs[0].wearCost===50);
+  await correctOnDevice(p);
+  await saved;
+  const before=cloud.state().logs[0];
+  await p.reload();
+  await p.click('#btn-open-vehicle');
+  await p.click('#wear-recover');
+  const restored=p.waitForResponse(r=>r.url().endsWith('/api/sync')&&r.ok()&&cloud.state().logs[0].wearCost===300);
+  await commitWear(p);
+  await restored;
+  const [after]=cloud.state().logs;
+  assert.equal(after.updatedAt,1);
+  assert.ok(after.depreciationUpdatedAt>before.depreciationUpdatedAt);
+  assert.deepEqual([after.payout,after.wearCost,after.net],[1000,300,600]);
+  assert.equal(cloud.state().config.wearRate,.5);
+  assert.equal(await accountCost(p,'wear_recovery'),null);
+  assert.deepEqual(errors,[]);
+});
+test('DEPR-C21 offline account A correction never uploads into account B',async t=>{
+  const cloud=wearServer();
+  let connected=false;
+  const requests=[];
+  const {page:p}=await openFixture(t,{storage:cloud.storage,api:(req,u)=>{
+    if(!connected)return {status:503,json:{ok:false}};
+    if(u.pathname==='/api/me')return {json:{configured:true,loggedIn:true,user:{sub:'B'}}};
+    if(u.pathname==='/api/sync'){
+      requests.push([req.method(),req.headers()['x-vroomi-owner'],req.postData()]);
+      return {json:{ok:true,accountId:'B',owner:'B',updatedAt:11,payload:{}}};
+    }
+    return {status:503,json:{ok:false}};
+  }});
+  await correctOnDevice(p);
+  connected=true;
+  const verified=p.waitForResponse(r=>r.url().endsWith('/api/me'));
+  await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await verified;
+  await p.waitForTimeout(1100);
+  // Reconnection reloads the workspace. Only a clean read of the newly selected account is allowed.
+  assert.deepEqual(requests,[['GET','B',null]]);
+  assert.equal((await accountCost(p,'logs'))[0].wearCost,50);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('vroomi_trust_scope_v1:account:B:vroomi_wear_recovery_v1')),null);
+});
+test('DEPR-C19 account journal failure rolls back settings and recovery before ledger write',async t=>{
+  const cloud=wearServer();
+  const {page:p}=await openFixture(t,{storage:cloud.storage,api:()=>({status:503,json:{ok:false}})});
+  const rows=await accountCost(p,'logs'),cfg=await accountCost(p,'cfg');
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  await p.evaluate(prefix=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k===prefix+'vroomi_sync_settings_v2')throw new DOMException('quota','QuotaExceededError');
+      return set.call(this,k,v);
+    };
+  },accountPrefix);
+  await p.click('#wear-confirm');
+  await p.waitForFunction(()=>document.querySelector('#wear-status').textContent.includes('บันทึกไม่ได้'));
+  assert.deepEqual(await accountCost(p,'logs'),rows);
+  assert.deepEqual(await accountCost(p,'cfg'),cfg);
+  assert.equal(await accountCost(p,'wear_recovery'),null);
+});
+test('DEPR-C08 a shift just saved locally is eligible without reloading',async t=>{
+  const {page:p}=await openFixture(t,{storage:{vroomi_cfg_v1:wearSeed.vroomi_cfg_v1}});
+  await p.fill('#inp-km','100');
+  await saveDriving(p,1200,2);
+  await p.waitForFunction(()=>JSON.parse(localStorage.vroomi_logs_v1||'[]').length===1);
+  const [before]=await costStored(p,'logs');
+  await changeWear(p);
+  await p.click('#wear-options [value=month]');
+  assert.ok(await p.isEnabled('#wear-confirm'),await p.innerText('#wear-status'));
+  await commitWear(p);
+  const [after]=await costStored(p,'logs');
+  assert.equal(after.updatedAt,before.updatedAt);
+  assert.equal(after.wearCost,50);
+  assert.equal(after.net,before.cashFlow-50);
+});

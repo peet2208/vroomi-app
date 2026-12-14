@@ -676,3 +676,27 @@ test('GET /api/hotspots parses IMPACT/QSNCC/BITEC in parallel, never fabricates 
   assert.equal(partialBody.events.length, 3);
 });
 
+
+test('DEPR-C21 C22 C23 same shift: concurrent SQLite Worker race and retry keep income and correction',async()=>{
+  const original=ledger(701,{payout:1000,km:100,energyCost:100,extra:0,wearRate:3,wearCost:300,cashFlow:900,net:600});
+  const correction={...original,depreciationUpdatedAt:t+30,wearRate:.5,wearCost:50,net:850};
+  const earnings={...original,updatedAt:t+20,payout:1200,cashFlow:1100,net:800};
+  for(const changes of [[earnings,correction],[correction,earnings]]){
+    const f=fixture();
+    const before=await f.sync('POST',v25(0,{logs:[original],dailyTax:{[day]:10}}));
+    assert.equal(before.status,200);
+    f.raceTwoReads();
+    const replies=await Promise.all(changes.map(row=>f.sync('POST',v25(before.updatedAt,{logs:[row]}))));
+    assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+    const i=replies.findIndex(r=>r.status===409);
+    assert.equal(replies[i].error,'stale_revision');
+    const retry=await f.sync('POST',v25(replies[i].updatedAt,{logs:[changes[i]]}));
+    assert.equal(retry.status,200);
+    const snapshot=(await f.sync()).payload;
+    assert.deepEqual(snapshot.logs,[{...earnings,wearRate:.5,wearCost:50,net:1050,depreciationUpdatedAt:t+30}]);
+    assert.deepEqual(snapshot.dailyTax,{[day]:10});
+    assert.equal((await f.sync('POST',v24({logs:[original]}))).status,200);
+    assert.deepEqual((await f.sync()).payload.logs,snapshot.logs);
+    f.db.close();
+  }
+});

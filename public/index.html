@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0-rc4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0HJNQ53jKnhrJIGguGJ6tCxoxK+sS0dGy7Wwe4KCST8=' 'sha256-IkiWOkmVhi8NckY8FOHFqEJu7jaJ+BmBHeFAA5qUbEY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ofoFkV2A46uBbdW26RIYgww0vjUqWoXIyhwMPSs4Kao=' 'sha256-IkiWOkmVhi8NckY8FOHFqEJu7jaJ+BmBHeFAA5qUbEY=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1961,6 +1961,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #lpg-row [hidden] { display:none }
     #lpg-row button { padding:.5rem .75rem; font-weight:700; border-radius:1rem }
     #lpg-row .lpg-actions { display:flex; flex-wrap:wrap; gap:.375rem }
+    #wear-dialog { margin:auto; width:min(94vw,28rem); max-height:90dvh; overflow:auto; overscroll-behavior:contain; padding:1rem; background:var(--bg-cream); color:var(--ink-main); border-radius:1.5rem; font-size:.94rem; line-height:1.45; overflow-wrap:anywhere }
+    #wear-dialog::backdrop { background:rgba(46,38,31,.52) }
+    #wear-dialog [hidden], #wear-recover[hidden] { display:none !important }
+    #wear-dialog fieldset { display:grid; gap:.375rem; min-width:0 }
+    #wear-dialog label, #wear-dialog button, #wear-recover, #cfg-wear-rate { min-height:2.75rem; min-width:2.75rem; border-radius:.9rem }
+    #wear-dialog label { display:flex; align-items:center; gap:.5rem; border:1px solid var(--border-warm); padding:.475rem; cursor:pointer }
+    #wear-dialog label:has(:checked) { background:var(--sage-soft); border-color:var(--sage) }
+    #wear-dialog input { width:1.15rem; height:1.15rem; flex:none; accent-color:#276348 }
+    #wear-dialog button { padding:.5rem .8rem; font-weight:700 }
+    #wear-dialog button:disabled { opacity:.6; cursor:not-allowed }
+    #wear-preview { white-space:pre-line; padding:.75rem; background:var(--sage-soft); border-radius:1rem; font-variant-numeric:tabular-nums }
+    #wear-dialog footer { display:flex; gap:.5rem; flex-wrap:wrap; position:sticky; bottom:0; background:var(--bg-cream); padding:.5rem 0 }
+    #wear-status { font-weight:700 }
+    #wear-confirm { flex:1 }
+    #wear-confirm:not(:disabled) { color:var(--ink-main); background:var(--sage-soft); border:2px solid var(--sage) }
+    #wear-dialog :focus-visible { outline:2px solid var(--ink-main); outline-offset:2px }
   </style>
 </head>
 
@@ -3994,9 +4010,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <input id="cfg-wear" type="checkbox" class="w-5 h-5 accent-[#489b75] cursor-pointer" />
           </label>
           <div id="cfg-wear-wrap" class="hidden">
-            <input id="cfg-wear-rate" type="number" step="0.1" min="0" placeholder="เช่น 1.0 บาท/กม."
+            <input id="cfg-wear-rate" aria-label="ค่าเสื่อมรถ บาทต่อกิโลเมตร" type="number" step="any" min="0" placeholder="เช่น 1.0 บาท/กม."
               class="soft-input w-full rounded-xl px-3 py-2 text-sm font-bold tabular" />
           </div>
+          <button id="wear-recover" type="button" class="vec-chip w-full" hidden>ย้อนคืนการแก้ค่าเสื่อมล่าสุด</button>
         </div>
 
         <!-- Optional Annual Tax / PRB / Insurance Daily Reserve -->
@@ -4098,6 +4115,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
   </div>
 
   <!-- ==================== CONFIRMATION MODAL (CLEAR / RESTORE / DELETE / REVIEW) ==================== -->
+  <dialog id="wear-dialog" aria-labelledby="wear-title" class="space-y-3">
+    <h2 class="text-lg font-bold" id="wear-title">ใช้ค่าเสื่อมใหม่กับรายการไหน</h2>
+    <fieldset id="wear-options" aria-label="ช่วงที่ต้องการแก้">
+      <label><input type="radio" name="wear-period" value="new" checked>เฉพาะรายการใหม่</label>
+      <label><input type="radio" name="wear-period" value="month">รายการในเดือนนี้</label>
+      <label><input type="radio" name="wear-period" value="all">รายการย้อนหลังทั้งหมด</label>
+    </fieldset>
+    <p id="wear-preview" aria-live="polite"></p>
+    <p class="text-sm" id="wear-info">การแก้ไขนี้เปลี่ยนเฉพาะต้นทุนค่าเสื่อมและกำไรที่คำนวณได้ ไม่ได้เปลี่ยนจำนวนเงินจริงที่คุณได้รับหรือจ่ายไป</p>
+    <label id="wear-risk" hidden><input id="wear-ack" type="checkbox">ยืนยันแก้ประวัติทั้งหมด ซึ่งอาจรวมรถคันก่อน ระบบแยกรถแต่ละคันไม่ได้</label>
+    <p id="wear-status" role="alert"></p>
+    <footer>
+      <button type="button" class="vec-chip" id="wear-cancel">ยกเลิก</button>
+      <button type="button" class="btn-sage" id="wear-confirm">บันทึก</button>
+    </footer>
+  </dialog>
+
   <div id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc" class="fixed inset-0 z-50 bg-[#2e261f]/45 backdrop-blur-xs flex items-center justify-center p-4 hidden">
     <div class="w-full max-w-sm bg-white rounded-[28px] border border-[#e7ded0] p-6 shadow-2xl text-center">
       <h3 id="confirm-title" class="text-base font-bold text-[#2e261f]">ยืนยันการทำรายการ</h3>
@@ -4444,7 +4478,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1',
         'vroomi_daily_tax_v1', 'vroomi_live_trips_v1', 'vroomi_fuel_logs_v1',
         'vroomi_midday_sub_v1', 'vroomi_shift_timer_v1', 'vroomi_tip_draft_v1',
-        'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2'
+        'vroomi_wear_recovery_v1', 'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2'
       ]);
       function accountScope(sub,generation=null) {
         if(typeof sub!=='string'||!sub.length)return null;
@@ -6713,7 +6747,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             extras.push(config.rentalMode === 'monthly' ? `ค่างวด ฿${Math.round(config.rentalAmt).toLocaleString()}/วัน` : `ค่าเช่า/งวด ฿${Math.round(config.rentalAmt).toLocaleString()}/วัน`);
           }
           if (cfgTaxDaily > 0) extras.push(`ภาษี/ประกัน ฿${cfgTaxDaily}/วัน`);
-          if (config.includeWear) extras.push(`ค่าเสื่อม ${Number(config.wearRate || 1).toFixed(1)} บ./กม.`);
+          if (config.includeWear) extras.push(`ค่าเสื่อม ${Number(config.wearRate ?? 1).toLocaleString('th-TH',{maximumFractionDigits:4})} บ./กม.`);
           el.pillEffLine.textContent = extras.join(' • ');
         } else {
           const unitShort = isEV ? 'หน่วย' : (meta.unit === 'กก.' ? 'กก.' : 'ล.');
@@ -6723,7 +6757,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             extras.push(config.rentalMode === 'monthly' ? `ค่างวด ฿${Math.round(config.rentalAmt).toLocaleString()}/วัน` : `ค่าเช่า/งวด ฿${Math.round(config.rentalAmt).toLocaleString()}/วัน`);
           }
           if (cfgTaxDaily > 0) extras.push(`ภาษี/ประกัน ฿${cfgTaxDaily}/วัน`);
-          if (config.includeWear) extras.push(`ค่าเสื่อม ${Number(config.wearRate || 1).toFixed(1)} บ./กม.`);
+          if (config.includeWear) extras.push(`ค่าเสื่อม ${Number(config.wearRate ?? 1).toLocaleString('th-TH',{maximumFractionDigits:4})} บ./กม.`);
           el.pillEffLine.textContent = extras.join(' • ');
         }
 
@@ -6848,6 +6882,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function openVehicleModal() {
+        wearRecover.hidden = !wearWorkspaceAllowed() || !readJSON(WEAR_RECOVERY,null)?.rows?.length;
         clearShiftExample();
         draftFuelId = config.fuelId;
         window.__vroomiDraftEnergyCat = String(draftFuelId).startsWith('ev') ? 'ev' : ((draftFuelId === 'lpg' || draftFuelId === 'ngv') ? 'gas' : 'oil');
@@ -7485,6 +7520,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const hasHistDual = Boolean(rec.dualMeta && rec.mode !== 'bill' && Number(rec.km) > 0);
 
         editingShiftCtx = {
+          depreciationUpdatedAt: rec.depreciationUpdatedAt,
           unitPrice: histPrice,
           effUsed: histEff,
           fuelId: rec.fuelId || config.fuelId,
@@ -11478,18 +11514,196 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return 'oil';
       }
 
-      function commitVehicleSettingsSave() {
+      // Explicit correction only. Daily fixed/tax snapshots and Pocket movements are never inputs to a write.
+      const WEAR_RECOVERY = 'vroomi_wear_recovery_v1';
+      const wearDialog = document.getElementById('wear-dialog');
+      const wearRecover = document.getElementById('wear-recover');
+      const wearOptions = document.getElementById('wear-options');
+      const wearConfirm = document.getElementById('wear-confirm');
+      const wearAck = document.getElementById('wear-ack');
+      const wearStatus = document.getElementById('wear-status');
+      let wearReview = null;
+
+      function wearWorkspaceAllowed() {
+        return workspaceActive() && !storageReadFailed && !identity?.updateRequired &&
+          (scope === 'guest' || (scope === 'legacy' && !readJSON(SYNC_SETTINGS,{})?.owner)
+            || (scope.startsWith('account:') && (!bootIdentity || ownerMatches(bootIdentity,scope))));
+      }
+      function wearPlan(records, period, rate, today) {
+        if (!Number.isFinite(rate) || rate < 0 || !['new','month','all'].includes(period)) throw Error('invalid_rate');
+        const inPeriod = r => period === 'all' || (period === 'month' && String(r.isoDate).slice(0,7) === today.slice(0,7));
+        const ids = new Set();
+        const rows = [];
+        let distance = 0, before = 0, after = 0, skipped = 0;
+        const next = records.map(r => {
+          if (period === 'new') return r;
+          if (isBackupId(r.id)) {
+            if (ids.has(String(r.id))) throw Error('duplicate_id');
+            ids.add(String(r.id));
+          }
+          if (!inPeriod(r)) return r;
+          const wearCost = r.km * rate;
+          const net = r.cashFlow - wearCost;
+          if (!isBackupId(r.id) || isQuickExpenseRec(r) || !isBackupDate(r.isoDate) || r.isoDate > today
+            || ![r.km,r.wearRate,r.wearCost,r.cashFlow,r.net,wearCost,net].every(Number.isFinite)
+            || r.km <= 0 || r.wearCost < 0 || r.wearRate < 0 || (r.wearRate === rate && r.wearCost === wearCost)
+            || Math.abs(r.net - (r.cashFlow - r.wearCost)) > 0.005) {
+            skipped++;
+            return r;
+          }
+          const depreciationUpdatedAt = Math.max(Date.now(), (r.depreciationUpdatedAt || 0) + 1);
+          if (!Number.isSafeInteger(depreciationUpdatedAt)) throw Error('invalid_revision');
+          rows.push({id:r.id, prior:r.updatedAt ?? null, depreciationUpdatedAt, km:r.km, isoDate:r.isoDate,
+            wearRate:r.wearRate, wearCost:r.wearCost, net:r.net});
+          distance += r.km;
+          before += r.wearCost;
+          after += wearCost;
+          return { ...r, wearRate:rate, wearCost, net, depreciationUpdatedAt };
+        });
+        const validDate = r => inPeriod(r) && isBackupDate(r.isoDate) && r.isoDate <= today;
+        const profit = list => Object.values(aggregateByDay(list.filter(validDate))).reduce((n,d) => n + d.netProfit,0);
+        const oldProfit = profit(records), newProfit = profit(next);
+        if (![distance,before,after,oldProfit,newProfit].every(Number.isFinite)) throw Error('invalid_total');
+        return {period,rate,next,rows,distance,before,after,skipped,oldProfit,newProfit};
+      }
+
+      function reverseWear(records, op, deleted) {
+        if (!op?.id || !Number.isFinite(op.time) || !Number.isFinite(op.rate) || op.rate < 0
+          || !Array.isArray(op.rows) || !op.rows.length) return null;
+        const byId = new Map(records.map(r => [String(r.id),r]));
+        if (byId.size !== records.length) return null;
+        const changed = new Map();
+        for (const old of op.rows) {
+          const key = String(old?.id), r = byId.get(key);
+          if (!r || deleted[key] || changed.has(key) || r.id !== old.id || (r.updatedAt ?? null) !== old.prior
+            || !Number.isSafeInteger(old.depreciationUpdatedAt) || r.depreciationUpdatedAt !== old.depreciationUpdatedAt || old.km !== r.km || old.isoDate !== r.isoDate
+            || r.wearRate !== op.rate || r.wearCost !== r.km * op.rate || r.net !== r.cashFlow - r.wearCost
+            || ![old.wearRate,old.wearCost,old.net].every(Number.isFinite) || old.wearCost < 0 || old.wearRate < 0
+            || Math.abs(old.net - (r.cashFlow - old.wearCost)) > 0.005) return null;
+          changed.set(key,{ ...r, wearRate:old.wearRate, wearCost:old.wearCost, net:old.net,
+            depreciationUpdatedAt:Math.max(Date.now(),r.depreciationUpdatedAt + 1) });
+        }
+        return records.map(r => changed.get(String(r.id)) || r);
+      }
+
+      function scheduleWearSync() {
+        if (!scope.startsWith('account:')) return;
+        markPending(true);
+        if (syncInProgress) syncRequested = true;
+        else scheduleCloudSync();
+      }
+      function wearInputs() {
+        return JSON.stringify([todayISO(),logs,config,dailyFixed,dailyTax,appMeta.deletedIds,
+          readJSON(CFG_KEY,{}),readJSON(WEAR_RECOVERY,null)]);
+      }
+      function wearStorageMatches() {
+        const meta = readJSON(META_KEY,{});
+        const saved = readJSON(CFG_KEY,{});
+        return Object.keys(saved).every(k => sameValue(saved[k], config[k]))
+          && sameValue(readJSON(LOG_KEY,[]),jsonCopy(logs)) && sameValue(readJSON(DAILY_FIXED_KEY,{}),dailyFixed)
+          && sameValue(readJSON(DAILY_TAX_KEY,{}),dailyTax) && sameValue(meta.deletedIds || {},appMeta.deletedIds)
+          && !storageReadFailed && !storageWriteFailed && workspaceActive();
+      }
+      function showWearReview(recovery = false, warning = '') {
+        const period = recovery ? 'restore' : wearOptions.querySelector(':checked').value;
+        const bulk = period !== 'new';
+        const rate = el.cfgWear.checked ? Number(el.cfgWearRate.value) : 0;
+        const label = n => Number(n).toLocaleString('th-TH',{maximumFractionDigits:2});
+        const showRate = n => Number(n).toLocaleString('th-TH',{maximumFractionDigits:12});
+        const preview = document.getElementById('wear-preview');
+        wearOptions.hidden = recovery;
+        wearAck.checked = false;
+        document.getElementById('wear-risk').hidden = period !== 'all';
+        document.getElementById('wear-title').textContent = recovery ? 'ย้อนคืนการแก้ค่าเสื่อมล่าสุด' : 'ใช้ค่าเสื่อมใหม่กับรายการไหน';
+        wearConfirm.textContent = recovery ? 'ยืนยันย้อนคืน' : bulk ? 'ยืนยันแก้ไข' : 'บันทึก';
+        wearConfirm.disabled = true;
+        wearReview = null;
+        wearStatus.textContent = warning;
+        try {
+          const op = readJSON(WEAR_RECOVERY,null);
+          const plan = recovery ? { period, next:reverseWear(logs,op,appMeta.deletedIds) }
+            : wearPlan(logs,period,rate,todayISO());
+          const change = `ค่าเสื่อมในตั้งค่า ${showRate(config.includeWear ? config.wearRate : 0)} → ${showRate(rate)} บาท/กม.`;
+          preview.textContent = recovery
+            ? `คืนค่าเสื่อมเดิม ${op?.rows?.length || 0} รายการในเครื่องนี้ คงค่าในตั้งค่ารถไว้ตามเดิม`
+            : !bulk ? change + '\nเก็บค่าเสื่อมเดิมของทุกรายการที่ผ่านมา'
+            : [change,period === 'all' ? 'ย้อนหลังทั้งหมด' : formatThaiMonth(+todayISO().slice(0,4),+todayISO().slice(5,7)-1),
+              `แก้ ${plan.rows.length} รายการ · ${label(plan.distance)} กม.`, `ข้าม ${plan.skipped} รายการ`,
+              `ค่าเสื่อม ${label(plan.before)} → ${label(plan.after)} บาท`,
+              `กำไรสุทธิในช่วงนี้ ${label(plan.oldProfit)} → ${label(plan.newProfit)} บาท`,
+              `กำไรเปลี่ยน ${plan.newProfit>plan.oldProfit?'+':''}${label(plan.newProfit-plan.oldProfit)} บาท`].join('\n');
+          if (bulk && (storageReadFailed || storageWriteFailed)) wearStatus.textContent = 'ตรวจสอบพื้นที่และข้อมูลในเครื่องก่อนแก้ย้อนหลัง';
+          else if (bulk && !wearWorkspaceAllowed()) wearStatus.textContent = 'กรุณาตรวจสอบบัญชีและเปิดแอปใหม่ก่อนแก้ย้อนหลัง';
+          else if (bulk && (editingId || !wearStorageMatches() || !plan.next)) {
+            wearStatus.textContent = 'มีรายการเปลี่ยน ถูกลบ หรือกำลังแก้ไข กรุณาตรวจสอบประวัติก่อน';
+          } else if (!recovery && bulk && !plan.rows.length) wearStatus.textContent = 'ไม่มีรายการที่แก้ได้ในช่วงนี้';
+          else {
+            wearReview = { plan, signature:wearInputs() };
+            wearConfirm.disabled = period === 'all';
+          }
+        } catch {
+          wearStatus.textContent = 'ตรวจสอบข้อมูลไม่ได้ กรุณาตรวจสอบประวัติก่อน';
+        }
+        if (!wearDialog.open) wearDialog.showModal();
+        else if (warning) wearDialog.scrollTop = 0;
+      }
+      wearOptions.addEventListener('change', () => showWearReview());
+      wearAck.addEventListener('change', () => { wearConfirm.disabled = !wearReview || !wearAck.checked; });
+      wearRecover.addEventListener('click', () => showWearReview(true));
+      document.getElementById('wear-cancel').addEventListener('click', () => wearDialog.close());
+      wearDialog.addEventListener('close', () => { wearReview = null; });
+      wearConfirm.addEventListener('click', () => {
+        const review = wearReview;
+        if (!review || wearConfirm.disabled || !workspaceActive()) return;
+        wearConfirm.disabled = true;
+        withLogLock(() => {
+          if (review !== wearReview || !wearDialog.open) return;
+          const {plan,signature} = review;
+          const recovery = plan.period === 'restore';
+          if (plan.period === 'all' && !wearAck.checked) return;
+          if (signature !== wearInputs() || (plan.period !== 'new' && (!wearWorkspaceAllowed() || editingId || !wearStorageMatches()))) {
+            return showWearReview(recovery,'ข้อมูลเปลี่ยน กรุณาตรวจสอบและยืนยันอีกครั้ง');
+          }
+          if (!recovery) return commitVehicleSettingsSave(plan);
+          if (!writeWorkspaceBatch([[LOG_KEY,plan.next],[WEAR_RECOVERY,null]])) {
+            wearStatus.textContent = 'ย้อนคืนไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
+            return;
+          }
+          logs = plan.next;
+          scheduleWearSync();
+          wearDialog.close();
+          closeVehicleModal();
+          renderHistory();
+          renderPocket();
+          updateTodayCalc();
+          showToast('ย้อนคืนค่าเสื่อมแล้ว');
+        });
+      });
+
+      function commitVehicleSettingsSave(plan = null) {
+        const raw = el.cfgWearRate.value.trim();
+        if (!/^(?:\d+|\d*\.\d+)$/.test(raw) || !Number.isFinite(Number(raw)) || Number(raw) > Number.MAX_SAFE_INTEGER) {
+          showToast('กรุณากรอกค่าเสื่อมตั้งแต่ 0 ขึ้นไป',true);
+          el.cfgWearRate.focus();
+          return;
+        }
+        const rate = el.cfgWear.checked ? Number(raw) : 0;
+        if (!plan && (rate !== (config.includeWear ? Number(config.wearRate) : 0) ||
+            (el.cfgWear.checked && Number(raw) !== Number(config.wearRate)))) {
+          wearOptions.querySelector('[value=new]').checked = true;
+          return showWearReview();
+        }
+        if (plan && plan.rate !== rate) return showWearReview(false,'ค่าเสื่อมเปลี่ยน กรุณาตรวจสอบอีกครั้ง');
+
         const prevVehType = config.vehicleType || 'car';
         const nextVehType = typeof draftVehType !== 'undefined' ? draftVehType : prevVehType;
+        let nextCare = carCare;
+        const clearTaxi = prevVehType !== nextVehType && nextVehType === 'moto' && selectedPlatform === 'Taxi';
         if (prevVehType !== nextVehType) {
           if (nextVehType === 'moto' && carCare.oilInterval === 10000) {
-            carCare.oilInterval = 2500; carCare.tireInterval = 10000; writeJSON(CARE_KEY, carCare);
+            nextCare = {...carCare, oilInterval:2500, tireInterval:10000};
           } else if (nextVehType === 'car' && carCare.oilInterval === 2500) {
-            carCare.oilInterval = 10000; carCare.tireInterval = 15000; writeJSON(CARE_KEY, carCare);
-          }
-          if (nextVehType === 'moto' && selectedPlatform === 'Taxi') {
-            selectedPlatform = '';
-            config.lastPlatform = '';
+            nextCare = {...carCare, oilInterval:10000, tireInterval:15000};
           }
         }
         const nextRentalMode = draftRentalMode === 'monthly' ? 'monthly' : 'daily';
@@ -11529,7 +11743,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           rentalDueDay: nextDueDay,
           rentalAmt: nextDailyAmt,
           includeWear: el.cfgWear.checked,
-          wearRate: Math.max(0, parseFloat(el.cfgWearRate.value) || 0),
+          wearRate: Number(raw),
           taxInsOn: Boolean(chkTaxOn && chkTaxOn.checked),
           taxPrbYr: nextTaxPrb,
           taxRegYr: nextTaxReg,
@@ -11541,9 +11755,50 @@ body:not(.dark-mode) #vroomi-preview-bar {
         normalizeInstallment(nextConfig);
         preserveMonthlyTargets(config, nextConfig, logs);
         if (nextOdoVal > 0) nextConfig.lastOdo = nextOdoVal;
-        // Store both the new settings and prior targets in the same scoped JSON write.
-        if (!writeJSON(CFG_KEY, nextConfig, false)) return;
+        if (clearTaxi) nextConfig.lastPlatform = '';
+        if (plan && plan.period !== 'new') {
+          if (!wearWorkspaceAllowed() || !wearStorageMatches() || !plan.rows.length
+            || plan.rows.some(row => appMeta.deletedIds[row.id])) {
+            wearStatus.textContent = 'ข้อมูลเปลี่ยน กรุณาตรวจสอบประวัติก่อน';
+            return;
+          }
+          mergePocketState(nextConfig,readJSON(CFG_KEY,{}));
+          const recovery = {id:crypto.randomUUID(), time:Date.now(), rate, rows:plan.rows};
+          // The ledger is the final write. Persist the compact inverse first, without cloning the full ledger to storage.
+          const writes = [[WEAR_RECOVERY,recovery],[CFG_KEY,nextConfig]];
+          if (nextCare !== carCare) writes.push([CARE_KEY,nextCare]);
+          // Keep the settings journal in the same rollback boundary as the offline correction.
+          // Preserve identity of pending edits so an older in-flight acknowledgement cannot clear a new edit.
+          let tracker;
+          if (scope.startsWith('account:')) {
+            const owner = decodeURIComponent(scope.split(':')[1]);
+            if (syncSettings.owner && syncSettings.owner !== owner) return showWearReview(false,'บัญชีเปลี่ยน กรุณาเปิดใหม่');
+            tracker = {owner, edits:{...syncSettings.edits}};
+            trackSettingChanges('config',config,nextConfig,tracker);
+            if (nextCare !== carCare) trackSettingChanges('carCare',carCare,nextCare,tracker);
+            writes.push([SYNC_SETTINGS,tracker]);
+          }
+          writes.push([LOG_KEY,plan.next]);
+          if (!writeWorkspaceBatch(writes)) {
+            wearStatus.textContent = 'บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
+            return;
+          }
+          logs = plan.next;
+          if (tracker) syncSettings = tracker;
+          scheduleWearSync();
+          showToast(`แก้ค่าเสื่อมแล้ว ${plan.rows.length} รายการ`);
+        } else {
+          if (!writeJSON(CFG_KEY,nextConfig,false)) {
+            wearStatus.textContent = 'บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
+            return;
+          }
+          if (nextCare !== carCare) writeJSON(CARE_KEY,nextCare);
+        }
+        if (clearTaxi) selectedPlatform = '';
+        carCare = nextCare;
         config = nextConfig;
+        if (wearDialog.open) wearDialog.close();
+        if (plan) renderPocket();
         if (nextOdoVal > 0 && typeof inpOdoStart !== 'undefined' && inpOdoStart) {
           inpOdoStart.value = nextOdoVal;
         }
@@ -11656,6 +11911,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           showToast('เช็กตัวเลขในช่องยื่นภาษี หรือเว้นว่างแล้วบันทึกได้เลย', true);
           return;
         }
+        if (prevRec && prevRec.depreciationUpdatedAt !== editingShiftCtx?.depreciationUpdatedAt) {
+          showToast('ค่าเสื่อมของกะนี้เปลี่ยนแล้ว กรุณาเปิดกะใหม่ก่อนบันทึก',true);
+          return;
+        }
         const previousRecord = { ...prevRec };
         if (PLUS_PREVIEW) {
           delete previousRecord.plusFinance;
@@ -11688,7 +11947,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           ...previousRecord,
           ...plusExtension,
           id: recId,
-          updatedAt: Date.now(),
+          updatedAt: Math.max(Date.now(), (Number(prevRec?.updatedAt) || 0) + 1),
           isoDate,
           shortDate,
           date: isoDate === todayISO() || isoDate === addCalendarDays(todayISO(), -1) ? `${shortDate} ${nowTime}` : shortDate,
@@ -13746,7 +14005,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         else delete node[key];
       }
 
-      function trackSettingChanges(field, previous, value) {
+      function trackSettingChanges(field, previous, value, tracker = syncSettings) {
         const a = { [field]: previous };
         const b = { [field]: value };
         const paths = [];
@@ -13768,13 +14027,34 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const to = fieldSlot(b, path);
           if (sameValue(fromLocal, to)) continue;
           const key = JSON.stringify(path);
-          const existing = syncSettings.edits[key];
+          const existing = tracker.edits[key];
           const from = existing?.conflict ? fieldSlot(canonicalSettings, path) : (existing?.from || fromLocal);
-          if (sameValue(from, to) && !syncInProgress) delete syncSettings.edits[key];
-          else syncSettings.edits[key] = { path, from, to };
+          if (sameValue(from, to) && !syncInProgress) delete tracker.edits[key];
+          else tracker.edits[key] = { path, from, to };
         }
-        _origWriteJSON(SYNC_SETTINGS, syncSettings);
+        if (tracker === syncSettings) _origWriteJSON(SYNC_SETTINGS, syncSettings);
       }
+
+      // BEGIN WEAR FIELD MERGE
+      // A historical correction owns only the rate and its derived values. Never advance
+      // the shift clock, copy other fields from the correction, or revive a deleted ID.
+      function mergeDepreciation(row, a, b) {
+        const left = a?.depreciationUpdatedAt || 0;
+        const right = b?.depreciationUpdatedAt || 0;
+        if ((!left && !right) || row.entryType === 'expense') return row;
+        // Same-millisecond independent corrections converge even when delivery order differs.
+        const source = left === right
+          ? (a.wearRate > b.wearRate || (a.wearRate === b.wearRate && a.wearCost >= b.wearCost) ? a : b)
+          : (left > right ? a : b);
+        const wearRate = source.wearRate;
+        const wearCost = row.km === source.km ? source.wearCost : row.km * wearRate;
+        const net = row.cashFlow - wearCost;
+        if (!Number.isSafeInteger(source.depreciationUpdatedAt) || source.depreciationUpdatedAt <= 0
+            || ![row.km, row.cashFlow, wearRate, wearCost, net].every(Number.isFinite)
+            || row.km < 0 || wearRate < 0 || wearCost < 0) throw Error('invalid_payload');
+        return { ...row, depreciationUpdatedAt: source.depreciationUpdatedAt, wearRate, wearCost, net };
+      }
+      // END WEAR FIELD MERGE
 
       function mergeClientLedger(local, remote, prefix) {
         const records = new Map();
@@ -13783,9 +14063,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const id = String(record.id);
           if (appMeta.deletedIds[prefix + id]) continue;
           const prior = records.get(id);
-          if (!prior || (Number(record.updatedAt) || Number(id)) >= (Number(prior.updatedAt) || Number(id))) {
-            records.set(id, { ...prior, ...record });
-          }
+          const time = Number(record.updatedAt) || Number(id);
+          if (appMeta.restoredIds?.[prefix + id] && time <= appMeta.restoredIds[prefix + id]) continue;
+          const row = !prior || time >= (Number(prior.updatedAt) || Number(id)) ? { ...prior, ...record } : prior;
+          records.set(id, prefix === '' ? mergeDepreciation(row, prior, record) : row);
         }
         return [...records.values()];
       }
@@ -13859,6 +14140,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           renderFuelLogbook();
           renderCarCare();
           renderSosInputs();
+          if (wearDialog.open && wearReview?.signature !== wearInputs()) {
+            showWearReview(wearOptions.hidden,'ข้อมูลจากคลาวด์เปลี่ยน กรุณาตรวจสอบและยืนยันอีกครั้ง');
+          }
         } finally {
           isMergingCloud = false;
         }

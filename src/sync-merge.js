@@ -62,7 +62,12 @@ export function readSyncInput(raw, now) {
     if (!Object.hasOwn(payload, key)) continue;
     const records = payload[key];
     if (!Array.isArray(records) || records.some((record) => !isObject(record) || !validId(record.id)
-      || (record.updatedAt != null && !timestamp(record.updatedAt, now)))) throw new Error('invalid_payload');
+      || (record.updatedAt != null && !timestamp(record.updatedAt, now))
+      || (key === 'logs' && record.depreciationUpdatedAt != null && (
+        !Number.isSafeInteger(record.depreciationUpdatedAt) || !timestamp(record.depreciationUpdatedAt, now)
+        || record.entryType === 'expense' || ![record.km, record.cashFlow, record.wearRate, record.wearCost].every(Number.isFinite)
+        || record.km < 0 || record.wearRate < 0 || record.wearCost < 0 || !Number.isFinite(record.cashFlow - record.wearCost)
+      )))) throw new Error('invalid_payload');
   }
   for (const key of ['deletedIds', 'restoredIds', ...SNAPSHOTS, ...SETTINGS.filter((name) => name !== 'darkMode')]) {
     if (Object.hasOwn(payload, key) && !isObject(payload[key])) throw new Error('invalid_payload');
@@ -123,6 +128,27 @@ function writeSlot(object, path, slot) {
   else delete target[key];
 }
 
+// BEGIN WEAR FIELD MERGE
+// A historical correction owns only the rate and its derived values. Never advance
+// the shift clock, copy other fields from the correction, or revive a deleted ID.
+function mergeDepreciation(row, a, b) {
+  const left = a?.depreciationUpdatedAt || 0;
+  const right = b?.depreciationUpdatedAt || 0;
+  if ((!left && !right) || row.entryType === 'expense') return row;
+  // Same-millisecond independent corrections converge even when delivery order differs.
+  const source = left === right
+    ? (a.wearRate > b.wearRate || (a.wearRate === b.wearRate && a.wearCost >= b.wearCost) ? a : b)
+    : (left > right ? a : b);
+  const wearRate = source.wearRate;
+  const wearCost = row.km === source.km ? source.wearCost : row.km * wearRate;
+  const net = row.cashFlow - wearCost;
+  if (!Number.isSafeInteger(source.depreciationUpdatedAt) || source.depreciationUpdatedAt <= 0
+      || ![row.km, row.cashFlow, wearRate, wearCost, net].every(Number.isFinite)
+      || row.km < 0 || wearRate < 0 || wearCost < 0) throw Error('invalid_payload');
+  return { ...row, depreciationUpdatedAt: source.depreciationUpdatedAt, wearRate, wearCost, net };
+}
+// END WEAR FIELD MERGE
+
 function mergeRecords(stored, incoming, prefix, deleted, restored, modern, now) {
   const records = new Map();
   for (const record of (Array.isArray(stored) ? stored : [])) {
@@ -137,14 +163,15 @@ function mergeRecords(stored, incoming, prefix, deleted, restored, modern, now) 
     const version = recordTime(record, now);
     if (restored[key] && version <= restored[key]) continue;
     if (!previous) {
-      records.set(id, record);
+      records.set(id, prefix === '' ? mergeDepreciation(record, undefined, record) : record);
       continue;
     }
     // Equal timestamps preserve the saved value while filling fields only the other client knows.
     const wins = version > recordTime(previous, now);
     if (!wins) {
       // A stale payload cannot re-create a field removed by a newer edit.
-      if (version === recordTime(previous, now)) records.set(id, fillMissing(previous, record));
+      const row = version === recordTime(previous, now) ? fillMissing(previous, record) : previous;
+      records.set(id, prefix === '' ? mergeDepreciation(row, previous, record) : row);
       continue;
     }
     const next = { ...previous, ...record };
@@ -167,7 +194,7 @@ function mergeRecords(stored, incoming, prefix, deleted, restored, modern, now) 
         next.net = next.cashFlow - (Number(next.wearCost) || 0);
       }
     }
-    records.set(id, next);
+    records.set(id, prefix === '' ? mergeDepreciation(next, previous, record) : next);
   }
   return Array.from(records.values());
 }

@@ -56,3 +56,71 @@ test('ENERGY-B06 unverified 30.00 is never a reference, even with plausible meta
   assert.equal(validLpgPrice(30),true); // manual station entry remains independent
   assert.equal(validLpgReference({...quote,price:14.99},'2026-12-13'),true);
 });
+
+const {wearPlan,reverseWear}=new Function(
+  section('isBackupDate','validBackup')+section('isQuickExpenseRec','escapeHtml')+
+  section('aggregateByDay','setEntryKind').split('// ===')[0]+section('wearPlan','wearInputs')+
+  'const dailyFixed={},dailyTax={};return {wearPlan,reverseWear}')();
+const costs=[
+  {id:1,isoDate:'2026-12-01',km:100,wearRate:3,wearCost:300,cashFlow:900,net:600,updatedAt:5},
+  {id:2,isoDate:'2026-11-30',km:200,wearRate:1,wearCost:200,cashFlow:-300,net:-500,updatedAt:8}
+];
+test('DEPR-C06 C08 C09 C16 C17 C18 C28 C29 C31 C32 real snapshots, negative cash, empty, legacy',()=>{
+  const all=wearPlan(costs,'all',0.5,'2026-12-01');
+  assert.deepEqual([all.before,all.after,all.newProfit-all.oldProfit],[500,150,350]);
+  assert.equal(all.next[1].net,-400);
+  const op={...all,id:'sample',time:123};
+  const restored=reverseWear(all.next,op,{});
+  for (const [i,r] of restored.entries()) {
+    const {depreciationUpdatedAt,...rest}=r;
+    assert.ok(depreciationUpdatedAt>all.next[i].depreciationUpdatedAt);
+    assert.deepEqual(rest,costs[i]);
+  }
+  assert.equal(reverseWear(all.next.slice(1),op,{}),null);
+  assert.equal(reverseWear(all.next,op,{1:99}),null);
+  assert.equal(reverseWear([{...all.next[0],updatedAt:90,payout:33},all.next[1]],op,{}),null);
+  assert.equal(wearPlan(costs,'month',0,'2026-12-01').after,0);
+  assert.equal(wearPlan(costs,'month',0,'2026-12-01').rows.length,1);
+  assert.equal(wearPlan([],'all',3,'2026-12-01').newProfit,0);
+  assert.equal(wearPlan([{...costs[0],wearRate:undefined}],'all',2,'2026-12-01').skipped,1);
+});
+const original={...costs[0],payout:1000,tip:0,tipItems:[],energyCost:100};
+const corrected={...original,depreciationUpdatedAt:40,wearCost:50,wearRate:.5,net:850};
+const income={...original,updatedAt:30,payout:1200,cashFlow:1100,net:800};
+const joined={...income,depreciationUpdatedAt:40,wearCost:50,wearRate:.5,net:1050};
+const combine=(a,b)=>merge({logs:[a]},{logs:[b]}).logs;
+test('DEPR-C21 C22 C23 two devices: both delivery orders, repeated stale replay, same ID',()=>{
+  for(const [left,right] of [[corrected,income],[income,corrected]]){
+    assert.deepEqual(combine(left,right),[joined]);
+    for(const stale of [original,corrected,income,joined]) assert.deepEqual(combine(joined,stale),[joined]);
+  }
+  const oldClient=readSyncInput({logs:[income]},10000);
+  assert.deepEqual(mergeSyncPayload({logs:[corrected]},oldClient,10000).payload.logs,[joined]);
+});
+test('DEPR-C21 equal revision convergence, later zero correction and changed distance use winning cashFlow',()=>{
+  const zero={...corrected,wearRate:0,wearCost:0,net:900};
+  assert.deepEqual(combine(zero,corrected),combine(corrected,zero));
+  assert.deepEqual(combine(joined,{...zero,depreciationUpdatedAt:41}),[{...joined,depreciationUpdatedAt:41,wearRate:0,wearCost:0,net:1100}]);
+  const longer={...income,km:150,wearCost:450,net:650,updatedAt:60};
+  assert.deepEqual(combine(corrected,longer),[{...longer,wearRate:.5,wearCost:75,net:1025,depreciationUpdatedAt:40}]);
+  assert.deepEqual(combine(corrected,longer),combine(longer,corrected));
+});
+test('DEPR-C18 C22 deletion wins ties and only explicit restore admits a newer record',()=>{
+  const gone=merge({logs:[joined]},{deletedIds:{1:30},logs:[]});
+  assert.deepEqual(merge(gone,{logs:[corrected]}).logs,[]);
+  const restored={...joined,updatedAt:31};
+  const back=merge(gone,{restoredIds:{1:30},logs:[restored]});
+  assert.deepEqual(merge(back,{logs:[{...corrected,depreciationUpdatedAt:50}]}).logs,[restored]);
+});
+test('DEPR-C22 malformed field clocks, expense overrides and invalid rates are rejected',()=>{
+  for(const patch of [{depreciationUpdatedAt:-1},{depreciationUpdatedAt:99999999},{depreciationUpdatedAt:'40'},
+    {wearRate:-2},{wearCost:-1},{entryType:'expense'},{cashFlow:null}]){
+    assert.throws(()=>combine(original,{...corrected,...patch}),/invalid_payload/);
+  }
+});
+test('DEPR-C21 Worker and offline app use the same isolated field resolver',()=>{
+  const source=readFileSync(new URL('../src/sync-merge.js',import.meta.url),'utf8');
+  const resolver=text=>text.split('// BEGIN WEAR FIELD MERGE')[1].split('// END WEAR FIELD MERGE')[0].trim().replace(/^\s+/gm,'');
+  assert.ok(resolver(source).includes('function mergeDepreciation'));
+  assert.equal(resolver(source),resolver(html));
+});
