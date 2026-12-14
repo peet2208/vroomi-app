@@ -1,8 +1,8 @@
-const RELEASE = 'v3.0.0-rc4';
+const RELEASE = 'v3.0.0-rc5';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v3.0.0-rc3';
+const PREVIOUS_RELEASE = 'v3.0.0-rc4';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
@@ -10,6 +10,14 @@ const STATIC_PATHS = new Set([
   '/styles.css', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
   '/og-image.png', '/donate-qr.png', '/mascot-idle.jpg', '/mascot-goal.jpg', '/mascot-tough.jpg',
   '/mascot-moto-idle.jpg', '/mascot-moto-goal.jpg', '/mascot-moto-tough.jpg',
+  '/icons/icon-camera.webp',
+  '/icons/icon-mic.webp',
+  '/icons/icon-cash.webp',
+  '/icons/icon-fuel.webp',
+  '/icons/icon-hotspot.webp',
+  '/icons/icon-calc.webp',
+  '/icons/icon-ev.webp',
+  '/icons/icon-carcare.webp',
   '/illustrations/pocket-jar-empty.webp',
   '/illustrations/pocket-jar-low.webp',
   '/illustrations/pocket-jar-medium.webp',

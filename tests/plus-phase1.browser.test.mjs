@@ -886,6 +886,7 @@ test('Surgical UI Polish (UI-1..UI-5): wear presets & hint, Cozy Coach pills & f
 
   // UI-4: Smart Pocket clear jar-first guidance when no daily plan left
   await page.locator('#smart-pocket > summary').click();
+  await page.waitForFunction(() => (document.getElementById('pocket-hint')?.textContent || '').trim().length > 0);
   assert.equal((await page.locator('#pocket-hint').textContent()).trim(), 'แตะเลือกกระปุกด้านบนก่อนใส่ยอดเก็บเพิ่ม/ถอน');
   assert.equal(await page.locator('#pocket-add').getAttribute('aria-disabled'), 'true');
   assert.equal((await page.locator('#pocket-add').textContent()).trim(), 'แตะเลือกกระปุกด้านบนก่อน');
@@ -917,13 +918,37 @@ test('Surgical UI Polish (UI-1..UI-5): wear presets & hint, Cozy Coach pills & f
   assert.equal(Number(await page.inputValue('#plus-print-year')), Number(beforeYear) - 1);
   await page.locator('#plus-print-dialog form[method="dialog"] button').click();
 
-  // Inline SVG camera icons on #btn-open-ai-scan and #btn-fl-ai-scan
+  // Cozy WebP icons on Today view (#btn-open-ai-scan, #btn-open-voice-log, #btn-cash-quick-toggle, #btn-today-fuel)
   await page.click('#tab-btn-today');
-  assert.equal(await page.locator('#btn-open-ai-scan svg.vroomi-cam-svg').count(), 1);
+  const assertImgLoaded = async (p, selector) => {
+    const info = await p.locator(selector).evaluate((img) => ({
+      complete: img.complete,
+      naturalWidth: img.naturalWidth,
+      alt: img.getAttribute('alt'),
+      ariaHidden: img.getAttribute('aria-hidden')
+    }));
+    assert.equal(info.complete, true, `${selector} should finish loading`);
+    assert.ok(info.naturalWidth > 0, `${selector} should have naturalWidth > 0, got ${info.naturalWidth}`);
+    assert.equal(info.alt, '');
+    assert.equal(info.ariaHidden, 'true');
+  };
+  await assertImgLoaded(page, '#btn-open-ai-scan img[src="/icons/icon-camera.webp"]');
+  await assertImgLoaded(page, '#btn-open-voice-log img[src="/icons/icon-mic.webp"]');
+  await assertImgLoaded(page, '#btn-cash-quick-toggle img[src="/icons/icon-cash.webp"]');
+  await assertImgLoaded(page, '#btn-today-fuel img[src="/icons/icon-fuel.webp"]');
+
+  // Cozy WebP icons on 4 Tools Hub cards
+  await page.click('#tab-btn-tools');
+  await assertImgLoaded(page, '#driver-hotspots-open img[src="/icons/icon-hotspot.webp"]');
+  await assertImgLoaded(page, '#driver-fare-open img[src="/icons/icon-calc.webp"]');
+  await assertImgLoaded(page, '#driver-ev-open img[src="/icons/icon-ev.webp"]');
+  await assertImgLoaded(page, '#driver-vehicle-open img[src="/icons/icon-carcare.webp"]');
+
   // Plus mode: clicking #btn-today-fuel must NOT focus #inp-fl-baht (keeps mobile keyboard down for AI Scan button)
+  await page.click('#tab-btn-today');
   await page.click('#btn-today-fuel');
   await page.waitForSelector('#btn-fl-ai-scan', { state: 'visible' });
-  assert.equal(await page.locator('#btn-fl-ai-scan svg.vroomi-cam-svg').count(), 1);
+  await assertImgLoaded(page, '#btn-fl-ai-scan img[src="/icons/icon-camera.webp"]');
   assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'inp-fl-baht', 'Plus mode must NOT auto-focus #inp-fl-baht');
 
   // Free mode: clicking #btn-today-fuel MUST still focus #inp-fl-baht as before

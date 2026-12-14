@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0-rc4">
+  <meta name="vroomi-release" content="v3.0.0-rc5">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-hApH8bCzQO0RMPgeV9yASOwEJlAT3oLix8xpBThuE+0=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-CIz84frLnQ8Pz6VdKurLH9CwlrlH9yiXkE/OrNLwV8Y=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1601,6 +1601,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       min-width:44px; min-height:44px; width:100%; padding:.5rem .75rem;
       border:1px solid #bde3ce; border-radius:1rem; background:var(--sage-soft);
       color:#20543d; font-size:.9375rem; font-weight:700; cursor:pointer;
+      display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
     }
     body.dark-mode #btn-today-fuel { border-color:#356449; color:#baebcf }
     #btn-today-fuel:focus-visible { outline:2px solid var(--sage); outline-offset:2px }
@@ -2146,7 +2147,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border: 1px solid #B9D4C4;
     }
     body.dark-mode #plus-assist-bar .vroomi-assist-btn { border-color: var(--sage); }
-    #btn-fl-ai-scan { padding-inline: 0.5rem; }
+    #btn-fl-ai-scan { padding-inline: 0.5rem; flex-wrap: wrap; }
     .vroomi-p1-modal-sheet {
       background: var(--card-bg);
       color: var(--ink-main);
@@ -2304,15 +2305,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: var(--sage);
       color: var(--ink-main);
     }
-    .vroomi-cam-svg {
+    .vroomi-ico-btn {
       width: 1.125rem;
       height: 1.125rem;
-      color: #174D3C;
+      object-fit: contain;
       flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
     }
-    body.dark-mode .vroomi-cam-svg,
-    body.eye-shield-on .vroomi-cam-svg {
-      color: #8fe0b5;
+    .vroomi-ico-tool {
+      width: 2.25rem;
+      height: 2.25rem;
+      object-fit: contain;
+      margin-bottom: 0.75rem;
+      flex-shrink: 0;
+      display: block;
     }
     /* V3.0 Final UI Polish: Cozy Minimal Pills, Chips, Steppers & Spaced Coach/Tax Dialog */
     .sr-only {
@@ -2566,7 +2573,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
     <main id="view-today" class="flex-1 flex flex-col gap-2.5">
 
-      <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog">⛽ เติมน้ำมัน</button>
+      <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog"><img id="btn-today-fuel-ico" src="/icons/icon-fuel.webp" alt="" aria-hidden="true" class="vroomi-ico-btn"><span id="btn-today-fuel-lbl">เติมน้ำมัน</span></button>
 
       <!-- Tomorrow 05:00 AM Oil Price Alert Banner (Auto-shown when PTT/Bangchak announces price change) -->
       <div id="oil-tomorrow-banner" class="hidden px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs">
@@ -2799,17 +2806,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div class="space-y-2">
             <div class="vroomi-p1-actions-stack">
               <button id="btn-cash-quick-toggle" type="button" class="vroomi-cash-toggle" aria-expanded="false" aria-controls="cash-quick-drawer">
-                <span>💵</span>
+                <img src="/icons/icon-cash.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
                 <span>+ บวกเงินสด / งานนอก</span>
               </button>
               <div id="plus-assist-bar" class="hidden">
                 <div class="vroomi-plus-assist-hdr">✦ ผู้ช่วย Plus</div>
                 <button id="btn-open-ai-scan" type="button" class="vroomi-assist-btn">
-                  <svg class="vroomi-cam-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5l-2-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                  <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
                   <span>สแกนสรุปยอด</span>
                 </button>
                 <button id="btn-open-voice-log" type="button" class="vroomi-assist-btn">
-                  <span>🎙</span>
+                  <img src="/icons/icon-mic.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
                   <span>พูดจดยอด</span>
                 </button>
               </div>
@@ -3695,23 +3702,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <p class="text-sm text-[#75685c]">เลือกเรื่องที่อยากใช้ได้เลย</p>
         <div class="grid grid-cols-2 gap-3">
           <button id="driver-hotspots-open" type="button" aria-haspopup="dialog" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
-            <span class="text-3xl mb-3" aria-hidden="true">📍</span>
+            <img src="/icons/icon-hotspot.webp" alt="" aria-hidden="true" class="vroomi-ico-tool">
             <span class="tool-title">งานชุกวันนี้</span>
             <span class="tool-note">ฝน • สนามบิน • งานเลิก</span>
           </button>
           <button id="driver-fare-open" type="button" aria-haspopup="dialog" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
-            <span class="text-3xl mb-3" aria-hidden="true">🧮</span>
+            <img src="/icons/icon-calc.webp" alt="" aria-hidden="true" class="vroomi-ico-tool">
             <span class="tool-title">คิดราคางานเหมา</span>
             <span class="tool-note">รู้ต้นทุนก่อนรับงาน</span>
           </button>
           <button id="driver-ev-open" type="button" aria-haspopup="dialog" aria-controls="ev-comparison" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
-            <span class="text-3xl mb-3" aria-hidden="true">⚡</span>
+            <img src="/icons/icon-ev.webp" alt="" aria-hidden="true" class="vroomi-ico-tool">
             <span class="tool-title">เทียบรถ EV</span>
             <span class="tool-note">ลองเทียบค่าไฟ</span>
           </button>
           <button id="driver-vehicle-open" type="button" aria-expanded="false" aria-controls="driver-vehicle-legacy" class="text-left rounded-3xl shadow-sm font-bold cursor-pointer">
             <span id="dot-card-vehicle" class="vroomi-alert-dot hidden" data-severity="none" aria-label=""></span>
-            <span class="text-3xl mb-3" aria-hidden="true">🚗</span>
+            <img src="/icons/icon-carcare.webp" alt="" aria-hidden="true" class="vroomi-ico-tool">
             <span class="tool-title">ดูแลรถของฉัน</span>
             <span class="tool-note">ราคาพลังงาน • สมุดเติม • พ.ร.บ.</span>
           </button>
@@ -3848,7 +3855,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <h3 id="fl-form-title" class="text-base font-bold"></h3>
             <div id="fl-ai-scan-row" class="hidden space-y-1.5">
               <button id="btn-fl-ai-scan" type="button" class="vroomi-assist-btn w-full">
-                <svg class="vroomi-cam-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5l-2-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-btn">
                 <span>สแกนบิลเติมพลังงาน <span class="whitespace-nowrap">(น้ำมัน / LPG / EV)</span></span>
                 <span class="vroomi-plus-badge">✦ PLUS</span>
               </button>
@@ -7343,7 +7350,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const meta = getFuelMeta(config.fuelId);
         const isEV = meta.id.startsWith('ev');
         const isGas = meta.id === 'lpg' || meta.id === 'ngv';
-        document.getElementById('btn-today-fuel').textContent = isEV ? '⚡ ชาร์จไฟ' : '⛽ เติมน้ำมัน';
+        const todayFuelLbl = document.getElementById('btn-today-fuel-lbl');
+        const todayFuelIco = document.getElementById('btn-today-fuel-ico');
+        if (todayFuelLbl) todayFuelLbl.textContent = isEV ? 'ชาร์จไฟ' : 'เติมน้ำมัน';
+        if (todayFuelIco) todayFuelIco.src = isEV ? '/icons/icon-ev.webp' : '/icons/icon-fuel.webp';
         const pillIco = document.getElementById('pill-energy-ico');
         if (pillIco) pillIco.textContent = isEV ? '⚡' : (isGas ? '🔥' : '⛽');
         const dual = !editingId && isDualFuelActive();
