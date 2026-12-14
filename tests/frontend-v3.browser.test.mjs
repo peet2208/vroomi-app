@@ -585,14 +585,21 @@ test('Plus Coach tracks calendar months and the all-time filter, including tax c
       isoDate:'2026-11-30', payout:600, net:495, cashFlow:495
     })]}
   });
-  for (const [selector, amount] of [[null,395], ['#btn-cal-prev',495], ['[data-filter="all"]',890]]) {
+  for (const [selector, amount, expectedPeriod] of [
+    [null, 395, /ข้อมูลช่วง: รายเดือน/],
+    ['#btn-cal-prev', 495, /ข้อมูลช่วง: รายเดือน/],
+    ['[data-filter="all"]', 890, /ข้อมูลช่วง: ทั้งหมด/]
+  ]) {
     if (selector) await page.locator(selector).click();
     assert.equal(await page.locator('#sum-total-net').textContent(), '฿'+amount);
     await page.locator('#plus-coach-open').click();
+    assert.match(await page.locator('#plus-coach-period').textContent(), expectedPeriod);
     if (!await page.locator('#plus-tax-rate').isVisible()) {
       await page.locator('#plus-coach .plus-tax-box summary').click();
     }
     await page.locator('#plus-tax-rate').selectOption('50');
+    assert.match(await page.locator('#plus-tax-result').textContent(), /ผลเทียบเบื้องต้น/);
+    assert.match(await page.locator('#plus-tax-result').textContent(), /หักเหมา 50% ≈/);
     assert.equal(await page.locator('#plus-coach-metrics .plus-metric-value').last().textContent(), '฿'+amount);
     await page.keyboard.press('Escape');
   }
@@ -2232,6 +2239,15 @@ test('Pocket: two taps, atomic split, duplicate Confirm, compact Undo and idempo
   const {page,errors}=await openFixture(t,{storage:pocketSeed});
   await openPocket(page);
   assert.equal(await page.textContent('#pocket-head'),'รอแยกวันนี้ ฿315');
+  assert.equal(await page.textContent('#pocket-gap-summary'),'ควรโอนรวม ฿315');
+  assert.equal(await page.textContent('#pocket-gap-line'),'ต้องโอนเพิ่ม ฿100');
+  assert.equal(await page.textContent('#pocket-gap-line-fixed'),'ต้องโอนเพิ่ม ฿215');
+  await page.click('#pocket-card-wear');
+  assert.equal(await page.textContent('#pocket-fill-gap'),'โอนครบขาด (+฿100)');
+  await page.click('#pocket-fill-gap');
+  assert.equal(await page.inputValue('#pocket-amount'),'100');
+  await page.click('#pocket-auto');
+  await page.fill('#pocket-amount','');
   assert.equal(await page.textContent('#pocket-quick'),'หยอดตามแผนวันนี้ ฿315');
   await page.evaluate(()=>{
     window.writes=[];
@@ -2251,6 +2267,9 @@ test('Pocket: two taps, atomic split, duplicate Confirm, compact Undo and idempo
   assert.equal(new Set(Object.keys(original).map(key=>key.split('_')[1])).size,1);
   assert.deepEqual(Object.values(original).map(r=>r.satang),[10000,21500]);
   assert.equal(await page.textContent('#pocket-head'),'วันนี้ครบตามแผน ✓');
+  assert.equal(await page.textContent('#pocket-gap-line'),'✓ ครบแผนแล้ว');
+  assert.equal(await page.textContent('#pocket-gap-line-fixed'),'✓ ครบแผนแล้ว');
+  assert.equal(await page.isVisible('#pocket-gap-summary'),false);
   assert.equal(await page.locator('#pocket-history li').count(),1);
   assert.equal(await page.isVisible('#pocket-quick'),false);
   const [download]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.querySelector('#btn-backup-json').click())]);
@@ -2691,15 +2710,20 @@ test('Energy Insights: 7 petrol & 7 EV brands, 5 rolling periods, unit separatio
   const petrolBrands = await page.locator('#fl-brand-chips [data-fl-brand]').allTextContents();
   assert.deepEqual(petrolBrands, ['ปตท.', 'บางจาก', 'เชลล์', 'คาลเท็กซ์', 'PT', 'ซัสโก้', 'อื่น ๆ']);
 
-  // Default 1m period: ids 1..4 = 2200 baht, 50 L + 10 kg separated, 4 fills, Top 3 + รายการอื่นรวม (ซัสโก้)
-  assert.equal(await page.textContent('#fl-ins-total'), '฿2,200');
-  assert.equal(await page.textContent('#fl-ins-count'), '4 ครั้ง');
-  const vol1m = await page.textContent('#fl-ins-vol');
-  assert.match(vol1m, /≈50 ล\./);
-  assert.match(vol1m, /≈10 กก\./);
-  const top1m = await page.textContent('#fl-ins-top3');
-  assert.match(top1m, /ปตท\..*บางจาก.*เชลล์/);
-  assert.match(top1m, /รายการอื่นรวม.*฿200/);
+  // Default this_month period (2026-12-01..2026-12-11): ids 1..2 = 1600 baht, 2 fills, 40 L
+  assert.match(await page.textContent('#fl-ins-summary-sub'), /เดือนนี้ • ธ\.ค\. 2569/);
+  assert.equal(await page.textContent('#fl-ins-total'), '฿1,600');
+  assert.equal(await page.textContent('#fl-ins-count'), '2 ครั้ง');
+  assert.equal(await page.textContent('#fl-ins-vol'), '≈40 ล.');
+
+  // last_month period (2026-11-01..2026-11-30): ids 3..4 = 600 baht, 10 L + 10 kg separated
+  await page.click('#fl-period-insights [data-fl-period="last_month"]');
+  assert.match(await page.textContent('#fl-ins-summary-sub'), /เดือนก่อน • พ\.ย\. 2569/);
+  assert.equal(await page.textContent('#fl-ins-total'), '฿600');
+  assert.equal(await page.textContent('#fl-ins-count'), '2 ครั้ง');
+  const volLastMonth = await page.textContent('#fl-ins-vol');
+  assert.match(volLastMonth, /≈10 ล\./);
+  assert.match(volLastMonth, /≈10 กก\./);
 
   // 7d period: ids 1..2 = 1600 baht, 2 fills, 40 L
   await page.click('#fl-period-insights [data-fl-period="7d"]');
@@ -2707,24 +2731,23 @@ test('Energy Insights: 7 petrol & 7 EV brands, 5 rolling periods, unit separatio
   assert.equal(await page.textContent('#fl-ins-count'), '2 ครั้ง');
   assert.equal(await page.textContent('#fl-ins-vol'), '≈40 ล.');
 
-  // 3m period: ids 1..5 = 3000 baht (ปตท. 1000, PT 800, บางจาก 600, others 600)
+  // 3m calendar period (2026-10-01..2026-12-11): ids 1..5 = 3000 baht (ปตท. 1000, PT 800, บางจาก 600, others 600)
   await page.click('#fl-period-insights [data-fl-period="3m"]');
   assert.equal(await page.textContent('#fl-ins-total'), '฿3,000');
   assert.equal(await page.textContent('#fl-ins-count'), '5 ครั้ง');
-  assert.match(await page.textContent('#fl-ins-top3'), /ปตท\..*PT.*บางจาก/);
+  const top3m = await page.textContent('#fl-ins-top3');
+  assert.match(top3m, /ปตท\..*PT.*บางจาก/);
+  assert.match(top3m, /รายการอื่นรวม.*฿600/);
 
-  // 6m period: ids 1..6 = 3500 baht, preserves L + kg + kWh strictly separated
-  await page.click('#fl-period-insights [data-fl-period="6m"]');
-  assert.equal(await page.textContent('#fl-ins-total'), '฿3,500');
-  const vol6m = await page.textContent('#fl-ins-vol');
-  assert.match(vol6m, /≈70 ล\./);
-  assert.match(vol6m, /≈10 กก\./);
-  assert.match(vol6m, /≈100 หน่วย/);
-
-  // 1y period: ids 1..7 = 4400 baht (excludes id 8 outside 1y)
-  await page.click('#fl-period-insights [data-fl-period="1y"]');
+  // this_year period (2026-01-01..2026-12-11): ids 1..7 = 4400 baht, preserves L + kg + kWh separated, excludes id 8 (2025)
+  await page.click('#fl-period-insights [data-fl-period="this_year"]');
+  assert.match(await page.textContent('#fl-ins-summary-sub'), /ปีนี้ • 2569/);
   assert.equal(await page.textContent('#fl-ins-total'), '฿4,400');
   assert.equal(await page.textContent('#fl-ins-count'), '7 ครั้ง');
+  const volYear = await page.textContent('#fl-ins-vol');
+  assert.match(volYear, /≈92\.5 ล\./);
+  assert.match(volYear, /≈10 กก\./);
+  assert.match(volYear, /≈100 หน่วย/);
 
   // Verify EV brand list (7) + legacy EA / Elex intact in storage & EV Top 3
   const evFixture = await openFixture(t, {
@@ -2773,7 +2796,7 @@ test('Energy Share Card: lazy-loaded 4 themes render 1080x1350 PNG and 2-source 
   // Zero lazy background fetches on initial load
   assert.deepEqual(loadedBgs, []);
 
-  // Open Energy Share Card from Summary tab (default 1m has fuelLogs -> fuellog source)
+  // Open Energy Share Card from Summary tab (default this_month has shifts only -> Auto-Fallback to shifts!)
   await page.click('#tab-btn-history');
   await page.click('#btn-open-energy-card-summary');
   await page.waitForSelector('#vroomi-energy-backdrop.open');
@@ -2786,9 +2809,17 @@ test('Energy Share Card: lazy-loaded 4 themes render 1080x1350 PNG and 2-source 
     assert.equal(await page.isDisabled('#vec-btn-download'), false);
   };
 
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-period'), 'this_month');
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'shifts');
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-auto-fallback'), 'true');
+  assert.match(await page.textContent('#vec-source-note'), /อัตโนมัติ/);
+  await checkPng1080x1350();
+
+  // Switch to last_month (2026-11 has fuelLogs -> fuellog source!)
+  await page.click('#vroomi-energy-backdrop [data-vec-period="last_month"]');
+  await checkPng1080x1350();
   assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'fuellog');
   assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-auto-fallback'), 'false');
-  await checkPng1080x1350();
 
   // Switch across all 4 themes: Light, Dark (pure canvas), NY2027 Green, NY2027 Red
   for (const [themeId, expectedBg] of [
@@ -2803,12 +2834,11 @@ test('Energy Share Card: lazy-loaded 4 themes render 1080x1350 PNG and 2-source 
     if (expectedBg) assert.ok(loadedBgs.includes(expectedBg), `Expected ${expectedBg} to be lazy-loaded`);
   }
 
-  // Switch period to 7d (no fuelLogs in 7d, but shifts exist -> Auto-Fallback to shifts!)
+  // Switch period to 7d (no fuelLogs in 7d, shifts exist -> Auto-Fallback to shifts!)
   await page.click('#vroomi-energy-backdrop [data-vec-period="7d"]');
   await checkPng1080x1350();
   assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-source'), 'shifts');
   assert.equal(await page.getAttribute('#vroomi-energy-backdrop', 'data-auto-fallback'), 'true');
-  assert.match(await page.textContent('#vec-source-note'), /อัตโนมัติ/);
 
   // Manual toggle back to fuellog and then shifts works cleanly
   await page.click('#vec-src-fuellog');

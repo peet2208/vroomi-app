@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0-rc6">
+  <meta name="vroomi-release" content="v3.0.0-rc7">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-YnIRm+mC0AtYlHX2q9HPOz8C5dqI0TdeCWkncLCt+pk=' 'sha256-7pQGrOBNsEO68Vfjxgh1/GAOoMoZNnL6aNu2RZNMhhQ=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Z0nuPDp7Snw1TfOZGXCopua04QtOswiLtYoKHYq/6AI=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1885,6 +1885,51 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .pocket-pair .well-small { font-weight: 500; }
     .pocket-part { margin-top: auto; padding: .25rem .4rem; border-radius: .7rem; background: var(--sage-soft); }
     .pocket-part:empty { display: none; }
+    .pocket-gap-summary {
+      display: inline-block;
+      margin-top: .2rem;
+      padding: .15rem .55rem;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #7c2d12;
+      font-weight: 700;
+      font-size: .8125rem;
+      line-height: 1.35;
+    }
+    body.dark-mode .pocket-gap-summary {
+      background: #422b10;
+      color: #fde68a;
+    }
+    .pocket-gap-line {
+      display: block;
+      font-weight: 700 !important;
+      font-size: .8125rem;
+      line-height: 1.3;
+      margin-top: .1rem;
+    }
+    .pocket-gap-line:empty { display: none; }
+    .pocket-gap-line.has-gap { color: #9a3412; }
+    .pocket-gap-line.is-done { color: #145338; }
+    body.dark-mode .pocket-gap-line.has-gap { color: #fdba74; }
+    body.dark-mode .pocket-gap-line.is-done { color: #86efac; }
+    .wellness button.pocket-fill-gap {
+      width: auto;
+      min-height: 44px;
+      padding: .45rem .9rem;
+      margin: 0;
+      border-radius: 999px;
+      border: 1.5px solid #1f7a53;
+      background: #e7f4ec;
+      color: #0f422b;
+      font-size: .875rem;
+      font-weight: 700;
+      align-self: flex-start;
+    }
+    body.dark-mode .wellness button.pocket-fill-gap {
+      background: #12392a;
+      border-color: #4ade80;
+      color: #ffffff;
+    }
     .pocket-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
     .pocket-actions button { flex: 1 0 auto; width: auto; max-width: 100%; }
     #pocket-message:not(:empty) { background: var(--honey-soft); padding: .5rem; border-radius: .75rem; }
@@ -2481,6 +2526,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
       display: flex;
       flex-direction: column;
       gap: 0.65rem;
+    }
+    .plus-tax-preview-box {
+      margin: 0.35rem 0;
+      padding: 0.75rem 0.9rem;
+      border-radius: 0.9rem;
+      background: #eef6f1;
+      border: 1.5px solid #b9dec8;
+      color: #145338;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .plus-tax-preview-box p { margin: 0; line-height: 1.45; }
+    .plus-tax-preview-title { font-weight: 800; font-size: 0.875rem; }
+    .plus-tax-preview-badge {
+      font-size: 0.75rem;
+      color: #466355;
+    }
+    body.dark-mode .plus-tax-preview-box {
+      background: #133126;
+      border-color: #2f6b53;
+      color: #e6f4ec;
+    }
+    body.dark-mode .plus-tax-preview-badge {
+      color: #b7d7c6;
     }
     .plus-tax-note-details {
       border: 1px solid var(--border-warm);
@@ -3542,6 +3612,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <span>แบ่งเงินหลังเลิกงาน
             <span id="pocket-head" aria-live="polite"></span>
             <span id="pocket-sub" class="well-small"></span>
+            <span id="pocket-gap-summary" class="well-small pocket-gap-summary" hidden></span>
           </span>
         </summary>
         <div class="well-stack tabular">
@@ -3621,6 +3692,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <span class="well-small">เก็บแล้ว</span>
               <b id="pocket-actual"></b>
               <span class="well-small">แผนสะสม <span id="pocket-plan"></span></span>
+              <span class="well-small pocket-gap-line" id="pocket-gap-line"></span>
               <span class="well-small" id="pocket-status"></span>
               <span class="pocket-part" id="pocket-part-wear" aria-live="polite"></span>
             </button>
@@ -3630,6 +3702,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <label><span id="pocket-label">ยอดรวมที่แยกไว้ (บาท)</span>
             <input class="soft-input" id="pocket-amount" type="text" inputmode="decimal" maxlength="13" autocomplete="off" aria-describedby="pocket-hint pocket-message">
           </label>
+          <button type="button" id="pocket-fill-gap" class="pocket-fill-gap" hidden></button>
           <div class="pocket-actions">
             <button type="button" id="pocket-add" class="btn-sage">+ ฉันแยกเงินจริงไว้แล้ว</button>
             <button type="button" id="pocket-take" hidden>บันทึกถอน</button>
@@ -3996,21 +4069,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <summary>
             <div class="min-w-0">
               <div class="text-xs sm:text-sm font-bold text-[#2e261f]">📊 สรุปค่าพลังงาน (ดูย้อนหลังและ Top 3)</div>
-              <div id="fl-ins-summary-sub" class="text-[11px] text-[#75685c] tabular truncate">1 เดือน • ฿0</div>
+              <div id="fl-ins-summary-sub" class="text-[11px] text-[#75685c] tabular truncate">เดือนนี้ • ฿0</div>
             </div>
             <span class="fl-ins-chev" aria-hidden="true">▾</span>
           </summary>
           <div class="pt-3 mt-2 border-t border-[#f0e9de] space-y-3">
-            <!-- 5-Period Rolling Segmented Control (Clean 3+2 Mobile Grid) -->
+            <!-- 5-Period Calendar Segmented Control (Clean 3+2 Mobile Grid) -->
             <div class="space-y-1.5" role="group" aria-label="เลือกช่วงเวลาสรุปค่าพลังงาน">
               <div class="grid grid-cols-3 gap-1.5">
                 <button type="button" data-fl-period="7d" class="fl-period-btn">7 วัน</button>
-                <button type="button" data-fl-period="1m" class="fl-period-btn active" aria-pressed="true">1 เดือน</button>
-                <button type="button" data-fl-period="3m" class="fl-period-btn">3 เดือน</button>
+                <button type="button" data-fl-period="this_month" class="fl-period-btn active" aria-pressed="true">เดือนนี้</button>
+                <button type="button" data-fl-period="last_month" class="fl-period-btn">เดือนก่อน</button>
               </div>
               <div class="grid grid-cols-2 gap-1.5">
-                <button type="button" data-fl-period="6m" class="fl-period-btn">6 เดือน</button>
-                <button type="button" data-fl-period="1y" class="fl-period-btn">1 ปี</button>
+                <button type="button" data-fl-period="3m" class="fl-period-btn">3 เดือน</button>
+                <button type="button" data-fl-period="this_year" class="fl-period-btn">ปีนี้</button>
               </div>
             </div>
 
@@ -5014,7 +5087,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <form method="dialog"><button type="submit" autofocus>ปิด</button></form>
     </header>
     <div class="plus-dialog-body">
-      <p class="plus-muted">ดูตามช่วงที่เลือกไว้ในหน้าประวัติ</p>
+      <p id="plus-coach-period" class="plus-muted">ดูตามช่วงที่เลือกไว้ในหน้าประวัติ</p>
       <div id="plus-coach-metrics" class="plus-metrics"></div>
       <div id="plus-coach-insight" class="plus-insight"></div>
       <section aria-labelledby="plus-platform-title">
@@ -5026,10 +5099,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <tbody id="plus-coach-platforms"></tbody>
         </table>
         <p id="plus-coach-platform-note" class="plus-muted"></p>
-        <p class="plus-muted">*เป็นค่าประมาณจากยอดและค่าใช้จ่ายที่จดไว้ ค่าใช้จ่ายร่วมและค่าใช้รถประจำวันหารเท่ากันทุกกะ วันจดแต่รายจ่ายไม่รวมในยอดแต่ละแอป</p>
+        <p class="plus-muted">*ประมาณจากยอดที่จดไว้ (ค่าใช้จ่ายร่วมและค่าใช้รถรายวันหารเท่ากันทุกกะ)</p>
       </section>
       <details class="plus-tax-box">
         <summary>ลองเทียบรายจ่ายสำหรับภาษี</summary>
+        <p class="plus-muted">ดูว่ายื่นภาษีแบบ 'หักเหมา %' หรือ 'หักตามบิลจริง' แบบไหนหักได้มากกว่า</p>
         <label for="plus-tax-rate" class="text-xs font-semibold">ลองหักค่าใช้จ่ายแบบเหมา</label>
         <div id="plus-tax-rate-pills" class="vroomi-cozy-pills" role="group" aria-label="เลือกอัตราหักค่าใช้จ่ายแบบเหมา">
           <button type="button" class="vroomi-cozy-pill" data-tax-rate="" aria-pressed="true">ไม่เลือก</button>
@@ -10062,6 +10136,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return;
         }
         panel.classList.remove('hidden');
+        const periodEl=document.getElementById('plus-coach-period');
+        if (periodEl) {
+          const pInfo = typeof getHistoryPeriod === 'function' ? getHistoryPeriod() : null;
+          if (pInfo?.mode === 'month') periodEl.textContent = 'ข้อมูลช่วง: รายเดือน (' + pInfo.label + ')';
+          else if (pInfo?.mode === '7d') periodEl.textContent = 'ข้อมูลช่วง: ' + pInfo.label;
+          else if (pInfo?.mode === 'all') periodEl.textContent = 'ข้อมูลช่วง: ทั้งหมด';
+          else periodEl.textContent = 'ดูตามช่วงที่เลือกไว้ในหน้าประวัติ';
+        }
         const a=coachAnalyze(list,dailyFixed,dailyTax);
         const money=(value, digits=0)=>{
           if (value===null) return '—';
@@ -10090,9 +10172,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const date = a.bestDate && new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
             .format(new Date(a.bestDate.date+'T00:00:00Z'));
           add(insight,a.bestDate?'วันที่กำไรรวมสูงสุด '+date+' · '+money(a.bestDate.net):'ยังมีวันที่ข้อมูลครบไม่พอเทียบกำไรรวม');
-          add(insight,a.bestWeek?'วันในสัปดาห์ที่วิ่งคุ้มที่สุด วัน'+weekday[a.bestWeek.day]+' · '+money(a.bestWeek.rate)+'/ชม. ('+a.bestWeek.count+' วัน)':'ยังเทียบวันในสัปดาห์ไม่ได้ ต้องมีชั่วโมงครบอย่างน้อย 2 วันต่อกลุ่ม และมีอย่างน้อย 2 กลุ่ม');
-          add(insight,a.bestPeriod?'ช่วงเวลาที่วิ่งคุ้มที่สุด '+PLUS_SHIFT_PERIODS[a.bestPeriod.period]+' · '+money(a.bestPeriod.rate)+'/ชม. ('+a.bestPeriod.days+' วัน)':'ยังเทียบช่วงวิ่งไม่ได้ ต้องมีข้อมูลอย่างน้อย 2 วันต่อช่วง และมีอย่างน้อย 2 ช่วง');
-          add(insight,'ดูจากช่วงเวลาที่คุณจดไว้ ('+(a.periodKnown===a.shiftCount?a.shiftCount:a.periodKnown+' จาก '+a.shiftCount)+' กะ) ไม่ได้ดูจากเวลากดบันทึกหรือเวลาเริ่ม–จบกะ','plus-muted');
+          add(insight,a.bestWeek?'วันในสัปดาห์ที่วิ่งคุ้มที่สุด วัน'+weekday[a.bestWeek.day]+' · '+money(a.bestWeek.rate)+'/ชม. ('+a.bestWeek.count+' วัน)':'ยังไม่รู้ว่าวันธรรมดาหรือวันหยุดคุ้มกว่า (จดชั่วโมงวิ่งเพิ่มอีกนิดนะ)');
+          add(insight,a.bestPeriod?'ช่วงเวลาที่วิ่งคุ้มที่สุด '+PLUS_SHIFT_PERIODS[a.bestPeriod.period]+' · '+money(a.bestPeriod.rate)+'/ชม. ('+a.bestPeriod.days+' วัน)':'ยังไม่รู้ว่าวิ่งเช้า/บ่าย/ดึกคุ้มกว่า (ลองเลือกช่วงเวลาตอนจดกะ)');
+          add(insight,'ดูจากช่วงเวลาที่เลือกตอนจดกะ ('+(a.periodKnown===a.shiftCount?a.shiftCount:a.periodKnown+' จาก '+a.shiftCount)+' กะ) ไม่ได้ดูจากเวลากดบันทึกหรือเวลาเริ่ม–จบกะ','plus-muted');
         }
         if(a.invalidDate||a.validDays<a.dayCount)add(insight,'บางรายการข้อมูลไม่ครบ จึงไม่นำมาจัดอันดับหรือคิดเป็นศูนย์','plus-muted');
         if(a.hourly.days<a.drivingDays||a.distance.days<a.drivingDays)add(insight,'กำไรต่อชั่วโมงและต่อ กม. ใช้เฉพาะวันวิ่งที่กรอกครบทุกกะ','plus-muted');
@@ -10115,7 +10197,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           platforms.appendChild(row);
         }
-        if (a.platforms.some(platform=>platform.perHour===null)) notes.push('— คือข้อมูลชั่วโมงหรือกำไรไม่ครบ');
+        if (a.platforms.some(platform=>platform.perHour===null)) notes.push('ขีด — คือบางกะยังไม่ได้ใส่ชั่วโมงวิ่ง');
         if (a.quickOnlyNet!==0) notes.push('รวมวันที่จดแต่รายจ่าย '+money(a.quickOnlyNet));
         platformNote.textContent=notes.join(' · ');
 
@@ -10124,21 +10206,39 @@ body:not(.dark-mode) #vroomi-preview-bar {
         result.replaceChildren();
         document.getElementById('plus-tax-custom-wrap').classList.toggle('hidden',sel.value!=='custom');
         const t=a.tax,s=coachTax(a,sel.value==='custom'?custom.value:sel.value);
+        const recordedPayout=a.platforms.reduce((sum,p)=>sum+(p.receipts||0),0);
+
+        if (s.rate !== null && (s.ready || recordedPayout > 0)) {
+          const box=document.createElement('div');
+          box.className='plus-tax-preview-box';
+          add(box,'ผลเทียบเบื้องต้น','plus-tax-preview-title');
+          if (s.ready) {
+            add(box,'ลองหักเหมา '+s.rate+'% ได้ '+money(s.lump)+' เทียบกับ รายจ่ายที่จดไว้ = '+money(s.recorded),'font-bold');
+            const diff=Math.abs(s.lump-s.recorded);
+            add(box,s.lump>s.recorded?'สรุป: หักเหมา '+s.rate+'% หักได้มากกว่า '+money(diff):s.recorded>s.lump?'สรุป: หักตามบิลที่จดไว้ หักได้มากกว่า '+money(diff):'สรุป: ทั้งสองแบบหักได้เท่ากัน');
+            add(box,'เหลือก่อนค่าลดหย่อน: หักเหมา '+money(s.afterLump)+' · หักตามบิล '+money(s.afterRecorded),'plus-tax-preview-badge');
+          } else {
+            const estLump=recordedPayout*s.rate/100;
+            add(box,'หักเหมา '+s.rate+'% ≈ '+money(estLump)+' เทียบกับ รายจ่ายที่จดไว้ = '+money(s.recorded),'font-bold');
+            const diff=Math.abs(estLump-s.recorded);
+            add(box,estLump>s.recorded?'สรุป: หักเหมา '+s.rate+'% หักได้มากกว่าประมาณ '+money(diff):s.recorded>estLump?'สรุป: หักตามบิลที่จดไว้ หักได้มากกว่าประมาณ '+money(diff):'สรุป: ทั้งสองแบบหักได้ใกล้เคียงกัน');
+            add(box,'ประมาณการจากยอดที่จดไว้ (กรอกยอดก่อนหัก/ค่าคอมฯ เพิ่มจะแม่นขึ้น)','plus-tax-preview-badge');
+          }
+          result.appendChild(box);
+        } else if (s.rate === null) {
+          add(result,'แตะเลือก 50%, 60% หรือกรอก % เอง เพื่อดูผลเทียบเบื้องต้นทันที','plus-muted');
+        } else {
+          add(result,'ยังไม่มีรายได้ในช่วงนี้สำหรับลองเทียบ','plus-muted');
+        }
+
         add(result,'ยอดรับก่อนหัก '+(t.grossKnown?money(t.gross):'—')+' ('+t.grossKnown+'/'+a.shiftCount+' กะ)');
         add(result,'ค่าธรรมเนียม '+(t.feeKnown?money(t.fees):'—')+' ('+t.feeKnown+'/'+a.shiftCount+' กะ)');
         add(result,'ภาษีที่ถูกหักไว้ '+(t.whtKnown?money(t.wht):'—')+' ('+t.whtKnown+'/'+a.shiftCount+' กะ) ไม่นับเป็นรายจ่าย');
-        add(result,'รายจ่ายที่จดไว้ '+(a.dayCount?money(s.recorded):'—')+' ยังไม่ได้เช็กว่าใช้หักภาษีได้ไหม');
-        add(result,'รวมรายจ่ายอื่น '+money(t.extras)+' + บิลน้ำมันหรือไฟ '+money(t.bill)+' + ค่าใช้รถประจำวัน '+money(t.fixed)+' + ค่าธรรมเนียม '+money(t.fees));
-        add(result,'ไม่นับในยอดเทียบ: ค่าน้ำมันหรือไฟที่กะไว้ '+money(t.estimatedEnergy)+' / ค่าเสื่อมรถ '+money(t.wear)+' / ค่าน้ำมันหรือไฟที่ไม่รู้ประเภท '+money(t.ambiguousEnergy),'plus-muted');
+        add(result,'รายจ่ายที่จดไว้ '+(a.dayCount?money(s.recorded):'—')+' (รายจ่ายอื่น '+money(t.extras)+' + บิลน้ำมัน/ไฟ '+money(t.bill)+' + ค่าใช้รถรายวัน '+money(t.fixed)+' + ค่าธรรมเนียม '+money(t.fees)+')');
+        const excludedText='ไม่รวมค่าน้ำมันที่กะไว้ ('+money(t.estimatedEnergy)+') และค่าเสื่อมรถ ('+money(t.wear)+') เพราะไม่มีบิลยื่นภาษี'+(t.ambiguousEnergy?' · ไม่ระบุประเภท '+money(t.ambiguousEnergy):'');
+        add(result,excludedText,'plus-muted');
         if(t.reviewReceipts)add(result,'ยอดรับไม่ตรง '+t.reviewReceipts+' กะ เช็กใบสรุปยอดจากแอปอีกที');
-        if(!s.ready)add(result,'ยังเทียบไม่ได้ กรอกยอดก่อนหัก ค่าธรรมเนียม และรายจ่ายให้ครบในช่วงเดียวกัน');
-        else if(s.rate===null)add(result,'เลือกตัวเลขสมมติ 0–100% เพื่อลองเทียบ');
-        else {
-          add(result,'ลองหักเหมา '+s.rate+'% ได้ '+money(s.lump),'font-bold');
-          add(result,'เหลือก่อนค่าลดหย่อน ถ้าหักเหมา '+money(s.afterLump));
-          add(result,'เหลือก่อนค่าลดหย่อน ถ้าหักรายจ่ายที่จดไว้ทั้งหมด '+money(s.afterRecorded));
-          add(result,'ยอดนี้ยังไม่ใช่เงินได้สุทธิหรือภาษีที่ต้องจ่าย','plus-muted');
-        }
+        if(s.ready&&s.rate!==null)add(result,'ยอดนี้ยังไม่ใช่เงินได้สุทธิหรือภาษีที่ต้องจ่าย','plus-muted');
       }
       // END PLUS002 COACH UI
 
@@ -10390,7 +10490,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       let selectedJar = null, historyExpanded = false, pocketBusy = false, displayedPocket;
-      const quick = well('pocket-quick'), takeAll = well('pocket-all'), more = well('pocket-more');
+      const quick = well('pocket-quick'), takeAll = well('pocket-all'), more = well('pocket-more'), fillGapBtn = well('pocket-fill-gap');
       function renderPocketHeader(state) {
         const {balance,plan,left,rest,target,abnormal} = state;
         const configured = config.includeWear || config.taxInsOn || (config.rentalOn && config.rentalMode==='monthly')
@@ -10401,6 +10501,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
           : partial ? 'เก็บแล้วบางส่วน' : 'รอแยกวันนี้ '+pocketBaht(left);
         well('pocket-sub').textContent = abnormal || !configured ? '' : partial ? 'วันนี้เหลือแยกอีก '+pocketBaht(left)
           : 'สะสมแล้ว '+pocketBaht(balance.wear+balance.fixed);
+        const gapSummary = well('pocket-gap-summary');
+        if (gapSummary) {
+          const totalGap = Math.max(0, target.wear - balance.wear) + Math.max(0, target.fixed - balance.fixed);
+          if (!abnormal && configured && totalGap > 0) {
+            gapSummary.hidden = false;
+            gapSummary.textContent = 'ควรโอนรวม ' + pocketBaht(totalGap);
+          } else {
+            gapSummary.hidden = true;
+            gapSummary.textContent = '';
+          }
+        }
         showJar(well('pocket-thumb'),abnormal || rest ? 'empty' : jarProgress(plan-left,plan).level);
       }
       function previewPocket() {
@@ -10421,6 +10532,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (addBtn) {
           addBtn.dataset.needJar = String(needJarFirst);
           addBtn.textContent = needJarFirst ? 'แตะเลือกกระปุกด้านบนก่อน' : '+ ฉันแยกเงินจริงไว้แล้ว';
+        }
+        if (fillGapBtn) {
+          const jarGap = manual && !state.abnormal ? Math.max(0, state.target[selectedJar] - state.balance[selectedJar]) : 0;
+          if (jarGap > 0) {
+            fillGapBtn.hidden = false;
+            fillGapBtn.textContent = 'โอนครบขาด (+' + pocketBaht(jarGap) + ')';
+            fillGapBtn.dataset.gapSatang = String(jarGap);
+          } else {
+            fillGapBtn.hidden = true;
+            fillGapBtn.textContent = '';
+            delete fillGapBtn.dataset.gapSatang;
+          }
         }
         for (const j of jars) {
           cards[j].setAttribute('aria-pressed',String(j===selectedJar));
@@ -10473,6 +10596,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const suffix = j==='wear' ? '' : '-fixed';
           well('pocket-plan'+suffix).textContent = pocketBaht(target[j]);
           well('pocket-actual'+suffix).textContent = pocketBaht(balance[j]);
+          const gapEl = well('pocket-gap-line'+suffix);
+          if (gapEl) {
+            const gap = Math.max(0, target[j] - balance[j]);
+            if (abnormal || (target[j] <= 0 && balance[j] <= 0)) {
+              gapEl.textContent = '';
+              gapEl.className = 'well-small pocket-gap-line';
+            } else if (gap > 0) {
+              gapEl.textContent = 'ต้องโอนเพิ่ม ' + pocketBaht(gap);
+              gapEl.className = 'well-small pocket-gap-line has-gap';
+            } else {
+              gapEl.textContent = '✓ ครบแผนแล้ว';
+              gapEl.className = 'well-small pocket-gap-line is-done';
+            }
+          }
           drawJar(cards[j],balance[j],target[j]);
         }
         previewPocket();
@@ -10502,6 +10639,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
       });
       for (const j of jars) cards[j].onclick = () => chooseJar(selectedJar===j ? null : j);
       well('pocket-auto').onclick = () => chooseJar(null);
+      if (fillGapBtn) {
+        fillGapBtn.onclick = () => {
+          const gapSatang = Number(fillGapBtn.dataset.gapSatang || 0);
+          if (!(gapSatang > 0)) return;
+          pocketInput.value = String(gapSatang / 100);
+          resetPocketMessage();
+          previewPocket();
+          pocketInput.focus();
+        };
+      }
       pocketInput.oninput = () => { resetPocketMessage(); previewPocket(); };
       more.onclick = () => { historyExpanded = !historyExpanded; renderPocketHistory(); };
 
@@ -13654,35 +13801,60 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let flBrand = 'ปตท.';
       let flFullTank = true;
       let flPriceEdited = false;
-      let flInsightsPeriod = '1m';
+      let flInsightsPeriod = 'this_month';
 
       const ENERGY_PERIODS = [
-        { key: '7d', label: '7 วัน', days: 7 },
-        { key: '1m', label: '1 เดือน', months: 1 },
-        { key: '3m', label: '3 เดือน', months: 3 },
-        { key: '6m', label: '6 เดือน', months: 6 },
-        { key: '1y', label: '1 ปี', months: 12 }
+        { key: '7d', label: '7 วัน' },
+        { key: 'this_month', label: 'เดือนนี้' },
+        { key: 'last_month', label: 'เดือนก่อน' },
+        { key: '3m', label: '3 เดือน' },
+        { key: 'this_year', label: 'ปีนี้' }
       ];
 
-      function subtractCalendarMonths(iso, months) {
-        const [y, m, d] = iso.split('-').map(Number);
-        const totalMonths = y * 12 + (m - 1) - months;
-        const ty = Math.floor(totalMonths / 12);
-        const tm = ((totalMonths % 12) + 12) % 12;
-        const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
-        const td = Math.min(d, lastDay);
-        return `${String(ty).padStart(4, '0')}-${String(tm + 1).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
-      }
-
       function getEnergyPeriodRange(periodKey) {
-        const spec = ENERGY_PERIODS.find((p) => p.key === periodKey) || ENERGY_PERIODS[1];
-        const end = todayISO();
-        const start = spec.days
-          ? addCalendarDays(end, -(spec.days - 1))
-          : addCalendarDays(subtractCalendarMonths(end, spec.months), 1);
+        const alias = periodKey === '1m' ? 'this_month' : (periodKey === '1y' ? 'this_year' : periodKey);
+        const spec = ENERGY_PERIODS.find((p) => p.key === alias) || ENERGY_PERIODS[1];
+        const today = todayISO();
+        const [y, m] = today.split('-').map(Number);
+        const mm = String(m).padStart(2, '0');
+        const thaiShortMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        let start = today;
+        let end = today;
+        let label = spec.label;
+
+        if (spec.key === '7d') {
+          start = addCalendarDays(today, -6);
+          end = today;
+          label = '7 วัน';
+        } else if (spec.key === 'this_month') {
+          start = `${String(y).padStart(4, '0')}-${mm}-01`;
+          end = today;
+          label = `เดือนนี้ • ${thaiShortMonths[m - 1]} ${y + 543}`;
+        } else if (spec.key === 'last_month') {
+          const py = m === 1 ? y - 1 : y;
+          const pm = m === 1 ? 12 : m - 1;
+          const lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+          const pmm = String(pm).padStart(2, '0');
+          start = `${String(py).padStart(4, '0')}-${pmm}-01`;
+          end = `${String(py).padStart(4, '0')}-${pmm}-${String(lastDay).padStart(2, '0')}`;
+          label = `เดือนก่อน • ${thaiShortMonths[pm - 1]} ${py + 543}`;
+        } else if (spec.key === '3m') {
+          const totalMonths = y * 12 + (m - 1) - 2;
+          const sy = Math.floor(totalMonths / 12);
+          const sm = ((totalMonths % 12) + 12) % 12 + 1;
+          start = `${String(sy).padStart(4, '0')}-${String(sm).padStart(2, '0')}-01`;
+          end = today;
+          label = '3 เดือน';
+        } else if (spec.key === 'this_year') {
+          start = `${String(y).padStart(4, '0')}-01-01`;
+          end = today;
+          label = `ปีนี้ • ${y + 543}`;
+        }
+
         return {
           key: spec.key,
-          label: spec.label,
+          label,
+          shortLabel: spec.label,
           start,
           end,
           rangeLabel: formatThaiDateRange(start, end)
@@ -13879,7 +14051,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       document.querySelectorAll('#fl-period-insights [data-fl-period]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          flInsightsPeriod = btn.getAttribute('data-fl-period') || '1m';
+          flInsightsPeriod = btn.getAttribute('data-fl-period') || 'this_month';
           renderFuelPeriodInsights();
         });
       });
@@ -19540,16 +19712,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <!-- 4 Themes (2×2 Extensible Grid) -->
       <div id="vec-theme-grid" class="grid grid-cols-2 gap-1.5 mb-2" role="group" aria-label="เลือกธีมการ์ดพลังงาน"></div>
 
-      <!-- 5 Period Pills (3+2 Mobile Grid) -->
+      <!-- 5 Calendar Period Pills (3+2 Mobile Grid) -->
       <div class="space-y-1.5 mb-2" role="group" aria-label="เลือกช่วงเวลาการ์ดพลังงาน">
         <div class="grid grid-cols-3 gap-1.5">
           <button type="button" data-vec-period="7d" class="vec-chip">7 วัน</button>
-          <button type="button" data-vec-period="1m" class="vec-chip active" aria-pressed="true">1 เดือน</button>
-          <button type="button" data-vec-period="3m" class="vec-chip">3 เดือน</button>
+          <button type="button" data-vec-period="this_month" class="vec-chip active" aria-pressed="true">เดือนนี้</button>
+          <button type="button" data-vec-period="last_month" class="vec-chip">เดือนก่อน</button>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
-          <button type="button" data-vec-period="6m" class="vec-chip">6 เดือน</button>
-          <button type="button" data-vec-period="1y" class="vec-chip">1 ปี</button>
+          <button type="button" data-vec-period="3m" class="vec-chip">3 เดือน</button>
+          <button type="button" data-vec-period="this_year" class="vec-chip">ปีนี้</button>
         </div>
       </div>
 
@@ -20857,7 +21029,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       const energyBgCache = new Map();
       let vecTheme = 'light';
-      let vecPeriod = '1m';
+      let vecPeriod = 'this_month';
       let vecSourcePref = 'auto'; // 'auto' | 'fuellog' | 'shifts'
       let vecResolvedSource = 'fuellog';
       let vecAutoFallback = false;
@@ -21255,7 +21427,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         function openEnergyCardModal(initialPeriod) {
           if (!window.__VROOMI_CAN_SHARE__?.()) return;
           const activeFlBtn = document.querySelector('#fl-period-insights [data-fl-period].active');
-          vecPeriod = initialPeriod || activeFlBtn?.getAttribute('data-fl-period') || '1m';
+          vecPeriod = initialPeriod || activeFlBtn?.getAttribute('data-fl-period') || 'this_month';
           vecTheme = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
           vecSourcePref = 'auto';
           backdrop.classList.add('open');
@@ -21269,7 +21441,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         document.getElementById('btn-open-energy-card')?.addEventListener('click', () => openEnergyCardModal());
-        document.getElementById('btn-open-energy-card-summary')?.addEventListener('click', () => openEnergyCardModal('1m'));
+        document.getElementById('btn-open-energy-card-summary')?.addEventListener('click', () => openEnergyCardModal('this_month'));
         document.getElementById('vec-close')?.addEventListener('click', closeEnergyCardModal);
         backdrop.addEventListener('click', (e) => {
           if (e.target === backdrop) closeEnergyCardModal();
@@ -21280,7 +21452,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         backdrop.querySelectorAll('[data-vec-period]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            vecPeriod = btn.getAttribute('data-vec-period') || '1m';
+            vecPeriod = btn.getAttribute('data-vec-period') || 'this_month';
             renderEnergyCardModal();
           });
         });
