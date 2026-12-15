@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-lVhr50HAtmNc/0Ls+DYGtt8sfc7dXbZpfEvJqPMDNLE=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-aMcNjBAMv9O5zxAs1fEiEs1Ahm0pU/SOVCwCPhPbFmM=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -14737,13 +14737,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
           entry.updatedAt = Math.max(Date.now(), (Number(old?.updatedAt) || 0) + 1);
           if (!commitFuel(proposed)) return;
-          if (!old && entry.isoDate === todayISO() && entry.odo > (Number(config.lastOdo) || 0)) {
-            const next = { ...config, lastOdo:entry.odo };
-            if (writeJSON(CFG_KEY, next, false)) {
-              config = next;
-              if (inpOdoStart && !inpOdoStart.value) inpOdoStart.value = entry.odo;
-            }
-          }
           btnFlCancel.click();
           renderCarCare();
           showToast(old ? 'บันทึกการแก้ไขแล้ว' : info.isEV ? 'บันทึกลงสมุดชาร์จไฟแล้ว' : 'บันทึกลงสมุดน้ำมันแล้ว (ไม่หักซ้ำกำไรวันนี้ ✓)');
