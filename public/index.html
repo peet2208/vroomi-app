@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-aMcNjBAMv9O5zxAs1fEiEs1Ahm0pU/SOVCwCPhPbFmM=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-XOUHmawZbxyEZqKTn5UyJssnlOjZ28q3n3sLiHKOH3o=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1842,6 +1842,76 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #ev-comparison label { font-size: .75rem; font-weight: 600; }
     #ev-comparison .soft-input { padding: .5rem .75rem; font-size: .875rem; border-radius: .75rem; margin-top: .25rem; }
     #ev-comparison .well-small { font-size: .72rem; line-height: 1.4; }
+    .sum-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .75rem; }
+    .sum-mini-box {
+      background: var(--bg-cream);
+      border: 1px solid var(--border-warm);
+      border-radius: 1rem;
+      padding: .625rem .75rem;
+      min-width: 0;
+    }
+    .sum-mini-lbl { font-size: .75rem; font-weight: 700; color: #5a4e43; line-height: 1.3; }
+    .sum-mini-val { font-size: 1.05rem; font-weight: 800; line-height: 1.25; margin-top: .2rem; word-break: break-word; }
+    .sum-mini-val.is-income { color: #1f5c40; }
+    .sum-mini-val.is-expense { color: #a33224; }
+    .sum-mini-sub { font-size: .6875rem; color: #5a4e43; line-height: 1.3; margin-top: .15rem; }
+    .sum-formula-btn {
+      width: 100%;
+      min-height: 2.75rem;
+      margin-top: .5rem;
+      padding: .5rem .75rem;
+      border-radius: .875rem;
+      border: 1px solid var(--border-warm);
+      background: var(--bg-cream);
+      color: var(--ink-main);
+      font-size: .8125rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .375rem;
+      cursor: pointer;
+      transition: background .14s ease, border-color .14s ease;
+    }
+    .sum-formula-btn:hover { border-color: var(--sage); background: var(--sage-soft); }
+    .sum-formula-btn:focus-visible { outline: .125rem solid var(--ink-main); outline-offset: .125rem; }
+    #sum-formula-dialog .driver-tool-sheet { background: var(--card-bg); color: var(--ink-main); padding: 1.125rem; font-size: .875rem; line-height: 1.45; }
+    #sum-formula-dialog .driver-dialog-close { width: 2.75rem; height: 2.75rem; min-width: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 999px; background: transparent !important; border: 0 !important; color: var(--ink-main) !important; font-size: 1rem; }
+    .sum-formula-card { background: var(--bg-cream); border: 1px solid var(--border-warm); border-radius: 1rem; padding: .75rem .875rem; }
+    .sum-formula-row { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding-block: .22rem; font-size: .8125rem; }
+    .sum-formula-row.is-sub { font-size: .75rem; color: #5a4e43; padding-left: .5rem; }
+    .sum-formula-row.is-total { font-size: .9375rem; font-weight: 800; padding-top: .45rem; margin-top: .35rem; border-top: 1px dashed var(--border-warm); }
+    .sum-formula-highlight { background: var(--sage-soft); border: 1px solid #bde3ce; border-radius: .875rem; padding: .625rem .75rem; }
+    .sum-formula-highlight.is-neg { background: var(--peach-soft); border-color: #f3c4bd; }
+    .sum-formula-ok-btn { width: 100%; min-height: 2.75rem; border-radius: .875rem; font-size: .875rem; font-weight: 700; cursor: pointer; }
+    .quick-exp-fuel-warn {
+      background: var(--honey-soft);
+      border: 1.5px solid var(--honey);
+      color: #4a3208;
+    }
+    .quick-exp-fuel-warn-btn {
+      min-height: 2.75rem;
+      background: #ffffff;
+      border: 1.5px solid #d99b38;
+      color: #4a3208;
+      transition: filter .14s ease, background .14s ease;
+    }
+    .quick-exp-fuel-warn-btn:hover { filter: brightness(.98); }
+    .quick-exp-fuel-warn-btn:focus-visible { outline: .125rem solid #4a3208; outline-offset: .125rem; }
+    body.dark-mode .sum-mini-box { background: #25211d; border-color: var(--border-warm); }
+    body.dark-mode .sum-mini-lbl,
+    body.dark-mode .sum-mini-sub,
+    body.dark-mode .sum-formula-row.is-sub { color: #d5cdc3; }
+    body.dark-mode .sum-mini-val.is-income { color: #7cdbb0; }
+    body.dark-mode .sum-mini-val.is-expense { color: #ff9c90; }
+    body.dark-mode .sum-formula-btn { background: #25211d; border-color: #3a332c; color: var(--ink-main); }
+    body.dark-mode .sum-formula-btn:hover { background: var(--sage-soft); border-color: var(--sage); }
+    body.dark-mode .sum-formula-card { background: #25211d; border-color: var(--border-warm); }
+    body.dark-mode .sum-formula-highlight { background: var(--sage-soft); border-color: #2f5b46; }
+    body.dark-mode .sum-formula-highlight.is-neg { background: var(--peach-soft); border-color: #6b3730; }
+    body.dark-mode .quick-exp-fuel-warn { background: var(--honey-soft); border-color: #a87a2a; color: #fce8be; }
+    body.dark-mode .quick-exp-fuel-warn-btn { background: #3d321e; border-color: #c99436; color: #fce8be; }
+    body.dark-mode .quick-exp-fuel-warn-btn:focus-visible { outline-color: #fce8be; }
     .wellness button, .wellness .soft-input {
       display: block;
       width: 100%;
@@ -3259,6 +3329,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 class="soft-input w-full rounded-xl px-3 py-2 text-xs font-medium" />
             </div>
 
+            <div id="quick-exp-fuel-warn" role="alert" class="hidden quick-exp-fuel-warn rounded-2xl p-3 space-y-2">
+              <div class="text-xs font-bold leading-snug">
+                ⚠️ ระวังหักค่าน้ำมันซ้ำ: Vroomi คำนวณค่าพลังงานที่ใช้วิ่งงานให้แล้ว หากต้องการบันทึกยอดที่เติมจริง แนะนำให้จดในสมุดเติมน้ำมัน
+              </div>
+              <button id="btn-quick-exp-go-fuellog" type="button" class="quick-exp-fuel-warn-btn w-full rounded-xl px-3 py-2 text-xs font-bold cursor-pointer">
+                ⛽ ไปหน้าสมุดเติมน้ำมัน →
+              </button>
+            </div>
+
             <div class="space-y-2">
               <div class="flex items-center gap-2 min-w-0">
                 <div class="relative flex-1 min-w-0">
@@ -3351,6 +3430,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
         </div>
+
+        <div class="sum-mini-grid">
+          <div class="sum-mini-box">
+            <div class="sum-mini-lbl">รายรับทั้งหมด</div>
+            <div id="sum-gross-income" class="sum-mini-val is-income tabular">฿0</div>
+            <div class="sum-mini-sub">รวมทิปและโบนัส</div>
+          </div>
+          <div class="sum-mini-box">
+            <div class="sum-mini-lbl">หักค่าใช้จ่ายรวม</div>
+            <div id="sum-total-deductions" class="sum-mini-val is-expense tabular">฿0</div>
+            <div class="sum-mini-sub">ต้นทุนและรายจ่าย</div>
+          </div>
+        </div>
+        <button id="btn-sum-formula-open" type="button" aria-haspopup="dialog" aria-controls="sum-formula-dialog" class="sum-formula-btn">
+          <span aria-hidden="true">🧮</span>
+          <span>ดูว่าคำนวณอย่างไร</span>
+        </button>
 
         <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-[#f0e9de] text-center">
           <div>
@@ -4302,6 +4398,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
     </footer>
   </div>
 
+
+  <div id="sum-formula-dialog" role="dialog" aria-modal="true" aria-labelledby="sum-formula-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
+    <div class="driver-tool-sheet w-full max-w-md overflow-y-auto space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h2 id="sum-formula-title" class="text-base font-bold">🧮 ดูว่าคำนวณอย่างไร</h2>
+          <div id="sum-formula-period" class="text-xs text-[#75685c] mt-0.5"></div>
+        </div>
+        <button id="btn-sum-formula-close" type="button" class="driver-dialog-close shrink-0" aria-label="ปิด">✕</button>
+      </div>
+      <div id="sum-formula-body" class="space-y-2.5 tabular"></div>
+      <button id="btn-sum-formula-ok" type="button" class="btn-sage sum-formula-ok-btn">เข้าใจแล้ว</button>
+    </div>
+  </div>
 
   <div id="ev-comparison" role="dialog" aria-modal="true" aria-labelledby="ev-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
     <div class="driver-tool-sheet wellness w-full max-w-md overflow-y-auto">
@@ -7082,6 +7192,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
           : `ดึงยอดรวม ${openTrips.length} รอบ (฿${sum.toLocaleString('th-TH', { maximumFractionDigits: 2 })}) มาให้แล้ว กรอกระยะทางได้เลย!`);
       }
 
+      const QUICK_EXP_FUEL_RE = /(?:เติมน้ำมัน|น้ำมัน|แก๊ส|ชาร์จ)|(?:^|[^a-z])(?:lpg|ev)(?:$|[^a-z])/i;
+      function updateQuickExpFuelWarning() {
+        const warnEl = document.getElementById('quick-exp-fuel-warn');
+        if (!warnEl) return;
+        const isAuto = entryMode === 'auto';
+        const catText = String(quickSelectedCat || '').trim();
+        const customText = String(el.inpQuickCustomLbl ? el.inpQuickCustomLbl.value : '').trim();
+        const isFuelCat = QUICK_EXP_FUEL_RE.test(catText);
+        const isFuelCustom = quickSelectedCat === 'อื่นๆ' && QUICK_EXP_FUEL_RE.test(customText);
+        warnEl.classList.toggle('hidden', !(isAuto && (isFuelCat || isFuelCustom)));
+      }
+      if (el.inpQuickCustomLbl) {
+        el.inpQuickCustomLbl.addEventListener('input', updateQuickExpFuelWarning);
+      }
+
       function renderQuickExpPanelCats() {
         if (!el.quickExpCats) return;
         const baseCats = config.vehicleType === 'moto'
@@ -7106,6 +7231,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
           });
         });
+        updateQuickExpFuelWarning();
       }
 
       function renderQuickExpTodayList() {
@@ -7372,6 +7498,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         if (el.inpQuickAmt) el.inpQuickAmt.value = '';
         if (el.inpQuickCustomLbl) el.inpQuickCustomLbl.value = '';
+        updateQuickExpFuelWarning();
         showToast(`⚡ บันทึก ${getCategoryEmoji(label)} ${label} -฿${Math.round(amt).toLocaleString()} แล้ว!`);
         renderHistory();
         updateTodayCalc();
@@ -7724,6 +7851,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const effToggleBtn = document.getElementById('btn-toggle-eff-override');
         if (effToggleBtn) effToggleBtn.classList.toggle('hidden', !isAuto);
         el.fieldBillKmWrap.classList.toggle('hidden', isAuto);
+        updateQuickExpFuelWarning();
         updateTodayCalc();
       }
 
@@ -10885,6 +11013,101 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       evCard.addEventListener('input', renderEvEstimate);
 
+      let lastSummaryBreakdown = null;
+      const sumFormulaDialog = document.getElementById('sum-formula-dialog');
+      const btnSumFormulaOpen = document.getElementById('btn-sum-formula-open');
+      const btnSumFormulaClose = document.getElementById('btn-sum-formula-close');
+      const btnSumFormulaOk = document.getElementById('btn-sum-formula-ok');
+
+      function renderSummaryFormulaDialog() {
+        const bodyEl = document.getElementById('sum-formula-body');
+        const periodEl = document.getElementById('sum-formula-period');
+        if (!bodyEl || !lastSummaryBreakdown) return;
+        const b = lastSummaryBreakdown;
+        const fmt = (n) => Math.round(n).toLocaleString();
+        const fmtSigned = (n) => (n < 0 ? '-฿' : '฿') + fmt(Math.abs(n));
+        const fmtMinus = (n) => (Math.round(n) > 0 ? '-฿' : '฿') + fmt(Math.abs(n));
+        if (periodEl) periodEl.textContent = `ช่วงข้อมูล: ${b.label}`;
+        const tipNote = b.totalTip > 0
+          ? `<div class="sum-formula-row is-sub"><span>ยอดวิ่งรวม ฿${fmt(b.totalBasePayout)} + ทิป/โบนัส ฿${fmt(b.totalTip)}</span><span></span></div>`
+          : '';
+        const energyLbl = isEVFuel() ? 'ค่าไฟ (พลังงานวิ่งงาน)' : 'ค่าพลังงาน (น้ำมัน/แก๊ส/ไฟ)';
+        const netNeg = b.totalNet < 0;
+        bodyEl.innerHTML = `
+          <div class="sum-formula-card">
+            <div class="sum-formula-row font-bold">
+              <span>รายรับทั้งหมด</span>
+              <span class="sum-mini-val is-income" style="font-size:.9375rem;margin-top:0;">฿${fmt(b.totalIncome)}</span>
+            </div>
+            ${tipNote}
+            <div class="sum-formula-row is-sub">
+              <span>− ${energyLbl}</span>
+              <span>${fmtMinus(b.totalEnergy)}</span>
+            </div>
+            <div class="sum-formula-row is-sub">
+              <span>− รายจ่ายเพิ่มเติม / จดด่วน</span>
+              <span>${fmtMinus(b.totalExtra)}</span>
+            </div>
+            <div class="sum-formula-row is-sub">
+              <span>− ค่าเช่า / ค่างวดรถ</span>
+              <span>${fmtMinus(b.totalFixed)}</span>
+            </div>
+            <div class="sum-formula-row is-total">
+              <span>= เงินสดคงเหลือในมือ</span>
+              <span>${fmtSigned(b.totalCash)}</span>
+            </div>
+          </div>
+          <div class="sum-formula-card">
+            <div class="sum-formula-row font-bold">
+              <span>หักเงินกันสำรอง</span>
+              <span>${fmtMinus(b.totalWear + b.totalTaxIns)}</span>
+            </div>
+            <div class="sum-formula-row is-sub">
+              <span>− ค่าเสื่อม / ทุนดูแลรถ</span>
+              <span>${fmtMinus(b.totalWear)}</span>
+            </div>
+            <div class="sum-formula-row is-sub">
+              <span>− ภาษี / ประกันรายปี</span>
+              <span>${fmtMinus(b.totalTaxIns)}</span>
+            </div>
+          </div>
+          <div class="sum-formula-highlight ${netNeg ? 'is-neg' : ''}">
+            <div class="sum-formula-row font-extrabold" style="font-size:1rem;">
+              <span>= กำไรสุทธิจริง</span>
+              <span class="${netNeg ? 'sum-mini-val is-expense' : 'sum-mini-val is-income'}" style="font-size:1.125rem;margin-top:0;">${fmtSigned(b.totalNet)}</span>
+            </div>
+            <div class="sum-formula-row is-sub" style="padding-left:0;margin-top:.15rem;">
+              <span>หักค่าใช้จ่ายและเงินกันสำรองรวม</span>
+              <span>${fmtMinus(b.totalDeductions)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function closeSumFormulaDialog() {
+        if (!sumFormulaDialog || sumFormulaDialog.classList.contains('hidden')) return;
+        sumFormulaDialog.classList.add('hidden');
+        if (btnSumFormulaOpen) btnSumFormulaOpen.focus();
+      }
+
+      if (btnSumFormulaOpen && sumFormulaDialog) {
+        btnSumFormulaOpen.addEventListener('click', () => {
+          renderSummaryFormulaDialog();
+          sumFormulaDialog.classList.remove('hidden');
+          if (btnSumFormulaClose) btnSumFormulaClose.focus();
+        });
+      }
+      if (btnSumFormulaClose) btnSumFormulaClose.addEventListener('click', closeSumFormulaDialog);
+      if (btnSumFormulaOk) btnSumFormulaOk.addEventListener('click', closeSumFormulaDialog);
+      if (sumFormulaDialog) {
+        sumFormulaDialog.addEventListener('click', (e) => {
+          if (e.target === sumFormulaDialog) closeSumFormulaDialog();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !sumFormulaDialog.classList.contains('hidden')) closeSumFormulaDialog();
+        });
+      }
+
       function renderHistory() {
         refreshLifeGoal();
         renderPocket();
@@ -10928,9 +11151,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         const totalNet = days.reduce((s, d) => s + d.netProfit, 0);
         const totalCash = days.reduce((s, d) => s + d.cashFlow, 0);
+        const totalIncome = days.reduce((s, d) => s + d.payout, 0);
+        const totalBasePayout = shiftRecords.reduce((s, r) => s + (Number(r.payout) || 0), 0);
+        const totalTip = shiftRecords.reduce((s, r) => s + (Number(r.tip) || 0), 0);
         const totalKm = days.reduce((s, d) => s + d.km, 0);
         const totalHours = days.reduce((s, d) => s + d.hours, 0);
         const totalEnergy = days.reduce((s, d) => s + d.energy, 0);
+        const totalExtra = days.reduce((s, d) => s + d.extra, 0);
+        const totalFixed = days.reduce((s, d) => s + d.fixed, 0);
+        const totalWear = days.reduce((s, d) => s + d.wear, 0);
+        const totalTaxIns = days.reduce((s, d) => s + d.taxIns, 0);
+        const totalDeductions = totalEnergy + totalExtra + totalFixed + totalWear + totalTaxIns;
         const avgDivisor = drivingDayCount > 0 ? drivingDayCount : days.length;
         const avgPerDay = avgDivisor > 0 ? totalNet / avgDivisor : 0;
 
@@ -10938,6 +11169,25 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.sumTotalNet.textContent = (totalNet < 0 ? '-฿' : '฿') + fmt(Math.abs(totalNet));
         el.sumTotalNet.className = totalNet >= 0 ? 'text-3xl font-bold text-[#489b75] tabular mt-0.5' : 'text-3xl font-bold text-[#eb7a6b] tabular mt-0.5';
         el.sumCashSub.textContent = `เงินสดคงเหลือในมือ ${totalCash < 0 ? '-' : ''}฿${fmt(Math.abs(totalCash))}`;
+        const sumGrossEl = document.getElementById('sum-gross-income');
+        const sumDeductEl = document.getElementById('sum-total-deductions');
+        if (sumGrossEl) sumGrossEl.textContent = `฿${fmt(totalIncome)}`;
+        if (sumDeductEl) sumDeductEl.textContent = `${Math.round(totalDeductions) > 0 ? '-' : ''}฿${fmt(Math.abs(totalDeductions))}`;
+        lastSummaryBreakdown = {
+          label,
+          totalIncome,
+          totalBasePayout,
+          totalTip,
+          totalEnergy,
+          totalExtra,
+          totalFixed,
+          totalCash,
+          totalWear,
+          totalTaxIns,
+          totalDeductions,
+          totalNet
+        };
+        if (sumFormulaDialog && !sumFormulaDialog.classList.contains('hidden')) renderSummaryFormulaDialog();
         el.sumCount.textContent = shiftRecords.length + ' กะ';
         const dayParts = [(drivingDayCount || days.length) + ' วัน'];
         if (restDayCount > 0) dayParts.push(`พัก ${restDayCount} วัน`);
@@ -16751,6 +17001,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         target?.scrollIntoView({behavior:'instant', block:'start'});
       }
       document.getElementById('btn-today-fuel').addEventListener('click', openFuelEntry);
+      const btnQuickExpGoFuellog = document.getElementById('btn-quick-exp-go-fuellog');
+      if (btnQuickExpGoFuellog) btnQuickExpGoFuellog.addEventListener('click', openFuelEntry);
 
       const btnCareHomeView = document.getElementById('btn-care-home-view');
       if (btnCareHomeView) {
