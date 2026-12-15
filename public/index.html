@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Z0nuPDp7Snw1TfOZGXCopua04QtOswiLtYoKHYq/6AI=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-lVhr50HAtmNc/0Ls+DYGtt8sfc7dXbZpfEvJqPMDNLE=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -18543,6 +18543,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
               });
               metaRow.append(metaInfo, amtInput);
               card.append(metaRow);
+              {
+                const taxParts = [];
+                if (Number.isSafeInteger(it.grossAmountSatang) && it.grossAmountSatang > 0) taxParts.push(`ยอดก่อนหัก ฿${fmtMoneyTh(it.grossAmountSatang)}`);
+                if (Number.isSafeInteger(it.platformFeeSatang) && it.platformFeeSatang > 0) taxParts.push(`ค่าธรรมเนียม ฿${fmtMoneyTh(it.platformFeeSatang)}`);
+                if (Number.isSafeInteger(it.withholdingTaxSatang) && it.withholdingTaxSatang > 0) taxParts.push(`ภาษีหัก ณ ที่จ่าย ฿${fmtMoneyTh(it.withholdingTaxSatang)}`);
+                if (taxParts.length) {
+                  const taxDiv = document.createElement('div');
+                  taxDiv.className = 'text-[11px] text-[#75685c]';
+                  taxDiv.textContent = `ข้อมูลภาษีที่อ่านได้: ${taxParts.join(' · ')} (ตรวจสอบก่อนยืนยัน)`;
+                  card.append(taxDiv);
+                }
+              }
 
               if (it.duplicateNote) {
                 const dupDiv = document.createElement('div');
@@ -18757,6 +18769,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
               el.inpPayout.value = formatBahtLocal(nextSatang);
               el.inpPayout.dispatchEvent(new Event('input', { bubbles: true }));
             }
+            let taxFilled = 0;
+            const scanPlusPanel = document.getElementById('plus-finance-panel');
+            if (scanPlusPanel && !scanPlusPanel.classList.contains('hidden')) {
+              for (const [key, field] of [['grossAmountSatang', 'gross'], ['platformFeeSatang', 'fee'], ['withholdingTaxSatang', 'wht']]) {
+                const add = eligibleSelected.reduce((sum, it) => (Number.isSafeInteger(it[key]) && it[key] > 0 ? sum + it[key] : sum), 0);
+                const input = document.getElementById('plus-' + field);
+                if (add <= 0 || !input) continue;
+                input.value = formatBahtLocal((toSatangLocal(input.value) ?? 0) + add);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                taxFilled++;
+              }
+              if (taxFilled > 0) scanPlusPanel.open = true;
+            }
             const selectedPlats = eligibleSelected
               .map((it) => it.platform)
               .filter(Boolean);
@@ -18764,7 +18789,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (typeof updateTodayCalc === 'function') updateTodayCalc();
             closeAiScanModal();
             if (typeof showToast === 'function') {
-              showToast(`บวกยอดสแกน +฿${fmtMoneyTh(addSatang)} เข้าฟอร์มแล้ว (กรุณาตรวจสอบก่อนบันทึก)`);
+              showToast(`บวกยอดสแกน +฿${fmtMoneyTh(addSatang)} เข้าฟอร์มแล้ว (กรุณาตรวจสอบก่อนบันทึก)${taxFilled > 0 ? ' และนำเข้ายอดภาษีให้แล้ว' : ''}`);
             }
           } finally {
             scanState.applying = false;

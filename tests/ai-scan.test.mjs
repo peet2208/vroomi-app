@@ -601,3 +601,25 @@ test('3-tier eligibility, hard-blocked document types, wrong-mode guard, 100% Th
   assert.equal(mixed.totalSelectedSatang, 120000);
 });
 
+
+test('income tax fields: optional satang, null when absent/invalid, never guessed', () => {
+  const base = { documentType: 'app_summary', platform: 'Bolt', periodType: 'daily', periodStart: '2026-12-01', periodEnd: '2026-12-01', amount: 800, isNetAfterCommission: true, confidence: 'high' };
+  const ok = normalizeIncomeExtraction({ ...base, grossAmount: 1000, platformFee: 200, withholdingTax: 30 });
+  assert.equal(ok.amountSatang, 80000);
+  assert.equal(ok.grossAmountSatang, 100000);
+  assert.equal(ok.platformFeeSatang, 20000);
+  assert.equal(ok.withholdingTaxSatang, 3000);
+  const none = normalizeIncomeExtraction(base);
+  assert.equal(none.grossAmountSatang, null);
+  assert.equal(none.platformFeeSatang, null);
+  assert.equal(none.withholdingTaxSatang, null);
+  const bad = normalizeIncomeExtraction({ ...base, grossAmount: -5, platformFee: 'abc', withholdingTax: 0 });
+  assert.equal(bad.grossAmountSatang, null);
+  assert.equal(bad.platformFeeSatang, null);
+  assert.equal(bad.withholdingTaxSatang, null);
+  const over = normalizeIncomeExtraction({ ...base, grossAmount: 1000, platformFee: 5000, withholdingTax: 2000 });
+  assert.equal(over.platformFeeSatang, null);
+  assert.equal(over.withholdingTaxSatang, null);
+  const huge = normalizeIncomeExtraction({ ...base, grossAmount: 9999999999 });
+  assert.equal(huge.grossAmountSatang, null);
+});
