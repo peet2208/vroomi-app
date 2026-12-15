@@ -423,6 +423,7 @@ CLASSIFICATION & FINANCIAL RULES:
 5. If any field is unreadable or missing, output null (NEVER 0 for missing).
 6. Do NOT calculate sums across multiple lines yourself; read the single net total line and report its source label in Thai in amountLabel.
 7. OPTIONAL TAX FIELDS (baht, only if printed on screen; NEVER infer, calculate, or guess; otherwise null): grossAmount = gross income before platform deductions; platformFee = commission/booking/service fee deducted by the app; withholdingTax = withholding tax (หัก ณ ที่จ่าย) ONLY if explicitly shown.
+8. PLATFORM HINTS: If the screen uses an orange/red theme with "สรุปรายได้" / "คำสั่งซื้อสำเร็จ", set platform to "ShopeeFood". If the screen uses a green theme with "รายได้สุทธิ" / "คำสั่งซื้อที่ทำสำเร็จ", set platform to "LINE MAN".
 Return ONLY valid JSON matching:
 {
   "documentType": "app_summary|trip_detail|promptpay_slip|bank_slip|withdrawal|credit_topup|outgoing_transfer|vroomi_summary|energy_receipt|unrelated|unknown",
@@ -553,13 +554,15 @@ export function normalizeIncomeExtraction(raw, meta = {}) {
   }
 
   let amountSatang = toSatang(raw.amount);
-  const taxSatang = (v) => {
-    const n = toSatang(v);
-    return Number.isSafeInteger(n) && n > 0 && n <= 50_000_000 ? n : null;
+  const taxSatang = (v, allowNeg = false) => {
+    const rawN = toSatang(v);
+    if (!Number.isSafeInteger(rawN)) return null;
+    const n = allowNeg ? Math.abs(rawN) : rawN;
+    return n > 0 && n <= 50_000_000 ? n : null;
   };
-  let grossAmountSatang = taxSatang(raw.grossAmount);
-  let platformFeeSatang = taxSatang(raw.platformFee);
-  let withholdingTaxSatang = taxSatang(raw.withholdingTax);
+  let grossAmountSatang = taxSatang(raw.grossAmount, false);
+  let platformFeeSatang = taxSatang(raw.platformFee, true);
+  let withholdingTaxSatang = taxSatang(raw.withholdingTax, true);
   if (grossAmountSatang !== null) {
     if (platformFeeSatang !== null && platformFeeSatang > grossAmountSatang) platformFeeSatang = null;
     if (withholdingTaxSatang !== null && withholdingTaxSatang > grossAmountSatang) withholdingTaxSatang = null;

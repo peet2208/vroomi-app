@@ -620,6 +620,10 @@ test('income tax fields: optional satang, null when absent/invalid, never guesse
   const over = normalizeIncomeExtraction({ ...base, grossAmount: 1000, platformFee: 5000, withholdingTax: 2000 });
   assert.equal(over.platformFeeSatang, null);
   assert.equal(over.withholdingTaxSatang, null);
+  const negDeduct = normalizeIncomeExtraction({ ...base, grossAmount: -5, platformFee: -444.85, withholdingTax: -46.43 });
+  assert.equal(negDeduct.grossAmountSatang, null);
+  assert.equal(negDeduct.platformFeeSatang, 44485);
+  assert.equal(negDeduct.withholdingTaxSatang, 4643);
   const huge = normalizeIncomeExtraction({ ...base, grossAmount: 9999999999 });
   assert.equal(huge.grossAmountSatang, null);
 });
