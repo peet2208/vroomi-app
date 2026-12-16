@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i29YJ4MXXlMu9NLVxAtLLaF03Nrl4If5+8is4Pn4joE=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i29YJ4MXXlMu9NLVxAtLLaF03Nrl4If5+8is4Pn4joE=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' 'sha256-q/ylBKAWvdhY5t9XeusAe9C7ypkxgZc4fLElDGdQqjM=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -4028,6 +4028,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       <!-- SUB-TOOL A2: V2.5 SMART FUEL LOGBOOK (Zero Double-Counting + Auto ODO/Efficiency Sync!) -->
       <div id="sub-panel-fuellog" class="hidden space-y-3.5">
+        <div id="ev-prepaid"></div>
+        <script type="module" src="/ev-charge-calc.js" integrity="sha256-q/ylBKAWvdhY5t9XeusAe9C7ypkxgZc4fLElDGdQqjM="></script>
         <div class="cozy-card p-4 sm:p-5 space-y-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">

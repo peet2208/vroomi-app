@@ -14,7 +14,14 @@ const hashes = inline.map((body, i) => {
 });
 const csp = /(<meta http-equiv="Content-Security-Policy" content="script-src [^;"]+)(;[^"]*">)/;
 assert.ok(csp.test(original));
-const updated = original.replace(csp, `<meta http-equiv="Content-Security-Policy" content="script-src ${hashes.join(' ')} https://static.cloudflareinsights.com$2`);
+// Pin the calculator bytes in both SRI and CSP without allowing arbitrary same-origin scripts.
+const calculator = readFileSync(new URL('../public/ev-charge-calc.js', import.meta.url));
+const integrity = 'sha256-' + createHash('sha256').update(calculator).digest('base64');
+const tag = /(<script type="module" src="\/ev-charge-calc\.js" integrity=")[^"]*("><\/script>)/;
+assert.ok(tag.test(original));
+hashes.push("'" + integrity + "'");
+const updated = original.replace(tag, `$1${integrity}$2`)
+  .replace(csp, `<meta http-equiv="Content-Security-Policy" content="script-src ${hashes.join(' ')} https://static.cloudflareinsights.com$2`);
 if (process.argv.includes('--write')) writeFileSync(file, updated, 'utf8');
 else assert.equal(original, updated, 'Run this checker with --write after a deliberate edit to inline JavaScript.');
 console.log('Inline scripts parse and CSP hashes match.');
