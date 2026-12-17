@@ -43,6 +43,11 @@ function mount(root) {
     #ev-prepaid [hidden] {display:none!important}
     #ev-prepaid summary {cursor:pointer;font-weight:700;padding:.85rem;color:var(--ink-main);background:var(--sage-soft);border-radius:1rem}
     #ev-prepaid section {display:grid;gap:.85rem;padding:.85rem;grid-template-columns:minmax(0,1fr)}
+    #evcalc-settings {display:grid;gap:.65rem;grid-template-columns:minmax(0,1fr)}
+    #ev-prepaid #evcalc-edit {display:flex;align-items:center;gap:.35rem;white-space:nowrap;font-size:.875rem;background:var(--sage-soft)}
+    @media(max-width:359px) { #ev-prepaid #evcalc-edit {font-size:.8125rem;gap:.2rem;padding:.25rem} }
+    #evcalc-model {overflow:hidden;text-overflow:ellipsis}
+    #evcalc-edit b {margin-left:auto;text-decoration:underline}
     #ev-prepaid :is(label,button,select,input) {min-width:0;font-weight:600}
     #ev-prepaid :is(button,input,select) {font:inherit;color:var(--ink-main);background:var(--bg-cream);width:100%;border:1px solid var(--border-warm);border-radius:.85rem;min-height:2.85rem;padding:.4rem}
     #ev-prepaid :is(input,select) {display:block;font-size:1rem;margin-top:.2rem}
@@ -67,14 +72,21 @@ function mount(root) {
   <details class="cozy-card">
     <summary>⚡ คำนวณเติมเงินตู้ชาร์จ EV <span style="display:inline-block">(กันเงินค้าง)</span></summary>
     <section>
-      <label>รุ่นรถ<select id="evcalc-car">${Object.keys(cars).map(c => `<option>${c}</option>`).join('')}</select></label>
-      <div class="pair">${field('capacity','แบต (kWh)',50)}${field('current','ตอนนี้ (%)',20)}</div>
-      <small>ความจุเป็นตัวอย่างรุ่นย่อย แก้ให้ตรงกับรถได้</small>
-      <div><b>เลือกตู้ชาร์จ</b><div class="chips">${chips('station',stations)}</div></div>
-      <div class="pair">${field('on','On-Peak',7)}${field('off','Off-Peak',6)}</div>
-      <small>ราคาตัวอย่าง บาท/kWh เช็กหน้าตู้แล้วแก้ได้ทั้งสองช่วง</small>
-      <label>ช่วงราคา<select id="evcalc-period"><option value="auto">อัตโนมัติ · เวลาไทย</option><option value="on">On-Peak</option><option value="off">Off-Peak</option></select></label>
-      <small>จ.–ศ. 09:00 ถึงก่อน 22:00 น. เป็น On-Peak ใช้เรตเดียวตลอดครั้ง ไม่ปรับตามวันหยุดพิเศษ ไม่รวมค่าจอด</small>
+      <button id="evcalc-edit" type="button" aria-controls="evcalc-settings" hidden>
+        <span id="evcalc-model"></span><span id="evcalc-summary"></span><b>แก้ไข</b>
+      </button>
+      <div id="evcalc-settings">
+        <label>รุ่นรถ<select id="evcalc-car">${Object.keys(cars).map(c => `<option>${c}</option>`).join('')}</select></label>
+        ${field('capacity','ความจุแบต (kWh)',50)}
+        <small>ความจุเป็นตัวอย่างรุ่นย่อย แก้ให้ตรงกับรถได้</small>
+        <div><b>เลือกตู้ชาร์จ</b><div class="chips">${chips('station',stations)}</div></div>
+        <div class="pair">${field('on','On-Peak',7)}${field('off','Off-Peak',6)}</div>
+        <small>ราคาตัวอย่าง บาท/kWh เช็กหน้าตู้แล้วแก้ได้ทั้งสองช่วง</small>
+        <label>ช่วงราคา<select id="evcalc-period"><option value="auto">อัตโนมัติ · เวลาไทย</option><option value="on">On-Peak</option><option value="off">Off-Peak</option></select></label>
+        <small>จ.–ศ. 09:00 ถึงก่อน 22:00 น. เป็น On-Peak ใช้เรตเดียวตลอดครั้ง ไม่ปรับตามวันหยุดพิเศษ ไม่รวมค่าจอด</small>
+        <button type="button" id="evcalc-done">ใช้ค่านี้และยุบ</button>
+      </div>
+      ${field('current','แบตตอนนี้ (%)',20)}
       <div class="pair">
         <button type="button" data-mode="target">อยากได้กี่ %<br>ต้องเติมกี่บาท</button>
         <button type="button" data-mode="budget">ใส่เงินกี่บาท<br>ได้แบตกี่ %</button>
@@ -111,6 +123,15 @@ function mount(root) {
   if (Number.isFinite(saved?.capacity) && saved.capacity > 0 && saved.capacity <= 1000)
     el('capacity').value = saved.capacity;
   let station = stations.includes(saved?.station) ? saved.station : stations[0];
+  const knownStation = stations.indexOf(saved?.station);
+  const restored = Object.hasOwn(cars, saved?.car) && knownStation >= 0 &&
+    Number.isFinite(saved.capacity) && saved.capacity > 0 && saved.capacity <= 1000 &&
+    [0,1].every(j => validPrice(saved.rates?.[knownStation]?.[j]));
+  let configured = restored && (saved.configured ?? (saved.car !== 'กำหนดเอง' && knownStation > 0));
+  let compact = configured;
+  let pickedCar = restored && saved.car !== 'กำหนดเอง';
+  let pickedStation = knownStation > 0;
+  if (configured && ['on','off'].includes(saved.period)) el('period').value = saved.period;
   let mode = 'target';
   function loadRates() {
     [el('on').value, el('off').value] = rates[stations.indexOf(station)];
@@ -120,10 +141,23 @@ function mount(root) {
     const capacity = num('capacity');
     if (!(capacity > 0 && capacity <= 1000)) return;
     const pair = [num('on'), num('off')];
-    if (pair.every(validPrice)) rates[stations.indexOf(station)] = pair;
+    if (!pair.every(validPrice)) return;
+    rates[stations.indexOf(station)] = pair;
     try {
-      localStorage.setItem(key, JSON.stringify({ car: el('car').value, capacity, station, rates }));
+      localStorage.setItem(key, JSON.stringify({ car: el('car').value, capacity, station, rates,
+        configured, period: el('period').value }));
     } catch { /* calculations still work with blocked or full storage */ }
+  }
+  function settingsValid() {
+    return num('capacity') > 0 && num('capacity') <= 1000 && validPrice(num('on')) && validPrice(num('off'));
+  }
+  function collapse() {
+    if (!settingsValid()) return;
+    configured = compact = true;
+    remember();
+    render();
+    el('edit').focus({preventScroll:true});
+    el('edit').scrollIntoView({block:'start',behavior:'instant'});
   }
   const log = id => document.getElementById(id);
   function render() {
@@ -131,6 +165,11 @@ function mount(root) {
     const period = el('period').value;
     const peak = period === 'auto' ? onPeak() : period === 'on';
     const rate = num(peak ? 'on' : 'off');
+    el('settings').hidden = compact;
+    el('edit').hidden = !compact;
+    el('done').disabled = !settingsValid();
+    put('model', el('car').value);
+    put('summary', num('capacity') + ' kWh • ' + money(rate) + '/หน่วย');
     const current = num('current');
     const base = { capacity: num('capacity'), current, rate };
     const result = calculate({ ...base, [mode]: num(mode) });
@@ -175,17 +214,31 @@ function mount(root) {
   }
   root.addEventListener('input', e => {
     const id = e.target.id;
-    if (id === 'evcalc-car') el('capacity').value = cars[e.target.value];
-    if (['evcalc-car','evcalc-capacity','evcalc-on','evcalc-off'].includes(id)) remember();
+    if (id === 'evcalc-car') {
+      el('capacity').value = cars[e.target.value];
+      pickedCar = e.target.value !== 'กำหนดเอง';
+      if (!configured && pickedCar && pickedStation && settingsValid()) return collapse();
+    }
+    if (id === 'evcalc-capacity') pickedCar = true;
+    if (el('settings').contains(e.target)) remember();
     render();
   });
   root.addEventListener('click', e => {
     const btn = e.target.closest('button');
     if (!btn) return;
     const data = btn.dataset;
+    if (btn === el('edit')) {
+      compact = false;
+      render();
+      el('car').focus({preventScroll:true});
+      return;
+    }
+    if (btn === el('done')) return collapse();
     if (data.station) {
       station = data.station;
+      pickedStation = station !== stations[0];
       loadRates();
+      if (!configured && pickedCar && pickedStation && settingsValid()) return collapse();
       remember();
     }
     if (data.mode) mode = data.mode;
@@ -209,7 +262,10 @@ function mount(root) {
     render();
     timer = setTimeout(refresh, 60000 - Date.now() % 60000);
   }
-  panel.addEventListener('toggle', refresh);
+  panel.addEventListener('toggle', () => {
+    if (panel.open && configured && settingsValid()) compact = true;
+    refresh();
+  });
   document.addEventListener('visibilitychange', refresh);
   const observer = new MutationObserver(refresh);
   for (const id of ['sub-panel-fuellog', 'fl-form-wrap', 'fl-date-row'])
