@@ -39,3 +39,31 @@ body.life-open > :not(#vroomi-life):not(#vroomi-night-shield) { display:none !im
 .life-warning { color:var(--warn); margin-top:.75rem; }
 .life-muted { color:var(--muted); font-size:.9rem; margin:.75rem 0; }
 .life h1 { font-size:1.45rem; font-weight:700; margin:1rem 0; }
+
+.life { line-height:1.55; padding-bottom:1.25rem; }
+.life h2 { font-weight:700; font-size:1.13rem; margin:1.4rem 0 .6rem; }
+.life-card {
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:1rem;
+  margin:.8rem 0;
+  box-shadow:0 3px 10px #33251805;
+}
+.life .life-hero { background:var(--tint); border:none; margin-top:0; }
+.life-amount { display:block; font-size:clamp(1.6rem,7vw,2rem); color:var(--sage); margin-bottom:.75rem; }
+.life-calendar, .life-row, .life-status { display:flex; justify-content:space-between; align-items:center; gap:.55rem; }
+.life-calendar button { font-size:1.6rem; width:46px; padding:0; }
+.life-calendar h1 { font-size:1.22rem; }
+.life-row { padding:.2rem 0; font-size:.96rem; }
+.life-row strong { text-align:right; font-variant-numeric:tabular-nums; }
+.life-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+.life .life-primary, .life .life-secondary { width:100%; background:var(--tint); }
+.life .life-primary { background:var(--sage); color:var(--paper); }
+.life .life-danger { color:var(--warn); }
+.life label { display:block; font-weight:600; margin-bottom:.9rem; }
+.life input, .life select { display:block; width:100%; max-width:100%; background:var(--paper); border:1px solid var(--line); margin-top:.3rem; font-size: max(16px,1rem); }
+.life form button { width:100%; }
+.life-status { background:var(--tint); border-radius:14px; margin-top:.6rem; padding: .5rem .9rem; }
+.life-status:empty { display:none; }
+.life-status button { text-decoration:underline; }

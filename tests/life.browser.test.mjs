@@ -41,3 +41,56 @@ test('default driver, query cannot opt in, switch keeps draft and causes no Life
     assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('vroomi_life'))),false);
   }
 });
+
+const lifeUI = page => {
+  const root=page.locator('#vroomi-life');
+  const click=name=>root.getByRole('button',{name,exact:true}).click();
+  const fill=(label,value)=>root.getByLabel(label,{exact:true}).fill(value);
+  const balance=async text=>{
+    await page.waitForFunction(t=>document.querySelector('.life-amount')?.innerText===t,text);
+    assert.equal(await root.locator('.life-amount').innerText(),text);
+  };
+  return {root,click,fill,balance};
+};
+
+test('salary confirmation, edit, delete, undo, bill, reload, cancel, no markup execution',async t=>{
+  const page=await launch(t,true,320);
+  const {root,click,fill,balance}=lifeUI(page);
+  await click('ชีวิตส่วนตัว');
+  await click('+ จดรายรับ');
+  await root.locator('select').selectOption('expected');
+  await fill('จำนวนเงิน (บาท)','18000');
+  await click('บันทึก');
+  await balance('0 บาท');
+  await click('ยืนยันรับเงิน');
+  await fill('จำนวนเงิน (บาท)','17000');
+  await click('ยืนยันรับเงิน');
+  await balance('17,000 บาท');
+  await click('แก้ไข');
+  await fill('จำนวนเงิน (บาท)','18000');
+  await click('บันทึก');
+  await click('ลบ');
+  await balance('0 บาท');
+  await click('ย้อนกลับ');
+  await balance('18,000 บาท');
+  await click('จัดการบิลประจำเดือน ›');
+  await click('+ เพิ่มบิลประจำ');
+  await fill('ชื่อบิล','<img src=x onerror=alert(1)>');
+  await fill('ยอดตามแผน (บาท)','21000');
+  await fill('ครบกำหนดวันที่ (1–31)','31');
+  await click('บันทึกบิล');
+  await click('จ่ายบิล');
+  await fill('ยอดจ่ายจริง (บาท)','20000');
+  await click('ยืนยันจ่ายแล้ว');
+  await root.getByText('ยกเลิกการจ่าย').waitFor();
+  await page.reload();
+  await click('ชีวิตส่วนตัว');
+  await balance('-2,000 บาท');
+  assert.equal(await root.locator('img').count(),0);
+  assert.equal(await root.getByText('<img src=x onerror=alert(1)>').count(),1);
+  await click('จัดการบิลประจำเดือน ›');
+  assert.equal(await root.getByRole('button',{name:'จ่ายบิล',exact:true}).count(),0);
+  await click('ยกเลิกการจ่าย');
+  await click('‹ กลับหน้าสรุป');
+  await balance('18,000 บาท');
+});
