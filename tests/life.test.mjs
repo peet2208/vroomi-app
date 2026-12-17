@@ -124,3 +124,18 @@ test('cash only, salary confirmation replaces forecast, never add driver profit 
   await assert.rejects(s.write(next.revision,d=>{d.entries.push(d.entries[0]);return d;}));
   assert.equal(satang('1.05'),105);
 });
+
+import { goal } from '../public/vroomi-life.js';
+const golden = {salary:1800000,income:0,transfer:200000,bills:1400000,living:800000,savings:500000,days:12};
+test('golden whole-month plan, satang ceiling, zero days and covered',()=>{
+  assert.deepEqual(goal(golden),{need:2700000,covered:2000000,gap:700000,daily:584});
+  assert.equal(goal({...golden,days:0}).daily,null);
+  assert.equal(goal({...golden,income:699999}).daily,1);
+  assert.equal(goal({...golden,income:700000,days:0}).daily,0);
+  assert.equal(goal({...golden,income:800000}).gap,0);
+});
+test('reject malformed money, unsafe sums, negative values and impossible day counts',()=>{
+  for (const value of [-1,NaN,Infinity,'','1e5','12,34','1.234','0x10','1000000000']) assert.throws(()=>satang(value));
+  for (const value of [-1,NaN,Infinity,1.5,32]) assert.throws(()=>goal({...golden,days:value}));
+  for (const value of [-1,NaN,Infinity,1.5,Number.MAX_SAFE_INTEGER]) assert.throws(()=>goal({...golden,salary:value}));
+});

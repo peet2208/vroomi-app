@@ -111,6 +111,17 @@ export function payBill(data, id, month, date, amount) {
   data.entries.push(entry({kind:'payment',name:bill.version.name,month,bill:id,date,amount,planned:bill.version.amount}));
   return data;
 }
+// Each plan value is the whole month including received / paid amounts.
+export function goal({salary,income,transfer,bills,living,savings,days}) {
+  requireValue([salary,income,transfer,bills,living,savings].every(n=>Number.isSafeInteger(n) && n>=0) &&
+    Number.isInteger(days) && days>=0 && days<=31,'ตรวจยอดเงินและจำนวนวันที่เหลือ');
+  const need=bills+living+savings;
+  const covered=salary+income+transfer;
+  requireValue(Number.isSafeInteger(need) && Number.isSafeInteger(covered));
+  const gap=Math.max(0,need-covered);
+  return { need,covered,gap,daily:!gap ? 0 : days ? Math.ceil(gap/(100*days)) : null };
+}
+
 const baht = amount => (amount/100).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const thai = date => new Date(date+'T00:00:00Z').toLocaleDateString('th-TH',{
   timeZone:'Asia/Bangkok', day:'numeric',month:'short',year:'numeric'
@@ -392,6 +403,43 @@ function mount(driver) {
     month=date.toISOString().slice(0,7);
     render();
   }
+  function plan() {
+    const m=monthly(state,month);
+    const money=(label,value=0)=>field(label,value/100,'money');
+    const salary=money('เงินเดือนสุทธิทั้งเดือน',Math.max(m.salary,m.expected));
+    const income=money('รายได้เสริมสุทธิทั้งเดือน',m.income);
+    const transfer=money('กันจากงานขับรถแล้ว',m.transfer);
+    const bills=money('บิลประจำเดือนทั้งหมด',m.planned);
+    const living=money('ค่าใช้จ่ายอื่นทั้งเดือน',m.otherExpenses);
+    const savings=money('เป้าหมายเงินเก็บ');
+    const days=field('วันที่วางแผนออกขับที่เหลือ','','days');
+    const output=el('div');
+    output.setAttribute('role','status');
+    const fields=[salary,income,transfer,bills,living,savings,days];
+    function calculate() {
+      const amounts=fields.slice(0,6).map(f=>satang(f.value));
+      requireValue(/^\d{1,2}$/.test(days.value),'กรอกจำนวนวันเป็นเลขเต็ม 0 ถึง 31');
+      requireValue(amounts[0]>=m.salary && amounts[1]>=m.income && amounts[4]>=m.otherExpenses,
+        'ยอดทั้งเดือนต้องรวมรายรับและค่าใช้จ่ายอื่นที่จดแล้วด้วย');
+      const [salary,income,transfer,bills,living,savings]=amounts;
+      const result=goal({salary,income,transfer,bills,living,savings,days:Number(days.value)});
+      const advice=!result.gap ? 'รายได้ตามแผนครอบคลุมเป้าหมายแล้ว' : result.daily===null ?
+        'ไม่มีวันออกขับเหลือ ลองทบทวนแผนรายได้และรายจ่ายอีกครั้ง' :
+        'เฉลี่ยวันละ '+baht(result.daily*100);
+      notice.replaceChildren();
+      output.replaceChildren(card(line('ต้องใช้ทั้งเดือน',result.need),line('รายได้ที่นับแล้ว',result.covered),
+        line('ยังขาด',result.gap),el('h2',advice),
+        muted('เป็นเพียงแนวทางกันเงินใช้ส่วนตัว เป้ากำไรขับรถเดิมยังเหมือนเดิม หากต้องขับนานเกินไป ให้พักและทบทวนรายรับรายจ่าย')));
+      output.scrollIntoView({block:'nearest'});
+    }
+    const box=form('เดือนนี้ต้องหาเงินเพิ่มอีกเท่าไร?',fields,'คำนวณ',calculate,render,
+      'ทดลองคำนวณเท่านั้น ไม่บันทึกทับสมุดทั้งสอง ยอดค่าใช้จ่ายอื่นไม่รวมบิลและต้นทุนรถที่หักแล้ว');
+    box.before(card(el('h2','จดแล้ว · '+thaiMonth(month)),line('เงินเดือน',m.salary),line('รายได้เสริม',m.income),
+      line('กันมาใช้แล้ว',m.transfer),line('ค่าใช้จ่ายอื่น',m.otherExpenses)),
+      el('h2','แผนทั้งเดือน (บาท)'),muted('กรอกยอดรวมทั้งเดือนที่รวมส่วนที่รับหรือจ่ายแล้วไว้ด้วย ไม่ต้องบวกซ้ำ'));
+    box.addEventListener('input',()=>output.replaceChildren());
+    box.after(output);
+  }
   function render() {
     const m=monthly(state,month);
     const prev=button('‹',()=>turn(-1)), next=button('›',()=>turn(1));
@@ -408,7 +456,8 @@ function mount(driver) {
       card(line('กำไรสุทธิขับรถ',Math.round(driver.profit(month)*100)),
         muted('ดูประกอบเท่านั้น ยอดคงเหลือนับเฉพาะเงินที่กันมาแล้ว'),button('กันเงินจากงานขับรถ',()=>edit('transfer'),'life-secondary')));
     if (month!==current()) hero.before(button('กลับเดือนนี้',()=>{month=current();render();}));
-    panel.append(el('h2','รายการเดือนนี้'));
+    if (month===current()) panel.append(button('เดือนนี้ต้องหาเงินเพิ่มอีกเท่าไร?',plan,'life-secondary'));
+    panel.append(el('h2','รายการในเดือนนี้'));
     if (!m.actual.length) panel.append(muted('ยังไม่มีรายการ ลองเริ่มจากรายรับหรือรายจ่ายวันนี้'));
     for (const r of m.actual.sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated)) {
       const item=card(line(r.name,r.amount),muted([types[r.kind],r.category,thai(r.date),r.note].filter(Boolean).join(' · ')));
