@@ -1433,8 +1433,32 @@ function aiJsonRes(body, status = 200) {
   });
 }
 
+function trialEnabled(env) {
+  return env.APP_ENV === 'staging' && env.PLUS_TRIAL_OPTIN_ENABLED === '1';
+}
+
+// The private binding receives a domain-separated signed account key only.
+// Never accept a client-supplied start date, tier, account key or image count.
+async function trialClient(session, env) {
+  const key = 'user:' + await hmacSign('plus-trial/v1:' + session.sub, getSigningSecret(env));
+  const paidUntil = JSON.parse(env.PLUS_PAID_UNTIL_JSON || '{}')[session.sub];
+  const paid = Number.isSafeInteger(paidUntil) && paidUntil > Date.now();
+  const access = paid ? 'paid' : isPlusEntitled(session, env) ? 'preview' : null;
+  const ledger = env.TRIAL_LEDGER.get(env.TRIAL_LEDGER.idFromName('staging-v1'));
+  const lease = crypto.randomUUID();
+  return async (action, count) => {
+    const response = await ledger.fetch('https://trial.internal/', {
+      method: 'POST', body: JSON.stringify({ key, action, access, count, lease })
+    });
+    if (!response.ok) throw Error('Trial ledger unavailable');
+    return response.json();
+  };
+}
+
 async function handleAiScan(request, env, path) {
-  const isStatus = path === '/api/ai-scan/status';
+  const trial = trialEnabled(env);
+  const trialRoute = path === '/api/plus-trial';
+  const isStatus = path === '/api/ai-scan/status' || (trialRoute && request.method === 'GET');
   if (!isAllowedAuthOrigin(request, env)) return aiJsonRes({ ok: false, error: 'origin_not_allowed' }, 403);
   if (request.method !== (isStatus ? 'GET' : 'POST')) return aiJsonRes({ ok: false, error: 'method_not_allowed' }, 405);
   if (!requestOriginOK(request, !isStatus)) return aiJsonRes({ ok: false, error: 'origin_not_allowed' }, 403);
@@ -1463,7 +1487,19 @@ async function handleAiScan(request, env, path) {
     return aiJsonRes({ ok: false, error: 'session_service_unavailable' }, 503);
   }
 
-  const entitled = isPlusEntitled(session, env);
+  let entitled = isPlusEntitled(session, env);
+  let ledger;
+  if (trial) {
+    try {
+      ledger = await trialClient(session, env);
+      const status = await ledger(trialRoute && !isStatus ? 'start' : 'status');
+      if (trialRoute) return aiJsonRes({ ok: true, ...status, owner: session.sub });
+      entitled = ['active', 'paid', 'preview'].includes(status.tier);
+      env = { ...env, GEMINI_API_KEY: env.STAGING_GEMINI_API_KEY };
+    } catch {
+      return aiJsonRes({ ok: false, error: 'trial_unavailable' }, 503);
+    }
+  }
   const enabledState = isAiScanEnabled(env);
 
   if (isStatus) {
@@ -1522,13 +1558,29 @@ async function handleAiScan(request, env, path) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return aiJsonRes({ ok: false, error: 'invalid_payload', message: 'ข้อมูลคำขอไม่ถูกต้อง' }, 400);
     }
-    const result = await processAiScanRequest({
-      mode: body.mode,
-      images: body.images,
-      targetIsoDate: typeof body.targetIsoDate === 'string' ? body.targetIsoDate : null,
-      env
-    });
-    return aiJsonRes(result, result.status || (result.ok ? 200 : 400));
+    let charged = false;
+    try {
+      const charge = ledger && (async count => {
+        const check = await ledger('charge', count);
+        if (check.ok !== true) return {
+          ok: false, status: check.error === 'trial_expired' ? 403 : 429, error: check.error,
+          message: check.error === 'scan_busy' ? 'กำลังสแกนอยู่ กรุณารอสักครู่' :
+            check.error === 'trial_expired' ? 'ครบเวลาทดลองแล้ว' : 'จำนวนภาพเกินโควตาวันนี้ ลองลดจำนวนภาพหรือจดเองได้เลย'
+        };
+        charged = true;
+      });
+      const result = await processAiScanRequest({
+        mode: body.mode, images: body.images, charge,
+        targetIsoDate: typeof body.targetIsoDate === 'string' ? body.targetIsoDate : null,
+        env
+      });
+      return aiJsonRes(result, result.status || (result.ok ? 200 : 400));
+    } catch (error) {
+      if (!ledger) throw error;
+      return aiJsonRes({ ok: false, error: 'trial_unavailable' }, 503);
+    } finally {
+      if (charged) await ledger('release').catch(() => {});
+    }
   } finally {
     releaseUserConcurrency(session.sub);
   }
@@ -1553,6 +1605,9 @@ async function routeRequest(request, env, ctx, url) {
     });
   }
 
+  if (url.pathname === '/api/plus-trial' && trialEnabled(env)) {
+    return handleAiScan(request, env, url.pathname);
+  }
   if (url.pathname === '/api/ai-scan' || url.pathname === '/api/ai-scan/status') {
     return handleAiScan(request, env, url.pathname);
   }
@@ -1613,6 +1668,10 @@ async function routeRequest(request, env, ctx, url) {
         const generation=session?await accountDeletionGeneration(session.sub,env):null;
         if(generation && request.headers.get('X-Vroomi-Account-Epoch')!=='1')return ownerError(428);
         return jsonRes({configured:true,loggedIn:Boolean(session),
+          ...(trialEnabled(env) ? { trial: {
+            line: /^https:\/\/lin\.ee\/[a-zA-Z0-9_-]+$/.test(env.TRIAL_TEST_LINE_URL) ? env.TRIAL_TEST_LINE_URL : '',
+            qr: env.TRIAL_TEST_LINE_QR === '/assets/staging-line-oa.webp' ? env.TRIAL_TEST_LINE_QR : ''
+          } } : {}),
           reauthRequired:!session&&Boolean(cookies[SESSION_COOKIE]||cookies[OLD_SESSION_COOKIE]),
           user:session?{id:session.sub,sub:session.sub,name:session.name,email:session.email,picture:session.picture,generation}:null});
       }

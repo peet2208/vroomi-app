@@ -712,3 +712,110 @@ test('partial English labels preserve Bolt and Grab cues cannot unblock unrelate
   assert.equal(blocked.canSelect, false);
   assert.equal(blocked.amountSatang, null);
 });
+
+test('EX-086 staging sessions, server clock, two clients, paid precedence, quota and expiry', async t => {
+  const { TrialLedger } = await import('../src/staging.js');
+  resetAiScanRuntimeState();
+  const db = createSqliteD1();
+  const origin = 'https://vroomi-app-staging.peet2208.workers.dev';
+  const sub = 'trial-driver';
+  const token = await seedSession(db, { sub });
+  const device = await seedSession(db, { sub:'second-device' });
+  db.db.prepare('UPDATE auth_sessions SET google_sub=? WHERE google_sub=?').run(sub,'second-device');
+  const store = new Map();
+  let queue = Promise.resolve();
+  const storage = { transaction(fn) {
+    queue = queue.then(() => fn({ get:k => structuredClone(store.get(k)), put:(k,v) => store.set(k, structuredClone(v)) }));
+    return queue;
+  }};
+  const env = {
+    DB:db, GOOGLE_CLIENT_ID:'fixture', GOOGLE_CLIENT_SECRET:'fixture', SESSION_SECRET:'s'.repeat(40),
+    APP_ENV:'staging', AUTH_ALLOWED_ORIGINS:origin, PLUS_TRIAL_OPTIN_ENABLED:'1', PLUS_PREVIEW_OPEN:'0',
+    AI_SCAN_ALLOW_IN_MEMORY_RL:'1', STAGING_GEMINI_API_KEY:'mock', PLUS_GLOBAL_IMAGES:'6'
+  };
+  const ledger = new TrialLedger({ storage }, env);
+  env.TRIAL_LEDGER = { idFromName:x=>x, get:()=>({fetch:(url,opts)=>ledger.fetch(new Request(url,opts))}) };
+  const path = '/api/plus-trial';
+  function request(route=path, method='GET', body={}, cookie=token, owner=sub) {
+    const headers = { Cookie:'__Host-vroomi_session='+cookie, Origin:origin, 'X-Vroomi-Client':'trust003-v2',
+      'X-Vroomi-Owner':owner, 'Content-Type':'application/json','X-Vroomi-AI':'scan-v1' };
+    return worker.fetch(new Request(origin+route, {method, headers, body:method==='POST'?JSON.stringify(body):undefined}),env,{});
+  }
+  const status = async (method='GET') => (await request(path,method,{started_at:0,tier:'paid'})).json();
+  assert.equal((await request(path,'POST',{},'')).status,401);
+  assert.equal((await request(path,'POST',{},token,'other')).status,409);
+  assert.equal((await status()).tier,'free');
+  assert.equal((await request('/api/ai-scan?plus=preview','POST')).status,403);
+  assert.deepEqual((await (await request('/api/me')).json()).trial,{line:'',qr:''});
+  const [a,b] = await Promise.all([status('POST'),request(path,'POST',{},device).then(r=>r.json())]);
+  assert.equal(a.end,b.end);
+  assert.equal(a.end-a.now,604800000);
+  assert.equal(a.remaining,5);
+  assert.equal(a.tier,'active');
+  env.ADMIN_GOOGLE_SUBS=sub;
+  assert.equal((await status()).tier,'preview');
+  env.PLUS_PAID_UNTIL_JSON=JSON.stringify({[sub]:Date.now()+60000});
+  assert.equal((await status()).tier,'paid');
+  delete env.ADMIN_GOOGLE_SUBS;
+  delete env.PLUS_PAID_UNTIL_JSON;
+  env.PLUS_PREVIEW_SUBS=sub;
+  assert.equal((await status()).tier,'preview');
+  delete env.PLUS_PREVIEW_SUBS;
+  const calls = t.mock.method(globalThis,'fetch',async (_,options)=>{
+    assert.equal(options.headers['x-goog-api-key'],'mock');
+    return mockGeminiResponse({documentType:'app_summary', platform:'Grab', amount:500});
+  });
+  const scan = (...ids) => request('/api/ai-scan','POST',{images:ids.map(id=>({
+    mimeType:'image/png', dataBase64:id ? makeFakePng(id) : 'AAAA'
+  }))});
+  env.AI_SCAN_ENABLED='0';
+  assert.equal((await scan(1)).status,503);
+  env.AI_SCAN_ENABLED='1';
+  assert.equal((await scan(1,2,0)).status,200);
+  assert.equal((await status()).remaining,3);
+  assert.equal((await (await request(path,'GET',{},device)).json()).remaining,3);
+  assert.equal((await request('/auth/logout','POST',{},device)).status,200);
+  assert.equal((await request(path,'POST',{},device)).status,401);
+  assert.equal((await status('POST')).end,a.end);
+  assert.equal((await scan(3,4,5,6)).status,429);
+  assert.equal((await scan(3,4,5)).status,200);
+  assert.equal((await status()).total,5);
+  assert.equal((await scan(7)).status,429);
+  assert.equal(calls.mock.callCount(),5);
+  env.PLUS_PREVIEW_SUBS=sub;
+  assert.equal((await (await scan(7,8)).json()).error,'global_limit');
+  delete env.PLUS_PREVIEW_SUBS;
+  // Exercise the same ledger across isolates, including a stale release.
+  const key = [...store.keys()].find(k=>k.startsWith('user:'));
+  const invoke = async (action,lease) => (await ledger.fetch(new Request(origin, {
+    method:'POST', body:JSON.stringify({action,key,lease,count:1})
+  }))).json();
+  const clock = t.mock.method(Date,'now',()=>a.end-1);
+  assert.equal((await invoke('status')).tier,'active');
+  assert.equal((await invoke('status')).remaining,5);
+  const batch = await Promise.all([invoke('charge','a'),invoke('charge','b')]);
+  assert.equal(batch.filter(x=>x.ok).length,1);
+  assert.equal(batch.find(x=>x.error).error,'scan_busy');
+  await invoke('release','b');
+  assert.equal((await invoke('charge','c')).error,'scan_busy');
+  await invoke('release','a');
+  clock.mock.mockImplementation(()=>a.end);
+  assert.equal((await invoke('start')).tier,'expired');
+  assert.equal((await invoke('charge','d')).error,'trial_expired');
+  clock.mock.mockImplementation(()=>a.end+1);
+  assert.equal((await invoke('start')).end,a.end);
+  clock.mock.restore();
+  db.db.prepare('UPDATE auth_sessions SET expires_at=?').run(a.end+86400000);
+  const expiry = t.mock.method(Date,'now',()=>a.end);
+  assert.equal((await status('POST')).tier,'expired');
+  assert.equal((await scan(9)).status,403);
+  expiry.mock.restore();
+  env.TRIAL_LEDGER=null;
+  assert.equal((await request()).status,503);
+  env.PLUS_TRIAL_OPTIN_ENABLED='0';
+  assert.equal((await request('/api/ai-scan/status')).status,200);
+  assert.equal((await (await request('/api/me')).json()).trial,undefined);
+  env.PLUS_TRIAL_OPTIN_ENABLED='1';
+  env.APP_ENV='production';
+  assert.equal((await (await request('/api/me')).json()).trial,undefined);
+});

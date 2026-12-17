@@ -1065,3 +1065,128 @@ test('Mobile voice keeps InDrive payout separate and respects the vehicle effici
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_cfg_v1')).eff),6);
   assert.deepEqual(errors,[]);
 });
+
+test('EX-086 invitation, scoped dismissal, guest login, mobile art and controls', async t => {
+  const { page,errors } = await openApp(t,{api:(_,url)=>url.pathname==='/api/me' ?
+    {json:{configured:true,loggedIn:false,trial:{}}} : null});
+  page.setDefaultTimeout(5000);
+  await page.waitForSelector('#trial-menu');
+  assert.equal(await page.isVisible('#trial-sheet'),false);
+  await page.click('#btn-open-voice-log');
+  await page.waitForSelector('#trial-art');
+  await page.locator('#trial-art').evaluate(el=>el.decode());
+  for (const width of [320,360,390,430]) {
+    await page.setViewportSize({width,height:680});
+    for (const dark of [true,false]) {
+      await page.emulateMedia({reducedMotion:dark?'reduce':'no-preference'});
+      await page.evaluate(d=>document.body.classList.toggle('dark-mode',d),dark);
+      assert.ok(await page.locator('#trial-sheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1 &&
+        el.getBoundingClientRect().right<=innerWidth && el.offsetHeight<=innerHeight));
+      assert.ok(await page.locator('#trial-primary').evaluate(el=>el.offsetHeight>=44));
+    }
+  }
+  await page.click('#trial-close');
+  await page.reload();
+  await page.waitForSelector('#trial-menu');
+  assert.equal(await page.isVisible('#plus-assist-bar'),false);
+  await page.click('#trial-menu');
+  await page.click('#trial-primary');
+  await page.waitForSelector('#modal-sync');
+  assert.deepEqual(errors,[]);
+});
+
+test('EX-086 start, retry, reload, device clock, cleared storage, switch user, expired only once', async t => {
+  let owner='driver-a', tier='free', starts=0, unavailable=true;
+  const {page,errors}=await openApp(t,{api:(req,url)=>{
+    if(url.pathname==='/api/me') return {json:{configured:true,loggedIn:true,user:{id:owner,sub:owner},trial:{}}};
+    if(url.pathname==='/api/plus-trial') {
+      if(req.method()==='POST'){
+        if(unavailable) return {status:503,json:{ok:false}};
+        starts++;
+        tier='active';
+      }
+      return {json:{ok:true,owner,tier,now:1000,end:604801000,remaining:3,total:2}};
+    }
+  }});
+  page.setDefaultTimeout(5000);
+  await page.click('#trial-menu');
+  await page.click('#trial-primary');
+  await page.waitForSelector('#trial-status:not(:empty)');
+  unavailable=false;
+  await page.click('#trial-primary');
+  const active=()=>page.waitForSelector('#trial-menu:has-text("เหลือ 7 วัน")');
+  await active();
+  assert.equal(starts,1);
+  await page.evaluate(()=>{localStorage.clear(); Date.now=()=>9999999999999;});
+  await page.reload();
+  await active();
+  await page.evaluate(()=>{Date.now=()=>9999999999999;});
+  await page.click('#trial-menu');
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.match(await page.innerText('#trial-detail'),/อีก 3 ภาพ/);
+  await page.click('#trial-primary');
+  assert.match(await page.innerText('#trial-detail'),/ไม่รับชำระ/);
+  assert.equal(await page.locator('#trial-contact > *').count(),0);
+  assert.equal(starts,1);
+  await page.click('#trial-close');
+  tier='expired';
+  await page.reload();
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.match(await page.innerText('#trial-detail'),/2 ภาพ/);
+  assert.equal(await page.isVisible('#plus-finance-panel'),false);
+  await page.click('#trial-close');
+  await page.reload();
+  await page.waitForTimeout(1900);
+  assert.equal(await page.isVisible('#trial-sheet'),false);
+  owner='driver-b';
+  await page.reload();
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.deepEqual(errors,[]);
+});
+
+test('EX-086 first save, update guard and history invitation, offline keeps free logs', async t=>{
+  const {page,errors}=await openApp(t,{api:(_,url)=>url.pathname==='/api/me'?
+    {json:{configured:true,loggedIn:false,trial:{}}}:null});
+  page.setDefaultTimeout(8000);
+  await page.waitForSelector('#trial-menu');
+  await page.fill('#inp-payout','723');
+  await page.click('#btn-save-today');
+  await page.evaluate(()=>document.querySelector('#vroomi-update-banner').hidden=false);
+  await page.waitForTimeout(5800);
+  assert.equal(await page.isVisible('#trial-sheet'),false);
+  await page.evaluate(()=>document.querySelector('#vroomi-update-banner').hidden=true);
+  await page.waitForSelector('#trial-sheet[open]');
+  await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('plus-invite:')).forEach(k=>localStorage.removeItem(k)));
+  await page.reload();
+  await page.click('#tab-btn-history');
+  await page.waitForSelector('#trial-sheet[open]');
+  await page.click('#trial-close');
+  await page.context().setOffline(true);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.vroomi_logs_v1)[0].payout),723);
+  assert.deepEqual(errors,[]);
+});
+
+test('EX-086 offline expiry closes Plus, online recovery shows the actual server result once', async t => {
+  let online=true, expired=false;
+  const {page,errors}=await openApp(t,{api:(req,url)=>{
+    if (url.pathname==='/api/me') return {json:{configured:true,loggedIn:true,user:{id:'u',sub:'u'},trial:{}}};
+    if (url.pathname==='/api/plus-trial') return online ?
+      {json:{owner:'u',ok:true,tier:expired?'expired':'active',now:expired?2000:0,end:2000,total:0,remaining:5}} :
+      {status:503,json:{ok:false}};
+  }});
+  page.setDefaultTimeout(7000);
+  await page.waitForSelector('#trial-menu:has-text("เหลือ 1 วัน")');
+  await page.click('#btn-open-voice-log');
+  await page.waitForSelector('#modal-voice-log');
+  online=false;
+  await page.context().setOffline(true);
+  await page.waitForSelector('#modal-voice-log',{state:'hidden'});
+  assert.equal(await page.isVisible('#plus-finance-panel'),false);
+  assert.equal(await page.isVisible('#trial-sheet'),false);
+  expired=true;
+  online=true;
+  await page.context().setOffline(false);
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.match(await page.innerText('#trial-detail'),/จดยอดและดูกำไร/);
+  assert.deepEqual(errors,[]);
+});

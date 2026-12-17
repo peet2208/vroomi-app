@@ -42,3 +42,73 @@ Status: Code Complete · Pending CEO review and isolated Batch UAT. One task = o
 - Report separates net payout, known gross/fees/WHT with coverage, extra categories, energy bill vs estimate vs unknown, daily fixed once per driving date, estimated wear, and recorded net via existing Coach. Missing not zero, no duplicate fee/WHT deductions, no official tax liability/eligibility/certification or bank guarantee. Evidence checklist is advisory. No account identity, network/upload, external PDF library, worker, D1, service worker, migration, free feature or storage change. Native browser print dialog/Save as PDF; device support varies. Named A4 page scoped to print sheet; stale workspace guard, afterprint/failure cleanup. Browser pagination, cancel, mobile, account switching and actual PDF verification pending.
 - Exact candidate automated result: PLUS-001 28/28 + PLUS-002 33/33 + PLUS-003 41/41 = 102/102 PASS (existing harness cores and new helper/source/mock DOM tests on connector-fetched exact source and historical baselines in isolated JS runtime, URLSearchParams fixture; no native checkout or real browser). Full Batch UAT target 341 tests (239 TRUST + 102 Plus) from checkout; all original TRUST/native tests not rerun in this task per CEO waiver. No real user data. Test file includes executable Node runner. New period tests include Bangkok rollover, leap February, year crossing, future/malformed input, inclusive boundaries, unknown dates, selection/fixed cost and actual mocked print UI.
 - Files: public/index.html; tests/plus003.test.mjs; docs/VROOMI_PLUS_SPRINT02.md; docs/BATCH_UAT_PRE_RELEASE.md; AGENTS.md. One task commit with this section. No explicit deployment/merge, no main or Sprint 01 edit. No GitHub workflow files in base tree; Cloudflare external auto-deploy settings not independently verified; verify provider settings before staging access. Release gate remains HOLD pending all original TRUST and Plus UAT, provider/legal, independent Audit and separate CEO approval.
+
+## EX-086–095 · Opt-in prototype · 18 Dec 2026 ICT
+
+Branch `feature/v3.0-plus-trial-optin` from `f49e74a`. This handoff ships in the same
+commit as the prototype. Roadmap `d1ae78d`, design system `7906537`. No main edit,
+Production change, D1 schema change, payment activation or live deployment.
+
+### Staging configuration and operating limits
+
+- `wrangler.toml` selects `src/staging.js` only in staging. Enabling requires BOTH
+  APP_ENV=staging and PLUS_TRIAL_OPTIN_ENABLED=1. Set the latter to 0 to hide the
+  invitation and disable trial access. Existing Preview and Admin rules still apply.
+  Leave PLUS_PREVIEW_OPEN=0 and use an ordinary Google test account without the
+  preview URL, Admin or paid configuration for acceptance.
+- Existing D1 tables cover driver sync, sessions, deletion, feedback and consent.
+  None is a safe entitlement store. The first staging deploy would create an isolated
+  SQLite-backed Cloudflare Durable Object namespace (trial-v1), separate from D1.
+  Verify the staging slot, namespace, origin, D1, secrets and cost before deploying.
+  Do not delete the namespace to switch off the feature.
+- `src/worker.js` reuses session, owner and generation validation. The Worker signs
+  the Google subject using a domain-separated HMAC. The private object receives
+  only this pseudonymous key. A server transaction stores and checks the first
+  start, 168-hour end, Bangkok daily usage and total dispatched image count. No
+  client bearer grant. Repeated starts or a cleared device cannot advance the end.
+  Rotating SESSION_SECRET would change that key. Before release, approve a stable
+  key strategy, account deletion/retention rules, load testing and privacy review.
+- PLUS_PAID_UNTIL_JSON is a staging-only server fixture mapping synthetic account
+  subjects to expiration times in Unix milliseconds. Paid takes priority over
+  preview/admin and trial. No billing verification or production subscription store.
+- AI_SCAN_ENABLED=0 is the emergency stop and checked-in staging default. Use a
+  separate STAGING_GEMINI_API_KEY only after staging approval. The trial path never
+  falls back to GEMINI_API_KEY. Keep the existing minute limiter. The staging
+  in-memory fallback is per isolate. One private ledger serializes image limits
+  across isolates with a 120-second request lease. PLUS_TRIAL_IMAGES defaults to 5.
+  PLUS_GLOBAL_IMAGES is set to 100 per Bangkok day across all tiers on this prototype.
+  This conservative test value is not an approved production budget.
+- `src/ai-scan.js` charges validated images immediately before dispatch. Invalid
+  entries do not count. An over-limit batch is rejected as a whole. Provider errors
+  after dispatch still count. Internal retries of the same image do not consume
+  additional image slots. This is not a monetary cap on provider charges.
+- `public/index.html` uses the supplied WebP from `public/assets/` and live Thai
+  controls. The local invitation, dismissal and expiry notices are scoped to each
+  workspace and device. Clearing storage can repeat a notice, never the trial.
+  Only dispatched images are reported. Voice and Coach usage are not tracked.
+  The support sheet is informational only. For a test LINE contact use
+  TRIAL_TEST_LINE_URL (https://lin.ee/ test link) or TRIAL_TEST_LINE_QR set to
+  /assets/staging-line-oa.webp after adding a test-only contact image. Both are
+  absent by default. Never supply a payment QR or accept money here.
+
+### Evidence and release gate
+
+- `tests/ai-scan.test.mjs` uses mock Gemini and synthetic SQLite sessions. Includes
+  two sessions, logout/replay, account isolation, 168-hour boundary, paid priority,
+  admin, preview, ordinary user, concurrent charges, invalid images, quota and OFF.
+- `tests/plus-phase1.browser.test.mjs` covers the invitation, first save, history,
+  dismissal, Google prompt, retry, reload, device clock, offline expiry and recovery.
+  Chromium checked the card at 320/360/390/430, light/dark and reduced motion.
+  Manual screenshot review at 320 confirmed the Thai badge and controls. The
+  original image has small embedded text at 320. Accessible alt text is included.
+- Local workerd with the bundled staging class returned identical expiration for
+  two starts, accepted one of two concurrent 4-image charges and left 1 of 5.
+  Staging dry-run and CSP/SRI passed. Run node tests/check-inline-csp.mjs,
+  each tests/*.test.mjs and tests/*sqlite.test.py, plus tests/browser-regression.py
+  with the legacy through RC2 fixtures documented in VROOMI_V3_STAGE2.md.
+- Staging returned HTTP 200 but its page differed from the base (EV and Coach
+  changes absent). Wrangler reported no authenticated account. Confirm ownership
+  of the existing staging build before replacing it. Live Google, two physical
+  devices, real isolated provider costs and release audit remain outstanding.
+  Production requires separate approval after the pitch. Do not promote this
+  staging-only storage configuration to production.
