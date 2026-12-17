@@ -67,3 +67,6 @@ body.life-open > :not(#vroomi-life):not(#vroomi-night-shield) { display:none !im
 .life-status { background:var(--tint); border-radius:14px; margin-top:.6rem; padding: .5rem .9rem; }
 .life-status:empty { display:none; }
 .life-status button { text-decoration:underline; }
+
+.life label small { display:block; margin:.25rem 0 0; font-weight:400; }
+@media print { #vroomi-life { display:none !important; } }

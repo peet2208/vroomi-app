@@ -6,7 +6,7 @@
 - ฐาน origin/main 43e24343894ed4fcf195038a1717b4e8c338a329 รวม Release A (2d981864) และแพตช์เลขไมล์กับสรุปยอดแล้ว ยึดประวัติการปล่อยจริงเป็นหลักฐานของ V3 ไม่ถือว่าแพตช์ทุกตัวผ่าน UAT
 - ไม่มี ref ชื่อ Release B โดยตรง เอกสาร VROOMI_PLUS_PHASE1_HANDOFF ระบุ feature/v3-smart-pocket-ux-polish ที่ปัจจุบันเป็น 4b1516170c94a60c1fbccf9b939210467bceaee7 ส่วน feature/v3-ai-scan-tax-fields เป็น 4a9572acb46d615f5ebde70f4ce88d0d95672bd0 และ Plus Engine 6bdaa7eaa9f83def5034b55896d59040ad3156bf ใช้ตรวจการเปลี่ยนแปลงเท่านั้น
 - ตรวจ SHA ของ commit, tree และ blobs ในสำเนา shallow แบบ sparse ผ่าน GitHub ยกเว้น public/vroomi-guide.mp4 ที่ตัวเชื่อมต่อส่งไฟล์ใหญ่ไม่ได้ คง Git entry เดิมไว้ ไม่ทดสอบการเล่นวิดีโอ สำเนานี้ใช้พัฒนาในเครื่องเท่านั้น
-- package.json ไม่มี test script ใช้ Node 24 กับ tests/*.test.mjs, CSP checker และ SQLite บน Python 3.12 ผลก่อนแก้ Node 73/74 ระดับ runner ข้อที่ตกคือ PLUS-001 quick save / backup merge / sync ตรวจตัวโค้ดกับ d78f1c6 (27/28) ส่วน PLUS-002 35/35, PLUS-003 44/44, TRUST-003 58/58, SQLite 44/44 และ CSP ผ่าน กำลังวัดสองชุด browser เดิมกับฐานเดียวกัน เก็บผลเปรียบเทียบใน LIFE-D
+- package.json ไม่มี test script ใช้ Node 24 กับ tests/*.test.mjs, CSP checker และ SQLite บน Python 3.12 ผลก่อนแก้ Node 73/74 ระดับ runner ข้อที่ตกคือ PLUS-001 quick save / backup merge / sync ตรวจตัวโค้ดกับ d78f1c6 (27/28) ส่วน PLUS-002 35/35, PLUS-003 44/44, TRUST-003 58/58, SQLite 44/44 และ CSP ผ่าน ผลเปรียบเทียบชุด browser อยู่ใน LIFE-D
 - wrangler.toml แยก DB ของ staging ไว้แล้ว ไม่เรียก Wrangler หรือ Worker ทั้งสองตัว ไม่แตะ workflow อัปเดต hotspots หรือระบบเปิดสิทธิ์ Plus
 
 ## ขอบเขตและการเชื่อมต่อ
@@ -29,3 +29,47 @@ getFullSyncPayload schemaVersion 3 ไม่มี namespace สำหรับ 
 ## LIFE-C
 
 Node และ Chrome 12/12 รวมตัวอย่าง 27,000 − 20,000 = 7,000 บาท อีก 12 วัน เฉลี่ย 584 บาท ปัดขึ้นหลังหาร ยอดแผนแทนยอดทั้งเดือน ไม่บวกยอดรับจริงซ้ำ เตือนเมื่อไม่มีวันขับ ข้อเสนออ่านอย่างเดียว ไม่บันทึกแผนหรือเปลี่ยนเป้ากำไร
+
+## LIFE-D · รายงานสำหรับตรวจรับในเครื่อง
+
+- สาขา feature/v3.1-vroomi-life ลำดับงาน LIFE-00 5af50c5 → LIFE-A 066ed41 → LIFE-B 9ce1ee8 → LIFE-C 27bf2b2 → LIFE-D ดู `git log -1 --oneline -- docs/VROOMI_LIFE.md` ไม่มีการ Push, Merge, Deploy หรือแก้ D1 / OAuth / สิทธิ์ Plus
+- public/vroomi-life.js และ public/vroomi-life.css เป็นโมดูลแยก scripts/life-preview.mjs สร้างหน้าในหน่วยความจำ ใช้ hash เจาะจงและตรวจ integrity ของโมดูล ไม่มี unsafe-inline หรือการเพิ่มโดเมนที่อนุญาต ไม่เปลี่ยน public/index.html และไม่ลงทะเบียน cache ของ Life
+- ตรวจชื่อบิล ชื่อรายการ หมายเหตุ และข้อมูลนำเข้า ใช้ textContent และค่าฟอร์ม ไม่มีการตีความเป็น HTML ทดสอบเปลี่ยนบัญชี A → B → ออกจากระบบ → A ด้วยตัวจำลอง ตรวจ POST ของ Driver ไม่พบข้อมูล Life ทดสอบพื้นที่เต็ม ข้อมูลเสีย เขียนชนกันสองแท็บ และกู้คืนในสมุดว่างตามโปรไฟล์เท่านั้น
+- ทดสอบ Life 22/22 (Node 9, Chrome 13) ด้วย `node --test tests/life.test.mjs tests/life.browser.test.mjs` ใช้ Playwright ภายนอกตาม VROOMI_PLAYWRIGHT และ VROOMI_CHROME ของชุดเดิม ตั้ง LIFE_SCREENSHOTS เป็น docs/qa/life เมื่อต้องการสร้างภาพใหม่
+- ข้อมูลทดสอบน้ำมัน ไฟฟ้า LPG รวมทิป ต้นทุน ค่างวด ค่าเสื่อม และเงินกันภาษี ให้ผลเหมือนกันทั้งเปิดและปิด กำไรวันนี้ 790 สัปดาห์ 1,660 เดือน 2,520 เงินสดเดือน 2,655 บาท เป้ากำไรวันนี้ 1,350 บาท CSV ตรงทุกแถว ตารางพิมพ์ตรงกันและสร้าง PDF ได้ ไม่ตรวจข้อความฝังด้วย Poppler เพราะไม่มีเครื่องมือ
+- ขนาด gzip ระดับ 9 เฉพาะ HTML และส่วนเพิ่ม Life จาก 286,669 เป็น 297,705 ไบต์ (HTML 286,956, JS 9,574, CSS 1,175) เพิ่ม 11,036 ไบต์ หรือ 10.78 KiB เมื่อเปิด ปิดแล้วเพิ่ม 0 ไบต์ วัดจากไฟล์ ไม่ใช่เวลารับส่งเครือข่าย
+- Chrome 320, 360, 390, 1280 px โหมดสว่าง มืด Eye Shield และ Reduced Motion ไม่พบหน้าล้น ปุ่มหลักเล็กกว่า 44px ข้อผิดพลาด JS ที่ไม่ถูกจับ หรือ native dialog ในชุด Life ทดสอบ Tab/Enter กับการย่อความสูงเหลือ 340px แทนคีย์บอร์ด ต้องตรวจคีย์บอร์ดมือถือจริงและ Safari เพิ่ม
+- ภาพจำลอง 390px ใน [qa/life](qa/life) มี [หน้าขับรถปิด Life](qa/life/01-driver.png), [สรุปชีวิต](qa/life/02-dashboard.png), [รายจ่าย](qa/life/03-expense.png), [บิล](qa/life/04-bills.png), [แผน](qa/life/05-plan.png), [โหมดมืด](qa/life/06-dark.png) ภาพแผนมีรายได้เสริม 1,200 บาท จึงได้ 484 บาทต่อวัน ต่างจากตัวอย่างทดสอบที่ไม่มีรายได้เสริม
+
+### ข้อเสนอแยกก่อนเปิดจริง · Privacy และการลบบัญชี
+
+1. ปรับประกาศและ Privacy Center ให้ระบุข้อมูลการเงินส่วนตัว วัตถุประสงค์ ขอบเขตอุปกรณ์ การล้างข้อมูลเบราว์เซอร์ ไฟล์สำรองที่ไม่มีการเข้ารหัส และวิธีลบก่อนส่งต่อเครื่อง ผู้ใช้ต้องเลือกนำเข้าเอง
+2. ออกแบบการลบตาม owner และ generation ให้รวม Life ทั้งในแท็บอื่นและเครื่องที่กลับมาออนไลน์โดยไม่แตะ Guest หรือบัญชีอื่น การลบบัญชี Vroomi ที่ผูกกับ Google ในระบบเดิมยังไม่ล้าง Life ในเครื่องนี้ และโปรไฟล์ Guest ใช้ร่วมกันได้หากใช้เบราว์เซอร์เดียวกัน ยังไม่ผ่านการตรวจรับ PDPA
+3. Multi-device Sync = NOT IMPLEMENTED. ต้องออกแบบสัญญาข้อมูลแยก การชนกันของบิล การเพิกถอน และการทดสอบลบข้ามอุปกรณ์ก่อนขออนุมัติอีกครั้ง ไม่มีการแก้ schema หรือเพิ่ม API ในรอบนี้
+4. รอตรวจรับ Local UAT ด้วยข้อมูลจำลองเท่านั้น จากนั้นตรวจความเป็นส่วนตัว การใช้งานจริงบนมือถือ และ Risk/Audit ก่อนขออนุมัติปล่อยแยก งานเตือนเงินเดือน/บิล งบรายวัน เป้าหมาย V3.2 และ AI Life Coach อยู่ใน Roadmap รอบถัดไป
+
+### ผลเทียบกับฐาน · PARTIAL เฉพาะการตรวจรวม
+
+เทียบชื่อเคสและผลรายข้อก่อนและหลังตรงกัน ตรวจ GitHub ซ้ำแล้ว SHA ของ main และสาขาอ้างอิง Plus ทั้งสามคงเดิม ไม่มีสาขา Life บน remote
+
+| ชุด | ก่อน | หลัง | รายละเอียด |
+| --- | --- | --- | --- |
+| Node เดิม ไม่รวม browser | 73/74 | 73/74 | ตัวเลขระดับ runner รวมไฟล์ที่มี harness ภายใน PLUS-001 ตกข้อเทียบโค้ด quick save, backup merge และ sync กับ V2.5.2 |
+| Trust JS รวม native | 196/196 | 196/196 | รวม TRUST-003 58/58 |
+| Trust SQLite | 44/44 | 44/44 | 4 ชุดบนฐานจำลอง |
+| Plus 001 / 002 / 003 | 27/28, 35/35, 44/44 | เท่าเดิม | ข้อเดียวกับ Node ด้านบน |
+| CSP | ผ่าน | ผ่าน | node tests/check-inline-csp.mjs |
+| frontend-v3 และ plus-phase1 browser | 166/174 | 166/174 | Chrome ไม่ข้ามเคส |
+
+ข้อที่ตกใน frontend-v3 เดิมทั้ง 8 ข้อแบ่งเป็น 3 ขนาดอักษรที่ได้ contrast 6.84 ต่อ 1 เทียบเกณฑ์ 7 ต่อ 1, 3 ขนาดอักษรของ Poster ที่ 375px โหมดสว่างและลดการเคลื่อนไหว และ 2 เคส Coin Drop ที่ตำแหน่งหรือความสูงเปลี่ยน 20px ทั้ง SVG และ WebP ไม่มีการแก้ชุดเดิมหรือหน้าจอนอกขอบเขตเพื่อให้ผ่าน
+
+คำสั่งทวนผลที่รากโครงการ ใช้ Node 24, Python 3.12, Chrome และ Playwright ที่ติดตั้งแยกจาก repo
+
+```powershell
+$unit = Get-ChildItem tests/*.test.mjs | Where-Object Name -NotMatch 'browser|life' | ForEach-Object FullName
+node --test --test-reporter=spec @unit
+Get-ChildItem tests/*sqlite*.py | ForEach-Object { python $_.FullName }
+node tests/check-inline-csp.mjs
+node --test tests/frontend-v3.browser.test.mjs tests/plus-phase1.browser.test.mjs
+node --test tests/life.test.mjs tests/life.browser.test.mjs
+```

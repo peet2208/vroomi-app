@@ -30,7 +30,8 @@ export async function previewHTML(enabled = false) {
   const end = '\n    })();\n  ';
   if (!body?.endsWith(end) || !html.includes("'" + digest(body) + "'")) throw Error('Check driver bootstrap and CSP');
   const next = body.slice(0, -end.length) + bridge + end;
-  return html.replace(body, () => next)
+  return html.replace(/<!-- Cloudflare Web Analytics -->[^\n]*/, '')
+    .replace(body, () => next)
     .replace("'" + digest(body) + "'", "'" + digest(next) + "' '" + digest(await asset('vroomi-life.js')) + "'")
     .replace('</head>', '<link rel="stylesheet" href="/vroomi-life.css"></head>');
 }
@@ -40,7 +41,7 @@ const mime = { css:'text/css', js:'text/javascript', webp:'image/webp', png:'ima
 export function previewServer(enabled = false) {
   return createServer(async (req, res) => {
     const send = (code, data, type = 'text/plain') => {
-      res.writeHead(code, {'Content-Type':type, 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff',
+      res.writeHead(code, {'Content-Type':type, 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff',
         'Content-Security-Policy':"connect-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; form-action 'none'"});
       res.end(data);
     };

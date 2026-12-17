@@ -4,9 +4,9 @@ function requireValue(ok, message = 'ข้อมูลไม่ถูกต้�
 }
 function shape(value, keys) {
   requireValue(value && Object.getPrototypeOf(value) === Object.prototype &&
-    Object.keys(value).sort().join(' ') === keys.split(' ').sort().join(' '));
+    Object.keys(value).length === keys.split(' ').length && keys.split(' ').every(k=>Object.hasOwn(value,k)));
 }
-const validId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
+const validId = id => typeof id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
 function validate(data, scope) {
   shape(data, 'version scope revision entries bills');
   requireValue(data.version === 1 && data.scope === scope && validId(data.revision));
@@ -66,7 +66,7 @@ function validateLedger(data) {
     requireValue(r.kind === 'expected' || r.date <= bangkok(), 'รายการที่รับหรือจ่ายแล้วต้องไม่อยู่ในอนาคต');
     if (r.kind === 'payment') {
       const key = r.bill + ':' + r.month;
-      requireValue(validMonth(r.month) && data.bills.some(b=>b.id===r.bill && b.versions[0].start<=r.month));
+      requireValue(validId(r.bill) && validMonth(r.month) && data.bills.some(b=>b.id===r.bill && b.versions[0].start<=r.month));
       requireValue(validAmount(r.planned) && !paid.has(key), 'บิลเดือนนี้จ่ายแล้ว');
       paid.add(key);
     } else {
@@ -141,11 +141,19 @@ function field(label, value='', type='text', options=[]) {
     for (const [key,name] of options) input.add(new Option(name,key));
   } else if (type==='money' || type==='days') {
     input.inputMode=type==='money'?'decimal':'numeric';
-  } else input.type=type;
+  } else input.type=type==='note'?'text':type;
   input.value=value;
   input.autocomplete='off';
   input.maxLength=type==='text'?80:200;
   wrap.append(input);
+  if (type==='date' || type==='month') {
+    input.setAttribute('aria-label',label);
+    const hint=el('small',null,'life-muted');
+    const update=()=>{ hint.textContent=input.value ? (type==='date' ? thai(input.value) : thaiMonth(input.value)) : ''; };
+    input.addEventListener('input',update);
+    update();
+    wrap.append(hint);
+  }
   return {wrap,input,get value(){return input.value.trim();}};
 }
 const row = (label,value) => group('life-row',el('span',label),el('strong',value));
@@ -218,7 +226,7 @@ function mount(driver) {
   toggle.append(home, personal);
   root.append(toggle, notice, panel);
   document.querySelector('body > div').before(root);
-  let store, state;
+  let store, state, draft;
   function warn(error) {
     notice.className = 'life-warning';
     notice.textContent = error.name === 'Error' ? error.message : 'ทำรายการไม่ได้ กรุณาตรวจไฟล์หรือพื้นที่จัดเก็บ';
@@ -227,19 +235,30 @@ function mount(driver) {
     document.body.classList.toggle('life-open', open);
     home.setAttribute('aria-pressed', String(!open));
     personal.setAttribute('aria-pressed', String(open));
+    if (!open) {
+      draft=driver.active() && panel.querySelector('form') ? Array.from(panel.childNodes) : null;
+    }
     panel.replaceChildren();
     notice.replaceChildren();
     notice.className = '';
     if (open) {
       try {
         store = lifeStore(driver);
-        state = store.read();
-        render();
+        const loaded = store.read();
+        if (draft && loaded.revision === state?.revision) panel.append(...draft);
+        else {
+          state = loaded;
+          render();
+        }
+        draft=null;
       } catch (error) { warn(error); }
     }
   }
   window.addEventListener('storage', event => {
-    if (!driver.active() || event.key === store?.key || event.key === null) switchBook(false);
+    if (!driver.active() || event.key === store?.key || event.key === null) {
+      switchBook(false);
+      draft=null;
+    }
   });
   const current = () => bangkok().slice(0,7);
   let month = current(), busy = false, undoTimer;
@@ -275,6 +294,7 @@ function mount(driver) {
         notice.append(revert);
         undoTimer=setTimeout(()=>revert.remove(),5000);
       }
+      root.inert=false;
       next();
     } catch (error) { warn(error); notice.scrollIntoView({block:'center'}); }
     finally { busy=false; root.inert=false; }
@@ -330,6 +350,7 @@ function mount(driver) {
     const amount=field('ยอดตามแผน (บาท)',v?v.amount/100:'','money');
     const day=field('ครบกำหนดวันที่ (1–31)',v?.day,'days');
     const start=field('เริ่มเดือน',month,'month');
+    start.input.max=current();
     const active=field('สถานะ',v?.active===false?'off':'on','text',[['on','ใช้งาน'],['off','หยุดใช้']]);
     form(v?'แก้ไขบิล':'เพิ่มบิลประจำ',[name,amount,day,...(v?[]:[start]),active],'บันทึกบิล',()=>{
       const from=v?month:start.value;
@@ -342,6 +363,7 @@ function mount(driver) {
   function pay(b) {
     const amount=field('ยอดจ่ายจริง (บาท)',b.version.amount/100,'money');
     const date=field('วันที่จ่ายจริง',bangkok(),'date');
+    date.input.max=bangkok();
     form('จ่าย '+b.version.name,[amount,date],'ยืนยันจ่ายแล้ว',()=>{
       const value=satang(amount.value);
       save(data=>payBill(data,b.template.id,month,date.value,value),'บันทึกการจ่ายแล้ว',false,billsView);
@@ -382,8 +404,11 @@ function mount(driver) {
       try {
         requireValue(selected.size<=16*1024*1024,'ไฟล์ใหญ่เกินไป');
         const restored=validate(JSON.parse(await selected.text()),driver.scope);
-        if (!driver.active() || !file.input.isConnected) return;
-        form('กู้คืนข้อมูลชีวิตส่วนตัว',[],'ยืนยันกู้คืน',()=>save(()=>restored,'กู้คืนแล้ว'),files,
+        if (!driver.active() || !file.input.isConnected || state.revision!==null) return;
+        form('กู้คืนข้อมูลชีวิตส่วนตัว',[],'ยืนยันกู้คืน',()=>save(data=>{
+          requireValue(data.revision===null,'กู้คืนได้เฉพาะสมุดว่าง');
+          return restored;
+        },'กู้คืนแล้ว'),files,
           restored.entries.length+' รายการ และ '+restored.bills.length+' บิลประจำ');
       } catch(error) { warn(error); }
     };
@@ -455,6 +480,7 @@ function mount(driver) {
         button('จัดการบิลประจำเดือน ›',billsView,'life-secondary')),
       card(line('กำไรสุทธิขับรถ',Math.round(driver.profit(month)*100)),
         muted('ดูประกอบเท่านั้น ยอดคงเหลือนับเฉพาะเงินที่กันมาแล้ว'),button('กันเงินจากงานขับรถ',()=>edit('transfer'),'life-secondary')));
+    hero.after(muted(localNote));
     if (month!==current()) hero.before(button('กลับเดือนนี้',()=>{month=current();render();}));
     if (month===current()) panel.append(button('เดือนนี้ต้องหาเงินเพิ่มอีกเท่าไร?',plan,'life-secondary'));
     panel.append(el('h2','รายการในเดือนนี้'));
@@ -468,7 +494,7 @@ function mount(driver) {
       }
       panel.append(item);
     }
-    panel.append(muted(localNote),button('สำรอง / กู้คืน / ลบข้อมูล',files,'life-secondary'));
+    panel.append(button('สำรอง / กู้คืน / ลบข้อมูล',files,'life-secondary'));
   }
   switchBook(false);
 }
