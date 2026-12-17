@@ -94,3 +94,34 @@ test('salary confirmation, edit, delete, undo, bill, reload, cancel, no markup e
   await click('‹ กลับหน้าสรุป');
   await balance('18,000 บาท');
 });
+
+test('whole-month goal reuses actuals once, zero days and coverage stay advisory',async t=>{
+  const page=await launch(t);
+  const {click,fill,root}=lifeUI(page);
+  await click('ชีวิตส่วนตัว');
+  await click('+ จดรายรับ');
+  await root.locator('select').selectOption('salary');
+  await fill('จำนวนเงิน (บาท)','18000');
+  await click('บันทึก');
+  await click('เดือนนี้ต้องหาเงินเพิ่มอีกเท่าไร?');
+  assert.equal(await root.getByLabel('เงินเดือนสุทธิทั้งเดือน').inputValue(),'18000');
+  const before=await page.evaluate(()=>localStorage.getItem('vroomi_cfg_v1'));
+  await fill('กันจากงานขับรถแล้ว','2000');
+  await fill('บิลประจำเดือนทั้งหมด','14000');
+  await fill('ค่าใช้จ่ายอื่นทั้งเดือน','8000');
+  await fill('เป้าหมายเงินเก็บ','5000');
+  const calculate=async days=>{
+    await fill('วันที่วางแผนออกขับที่เหลือ',days);
+    await click('คำนวณ');
+  };
+  await calculate('12');
+  for (const text of ['27,000 บาท','20,000 บาท','7,000 บาท','เฉลี่ยวันละ 584 บาท'])
+    await root.getByText(text,{exact:true}).waitFor();
+  await calculate('0');
+  await root.getByText(/ไม่มีวันออกขับเหลือ/).waitFor();
+  assert.doesNotMatch(await root.innerText(),/NaN|Infinity|เฉลี่ยวันละ 0/);
+  await fill('รายได้เสริมสุทธิทั้งเดือน','7000');
+  await calculate('0');
+  await root.getByText(/ครอบคลุมเป้าหมายแล้ว/).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('vroomi_cfg_v1')),before);
+});
