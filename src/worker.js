@@ -895,15 +895,9 @@ async function runRetention(env,now=Date.now()){
 // END TRUST005 RETENTION
 
 
-function handleCampaignLink(request, env, ctx, pathname) {
-  const match = pathname.match(/^\/go\/([a-z0-9][a-z0-9_-]{0,63})\/?$/i);
-  if (!match) return new Response('Not found', { status: 404 });
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
-  }
-  const isPrefetch = ['Sec-Purpose', 'Purpose'].some((header) => /\bprefetch\b/i.test(request.headers.get(header) || ''));
+function countCampaignClick(request, env, ctx, code) {
+  const isPrefetch = ['Sec-Purpose', 'Purpose', 'X-Purpose', 'X-Moz'].some((header) => /\b(?:prefetch|prerender)\b/i.test(request.headers.get(header) || ''));
   if (request.method === 'GET' && !isPrefetch && env.DB && ctx?.waitUntil) {
-    const code = match[1].toLowerCase();
     const now = Date.now();
     const countClick = async () => {
       await env.DB.prepare(
@@ -914,10 +908,19 @@ function handleCampaignLink(request, env, ctx, pathname) {
            last_clicked_at = MAX(campaign_clicks.last_clicked_at, excluded.last_clicked_at)`
       ).bind(code, now).run();
     };
-    ctx.waitUntil(countClick().catch((error) => {
-      console.warn('Vroomi campaign click could not be counted:', error.message);
+    ctx.waitUntil(countClick().catch(() => {
+      console.warn('Vroomi campaign click could not be counted.');
     }));
   }
+}
+
+function handleCampaignLink(request, env, ctx, pathname) {
+  const match = pathname.match(/^\/go\/([a-z0-9][a-z0-9_-]{0,63})\/?$/i);
+  if (!match) return new Response('Not found', { status: 404 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  countCampaignClick(request, env, ctx, match[1].toLowerCase());
   return new Response(null, {
     status: 302,
     headers: { Location: PUBLIC_GUIDE_URL, 'Cache-Control': 'no-store' }
@@ -1535,6 +1538,15 @@ async function handleAiScan(request, env, path) {
 // 4. Main Worker Router
 // ==========================================
 async function routeRequest(request, env, ctx, url) {
+  if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/guide')) {
+    const refs = url.searchParams.getAll('ref');
+    if (refs.length === 1 && /^[a-zA-Z0-9_-]{1,32}$/.test(refs[0]) &&
+        !request.cf?.botManagement?.verifiedBot &&
+        !/bot|crawler|spider|slurp|facebookexternalhit|facebot|whatsapp|preview|headlesschrome/i.test(request.headers.get('User-Agent') || '')) {
+      countCampaignClick(request, env, ctx, refs[0].toLowerCase());
+    }
+  }
+
   if (env.APP_ENV === 'staging' && url.pathname === '/robots.txt') {
     return new Response('User-agent: *\nDisallow: /\n', {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }

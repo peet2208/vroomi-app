@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ZC9qNpcy6dgFehIkjQj2hCAqQ6e5tP1aaZM50tXwTjw=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-j6otvTF23JOjb4M1c2LEdMb3BFtEj32WvUCek2C0rnk=' 'sha256-JMXImoHS1XI+MNRVOiZTMji27lmF1ct1+UqOoxloDvM=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -4212,7 +4212,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <!-- Top 3 Brands by Spend -->
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="font-bold text-[#2e261f]">Top 3 ปั๊ม/จุดชาร์จที่จ่ายมากสุด</span>
+                <span id="fl-ins-top3-title" class="font-bold text-[#2e261f]">3 อันดับที่จ่ายมากสุด</span>
                 <span id="fl-ins-avg" class="text-[#75685c] tabular"></span>
               </div>
               <div id="fl-ins-top3" class="space-y-2"></div>
@@ -5203,6 +5203,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
     </header>
     <div class="plus-dialog-body">
       <p id="plus-coach-period" class="plus-muted">ดูตามช่วงที่เลือกไว้ในหน้าประวัติ</p>
+      <section class="plus-tax-preview-box" style="overflow-wrap:anywhere" aria-labelledby="plus-verdict-title">
+        <h3 id="plus-verdict-title">สรุปฟันธงให้เลย</h3>
+        <div id="plus-coach-verdict"></div>
+      </section>
       <div id="plus-coach-metrics" class="plus-metrics"></div>
       <div id="plus-coach-insight" class="plus-insight"></div>
       <section aria-labelledby="plus-platform-title">
@@ -6005,6 +6009,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const periodGroups=[...periods.values()].map(t=>({period:t.period,days:t.dates.size,count:t.count,rate:coachRatio(t.net,t.hours)}));
         const eligiblePeriods=periodGroups.filter(t=>t.days>=2).sort((a,b)=>b.rate-a.rate||a.period.localeCompare(b.period));
         return {shiftCount,drivingDays,validDays,dayCount:days.size,invalidDate,totalNet:validDays===days.size&&days.size>0&&!invalidDate?totalNet:null,quickOnlyNet,avgDay:coachRatio(avgNet,avgDays),avgDays,hourly:{...hourly,rate:coachRatio(hourly.net,hourly.den)},distance:{...distance,rate:coachRatio(distance.net,distance.den)},bestDate,bestWeek,bestPeriod:eligiblePeriods.length>=2?eligiblePeriods[0]:null,periodGroups,periodKnown:periodGroups.reduce((s,t)=>s+t.count,0),platforms:ps,tax};
+      }
+      function coachVerdict(a,money){
+        if(!a.dayCount && !a.invalidDate) return ['ช่วงนี้ยังไม่มียอด','ลองจดกะแรกพร้อมชั่วโมงวิ่ง'];
+        if(!Number.isFinite(a.totalNet)) return ['ยังสรุปกำไรไม่ได้','ตรวจวันที่และยอดเงินในแต่ละกะ'];
+        const net=(a.totalNet<0?'ขาดทุนสุทธิ ':'กำไรสุทธิ ')+money(Math.abs(a.totalNet));
+        if(!a.shiftCount) return [net,'มีแต่รายจ่าย ลองเพิ่มกะวิ่ง'];
+        if(a.tax.missingCost) return [net,'ตรวจต้นทุนให้ครบก่อนเทียบแอป'];
+        if(!Number.isFinite(a.hourly.rate) || a.hourly.days!==a.drivingDays)
+          return [net,'จดชั่วโมงให้ครบเพื่อเทียบแต่ละแอป'];
+        const average='เฉลี่ย '+money(a.hourly.rate)+'/ชม.';
+        const apps=a.platforms;
+        if(apps.some(p=>p.label==='ไม่ระบุแพลตฟอร์ม' || !Number.isFinite(p.perHour)))
+          return [net,average,'ระบุแอปให้ครบเพื่อเทียบกัน'];
+        if(apps.length<2) return [net,average,'จดอีกแอปเพื่อเทียบความคุ้ม'];
+        const [first,second]=[...apps].sort((a,b)=>b.perHour-a.perHour);
+        if(money(first.perHour)===money(second.perHour)) return [net,average,'แอปอันดับแรกได้พอ ๆ กัน'];
+        if(first.perHour<=0) return [net,average,'ลองลดระยะวิ่งรถเปล่า'];
+        return [net,first.label+' คุ้มสุด '+money(first.perHour)+'/ชม.','ลองเทียบอีกครั้งหลังจบกะหน้า'];
       }
       function coachTax(analysis,rate){
         const t=analysis.tax,n=analysis.shiftCount;
@@ -10284,6 +10306,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return (value<0 ? '−' : '')+'฿'+amount;
         };
         const add=(parent,msg,cls='')=>{const p=document.createElement('p');p.className=cls;p.textContent=msg;parent.appendChild(p);};
+        const verdict=document.getElementById('plus-coach-verdict');
+        verdict.replaceChildren();
+        for(const line of coachVerdict(a,money)) add(verdict,line);
         const metrics=document.getElementById('plus-coach-metrics');
         metrics.replaceChildren();
         for(const [label,value,sub] of [
@@ -14246,6 +14271,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!card) return;
         const data = computeEnergyInsights(flInsightsPeriod);
         const { period, fuel } = data;
+        const ev = getFlActiveFuelInfo().isEV;
+        document.getElementById('fl-ins-top3-title').textContent = fuel.isEvOnly || (ev && !fuel.count)
+          ? 'เทียบค่าชาร์จ EV • 3 จุดที่จ่ายมากสุด' : '3 อันดับที่จ่ายมากสุด';
         const fmtB = (n) => '฿' + Math.round(n).toLocaleString('th-TH');
         const fmtPct = (p) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`);
 
@@ -14282,7 +14310,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             t1.textContent = `ยังไม่มีรายการเติม/ชาร์จในช่วง ${period.label} นี้`;
             const t2 = document.createElement('div');
             t2.className = 'text-[11px] text-[#75685c]';
-            t2.textContent = 'จดบิลในสมุดพลังงานเพื่อดู Top 3 ปั๊ม/จุดชาร์จ หรือกดแชร์การ์ดเพื่อใช้ข้อมูลจากกะวิ่งแทนได้';
+            t2.textContent = ev ? 'จดบิลเพื่อเทียบจุดชาร์จ หรือแชร์การ์ดจากกะวิ่งได้' : 'จดบิลเพื่อเทียบปั๊ม หรือแชร์การ์ดจากกะวิ่งได้';
             empty.append(t1, t2);
             top3El.appendChild(empty);
           } else {
@@ -14735,7 +14763,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const brandBars = document.getElementById('fl-brand-bars');
         const brandTitleEl = document.getElementById('fl-brand-insight-title');
         const brandSubEl = document.getElementById('fl-brand-insight-sub');
-        if (brandTitleEl) brandTitleEl.textContent = info.isEV ? '🏆 เทียบความคุ้มตามจุดชาร์จ' : '🏆 เทียบความคุ้มตามปั๊ม';
+        if (brandTitleEl) brandTitleEl.textContent = info.isEV ? '🏆 เทียบค่าชาร์จ EV' : '🏆 เทียบความคุ้มตามปั๊ม';
         if (brandSubEl) brandSubEl.textContent = info.isEV ? 'รอบชาร์จเต็ม' : 'บิลเต็มถัง';
         if (brandCard && brandBars) {
           if (stats.brandStats.length >= 2) {
@@ -21716,7 +21744,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           ctx.fillStyle = theme.ink;
           ctx.font = `800 28px ${fontMain}`;
           ctx.fillText(
-            isFuel ? 'Top 3 ปั๊ม/จุดชาร์จที่จ่ายมากสุด' : 'สถิติพลังงานจากกะวิ่งที่จด',
+            isFuel ? (fuel.isEvOnly ? 'เทียบค่าชาร์จ EV • 3 จุดที่จ่ายมากสุด' : '3 อันดับที่จ่ายมากสุด') : 'สถิติพลังงานจากกะวิ่งที่จด',
             104,
             breakdownY + 52
           );
@@ -21798,7 +21826,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             });
             ctx.fillStyle = theme.muted;
             ctx.font = `600 21px ${fontMain}`;
-            ctx.fillText('คำนวณจากยอดค่าพลังงานในกะวิ่ง • ไม่ระบุชื่อปั๊มหรือจุดชาร์จ', 104, breakdownY + breakdownH - 30, W - 208);
+            ctx.fillText('คำนวณจากยอดค่าพลังงานในกะวิ่ง • ไม่ระบุชื่อสถานี', 104, breakdownY + breakdownH - 30, W - 208);
           }
 
           // Bottom Footer Bar + Crisp QR Code

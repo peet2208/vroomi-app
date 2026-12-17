@@ -536,16 +536,17 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         verify_month(guest, 'ธันวาคม 2569', dates[1:])
 
         select(guest, '7d')
-        expect(guest.locator('#sum-period-lbl')).to_contain_text('5–11 ธ.ค. 2569')
-        verify_png(guest, '5–11 ธ.ค. 2569', 'vroomi-summary-7d')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('7–13 ธ.ค. 2569')
+        click(guest, 'btn-week-prev')
+        verify_png(guest, '30 พ.ย. – 6 ธ.ค. 2569', 'vroomi-summary-week-2026-11-30')
         clock(guest, (2026, 12, 6, 15))
         select(guest, '7d')
         expect(guest.locator('#sum-period-lbl')).to_contain_text('30 พ.ย. – 6 ธ.ค. 2569')
         assert totals(guest) == all_totals
-        verify_png(guest, '30 พ.ย. – 6 ธ.ค. 2569', 'vroomi-summary-7d', 'vroomi-summary-7d-cross-month')
+        verify_png(guest, '30 พ.ย. – 6 ธ.ค. 2569', 'vroomi-summary-week-2026-11-30', 'vroomi-summary-7d-cross-month')
         clock(guest, (2027, 1, 1, 15))
         select(guest, '7d')
-        expect(guest.locator('#sum-period-lbl')).to_contain_text('26 ธ.ค. 2569 – 1 ม.ค. 2570')
+        expect(guest.locator('#sum-period-lbl')).to_contain_text('28 ธ.ค. 2569 – 3 ม.ค. 2570')
         clock(guest, (2026, 12, 11, 15))
         select(guest, 'all')
         assert totals(guest) == all_totals
@@ -578,7 +579,7 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         assert state(guest, K+'daily_tax_v1') == tax
         assert not errors, errors
         guest.context.close()
-        print('PASS Guest upgrade, December 6/November 1, Thai month and rolling PNGs, shortcut, old multi-shift edit/delete/Undo', flush=True)
+        print('PASS Guest upgrade, December 6/November 1, Thai month and weekly PNGs, shortcut, old multi-shift edit/delete/Undo', flush=True)
 
         # Compare legacy device amounts with the matching V3 account after upgrade.
         # Never permit a legacy client to bypass Trust's owner checks.

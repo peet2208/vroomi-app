@@ -4,11 +4,23 @@ import {readFileSync} from 'node:fs';
 async function runPlus002Tests(html,baseline){
  const results=[],test=async(name,fn)=>{try{if(await fn()!==true)throw Error('assertion failed');results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e)})}};
  const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);if(i<0||j<0)throw Error('missing '+a);return s.slice(i,j)};
- const api=new Function(cut(html,'// BEGIN PLUS001 FINANCE HELPERS','// END PLUS001 FINANCE HELPERS')+cut(html,'// BEGIN PLUS002 COACH HELPERS','// END PLUS002 COACH HELPERS')+';return {coachAnalyze,coachTax,coachRate,coachDate,coachPeriod,coachPeriodForSave,PLUS_SHIFT_PERIODS}')();
+ const api=new Function(cut(html,'// BEGIN PLUS001 FINANCE HELPERS','// END PLUS001 FINANCE HELPERS')+cut(html,'// BEGIN PLUS002 COACH HELPERS','// END PLUS002 COACH HELPERS')+';return {coachVerdict,coachAnalyze,coachTax,coachRate,coachDate,coachPeriod,coachPeriodForSave,PLUS_SHIFT_PERIODS}')();
  const shift=(date,over={})=>({isoDate:date,platform:'Grab',payout:1000,cashFlow:800,wearCost:100,extra:100,energyCost:100,mode:'bill',hours:4,km:100,...over});
  const quick=(date,amt)=>({isoDate:date,entryType:'expense',payout:0,cashFlow:-amt,wearCost:0,extra:amt,energyCost:0});
  const finance={version:1,grossSatang:130000,platformFeeSatang:25000,withholdingSatang:5000};
  const a=()=>api.coachAnalyze([shift('2026-12-01'),shift('2026-12-01',{platform:'Bolt',hours:2,km:50,payout:700,cashFlow:600,wearCost:50}),quick('2026-12-01',90),quick('2026-12-02',40)],{'2026-12-01':210,'2026-12-02':500});
+ const verdict=rows=>api.coachVerdict(api.coachAnalyze(rows,{}),n=>'฿'+Math.round(n)).join(' ');
+ const date='2026-12-01';
+ await test('verdict uses net and ranks by hour without subtracting wear twice',()=>{
+   const text=verdict([shift(date),shift(date,{platform:'Bolt',hours:2,cashFlow:600})]);
+   return text.includes('กำไรสุทธิ ฿1200') && text.includes('Bolt คุ้มสุด ฿250/ชม.');
+ });
+ await test('verdict avoids false winners for partial hours, ties, expenses and empty periods',()=>{
+   const cases=[[],[quick(date,70)],[shift(date,{hours:0}),shift(date,{platform:'Bolt'})],
+     [shift(date),shift(date,{platform:'Bolt'})],[shift(date,{cashFlow:Infinity})]].map(verdict);
+   return cases.every(s=>! /NaN|Infinity|คุ้มสุด/.test(s)) && cases[0].includes('ยังไม่มียอด')
+     && cases[1].includes('ขาดทุนสุทธิ ฿70') && cases[2].includes('จดชั่วโมง') && cases[4].includes('ยังสรุป');
+ });
  await test('no data means no numeric profit or rankings',()=>{const x=api.coachAnalyze([],{});return x.totalNet===null&&x.hourly.rate===null&&x.distance.rate===null&&x.avgDay===null&&x.bestDate===null&&x.platforms.length===0});
  await test('daily fixed and quick expenses once, expense-only day fixed not charged',()=>{const x=a();return x.totalNet===910&&x.quickOnlyNet===-40&&x.avgDay===950&&x.tax.fixed===210});
  await test('weighted overall hour and km use matched complete driving day numerator',()=>{const x=a();return x.hourly.rate===950/6&&x.distance.rate===950/150});
@@ -46,7 +58,7 @@ async function runPlus002Tests(html,baseline){
    const doc={createElement:()=>node(),getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)}};
    if(enabled&&active)doc.getElementById('plus-tax-rate').value=rate;
    const core=cut(html,'// BEGIN PLUS002 COACH UI','// END PLUS002 COACH UI');
-   new Function('document','PLUS_PREVIEW','workspaceActive','coachAnalyze','coachTax','dailyFixed','dailyTax','PLUS_SHIFT_PERIODS','list',core+';renderPlusCoach(list)')(doc,enabled,()=>active,api.coachAnalyze,api.coachTax,{},{},api.PLUS_SHIFT_PERIODS,records);
+   new Function('document','PLUS_PREVIEW','workspaceActive','coachAnalyze','coachVerdict','coachTax','dailyFixed','dailyTax','PLUS_SHIFT_PERIODS','list',core+';renderPlusCoach(list)')(doc,enabled,()=>active,api.coachAnalyze,api.coachVerdict,api.coachTax,{},{},api.PLUS_SHIFT_PERIODS,records);
    const flatten=n=>[n.textContent,...n.children.flatMap(flatten)];
    return {nodes,flatten};
  }

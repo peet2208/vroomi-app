@@ -600,6 +600,7 @@ test('Plus Coach tracks calendar months and the all-time filter, including tax c
     await page.locator('#plus-tax-rate').selectOption('50');
     assert.match(await page.locator('#plus-tax-result').textContent(), /ผลเทียบเบื้องต้น/);
     assert.match(await page.locator('#plus-tax-result').textContent(), /หักเหมา 50% ≈/);
+    assert.equal(await page.locator("#plus-coach-verdict p").first().textContent(), "กำไรสุทธิ ฿"+amount);
     assert.equal(await page.locator('#plus-coach-metrics .plus-metric-value').last().textContent(), '฿'+amount);
     await page.keyboard.press('Escape');
   }
@@ -2768,6 +2769,21 @@ test('Energy Insights: 7 petrol & 7 EV brands, 5 rolling periods, unit separatio
   assert.deepEqual(evBrands, ['ชาร์จบ้าน', 'EV Station PluZ', 'PEA VOLTA', 'EA Anywhere', 'EleX by EGAT', 'MEA EV', 'อื่น ๆ']);
   assert.match(await evFixture.page.textContent('#fl-ins-top3'), /EA \/ Elex.*EV Station PluZ.*ชาร์จบ้าน/);
   assert.equal(await evFixture.page.evaluate(() => JSON.parse(localStorage.vroomi_fuel_logs_v1)[0].brand), 'EA / Elex');
+  assert.match(await evFixture.page.textContent('#fl-ins-top3-title'), /เทียบค่าชาร์จ EV/);
+  assert.match(await evFixture.page.textContent('#fl-brand-insight-title'), /เทียบค่าชาร์จ EV/);
+  await evFixture.page.evaluate(()=>{
+    window.cardLines=[];
+    const proto=CanvasRenderingContext2D.prototype,draw=proto.fillText;
+    proto.fillText=function(text,...args){
+      if(this.canvas.width===1080) window.cardLines.push(String(text));
+      return draw.call(this,text,...args);
+    };
+  });
+  await evFixture.page.click('#btn-open-energy-card');
+  await evFixture.page.waitForSelector('#vec-preview-img:visible');
+  const card=await evFixture.page.evaluate(()=>window.cardLines.join(' '));
+  assert.match(card,/เทียบค่าชาร์จ EV/);
+  assert.doesNotMatch(card,/เทียบปั๊ม|เทียบค่าน้ำมัน|ปั๊ม\/จุดชาร์จ/);
   assert.deepEqual(evFixture.errors, []);
   assert.deepEqual(errors, []);
 });
@@ -4343,4 +4359,31 @@ test('AUD-FIN-01 DEPR-C26 C27 corrected weekly/month/all, insight, chart, three 
   assert.equal((await costStored(p,'daily_tax'))[day],10);
   const coachHourly=coach.match(/กำไร \/ ชม\.\s*฿(\d+)/)?.[1];
   assert.deepEqual({coachHourly,reportProfit},{coachHourly:'151',reportProfit:'605.00'});
+});
+
+test('Coach verdict fits small screens in light, dark and Eye Shield', async t => {
+  const {page,errors}=await openFixture(t,{query:'?plus=preview',storage:{vroomi_logs_v1:[
+    record(800),record(801,{platform:'Bolt',hours:1})
+  ]}});
+  await page.click('#tab-btn-history');
+  await page.click('#plus-coach-open');
+  const verdict=page.locator('#plus-coach-verdict');
+  assert.match(await verdict.innerText(),/Bolt คุ้มสุด ฿395/);
+  for(const width of [320,360,390]){
+    await page.setViewportSize({width,height:720});
+    for(const mode of ['light','dark','shield']){
+      await page.evaluate(mode=>{
+        document.body.classList.toggle('dark-mode',mode!=='light');
+        document.body.classList.toggle('eye-shield-on',mode==='shield');
+      },mode);
+      const evidence=await verdict.evaluate(el=>{
+        const box=el.parentElement;
+        return [box.scrollWidth<=box.clientWidth && box.getBoundingClientRect().right<=innerWidth,
+          getComputedStyle(el.firstChild).color,getComputedStyle(box).backgroundColor];
+      });
+      t.diagnostic([width,mode,...evidence].join(' '));
+      assert.ok(evidence[0]);
+    }
+  }
+  assert.deepEqual(errors,[]);
 });
