@@ -281,3 +281,40 @@ test('extras stay out of platform income and split explicitly included tips', ()
   assert.equal(parseThaiVoiceCommand('รายได้ 1000 ไม่รวมทิป 50').totalIncomeSatang, 100000);
   assert.equal(parseThaiVoiceCommand('โบนัส 100').totalIncomeSatang, 0);
 });
+
+test('mobile STT tip and incentive aliases consume each amount once', () => {
+  for (const word of ['ทิป','ทริป','ทิพย์','ทิ๊ป','ทิปส์','ติ๊บ','ติ๊ป','ติบ','ติป','ทิบ','tip','TIPS']) {
+    const p = parseThaiVoiceCommand(word + ' 50');
+    assert.deepEqual([p.tipSatang,p.campaignSatang,p.totalIncomeSatang], [5000,0,0], word);
+  }
+  assert.equal(parseThaiVoiceCommand('ทริป 200').tipSatang, 20000);
+  for (const word of ['แคมเปญ','แคมเปน','เคมเปญ','เคมเปน','campaign','CAMPAIGNS','อินเซนทีฟ','อินเซ็นทิฟ','อินเซ้นตีฟ','incentive','INCENTIVES','โบนัส','โบนัต','Bonus','bonuses','อิน','in']) {
+    const p = parseThaiVoiceCommand(word + ' 100');
+    assert.deepEqual([p.tipSatang,p.campaignSatang,p.totalIncomeSatang], [0,10000,0], word);
+  }
+  const mixed = parseThaiVoiceCommand('incentive 20 in 20');
+  assert.deepEqual([mixed.campaignSatang, mixed.totalIncomeSatang], [4000,0]);
+  const inclusive = parseThaiVoiceCommand('รายได้ 1000 รวมทริป 200 และ Bonus 100');
+  assert.deepEqual([inclusive.totalIncomeSatang,inclusive.tipSatang,inclusive.campaignSatang], [70000,20000,10000]);
+});
+
+test('short aliases preserve InDrive, expense context, English boundaries and distance', () => {
+  for (const text of ['InDrive 300','In Drive 300','อินไดรฟ์ 300','อินไดร์ฟ 300']) {
+    const p = parseThaiVoiceCommand(text);
+    assert.deepEqual([p.platforms,p.totalIncomeSatang,p.campaignSatang], [['InDrive'],30000,0], text);
+  }
+  for (const text of ['ให้ทริป 200','จ่ายติ๊บ 50','เสีย Bonus 100','checkin 50','login 200','อิน ได้ 100','in drive','อิน 50 กม.','in 20 kWh','ทริป 200 กม.','tipsy 50']) {
+    const p = parseThaiVoiceCommand(text);
+    assert.equal(p.tipSatang + p.campaignSatang, 0, text);
+  }
+});
+
+test('EV efficiency consumes unit and number before distance, bill and expense parsing', () => {
+  for (const text of ['6.5 โลต่อหน่วย','กินไฟ 6.5 โลต่อหน่วย','6.5 กม./หน่วย','6.5 กิโลเมตรต่อหน่วย','6.5 กม./kWh','6.5 กิโลเมตรต่อกิโลวัตต์','๖.๕ กม.ต่อหน่วย']) {
+    const p = parseThaiVoiceCommand(text);
+    assert.deepEqual([p.effOverride,p.effUnit,p.km,p.energy,p.expenses,p.ambiguous], [6.5,'หน่วย',null,null,[],false], text);
+  }
+  const p = parseThaiVoiceCommand('วิ่ง 77 โล กินไฟ 7 กม.ต่อหน่วย');
+  assert.deepEqual([p.km,p.effOverride,p.effUnit], [77,7,'หน่วย']);
+  assert.equal(parseThaiVoiceCommand('กินน้ำมัน 15 โลลิตร').effUnit,'ลิตร');
+});

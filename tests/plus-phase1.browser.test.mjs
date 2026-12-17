@@ -1040,3 +1040,28 @@ test('Voice and scan add to one tip field, preserve distance and never count inc
   assert.equal(await page.inputValue('#inp-eff-override'), '');
   assert.deepEqual(errors, []);
 });
+
+test('Mobile voice keeps InDrive payout separate and respects the vehicle efficiency unit', async t => {
+  const { page, errors } = await openApp(t, {query:'?plus=preview',viewport:{width:360,height:800}});
+  page.setDefaultTimeout(6000);
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript','กินไฟ 6.5 โลต่อหน่วย');
+  assert.equal(await page.isDisabled('#btn-voice-apply'),true);
+  await page.evaluate(() => localStorage.setItem('vroomi_cfg_v1',JSON.stringify({fuelId:'ev_dc',eff:6,price:7})));
+  await page.reload();
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript','15 โลลิตร');
+  assert.equal(await page.isDisabled('#btn-voice-apply'),true);
+  await page.fill('#inp-voice-transcript','InDrive 300 ทริป 200 ติ๊บ 50 incentive 20 in 20 อิน 100 วิ่ง 87 โล กินไฟ 6.5 โลต่อหน่วย');
+  assert.match(await page.innerText('#modal-voice-log'),/6\.5 กม\.\/หน่วย/);
+  await page.click('#btn-voice-apply');
+  for (const [key,value] of [['payout','300'],['tip','390'],['km','87'],['eff-override','6.5']]) {
+    assert.equal(await page.inputValue('#inp-'+key),value,key);
+  }
+  await page.click('#btn-save-today');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('vroomi_logs_v1') || '[]').some(r =>
+    r.payout === 300 && r.tip === 390 && Number(r.effOverride) === 6.5));
+  assert.equal(await page.inputValue('#inp-eff-override'),'');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vroomi_cfg_v1')).eff),6);
+  assert.deepEqual(errors,[]);
+});

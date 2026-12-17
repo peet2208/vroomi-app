@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-skBlnPpLvF7eWcj6Ry6vtl65cR5mZlHwNXeFLZVUNgQ=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-ZC9qNpcy6dgFehIkjQj2hCAqQ6e5tP1aaZM50tXwTjw=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -19218,7 +19218,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             incomeItems: [], generalIncomeSatang: 0, platformIncomeSatang: 0, totalIncomeSatang: 0,
             cashItems: [], totalCashSatang: 0,
             platforms: [],
-            effOverride: null, tipSatang: 0, campaignSatang: 0, includedExtrasSatang: 0,
+            effOverride: null, effUnit: null, tipSatang: 0, campaignSatang: 0, includedExtrasSatang: 0,
             km: null, hours: null, mins: null,
             expenses: [], totalExpensesSatang: 0,
             energy: null, energyItems: [],
@@ -19231,7 +19231,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             ['Grab', '(?:แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab)'],
             ['Bolt', '(?:โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt)'],
             ['LINE MAN', '(?:ไลน์แมน|ลายแมน|ไลแมน|line\\s*man)'],
-            ['InDrive', '(?:อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|indrive)'],
+            ['InDrive', '(?:อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|อินไดฟ|in\\s*drive)'],
             ['ShopeeFood', '(?:ช้อปปี้|ชอปปี้|shopee\\s*food)'],
             ['Lalamove', '(?:ลาล่ามูฟ|ลาลามูฟ|lalamove)'],
             ['Taxi', '(?:แท็กซี่|แทกซี่|taxi)']
@@ -19243,7 +19243,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const energyPat = '(?:มี)?(?:เติมน้ำมัน|ค่าน้ำมัน|น้ำมัน|เติมแก๊ส|ค่าแก๊ส|แก๊ส|lpg|ค่าชาร์จ(?:ไฟ|อีวี|\\s*ev)?|ชาร์จ(?:ไฟ|อีวี|\\s*ev)|ค่าไฟ\\s*ev|ค่าไฟรถ)';
           const expStrongRe = /(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไปกับ|หมดไป|แวะซื้อ|ค่า|ซื้อ|จ่าย|กิน|เสีย)/;
           const expMeeNounRe = /มี\s*(?:ข้าว|กาแฟ|น้ำ|อาหาร|ขนม|ทางด่วน|จอดรถ|ที่จอดรถ|ล้างรถ|ซ่อมรถ|เปลี่ยนยาง)/;
-          const expExcludeRe = /(?:ได้เงิน|รายรับ|รายได้|รับมา|ได้มา|ได้อีก|แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab|โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt|ไลน์แมน|ลายแมน|ไลแมน|line\s*man|อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|indrive)/i;
+          const expExcludeRe = /(?:ได้เงิน|รายรับ|รายได้|รับมา|ได้มา|ได้อีก|แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab|โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt|ไลน์แมน|ลายแมน|ไลแมน|line\s*man|อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|อินไดฟ|in\s*drive)/i;
           const nonCurr = '(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))';
           const SENT = '\u0000';
 
@@ -19255,27 +19255,34 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const hasTotalHint = totalHintRe.test(raw);
 
           // Consume rates and extras before distance, energy, expenses and app income.
-          const rateRe = /(?:กินน้ำมัน\s*)?(\d+(?:\.\d+)?)\s*(?:กิโลเมตร|กิโล|กม\.?|โล)\s*(?:ต่อ|\/)?\s*ลิตร/g;
+          const rateRe = /(?:(กินน้ำมัน|กินไฟ)\s*)?(\d+(?:\.\d+)?)\s*(?:กิโลเมตร|กิโล|กม\.?|โล)\s*(?:ต่อ|\/)?\s*(ลิตร|หน่วย|kwh\b|กิโลวัตต์(?:ชั่วโมง)?)/gi;
           for (const m of rem.matchAll(rateRe)) {
-            const rate = Number(m[1]);
-            if (rate >= 0.5 && Number.isFinite(rate)) {
+            const rate = Number(m[2]);
+            const unit = m[3] === 'ลิตร' ? 'ลิตร' : 'หน่วย';
+            const consistent = !m[1] || (m[1] === 'กินไฟ') === (unit === 'หน่วย');
+            if (consistent && rate >= 0.5 && Number.isFinite(rate)) {
               out.effOverride = Math.round(rate * 10) / 10;
+              out.effUnit = unit;
               matched = true;
             }
             rem = consume(rem, m.index, m[0].length);
           }
-          const extraRe = new RegExp(`(ทิป|แคมเปญ|อินเซนทีฟ|อินเซ็นทีฟ|โบนัส)\\s*(?:ได้|อีก|เพิ่ม)?\\s*(${NUM})${nonCurr}`, 'gi');
+          // Match whole English labels. Bare in/อิน must immediately precede a numeric amount.
+          const tips = /ทิปส์|ทริป|ทิพย์|ทิ๊ป|ทิป|ติ๊บ|ติ๊ป|ติบ|ติป|ทิบ|\btips?\b/;
+          const campaigns = /[แเ]คมเป[ญน]|\bcampaigns?\b|อินเซ[น็้]+(?:ทีฟ|ทิฟ|ตีฟ)|\bincentives?\b|โบนัส|โบนัต|\bbonus(?:es)?\b/;
+          const shortIn = /(?<![ก-๙a-z])(?:อิน(?!ไดร|ไดฟ)|\bin\b(?!\s*drive))(?=\s*\d)/;
+          const extraRe = new RegExp(`(?:(?<tip>${tips.source})|${campaigns.source}|${shortIn.source})\\s*(?:ได้|อีก|เพิ่ม)?\\s*(?<amount>${NUM})${nonCurr}`, 'gi');
           let includedUntil = -1;
           for (const m of rem.matchAll(extraRe)) {
-            const v = parseThaiNumLocal(m[2]);
+            const v = parseThaiNumLocal(m.groups.amount);
             const prefix = rem.slice(0, m.index).trimEnd();
-            if (v > 0 && v <= 500000 && !/(?:ให้|จ่าย|เสีย)\s*$/.test(prefix)) {
+            if (v > 0 && v <= 500000 && !/(?:ให้|จ่าย|เสีย)\s*(?:ค่า\s*)?$/.test(prefix)) {
               const st = Math.round(v * 100);
-              if (m[1] === 'ทิป') out.tipSatang += st;
+              if (m.groups.tip) out.tipSatang += st;
               else out.campaignSatang += st;
               const continuesGroup = includedUntil >= 0 && /^(?:และ|กับ|,)?$/.test(raw.slice(includedUntil, m.index).trim());
-            if (continuesGroup || (/(?:รวม|ในนี้|ในนั้น|รวมถึง|แบ่งเป็น)$/.test(prefix) && !/ไม่รวม$/.test(prefix))) {
-              includedUntil = m.index + m[0].length;
+              if (continuesGroup || (/(?:รวม|ในนี้|ในนั้น|รวมถึง|แบ่งเป็น)$/.test(prefix) && !/ไม่รวม$/.test(prefix))) {
+                includedUntil = m.index + m[0].length;
                 out.includedExtrasSatang += st;
               }
               matched = true;
@@ -19480,8 +19487,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return parsed.transcript || '';
         }
 
-        function canApplyLitres() {
-          return isAutoFuelModeActive() && getFuelMeta(editingId && editingShiftCtx?.fuelId || config.fuelId).unit === 'ลิตร';
+        function canApplyVoiceRate(parsed) {
+          return isAutoFuelModeActive() && getFuelMeta(editingId && editingShiftCtx?.fuelId || config.fuelId).unit === parsed.effUnit;
         }
 
         function hasVoiceApplicableContent(parsed) {
@@ -19489,7 +19496,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const autoMode = isAutoFuelModeActive();
           const hasEnergyForBill = Boolean(parsed.energy && !autoMode);
           const selExpSatang = computeSelectedVoiceExpensesSatang(parsed);
-          return parsed.tipSatang + parsed.campaignSatang > 0 || (parsed.effOverride !== null && canApplyLitres())
+          return parsed.tipSatang + parsed.campaignSatang > 0 || (parsed.effOverride !== null && canApplyVoiceRate(parsed))
             || parsed.totalIncomeSatang > 0 || parsed.totalCashSatang > 0 || parsed.km !== null
             || parsed.hours !== null || parsed.mins !== null || selExpSatang > 0 || hasEnergyForBill;
         }
@@ -19533,9 +19540,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (parsed.tipSatang) addLine(`✓ ทิป +฿${fmtMoneyTh(parsed.tipSatang)} ลงช่องทิป`);
           if (parsed.campaignSatang) addLine(`✓ แคมเปญ/โบนัส +฿${fmtMoneyTh(parsed.campaignSatang)} ลงช่องทิป`);
           if (parsed.includedExtrasSatang) addLine(`แยกจากยอดเดิมแล้ว ฿${fmtMoneyTh(parsed.includedExtrasSatang)}`);
-          if (parsed.effOverride !== null) addLine(canApplyLitres()
-            ? `✓ เฉพาะรอบนี้ ${parsed.effOverride} กม./ลิตร`
-            : 'ข้ามค่า กม./ลิตร เพราะโหมดปัจจุบันไม่ได้คำนวณเป็นลิตร');
+          if (parsed.effOverride !== null) addLine(canApplyVoiceRate(parsed)
+            ? `✓ เฉพาะรอบนี้ ${parsed.effOverride} กม./${parsed.effUnit}`
+            : `ข้ามค่า กม./${parsed.effUnit} เพราะไม่ตรงกับโหมดหรือพลังงานที่ใช้`);
           if (parsed.km !== null) addLine(`✓ ระยะทาง: ${parsed.km} กม.`);
           if (parsed.hours !== null) addLine(`✓ เวลาวิ่ง: ${parsed.hours} ชม.${parsed.mins ? ` ${parsed.mins} น.` : ''}`);
 
@@ -19763,9 +19770,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
             // Collect ALL overwrite conflicts into ONE single Cozy Confirm modal (never nested!)
             const conflicts = [];
-            const applyRate = p.effOverride !== null && canApplyLitres();
+            const applyRate = p.effOverride !== null && canApplyVoiceRate(p);
             const rateConflict = applyRate && el.inpEffOverride.value && Number(el.inpEffOverride.value) !== p.effOverride;
-            if (rateConflict) conflicts.push({ field: 'eff', oldLabel: `${el.inpEffOverride.value} กม./ลิตร`, newLabel: `${p.effOverride} กม./ลิตร` });
+            if (rateConflict) conflicts.push({ field: 'eff', oldLabel: `${el.inpEffOverride.value} กม./${p.effUnit}`, newLabel: `${p.effOverride} กม./${p.effUnit}` });
             if (p.km !== null && el.inpKm && String(el.inpKm.value || '').trim() !== '' && Number(el.inpKm.value) !== p.km) {
               conflicts.push({ field: 'km', oldLabel: `${el.inpKm.value} กม.`, newLabel: `${p.km} กม.` });
             }

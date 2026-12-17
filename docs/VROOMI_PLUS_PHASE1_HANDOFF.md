@@ -49,3 +49,9 @@ Production Status: **STRICTLY LOCKED (V2.5.4 untouched)**
 - Regression maintenance in tests covers the Thai date picker, stable V3 shell and previous cache, active-day snapshots, privacy poster, fuel warning and existing quick-save UI. The single light-mode gap text color correction brings the tested minimum to 7.46:1.
 - Local synthetic checks passed. Node non-browser 91, SQLite 44, Chromium frontend 71 + 91, Plus and EV 16, Python browser 18 PASS groups using legacy 188d2ca. Inline CSP and EV SRI verified. Plus/EV and unit tests rechecked after grouped voice inclusion polish.
 - Staging dry run confirmed vroomi-db-staging. No schema, production or Life changes. Verify live authenticated Gemini access, actual slip recognition and microphone on a phone separately. Do not merge as part of this handoff.
+
+### 2026-12-17 · mobile speech follow-up on c39bffa7
+
+- This commit updates public/index.html and src/voice-parser.js together. Thai and English STT variants feed the existing tip field. Standalone อิน and in require a numeric amount. InDrive and In Drive retain platform income. ทริป with a monetary amount is treated as a tip per mobile feedback. Review ambiguous transcripts before saving.
+- Rates carry a unit through preview, overwrite confirmation and apply. Auto mode must match the active vehicle unit. EV input accepts หน่วย, kWh and spoken กิโลวัตต์ in the distance-per-unit phrase. No permanent setting changes.
+- tests/voice-and-cash.test.mjs and tests/plus-phase1.browser.test.mjs cover typed transcripts and EV save/reset. Node non-browser 94/94, SQLite 44/44, Chromium 71+91+17 passed, Python browser 18 groups passed, CSP/SRI and isolated staging dry run passed. Physical microphone recognition still needs phone UAT. No production, Life or schema changes.

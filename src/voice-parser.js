@@ -102,7 +102,7 @@ const INCOME_PLATFORMS = [
   { name: 'Grab', pattern: '(?:แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab)' },
   { name: 'Bolt', pattern: '(?:โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt)' },
   { name: 'LINE MAN', pattern: '(?:ไลน์แมน|ลายแมน|ไลแมน|line\\s*man)' },
-  { name: 'InDrive', pattern: '(?:อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|indrive)' },
+  { name: 'InDrive', pattern: '(?:อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|อินไดฟ|in\\s*drive)' },
   { name: 'ShopeeFood', pattern: '(?:ช้อปปี้|ชอปปี้|shopee\\s*food)' },
   { name: 'Lalamove', pattern: '(?:ลาล่ามูฟ|ลาลามูฟ|lalamove)' },
   { name: 'Taxi', pattern: '(?:แท็กซี่|แทกซี่|taxi)' }
@@ -119,7 +119,7 @@ const ENERGY_PAT = '(?:มี)?(?:เติมน้ำมัน|ค่าน้
 // Generic Expense triggers: NO standalone "มี"! Only explicit expense verbs/prefixes or "มี" + clear expense noun
 const EXPENSE_STRONG_TRIGGER_RE = /(?:มีค่า|จ่ายค่า|เสียค่า|หมดค่า|หมดไปกับ|หมดไป|แวะซื้อ|ค่า|ซื้อ|จ่าย|กิน|เสีย)/;
 const EXPENSE_MEE_NOUN_RE = /มี\s*(?:ข้าว|กาแฟ|น้ำ|อาหาร|ขนม|ทางด่วน|จอดรถ|ที่จอดรถ|ล้างรถ|ซ่อมรถ|เปลี่ยนยาง)/;
-const EXPENSE_SEMANTIC_EXCLUSION_RE = /(?:ได้เงิน|รายรับ|รายได้|รับมา|ได้มา|ได้อีก|แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab|โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt|ไลน์แมน|ลายแมน|ไลแมน|line\s*man|อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|indrive)/i;
+const EXPENSE_SEMANTIC_EXCLUSION_RE = /(?:ได้เงิน|รายรับ|รายได้|รับมา|ได้มา|ได้อีก|แกร็บ|แกร๊บ|แกรบ|แกรป|แก๊บ|แก๊ป|grab|โบลท์|โบลต์|โบลท|โบล|โบ๊ท|โบ๊ต|โบท|โป๊ต|โป๊|bolt|ไลน์แมน|ลายแมน|ไลแมน|line\s*man|อินไดรฟ์|อินไดร์ฟ|อินไดรฟ|อินไดร|อินไดฟ|in\s*drive)/i;
 
 const NON_CURRENCY_UNIT_LOOKAHEAD = '(?!\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล|ชั่วโมง|ชม\\.?|นาที|ลิตร|หน่วย|kwh))';
 const SENTINEL = '\u0000';
@@ -153,7 +153,7 @@ export function parseThaiVoiceCommand(transcript) {
     cashItems: [],
     totalCashSatang: 0,
     platforms: [],
-    effOverride: null, tipSatang: 0, campaignSatang: 0, includedExtrasSatang: 0,
+    effOverride: null, effUnit: null, tipSatang: 0, campaignSatang: 0, includedExtrasSatang: 0,
     km: null,
     hours: null,
     mins: null,
@@ -179,27 +179,34 @@ export function parseThaiVoiceCommand(transcript) {
   const hasTotalIncomeHint = TOTAL_INCOME_HINT_RE.test(raw);
 
   // Consume rates and extras before distance, energy, expenses and app income.
-  const rateRe = /(?:กินน้ำมัน\s*)?(\d+(?:\.\d+)?)\s*(?:กิโลเมตร|กิโล|กม\.?|โล)\s*(?:ต่อ|\/)?\s*ลิตร/g;
+  const rateRe = /(?:(กินน้ำมัน|กินไฟ)\s*)?(\d+(?:\.\d+)?)\s*(?:กิโลเมตร|กิโล|กม\.?|โล)\s*(?:ต่อ|\/)?\s*(ลิตร|หน่วย|kwh\b|กิโลวัตต์(?:ชั่วโมง)?)/gi;
   for (const m of remaining.matchAll(rateRe)) {
-    const rate = Number(m[1]);
-    if (rate >= 0.5 && Number.isFinite(rate)) {
+    const rate = Number(m[2]);
+    const unit = m[3] === 'ลิตร' ? 'ลิตร' : 'หน่วย';
+    const consistent = !m[1] || (m[1] === 'กินไฟ') === (unit === 'หน่วย');
+    if (consistent && rate >= 0.5 && Number.isFinite(rate)) {
       result.effOverride = Math.round(rate * 10) / 10;
+      result.effUnit = unit;
       matchedAny = true;
     }
     remaining = consume(remaining, m.index, m[0].length);
   }
-  const extraRe = new RegExp(`(ทิป|แคมเปญ|อินเซนทีฟ|อินเซ็นทีฟ|โบนัส)\\s*(?:ได้|อีก|เพิ่ม)?\\s*(${NUM_WORD_PAT})${NON_CURRENCY_UNIT_LOOKAHEAD}`, 'gi');
+  // Match whole English labels. Bare in/อิน must immediately precede a numeric amount.
+  const tips = /ทิปส์|ทริป|ทิพย์|ทิ๊ป|ทิป|ติ๊บ|ติ๊ป|ติบ|ติป|ทิบ|\btips?\b/;
+  const campaigns = /[แเ]คมเป[ญน]|\bcampaigns?\b|อินเซ[น็้]+(?:ทีฟ|ทิฟ|ตีฟ)|\bincentives?\b|โบนัส|โบนัต|\bbonus(?:es)?\b/;
+  const shortIn = /(?<![ก-๙a-z])(?:อิน(?!ไดร|ไดฟ)|\bin\b(?!\s*drive))(?=\s*\d)/;
+  const extraRe = new RegExp(`(?:(?<tip>${tips.source})|${campaigns.source}|${shortIn.source})\\s*(?:ได้|อีก|เพิ่ม)?\\s*(?<amount>${NUM_WORD_PAT})${NON_CURRENCY_UNIT_LOOKAHEAD}`, 'gi');
   let includedUntil = -1;
   for (const m of remaining.matchAll(extraRe)) {
-    const v = parseThaiNumber(m[2]);
+    const v = parseThaiNumber(m.groups.amount);
     const prefix = remaining.slice(0, m.index).trimEnd();
-    if (v > 0 && v <= 500000 && !/(?:ให้|จ่าย|เสีย)\s*$/.test(prefix)) {
+    if (v > 0 && v <= 500000 && !/(?:ให้|จ่าย|เสีย)\s*(?:ค่า\s*)?$/.test(prefix)) {
       const st = Math.round(v * 100);
-      if (m[1] === 'ทิป') result.tipSatang += st;
+      if (m.groups.tip) result.tipSatang += st;
       else result.campaignSatang += st;
       const continuesGroup = includedUntil >= 0 && /^(?:และ|กับ|,)?$/.test(raw.slice(includedUntil, m.index).trim());
-    if (continuesGroup || (/(?:รวม|ในนี้|ในนั้น|รวมถึง|แบ่งเป็น)$/.test(prefix) && !/ไม่รวม$/.test(prefix))) {
-      includedUntil = m.index + m[0].length;
+      if (continuesGroup || (/(?:รวม|ในนี้|ในนั้น|รวมถึง|แบ่งเป็น)$/.test(prefix) && !/ไม่รวม$/.test(prefix))) {
+        includedUntil = m.index + m[0].length;
         result.includedExtrasSatang += st;
       }
       matchedAny = true;
