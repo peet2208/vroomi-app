@@ -676,3 +676,39 @@ test('preview splits only included amounts and rejects unsafe splits', () => {
   }
   assert.equal(split({ ...item, amountSatang: 100, tipIncluded: true, campaignIncluded: true }), null);
 });
+
+test('Grab Driver English prompt and each standalone cue override Bolt in both themes', async () => {
+  const hints = ["Today's Earnings", 'View Breakdown', 'Bookings completed', 'Includes ... tips', 'Earnings / Incentives / Wallet'];
+  const slip = { documentType: 'app_summary', platform: 'Bolt', amount: 790, deductions: 90,
+    tip: 40, tipIncluded: true, isNetAfterCommission: true, amountLabel: 'รายได้สุทธิ' };
+  let prompt;
+  const result = await processAiScanRequest({
+    mode: 'income', images: [{ mimeType: 'image/png', dataBase64: makeFakePng(77) }],
+    env: { GEMINI_API_KEY: 'test-key' },
+    fetchImpl: async (_, opts) => {
+      prompt = JSON.parse(opts.body).contents[0].parts[0].text;
+      return mockGeminiResponse({ ...slip, screenLabels: ['View Breakdown'] });
+    }
+  });
+  for (const hint of [...hints, 'Light Mode', 'Dark Mode']) assert.ok(prompt.includes(hint), hint);
+  assert.equal(result.items[0].platform, 'Grab');
+  for (const screenLabels of [...hints.map(label => [label]), ['TODAY’S\nEARNINGS'], ['Includes ฿40.00 in tips'],
+    ['Earnings','Incentives','Wallet'], ['view  breakdown'], ['12 bookings completed']]) {
+    const row = normalizeIncomeExtraction({ ...slip, screenLabels });
+    assert.equal(row.platform, 'Grab', screenLabels.join('/'));
+    assert.deepEqual([row.amountSatang, row.tipSatang, row.tipIncluded, row.deductionsSatang], [79000,4000,true,null]);
+  }
+  assert.equal(normalizeIncomeExtraction({ ...slip, amountLabel: "Today's Earnings" }).platform, 'Grab');
+});
+
+test('partial English labels preserve Bolt and Grab cues cannot unblock unrelated images', () => {
+  const slip = { documentType: 'app_summary', platform: 'Bolt', amount: 790, deductions: 90 };
+  for (const label of ['Earnings', 'Wallet', 'Includes commission', 'Preview breakdown', 'Earnings / Incentives']) {
+    const row = normalizeIncomeExtraction({ ...slip, screenLabels: [label] });
+    assert.equal(row.platform, 'Bolt', label);
+    assert.equal(row.deductionsSatang, 9000);
+  }
+  const blocked = normalizeIncomeExtraction({ ...slip, documentType: 'unrelated', screenLabels: ['View Breakdown'] });
+  assert.equal(blocked.canSelect, false);
+  assert.equal(blocked.amountSatang, null);
+});

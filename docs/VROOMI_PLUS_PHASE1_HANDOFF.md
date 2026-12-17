@@ -55,3 +55,7 @@ Production Status: **STRICTLY LOCKED (V2.5.4 untouched)**
 - This commit updates public/index.html and src/voice-parser.js together. Thai and English STT variants feed the existing tip field. Standalone อิน and in require a numeric amount. InDrive and In Drive retain platform income. ทริป with a monetary amount is treated as a tip per mobile feedback. Review ambiguous transcripts before saving.
 - Rates carry a unit through preview, overwrite confirmation and apply. Auto mode must match the active vehicle unit. EV input accepts หน่วย, kWh and spoken กิโลวัตต์ in the distance-per-unit phrase. No permanent setting changes.
 - tests/voice-and-cash.test.mjs and tests/plus-phase1.browser.test.mjs cover typed transcripts and EV save/reset. Node non-browser 94/94, SQLite 44/44, Chromium 71+91+17 passed, Python browser 18 groups passed, CSP/SRI and isolated staging dry run passed. Physical microphone recognition still needs phone UAT. No production, Life or schema changes.
+
+### 2026-12-17 · English Grab Driver labels on 83ca31a
+
+This commit updates src/ai-scan.js and tests/ai-scan.test.mjs. Any of the five English Grab cues can correct a Bolt prediction independently of theme. Document eligibility and financial checks still apply. Node 96/96 including 16 AI Scan tests, Chromium 179/179, SQLite 44/44, Python browser 18 groups and CSP/SRI passed locally. Synthetic OCR responses only. Verify recognition with real English screenshots in both themes during staging UAT. No production or schema changes.
