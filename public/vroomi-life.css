@@ -1,0 +1,41 @@
+.life {
+  --paper: #fffefb;
+  --ink: #302b24;
+  --muted: #615c51;
+  --sage: #225c45;
+  --tint: #e1f1e7;
+  --line: #d9dacf;
+  --warn: #913a23;
+  width: min(100%, 28rem);
+  padding: 1rem 1rem 0;
+  color: var(--ink);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.dark-mode .life {
+  --paper: #282e2c;
+  --ink: #fff8ed;
+  --muted: #d0d7ce;
+  --sage: #b7eacd;
+  --tint: #344d40;
+  --line: #59685f;
+  --warn: #ffbea6;
+  color-scheme: dark;
+}
+body.life-open > :not(#vroomi-life):not(#vroomi-night-shield) { display:none !important; }
+.life * { box-sizing:border-box; min-width:0; }
+.life button, .life input, .life select {
+  font:inherit;
+  min-height: 46px;
+  border-radius: 15px;
+  padding: .55rem .75rem;
+  color: var(--ink);
+}
+.life button { cursor:pointer; color:var(--sage); font-weight:600; }
+.life button:disabled { opacity:.55; cursor:default; }
+.life :focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+.life-switch { display:grid; grid-template-columns:1fr 1fr; background:var(--tint); padding:4px; border-radius:20px; }
+.life-switch [aria-pressed=true] { background:var(--paper); box-shadow:0 2px 5px #243a2b12; }
+.life-warning { color:var(--warn); margin-top:.75rem; }
+.life-muted { color:var(--muted); font-size:.9rem; margin:.75rem 0; }
+.life h1 { font-size:1.45rem; font-weight:700; margin:1rem 0; }
