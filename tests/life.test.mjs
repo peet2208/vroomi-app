@@ -69,3 +69,58 @@ test('Life clear and restore leave Driver intact',async()=>{
   assert.notEqual((await s.restore(raw)).revision,revision);
   assert.equal(map.get('vroomi_logs_v1'),'driver');
 });
+
+import { monthly, bangkok, dueDate, entry, payBill, saveBill, satang } from '../public/vroomi-life.js';
+const bill={name:'บ้าน',amount:1400000,start:'2023-12',day:31,active:true};
+test('Bangkok boundaries, New Year, leap day, 29/30/31 clamped',()=>{
+  assert.equal(bangkok(Date.parse('2023-12-31T16:59:59Z')),'2023-12-31');
+  assert.equal(bangkok(Date.parse('2023-12-31T17:00:00Z')),'2024-01-01');
+  for(const day of [29,30,31]) {
+    assert.equal(dueDate('2024-02',day),'2024-02-29');
+    assert.equal(dueDate('2023-02',day),'2023-02-28');
+  }
+  assert.equal(dueDate('2024-04',31),'2024-04-30');
+});
+test('payments unique per bill month, cash on actual date, edits and cancellation preserve history',async()=>{
+  const {open}=fixture(), s=open('guest');
+  let data=await s.write(null,d=>saveBill(d,bill));
+  const id=data.bills[0].id;
+  const pay=d=>payBill(d,id,'2023-12','2024-01-02',1250000);
+  data=await s.write(data.revision,pay);
+  await assert.rejects(s.write(data.revision,pay));
+  await assert.rejects(s.write(data.revision,d=>{d.entries.push({...d.entries[0],id:crypto.randomUUID()});return d;}));
+  data=await s.write(data.revision,d=>saveBill(d,{...bill,start:'2024-01',amount:1500000},d.bills[0]));
+  assert.equal(monthly(data,'2023-12').expenses,0);
+  assert.equal(monthly(data,'2023-12').pending,0);
+  assert.equal(monthly(data,'2023-12').bills[0].paid.amount,1250000);
+  assert.equal(monthly(data,'2024-01').balance,-1250000);
+  assert.equal(monthly(data,'2024-01').pending,1500000);
+  const raw=s.backup();
+  await s.clear(data.revision);
+  data=await s.restore(raw);
+  assert.equal(monthly(data,'2024-01').expenses,1250000);
+  data=await s.write(data.revision,d=>{d.entries=[];return d;});
+  assert.equal(monthly(data,'2023-12').pending,1400000);
+  assert.equal(monthly(data,'2024-01').expenses,0);
+  data=await s.write(data.revision,d=>saveBill(d,{...bill,active:false,start:'2024-02'},d.bills[0]));
+  assert.equal(monthly(data,'2024-02').pending,0);
+  assert.equal(monthly(data,'2024-01').pending,1500000);
+});
+test('cash only, salary confirmation replaces forecast, never add driver profit or unpaid bills',async()=>{
+  const s=fixture().open('guest');
+  const make=(kind,amount)=>entry({name:'Test',date:'2024-02-29',kind,amount});
+  const data=await s.write(null,d=>{
+    d.entries=[make('expected',1800000),make('income',100),make('transfer',200000),
+      {...make('expense',201000),category:'อื่น ๆ'}];
+    return saveBill(d,bill);
+  });
+  assert.equal(monthly(data,'2024-02').balance,-900);
+  const next=await s.write(data.revision,d=>{d.entries[0].kind='salary';return d;});
+  assert.equal(monthly(next,'2024-02').balance,1799100);
+  assert.equal(monthly(next,'2024-02').expected,0);
+  for(const change of [r=>r.amount=-1,r=>r.date='2023-02-29',r=>r.extra=1,r=>r.kind='__proto__']) {
+    await assert.rejects(s.write(next.revision,d=>{change(d.entries[0]);return d;}));
+  }
+  await assert.rejects(s.write(next.revision,d=>{d.entries.push(d.entries[0]);return d;}));
+  assert.equal(satang('1.05'),105);
+});
