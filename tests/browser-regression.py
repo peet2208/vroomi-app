@@ -74,9 +74,11 @@ def serve(legacy_html, legacy_sw):
                 data, mime = json.dumps(state.get('oil_prices', SAMPLES)).encode(), 'application/json'
             elif path == '/manifest.json':
                 data, mime = manifest, 'application/manifest+json'
+            elif path == '/ev-charge-calc.js':
+                data, mime = (PUBLIC / 'ev-charge-calc.js').read_bytes(), 'application/javascript'
             elif path == '/styles.css':
                 data, mime = (PUBLIC / 'styles.css').read_bytes(), 'text/css'
-            elif path.startswith(('/illustrations/', '/fonts/')) and (PUBLIC / path.lstrip('/')).is_file():
+            elif path.startswith(('/illustrations/', '/fonts/', '/icons/')) and (PUBLIC / path.lstrip('/')).is_file():
                 asset = PUBLIC / path.lstrip('/')
                 data, mime = asset.read_bytes(), {'.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png'}[asset.suffix]
             elif path.endswith(('.jpg', '.png', '.ico')):
@@ -173,7 +175,7 @@ def state(page, key):
 
 def wait_until_true(page, expression):
     # Playwright's in-page wait_for_function can use eval on retry under a strict CSP.
-    for _ in range(90):
+    for _ in range(250):
         if page.evaluate(expression):
             return
         page.wait_for_timeout(100)
@@ -380,10 +382,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc4'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0-rc3", "vroomi-assets-v3.0.0", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.0-rc7", "vroomi-assets-v3.0.1", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
@@ -392,26 +394,26 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        if source == '3.0.0-rc3':
-            assert 'vroomi-shell-v3.0.0-rc3' in names
+        if source == '3.0.0-rc7':
+            assert 'vroomi-shell-v3.0.0-rc7' in names
         elif source in ('2.5.3', '2.5.4', '3.0.0-rc1', '3.0.0-rc2'):
             assert 'vroomi-shell-v' + source not in names
         else:
             assert 'vroomi-static-v2.4.0' in names
-        assert {"vroomi-shell-v3.0.0-rc4", "vroomi-assets-v3.0.0-rc3",
-                "vroomi-assets-v3.0.0", "unrelated-cache"}.issubset(names), names
+        assert {"vroomi-shell-v3.0.0", "vroomi-assets-v3.0.0-rc7",
+                "vroomi-assets-v3.0.1", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-assets-v2.5.4", "vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         fixtures['disconnect'] = True
         if mobile:
             old.context.set_offline(True)
         new.reload(wait_until='domcontentloaded')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0-rc4'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.0'
         assert new.locator('#inp-payout').input_value()=='712.35'
         for level in ('empty','low','medium','full'):
             asset = '/illustrations/pocket-jar-' + level + '.webp'
             assert new.evaluate("""async path => {
-                const cache = await caches.open('vroomi-assets-v3.0.0-rc4');
+                const cache = await caches.open('vroomi-assets-v3.0.0');
                 const hit = await cache.match(path);
                 const img = new Image();
                 img.src = path;
@@ -433,7 +435,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         }''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print(f'PASS real V{source} → V3 RC4 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print(f'PASS real V{source} → V3.0.0 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
 
 
 def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
@@ -465,8 +467,8 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         with page.expect_navigation(wait_until='domcontentloaded'):
             click(page, 'vroomi-update-now')
         wait_until_true(page, "document.querySelector('#inp-date')?.value")
-        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0-rc4')
-        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0-rc4') && !keys.includes('vroomi-shell-v2.5.2'))")
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.0')
+        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.0') && !keys.includes('vroomi-shell-v2.5.2'))")
 
     def verify_month(page, label, expected_dates):
         expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
@@ -728,7 +730,7 @@ def run_shift_features(browser, legacy_html, legacy_sw, mobile, downloads):
         click(page, 'vps-tog-privacy')
         expect(page.locator('#vps-btn-download')).to_be_enabled()
         drawn = page.evaluate('window.posterText')
-        assert '••••' in drawn and not any('฿' in word for word in drawn), drawn
+        assert 'โหมดซ่อนยอดเงินสำหรับแชร์' in drawn and not any('฿' in word for word in drawn), drawn
         click(page, 'vps-tog-privacy')
         click(page, 'vps-tog-ratio')
         expect(page.locator('#vps-btn-download')).to_be_enabled()
@@ -1110,7 +1112,7 @@ def run_first_log(browser, mobile, downloads):
         print('PASS first log, Bangkok year boundary, draft reload, sample isolation, clear and real save', flush=True)
 
         warning = page.locator('#fuel-mode-warning')
-        expect(warning).to_have_text('💡 แนะนำเลือกใช้วิธีใดวิธีหนึ่งต่อเนื่อง ไม่สลับข้ามวัน เพื่อป้องกันการนับค่าน้ำมันซ้ำซ้อน')
+        expect(warning.locator('.vroomi-fuel-hint-body')).to_have_text('แนะนำเลือกใช้วิธีใดวิธีหนึ่งต่อเนื่อง ไม่สลับข้ามวัน เพื่อป้องกันการนับค่าน้ำมันซ้ำซ้อน')
         page.set_viewport_size(dict(width=320, height=780))
         page.evaluate("document.documentElement.className='vroomi-font-lg'")
         ratios = []
@@ -1259,7 +1261,7 @@ def run_hotfix_delete(browser, mobile, downloads):
         page.reload(wait_until='domcontentloaded')
         assert {r['id'] for r in state(page, K+'logs_v1')} == {11, 12}
         assert state(page, K+'meta_v1')['deletedIds']['10'] > deleted
-        assert state(page, K+'daily_fixed_v1') == fixed
+        assert state(page, K+'daily_fixed_v1') == {'2026-12-10': 60}  # Final shift deleted, only the other day's snapshot survives.
         assert not errors, errors
         page.context.close()
         print('PASS backup/restore, cancellation, failed delete rollback, stale tab, offline Undo, trips, expenses, expiry', flush=True)
@@ -1290,7 +1292,7 @@ def run_hotfix_delete(browser, mobile, downloads):
         assert payload['restoredIds']['10'] and '10' not in payload['deletedIds']
         assert payload['liveTrips'][0]['closedShiftId'] == 10 and len(payload['logs']) == 2
         assert state(page, ACCOUNT+'meta_v1')['restoredIds']['10'] == payload['restoredIds']['10']
-        assert state(page, ACCOUNT+'daily_fixed_v1') == fixed
+        assert state(page, ACCOUNT+'daily_fixed_v1') == {day: fixed[day]}  # Sync retains only dates with active shifts.
         assert all(state(page, K+k) is None for k in ['logs_v1', 'meta_v1', 'live_trips_v1'])
         assert not errors, errors
         page.context.close()

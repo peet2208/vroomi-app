@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-WKTf+yX3g74y/MVOYjd+EBvxTqdBwxJAisjSmT/b8+4=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-skBlnPpLvF7eWcj6Ry6vtl65cR5mZlHwNXeFLZVUNgQ=' 'sha256-9e5at3VAFzKvNBU6HxZidJlzJ5qj1d7Zz1/uKYm8bho=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1981,7 +1981,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       margin-top: .1rem;
     }
     .pocket-gap-line:empty { display: none; }
-    .pocket-gap-line.has-gap { color: #9a3412; }
+    .pocket-gap-line.has-gap { color: #913012; }
     .pocket-gap-line.is-done { color: #145338; }
     body.dark-mode .pocket-gap-line.has-gap { color: #fdba74; }
     body.dark-mode .pocket-gap-line.is-done { color: #86efac; }
@@ -18587,12 +18587,50 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
 
-        function computeScanSelectedSatang() {
-          return scanState.items.reduce((sum, it) => (
-            it && it.ok && !isScanItemBlocked(it, 'income') && it.selected && Number.isSafeInteger(it.amountSatang) && it.amountSatang > 0
-              ? sum + it.amountSatang
-              : sum
-          ), 0);
+        function addDraftTips(satang) {
+          if (!(satang > 0)) return;
+          const input = document.getElementById('inp-tip');
+          input.value = formatBahtLocal((toSatangLocal(input.value) ?? 0) + satang);
+          document.getElementById('tip-drawer')?.classList.remove('hidden');
+          document.getElementById('tip-chev').textContent = '▴';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        function splitScanIncome(it) {
+          let payout = it.amountSatang;
+          let tips = 0;
+          if (it.splitTips) {
+            for (const key of ['tip', 'campaign']) {
+              const value = it[key + 'Satang'];
+              if (!value) continue;
+              const included = it[key + 'Included'];
+              if (typeof included !== 'boolean') return null;
+              if (included) payout -= value;
+              tips += value;
+            }
+          }
+          return payout >= 0 ? { payout, tips } : null;
+        }
+
+        function selectedScanIncome() {
+          const items = scanState.items.filter(it => it?.ok && !isScanItemBlocked(it, 'income')
+            && it.selected && Number.isSafeInteger(it.amountSatang) && it.amountSatang > 0);
+          let payout = 0, tips = 0;
+          for (const it of items) {
+            const split = splitScanIncome(it);
+            if (!split) return null;
+            payout += split.payout;
+            tips += split.tips;
+          }
+          return { items, payout, tips };
+        }
+
+        function refreshScanTotal() {
+          const totals = selectedScanIncome();
+          if (scanTotalLbl) scanTotalLbl.textContent = !totals ? 'ตรวจสอบยอดทิป'
+            : totals.tips ? `รับ ฿${fmtMoneyTh(totals.payout)} + ทิป ฿${fmtMoneyTh(totals.tips)}`
+            : `+฿${fmtMoneyTh(totals.payout)}`;
+          if (btnScanApply) btnScanApply.disabled = scanState.busy || !totals || !totals.items.length;
         }
 
         function getSelectedEnergyItem() {
@@ -18810,12 +18848,47 @@ body:not(.dark-mode) #vroomi-preview-bar {
               amtInput.addEventListener('input', () => {
                 const st = toSatangLocal(amtInput.value);
                 it.amountSatang = st && st > 0 ? st : null;
-                const total = computeScanSelectedSatang();
-                if (scanTotalLbl) scanTotalLbl.textContent = `+฿${fmtMoneyTh(total)}`;
-                if (btnScanApply) btnScanApply.disabled = scanState.busy || total <= 0;
+                refreshScanTotal();
               });
               metaRow.append(metaInfo, amtInput);
               card.append(metaRow);
+              if (it.deductionsSatang) {
+                const line = document.createElement('div');
+                line.textContent = `รายการหักเงินรวม ฿${fmtMoneyTh(it.deductionsSatang)} (ไม่หักซ้ำ)`;
+                card.append(line);
+              }
+              if (it.tipSatang || it.campaignSatang) {
+                const label = document.createElement('label');
+                label.className = 'flex items-center gap-2 py-2 text-sm font-semibold';
+                const split = document.createElement('input');
+                split.type = 'checkbox';
+                split.checked = Boolean(it.splitTips);
+                split.className = 'w-4 h-4 accent-[#489b75] shrink-0';
+                split.addEventListener('change', () => {
+                  it.splitTips = split.checked;
+                  renderScanResults();
+                });
+                label.append(split, 'แยกทิป/แคมเปญลงช่องทิป (ไม่นับซ้ำ)');
+                card.append(label);
+                for (const [key, name] of [['tip', 'ทิป'], ['campaign', 'แคมเปญ']]) {
+                  if (!it[key + 'Satang']) continue;
+                  const row = document.createElement('label');
+                  row.className = 'flex flex-wrap items-center gap-2 text-sm';
+                  row.append(`${name} ฿${fmtMoneyTh(it[key + 'Satang'])}`);
+                  const select = document.createElement('select');
+                  select.className = 'soft-input rounded-xl px-2 py-1';
+                  select.add(new Option('รวมในยอดแล้วหรือยัง', ''));
+                  select.add(new Option('รวมแล้ว', 'true'));
+                  select.add(new Option('ยังไม่รวม', 'false'));
+                  select.value = String(it[key + 'Included'] ?? '');
+                  select.addEventListener('change', () => {
+                    it[key + 'Included'] = select.value === '' ? null : select.value === 'true';
+                    refreshScanTotal();
+                  });
+                  if (it.splitTips) row.append(select);
+                  card.append(row);
+                }
+              }
               {
                 const taxParts = [];
                 if (Number.isSafeInteger(it.grossAmountSatang) && it.grossAmountSatang > 0) taxParts.push(`ยอดก่อนหัก ฿${fmtMoneyTh(it.grossAmountSatang)}`);
@@ -18845,10 +18918,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             scanResultsEl.append(card);
           }
 
-          const totalSatang = computeScanSelectedSatang();
           if (scanSummaryEl) scanSummaryEl.classList.remove('hidden');
-          if (scanTotalLbl) scanTotalLbl.textContent = `+฿${fmtMoneyTh(totalSatang)}`;
-          if (btnScanApply) btnScanApply.disabled = scanState.busy || totalSatang <= 0;
+          refreshScanTotal();
         }
 
         async function runAiScanFiles(fileList, source = 'gallery') {
@@ -19031,11 +19102,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
               closeAiScanModal();
               return;
             }
-            const eligibleSelected = scanState.items.filter((it) => (
-              it && it.ok && !isScanItemBlocked(it, 'income') && it.selected && Number.isSafeInteger(it.amountSatang) && it.amountSatang > 0
-            ));
-            const addSatang = eligibleSelected.reduce((sum, it) => sum + it.amountSatang, 0);
-            if (addSatang <= 0) return;
+            const totals = selectedScanIncome();
+            if (!totals?.items.length) return;
+            const { items: eligibleSelected, payout: addSatang, tips } = totals;
+            addDraftTips(tips);
             const curSatang = toSatangLocal(el.inpPayout?.value) ?? 0;
             const nextSatang = curSatang + addSatang;
             if (el.inpPayout) {
@@ -19062,7 +19132,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (typeof updateTodayCalc === 'function') updateTodayCalc();
             closeAiScanModal();
             if (typeof showToast === 'function') {
-              showToast(`บวกยอดสแกน +฿${fmtMoneyTh(addSatang)} เข้าฟอร์มแล้ว (กรุณาตรวจสอบก่อนบันทึก)${taxFilled > 0 ? ' และนำเข้ายอดภาษีให้แล้ว' : ''}`);
+              showToast(`บวกยอดสแกน +฿${fmtMoneyTh(addSatang + tips)} เข้าฟอร์มแล้ว (กรุณาตรวจสอบก่อนบันทึก)${taxFilled > 0 ? ' และนำเข้ายอดภาษีให้แล้ว' : ''}`);
             }
           } finally {
             scanState.applying = false;
@@ -19148,6 +19218,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             incomeItems: [], generalIncomeSatang: 0, platformIncomeSatang: 0, totalIncomeSatang: 0,
             cashItems: [], totalCashSatang: 0,
             platforms: [],
+            effOverride: null, tipSatang: 0, campaignSatang: 0, includedExtrasSatang: 0,
             km: null, hours: null, mins: null,
             expenses: [], totalExpensesSatang: 0,
             energy: null, energyItems: [],
@@ -19182,6 +19253,36 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const addP = (p) => { if (p && !out.platforms.includes(p)) out.platforms.push(p); };
           const pushW = (w) => { if (w && !out.warnings.includes(w)) out.warnings.push(w); };
           const hasTotalHint = totalHintRe.test(raw);
+
+          // Consume rates and extras before distance, energy, expenses and app income.
+          const rateRe = /(?:กินน้ำมัน\s*)?(\d+(?:\.\d+)?)\s*(?:กิโลเมตร|กิโล|กม\.?|โล)\s*(?:ต่อ|\/)?\s*ลิตร/g;
+          for (const m of rem.matchAll(rateRe)) {
+            const rate = Number(m[1]);
+            if (rate >= 0.5 && Number.isFinite(rate)) {
+              out.effOverride = Math.round(rate * 10) / 10;
+              matched = true;
+            }
+            rem = consume(rem, m.index, m[0].length);
+          }
+          const extraRe = new RegExp(`(ทิป|แคมเปญ|อินเซนทีฟ|อินเซ็นทีฟ|โบนัส)\\s*(?:ได้|อีก|เพิ่ม)?\\s*(${NUM})${nonCurr}`, 'gi');
+          let includedUntil = -1;
+          for (const m of rem.matchAll(extraRe)) {
+            const v = parseThaiNumLocal(m[2]);
+            const prefix = rem.slice(0, m.index).trimEnd();
+            if (v > 0 && v <= 500000 && !/(?:ให้|จ่าย|เสีย)\s*$/.test(prefix)) {
+              const st = Math.round(v * 100);
+              if (m[1] === 'ทิป') out.tipSatang += st;
+              else out.campaignSatang += st;
+              const continuesGroup = includedUntil >= 0 && /^(?:และ|กับ|,)?$/.test(raw.slice(includedUntil, m.index).trim());
+            if (continuesGroup || (/(?:รวม|ในนี้|ในนั้น|รวมถึง|แบ่งเป็น)$/.test(prefix) && !/ไม่รวม$/.test(prefix))) {
+              includedUntil = m.index + m[0].length;
+                out.includedExtrasSatang += st;
+              }
+              matched = true;
+              rem = consume(rem, m.index, m[0].length);
+            }
+          }
+
 
           // 1. Distance & Duration
           const kmM = rem.match(new RegExp(`(?:มีระยะทาง|ระยะทาง|ขับรถไป|ขับไป|วิ่งไป|วิ่ง|ไป)\\s*(?:ทั้งหมด|รวม|ประมาณ)?\\s*(${NUM})\\s*(?:กิโลเมตร|กิโล|กม\\.?|โล)`, 'i'))
@@ -19319,6 +19420,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
           }
 
+          if (out.includedExtrasSatang > out.totalIncomeSatang) {
+            out.ambiguous = true;
+          } else {
+            out.totalIncomeSatang -= out.includedExtrasSatang;
+          }
           if (!matched) out.ambiguous = true;
           return out;
         }
@@ -19374,12 +19480,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return parsed.transcript || '';
         }
 
+        function canApplyLitres() {
+          return isAutoFuelModeActive() && getFuelMeta(editingId && editingShiftCtx?.fuelId || config.fuelId).unit === 'ลิตร';
+        }
+
         function hasVoiceApplicableContent(parsed) {
           if (!parsed || parsed.ambiguous) return false;
           const autoMode = isAutoFuelModeActive();
           const hasEnergyForBill = Boolean(parsed.energy && !autoMode);
           const selExpSatang = computeSelectedVoiceExpensesSatang(parsed);
-          return parsed.totalIncomeSatang > 0 || parsed.totalCashSatang > 0 || parsed.km !== null
+          return parsed.tipSatang + parsed.campaignSatang > 0 || (parsed.effOverride !== null && canApplyLitres())
+            || parsed.totalIncomeSatang > 0 || parsed.totalCashSatang > 0 || parsed.km !== null
             || parsed.hours !== null || parsed.mins !== null || selExpSatang > 0 || hasEnergyForBill;
         }
 
@@ -19419,6 +19530,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
             addLine(`✓ รายรับรวม: +฿${fmtMoneyTh(parsed.totalIncomeSatang)} (${breakdown})`);
           }
           if (parsed.totalCashSatang > 0) addLine(`✓ เงินสด/งานนอก: +฿${fmtMoneyTh(parsed.totalCashSatang)}`);
+          if (parsed.tipSatang) addLine(`✓ ทิป +฿${fmtMoneyTh(parsed.tipSatang)} ลงช่องทิป`);
+          if (parsed.campaignSatang) addLine(`✓ แคมเปญ/โบนัส +฿${fmtMoneyTh(parsed.campaignSatang)} ลงช่องทิป`);
+          if (parsed.includedExtrasSatang) addLine(`แยกจากยอดเดิมแล้ว ฿${fmtMoneyTh(parsed.includedExtrasSatang)}`);
+          if (parsed.effOverride !== null) addLine(canApplyLitres()
+            ? `✓ เฉพาะรอบนี้ ${parsed.effOverride} กม./ลิตร`
+            : 'ข้ามค่า กม./ลิตร เพราะโหมดปัจจุบันไม่ได้คำนวณเป็นลิตร');
           if (parsed.km !== null) addLine(`✓ ระยะทาง: ${parsed.km} กม.`);
           if (parsed.hours !== null) addLine(`✓ เวลาวิ่ง: ${parsed.hours} ชม.${parsed.mins ? ` ${parsed.mins} น.` : ''}`);
 
@@ -19646,6 +19763,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
             // Collect ALL overwrite conflicts into ONE single Cozy Confirm modal (never nested!)
             const conflicts = [];
+            const applyRate = p.effOverride !== null && canApplyLitres();
+            const rateConflict = applyRate && el.inpEffOverride.value && Number(el.inpEffOverride.value) !== p.effOverride;
+            if (rateConflict) conflicts.push({ field: 'eff', oldLabel: `${el.inpEffOverride.value} กม./ลิตร`, newLabel: `${p.effOverride} กม./ลิตร` });
             if (p.km !== null && el.inpKm && String(el.inpKm.value || '').trim() !== '' && Number(el.inpKm.value) !== p.km) {
               conflicts.push({ field: 'km', oldLabel: `${el.inpKm.value} กม.`, newLabel: `${p.km} กม.` });
             }
@@ -19668,6 +19788,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
               replaceConflicts = Boolean(dlg.confirmed);
             }
 
+            addDraftTips(p.tipSatang + p.campaignSatang);
+            if (applyRate && (!rateConflict || replaceConflicts)) {
+              el.fieldEffOverrideWrap.classList.remove('hidden');
+              el.inpEffOverride.value = String(p.effOverride);
+              el.inpEffOverride.dispatchEvent(new Event('input', { bubbles: true }));
+            }
             // Apply income (additive, preserves existing manual value)
             if (p.totalIncomeSatang > 0 && el.inpPayout) {
               const cur = toSatangLocal(el.inpPayout.value) ?? 0;

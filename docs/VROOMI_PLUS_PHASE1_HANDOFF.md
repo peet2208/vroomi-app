@@ -9,7 +9,7 @@ Production Status: **STRICTLY LOCKED (V2.5.4 untouched)**
 
 1. **AI OCR (`src/ai-scan.js` + `src/worker.js`)**
    - Endpoint: `POST /api/ai-scan`, `GET /api/ai-scan/status`
-   - Default model: `gemini-2.5-flash-lite` (read from `GEMINI_MODEL` via strict allowlist; never auto-upgrades to expensive models).
+   - Default model `gemini-3.5-flash-lite`. HTTP 500 or 503 retries once, then uses `gemini-3.5-flash` (or default if Flash was primary) within the same timeout.
    - `GEMINI_API_KEY` is Worker Secret only (never in frontend/repo/logs).
    - Fail-closed guards: kill switch (`AI_SCAN_ENABLED=false`), missing key, missing rate limit binding/fallback, or disallowed model -> `503 DISABLED`.
    - Server-side auth & entitlement: requires verified revocable D1 session (`verifySession`), `X-Vroomi-Owner`, `X-Vroomi-Generation`, `X-Vroomi-AI: scan-v1`, same-origin CSRF check, and server-side allowlist (`PLUS_PREVIEW_SUBS` / `ADMIN_GOOGLE_SUBS`, or `PLUS_PREVIEW_OPEN=1` on `staging` only). Never authorizes via `?plus=preview`.
@@ -42,3 +42,10 @@ Production Status: **STRICTLY LOCKED (V2.5.4 untouched)**
 - Client Canvas preprocessing strips EXIF metadata, preserves number legibility (max 1600px JPEG), and optionally masks top/bottom status bars before upload.
 - Explicit disclosure before scanning (`Google Gemini API`, no server retention of raw images/audio/PII).
 - All AI endpoints return `Cache-Control: private, no-store, max-age=0` and are never cached by `public/sw.js`.
+
+## 2026-12-17 · fix/ai-scan-voice-polish · base ca5668e
+
+- This commit updates src/ai-scan.js, src/voice-parser.js and public/index.html. Grab dark labels, Bolt deduction total, per-image tip and campaign inclusion choices, spoken extras and per-shift km/L. Unknown inclusion requires a choice before splitting. Per-image fallback can incur extra API cost.
+- Regression maintenance in tests covers the Thai date picker, stable V3 shell and previous cache, active-day snapshots, privacy poster, fuel warning and existing quick-save UI. The single light-mode gap text color correction brings the tested minimum to 7.46:1.
+- Local synthetic checks passed. Node non-browser 91, SQLite 44, Chromium frontend 71 + 91, Plus and EV 16, Python browser 18 PASS groups using legacy 188d2ca. Inline CSP and EV SRI verified. Plus/EV and unit tests rechecked after grouped voice inclusion polish.
+- Staging dry run confirmed vroomi-db-staging. No schema, production or Life changes. Verify live authenticated Gemini access, actual slip recognition and microphone on a phone separately. Do not merge as part of this handoff.

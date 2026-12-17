@@ -153,6 +153,7 @@ export function parseThaiVoiceCommand(transcript) {
     cashItems: [],
     totalCashSatang: 0,
     platforms: [],
+    effOverride: null, tipSatang: 0, campaignSatang: 0, includedExtrasSatang: 0,
     km: null,
     hours: null,
     mins: null,
@@ -176,6 +177,36 @@ export function parseThaiVoiceCommand(transcript) {
   const addPlatform = (p) => { if (p && !result.platforms.includes(p)) result.platforms.push(p); };
   const pushWarn = (w) => { if (w && !result.warnings.includes(w)) result.warnings.push(w); };
   const hasTotalIncomeHint = TOTAL_INCOME_HINT_RE.test(raw);
+
+  // Consume rates and extras before distance, energy, expenses and app income.
+  const rateRe = /(?:กินน้ำมัน\s*)?(\d+(?:\.\d+)?)\s*(?:กิโลเมตร|กิโล|กม\.?|โล)\s*(?:ต่อ|\/)?\s*ลิตร/g;
+  for (const m of remaining.matchAll(rateRe)) {
+    const rate = Number(m[1]);
+    if (rate >= 0.5 && Number.isFinite(rate)) {
+      result.effOverride = Math.round(rate * 10) / 10;
+      matchedAny = true;
+    }
+    remaining = consume(remaining, m.index, m[0].length);
+  }
+  const extraRe = new RegExp(`(ทิป|แคมเปญ|อินเซนทีฟ|อินเซ็นทีฟ|โบนัส)\\s*(?:ได้|อีก|เพิ่ม)?\\s*(${NUM_WORD_PAT})${NON_CURRENCY_UNIT_LOOKAHEAD}`, 'gi');
+  let includedUntil = -1;
+  for (const m of remaining.matchAll(extraRe)) {
+    const v = parseThaiNumber(m[2]);
+    const prefix = remaining.slice(0, m.index).trimEnd();
+    if (v > 0 && v <= 500000 && !/(?:ให้|จ่าย|เสีย)\s*$/.test(prefix)) {
+      const st = Math.round(v * 100);
+      if (m[1] === 'ทิป') result.tipSatang += st;
+      else result.campaignSatang += st;
+      const continuesGroup = includedUntil >= 0 && /^(?:และ|กับ|,)?$/.test(raw.slice(includedUntil, m.index).trim());
+    if (continuesGroup || (/(?:รวม|ในนี้|ในนั้น|รวมถึง|แบ่งเป็น)$/.test(prefix) && !/ไม่รวม$/.test(prefix))) {
+      includedUntil = m.index + m[0].length;
+        result.includedExtrasSatang += st;
+      }
+      matchedAny = true;
+      remaining = consume(remaining, m.index, m[0].length);
+    }
+  }
+
 
   // =========================================================================
   // PRIORITY 1: Distance & Duration (prevents numeric backtracking into money)
@@ -363,6 +394,11 @@ export function parseThaiVoiceCommand(transcript) {
   // =========================================================================
   // PRIORITY 6: Ambiguous / Unclassified
   // =========================================================================
+  if (result.includedExtrasSatang > result.totalIncomeSatang) {
+    result.ambiguous = true;
+  } else {
+    result.totalIncomeSatang -= result.includedExtrasSatang;
+  }
   if (!matchedAny) {
     result.ambiguous = true;
     pushWarn('คำสั่งเสียงไม่ชัดเจนหรือไม่ระบุจำนวนเงิน กรุณาตรวจสอบและกรอกเอง');

@@ -1001,3 +1001,42 @@ test('Surgical UI Polish (UI-1..UI-5): wear presets & hint, Cozy Coach pills & f
 
 
 
+
+test('Voice and scan add to one tip field, preserve distance and never count included amounts twice', async t => {
+  const { page, errors } = await openApp(t, {
+    query: '?plus=preview', viewport: { width: 320, height: 740 },
+    api: async (_, url) => {
+      if (url.pathname === '/api/me') return { json: { configured: true, loggedIn: true, user: { id: 'driver', sub: 'driver', name: 'Test' } } };
+      if (url.pathname === '/api/ai-scan') return { json: { ok: true, succeededCount: 1, failedCount: 0, items: [{
+        ok: true, eligibility: 'eligible', canSelect: true, includeByDefault: true, selected: true,
+        documentType: 'app_summary', platform: 'Bolt', amountSatang: 100000, deductionsSatang: 12000,
+        tipSatang: 5000, campaignSatang: 20000, tipIncluded: true, campaignIncluded: false
+      }] } };
+    }
+  });
+  page.setDefaultTimeout(5000);
+  await page.click('#btn-open-voice-log');
+  await page.fill('#inp-voice-transcript', 'Grab 900 ทิป 50 โบนัส 100 วิ่ง 85 โล กินน้ำมัน 14.5 กม.ต่อลิตร');
+  await page.click('#btn-voice-apply');
+  assert.equal(await page.inputValue('#inp-payout'), '900');
+  assert.equal(await page.inputValue('#inp-tip'), '150');
+  assert.equal(await page.inputValue('#inp-km'), '85');
+  assert.equal(await page.inputValue('#inp-eff-override'), '14.5');
+  await page.click('#btn-open-ai-scan');
+  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=', 'base64');
+  await page.setInputFiles('#inp-ai-scan-files', { name: 'summary.png', mimeType: 'image/png', buffer });
+  await page.getByLabel('แยกทิป/แคมเปญลงช่องทิป (ไม่นับซ้ำ)').check();
+  assert.match(await page.innerText('#ai-scan-results'), /รายการหักเงินรวม ฿120/);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    assert.ok(await page.locator('#modal-ai-scan .vroomi-p1-modal-sheet').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  }
+  await page.click('#btn-ai-scan-apply');
+  assert.equal(await page.inputValue('#inp-payout'), '1850');
+  assert.equal(await page.inputValue('#inp-tip'), '400');
+  await page.click('#btn-save-today');
+  await page.waitForFunction(() => Object.keys(localStorage).some(key => key.endsWith('vroomi_logs_v1') &&
+    JSON.parse(localStorage.getItem(key))?.some(row => row.payout === 1850 && row.tip === 400)));
+  assert.equal(await page.inputValue('#inp-eff-override'), '');
+  assert.deepEqual(errors, []);
+});

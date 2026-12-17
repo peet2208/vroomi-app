@@ -100,7 +100,7 @@ test('model allowlist defaults to gemini-3.5-flash-lite, supports allowlisted ov
   assert.equal(resolveGeminiModel({}).model, 'gemini-3.5-flash-lite');
   assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-3.5-flash-lite' }).allowed, true);
   assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-3.8-flash' }).allowed, true);
-  assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-2.5-flash-lite' }).allowed, true);
+  assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-2.5-flash-lite' }).allowed, false);
   assert.equal(resolveGeminiModel({ GEMINI_MODEL: 'gemini-2.5-pro' }).allowed, false);
   assert.equal(isAiScanEnabled({ GEMINI_API_KEY: 'k', AI_SCAN_ALLOW_IN_MEMORY_RL: '1', GEMINI_MODEL: 'gemini-2.5-pro' }).ok, false);
 
@@ -121,7 +121,7 @@ test('model allowlist defaults to gemini-3.5-flash-lite, supports allowlisted ov
   });
   assert.ok(sentUrl.includes('/models/gemini-3.5-flash-lite:generateContent'));
   assert.equal(sentBody.generationConfig.responseMimeType, 'application/json');
-  assert.equal(sentBody.generationConfig.maxOutputTokens, 512);
+  assert.equal(sentBody.generationConfig.maxOutputTokens, 1024);
   assert.equal('temperature' in sentBody.generationConfig, false);
   assert.equal('topP' in sentBody.generationConfig, false);
   assert.equal('topK' in sentBody.generationConfig, false);
@@ -626,4 +626,53 @@ test('income tax fields: optional satang, null when absent/invalid, never guesse
   assert.equal(negDeduct.withholdingTaxSatang, 4643);
   const huge = normalizeIncomeExtraction({ ...base, grossAmount: 9999999999 });
   assert.equal(huge.grossAmountSatang, null);
+});
+
+test('transient failures retry once then switch model, without retrying permanent errors', async () => {
+  for (const statuses of [[503, 500, 200], [500, 200], [503, 503, 503], [429], [403], [404]]) {
+    const models = [];
+    const result = await processAiScanRequest({
+      mode: 'income', images: [{ mimeType: 'image/png', dataBase64: makeFakePng(92) }],
+      env: { GEMINI_API_KEY: 'test-key' },
+      fetchImpl: async (url, opts) => {
+        const status = statuses[models.length];
+        models.push(url.split('/models/')[1].split(':')[0]);
+        const prompt = JSON.parse(opts.body).contents[0].parts[0].text;
+        for (const hint of ['รายได้วันนี้', 'ดูรายละเอียด', 'ทำรายการเสร็จสมบูรณ์', 'รายการหักเงิน']) assert.ok(prompt.includes(hint));
+        return status === 200 ? mockGeminiResponse({ documentType: 'app_summary', platform: 'Bolt', amount: 600 })
+          : new Response('', { status });
+      }
+    });
+    assert.deepEqual(models, [DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash'].slice(0, statuses.length));
+    assert.equal(result.items[0].ok, statuses.at(-1) === 200);
+    if (result.items[0].ok) assert.equal(result.items[0].model, models.at(-1));
+  }
+});
+
+test('Grab dark labels override a mistaken Bolt classification and Bolt deductions stay separate from net', () => {
+  const slip = { documentType: 'app_summary', platform: 'Bolt', amount: 900, deductions: -120.5,
+    tip: 50, campaign: 200, tipIncluded: true, campaignIncluded: false };
+  const grab = normalizeIncomeExtraction({ ...slip, screenLabels: ['รายได้วันนี้', 'ดูรายละเอียด', 'ทำรายการเสร็จสมบูรณ์'] });
+  assert.equal(grab.platform, 'Grab');
+  assert.equal(grab.deductionsSatang, null);
+  const bolt = normalizeIncomeExtraction(slip);
+  assert.equal(bolt.deductionsSatang, 12050);
+  assert.equal(bolt.platformFeeSatang, null);
+  assert.equal(bolt.amountSatang, 90000);
+  assert.deepEqual([bolt.tipSatang, bolt.campaignSatang, bolt.tipIncluded, bolt.campaignIncluded], [5000, 20000, true, false]);
+});
+
+test('preview splits only included amounts and rejects unsafe splits', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const split = Function('return ' + html.slice(html.indexOf('function splitScanIncome('), html.indexOf('function selectedScanIncome(')))();
+  const item = { amountSatang: 90000, tipSatang: 5000, campaignSatang: 20000 };
+  assert.deepEqual(split(item), { payout: 90000, tips: 0 });
+  item.splitTips = true;
+  assert.equal(split(item), null);
+  for (const tipIncluded of [true, false]) for (const campaignIncluded of [true, false]) {
+    const r = split({ ...item, tipIncluded, campaignIncluded });
+    assert.equal(r.tips, 25000);
+    assert.equal(r.payout + r.tips, 90000 + (tipIncluded ? 0 : 5000) + (campaignIncluded ? 0 : 20000));
+  }
+  assert.equal(split({ ...item, amountSatang: 100, tipIncluded: true, campaignIncluded: true }), null);
 });

@@ -2793,6 +2793,7 @@ test('Energy Share Card: lazy-loaded 4 themes render 1080x1350 PNG and 2-source 
     }
   });
 
+  page.setDefaultTimeout(20000); // Allow software canvas encoding in headless Chromium.
   // Zero lazy background fetches on initial load
   assert.deepEqual(loadedBgs, []);
 
@@ -3719,14 +3720,17 @@ for (const width of [320,360,390]) for (const dark of [false,true]) {
     const date=p.locator('#inp-fl-date');
     assert.equal(await date.inputValue(),'2026-12-12');
     assert.equal(await date.getAttribute('max'),'2026-12-12');
-    await date.fill('2026-12-13');
+    // Inject an impossible future value to exercise the save guard behind the Thai picker.
+    await date.evaluate(input => { input.value = '2026-12-13'; input.dispatchEvent(new Event('input')); });
     assert.equal(await date.evaluate(e=>e.validity.rangeOverflow),true);
     await p.fill('#inp-fl-baht','300');
     await p.fill('#inp-fl-odo','10100');
     await p.click('#btn-fl-part');
     await p.click('#btn-fl-save');
     assert.deepEqual(await read(),fuelEnds);
-    await date.fill('2026-12-02');
+    await p.click('#fl-date-trigger');
+    await p.click('[data-vdp-iso="2026-12-02"]');
+    await p.click('#vdp-btn-confirm');
     assert.match(await p.innerText('#fl-date-label'),/2569/);
     await checkCostLayout(p,'#fl-form-wrap');
     await checkCostLayout(p,'#fl-history-list');

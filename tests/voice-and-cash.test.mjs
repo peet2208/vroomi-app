@@ -261,3 +261,23 @@ test('Cash Quick Add: 1200 + 500 = 1700, multi-round, edit, undo, double-tap, sa
   assert.ok(merged.startsWith('กะดึกวันศุกร์ | '));
   assert.ok(merged.includes('เงินสด/งานนอก +0.10 บาท'));
 });
+
+test('litres per shift do not create distance, fuel charges or expenses', () => {
+  for (const [text, rate] of [['15 โลลิตร', 15], ['14.5 กม.ต่อลิตร', 14.5], ['กินน้ำมัน 16 โลลิตร', 16], ['๑๓ กม./ลิตร', 13]]) {
+    const p = parseThaiVoiceCommand(text);
+    assert.equal(p.effOverride, rate);
+    assert.equal(p.km, null);
+    assert.equal(p.energy, null);
+    assert.deepEqual(p.expenses, []);
+    assert.equal(p.ambiguous, false);
+  }
+});
+
+test('extras stay out of platform income and split explicitly included tips', () => {
+  const p = parseThaiVoiceCommand('Grab 900 ทิป 50 แคมเปญ 200 อินเซนทีฟ 150 โบนัส 100 วิ่ง 85 โล 15 โลลิตร');
+  assert.deepEqual([p.totalIncomeSatang, p.tipSatang, p.campaignSatang, p.km, p.effOverride], [90000, 5000, 45000, 85, 15]);
+  assert.equal(parseThaiVoiceCommand('รายได้ 1000 รวมทิป 50').totalIncomeSatang, 95000);
+  assert.equal(parseThaiVoiceCommand('รายได้ 1000 รวมทิป 50 และโบนัส 100').totalIncomeSatang, 85000);
+  assert.equal(parseThaiVoiceCommand('รายได้ 1000 ไม่รวมทิป 50').totalIncomeSatang, 100000);
+  assert.equal(parseThaiVoiceCommand('โบนัส 100').totalIncomeSatang, 0);
+});
