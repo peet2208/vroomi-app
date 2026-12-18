@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Ij0Iuc49B8njpv54AHCKqdJwz3danp5z5hpWx6Z99RY=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-pX2He+RJzFcfo/N9eYR99tYiJtjoDs+gsa+XkVsXxw0=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -265,6 +265,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     body.dark-mode #oil-mascot-mini,
     body.dark-mode #donate-mini-mascot,
+    #time-plat-grid > div { flex-wrap: wrap; }
+    #time-plat-grid span:first-child { white-space: normal; overflow-wrap: anywhere; }
+    #time-plat-grid span:last-child { white-space: nowrap; }
+    #time-rate-badge, #time-plat-note, #v-plan-res-sub { color: var(--ink-main) !important; }
+    #v-plan-res-hrs[data-level="normal"] { color: #20583e !important; }
+    body.dark-mode #v-plan-res-hrs[data-level="normal"] { color: #8ee0b8 !important; }
+    #v-plan-res-hrs[data-level="heavy"] { color: #873900 !important; }
+    #v-plan-res-hrs[data-level="blocked"] { color: #913328 !important; }
+    body.dark-mode #v-plan-res-hrs[data-level="heavy"] { color: #ffbd73 !important; }
+    body.dark-mode #v-plan-res-hrs[data-level="blocked"] { color: #ffafa3 !important; }
+
     body.dark-mode #time-care-mascot {
       border-color: #3c342b !important;
       background-color: #29241e !important;
@@ -3774,30 +3785,30 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div class="text-[11px] font-semibold text-[#75685c]">วันทอง &amp; แพลตฟอร์มที่คุ้มเวลาสุด (กำไร/ชม.)</div>
               <div id="time-day-bars" class="space-y-1.5 text-xs"></div>
               <div id="time-plat-grid" class="grid grid-cols-2 gap-2 pt-1"></div>
-              <p id="time-plat-note" class="text-[11px] text-[#75685c] hidden">รวมชั่วโมงจากกะที่กรอกเวลา กราฟรายแอปใช้เฉพาะกะที่ขับแอปเดียว</p>
+              <p id="time-plat-note" class="text-[11px] text-[#75685c] hidden">รวมชั่วโมงจากกะที่กรอกเวลาจริง • คำนวณจากกำไรการวิ่งก่อนหักค่างวดรถ</p>
             </div>
 
             <!-- Interactive Monthly Income Planner -->
             <div class="pt-3 border-t border-[#f0e9de] space-y-2.5">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between">
                 <span class="text-[11px] font-bold text-[#5a4e43]">ลองปรับเป้ารายเดือน</span>
                 <span id="time-rate-badge" class="text-[10px] font-semibold text-[#489b75] tabular">อิงเรต ฿180/ชม.</span>
               </div>
               <div>
                 <div class="flex justify-between text-[11px] mb-1">
-                  <span class="text-[#75685c]">เป้ากำไรต่อเดือน</span>
+                  <span class="text-[#75685c]">เป้ากำไรการวิ่งก่อนหักค่างวด</span>
                   <strong id="v-plan-target-lbl" class="text-[#489b75] tabular">฿25,000</strong>
                 </div>
-                <input id="v-plan-target" type="range" min="10000" max="50000" step="1000" value="25000" class="w-full accent-[#489b75] cursor-pointer" />
+                <input id="v-plan-target" aria-label="เป้ากำไรการวิ่งต่อเดือน" type="range" min="10000" max="50000" step="1000" value="25000" class="w-full accent-[#489b75] cursor-pointer" />
               </div>
               <div>
                 <div class="flex justify-between text-[11px] mb-1">
                   <span class="text-[#75685c]">วันหยุดต่อเดือน</span>
                   <strong id="v-plan-off-lbl" class="text-[#2e261f] tabular">4 วัน (วิ่ง 26 วัน)</strong>
                 </div>
-                <input id="v-plan-off" type="range" min="0" max="12" step="1" value="4" class="w-full accent-[#489b75] cursor-pointer" />
+                <input id="v-plan-off" aria-label="วันหยุดต่อเดือน" type="range" min="0" max="12" step="1" value="4" class="w-full accent-[#489b75] cursor-pointer" />
               </div>
-              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] text-center">
+              <div aria-live="polite" aria-atomic="true" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] text-center">
                 <div id="v-plan-res-hrs" class="text-lg font-extrabold text-[#489b75] tabular">วิ่งวันละ 5.3 ชม.</div>
                 <div id="v-plan-res-sub" class="text-[11px] text-[#75685c] tabular mt-0.5">เป้าวันละ ฿962 • รวมประมาณ 139 ชม./เดือน</div>
               </div>
@@ -16310,8 +16321,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       // ==========================================
       const vizBtnTime = document.getElementById('viz-btn-time');
       const vizTimePanel = document.getElementById('viz-time-panel');
-      let avgHourlyRateForPlanner = 180;
-      let hasRealHourlyRate = false;
+      let avgHourlyRateForPlanner = null;
 
       function switchVizV14(mode) {
         currentVizMode = mode;
@@ -16337,6 +16347,43 @@ body:not(.dark-mode) #vroomi-preview-bar {
       el.vizBtnChart.onclick = () => switchVizV14('chart');
       if (vizBtnTime) vizBtnTime.addEventListener('click', () => switchVizV14('time'));
 
+      // Shift cash already includes tips, energy and shift expenses. Allocate only
+      // separate expense entries by time, never daily instalments or tax reserves.
+      function timedRunProfits(records) {
+        const byDate = new Map();
+        const shifts = [];
+        for (const r of records) {
+          const iso = r.isoDate || todayISO();
+          if (!byDate.has(iso)) byDate.set(iso, { hours: 0, expenseCash: 0 });
+          const day = byDate.get(iso);
+          const hrs = Number(r.hours);
+          if (isQuickExpenseRec(r)) {
+            day.expenseCash += Number(r.cashFlow) || 0;
+          } else if (Number.isFinite(hrs) && hrs > 0) {
+            day.hours += hrs;
+            const net = r.cashFlow == null ? Number(r.net) || 0
+              : (Number(r.cashFlow) || 0) - (Number(r.wearCost) || 0);
+            shifts.push({ r, iso, hrs, net });
+          }
+        }
+        for (const shift of shifts) {
+          const day = byDate.get(shift.iso);
+          shift.net += day.expenseCash * shift.hrs / day.hours;
+        }
+        return shifts;
+      }
+
+      function recentRunRate(records, today) {
+        const start = addCalendarDays(today, -29);
+        const recent = records.filter(r => r.isoDate >= start && r.isoDate <= today);
+        let profit = 0, hours = 0;
+        for (const shift of timedRunProfits(recent)) {
+          profit += shift.net;
+          hours += shift.hrs;
+        }
+        return hours ? profit / hours : null;
+      }
+
       function updateMonthlyPlanner() {
         const tInp = document.getElementById('v-plan-target');
         const oInp = document.getElementById('v-plan-off');
@@ -16357,24 +16404,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const target = parseInt(tInp.value, 10) || 25000;
         const offDays = parseInt(oInp.value, 10) || 0;
         const workDays = Math.max(1, (tInp.dataset.plan && days === 31 ? 31 : 30) - offDays);
-        const rate = hasRealHourlyRate ? avgHourlyRateForPlanner : 180;
+        const rate = avgHourlyRateForPlanner ?? 180;
         const dailyTarget = target / workDays;
 
         document.getElementById('v-plan-target-lbl').textContent = '฿' + target.toLocaleString();
         document.getElementById('v-plan-off-lbl').textContent = `${offDays} วัน (วิ่ง ${workDays} วัน)`;
         const result = document.getElementById('v-plan-res-hrs');
         const detail = document.getElementById('v-plan-res-sub');
-        if (rate > 0) {
-          const totalHrs = target / rate;
-          result.textContent = `วิ่งวันละ ${(totalHrs / workDays).toFixed(1)} ชม.`;
-          detail.textContent = `เป้าวันละ ฿${Math.round(dailyTarget).toLocaleString()} • รวมประมาณ ${Math.round(totalHrs)} ชม./เดือน`;
+        const hours = rate > 0 ? dailyTarget / rate : Infinity;
+        if (!Number.isFinite(hours) || hours > 24) {
+          result.dataset.level = 'blocked';
+          result.textContent = rate > 0 ? 'เกิน 24 ชม./วัน' : 'กำไรต่อชั่วโมงยังไม่เป็นบวก';
+          detail.textContent = rate > 0
+            ? 'เป้าสูงเกินสถิติปัจจุบัน ลองลดเป้าหรือเพิ่มวันวิ่ง'
+            : 'ลองทบทวนรายรับและต้นทุน เมื่อมีกำไรแล้วค่อยปรับเป้าหรือเพิ่มวันวิ่ง';
         } else {
-          result.textContent = 'กำไรเฉลี่ยยังไม่เป็นบวก';
-          detail.textContent = `เป้าวันละ ฿${Math.round(dailyTarget).toLocaleString()} • คำนวณชั่วโมงถึงเป้าได้เมื่อมีกำไรเฉลี่ย`;
+          result.dataset.level = hours > 12 ? 'heavy' : 'normal';
+          result.textContent = `วิ่งวันละ ${hours.toFixed(1)} ชม.`;
+          const warning = hours > 12 ? 'ค่อนข้างหนัก อย่าลืมพักและดูแลสุขภาพ • ' : '';
+          detail.textContent = `${warning}เป้าวันละ ฿${Math.round(dailyTarget).toLocaleString()} • รวมประมาณ ${Math.round(target / rate)} ชม./เดือน`;
         }
         const shownRate = `${rate < 0 ? '-' : ''}฿${Math.round(Math.abs(rate))}/ชม.`;
-        document.getElementById('time-rate-badge').textContent = hasRealHourlyRate
-          ? `อิงสถิติจริงของคุณ ${shownRate}`
+        document.getElementById('time-rate-badge').textContent = avgHourlyRateForPlanner !== null
+          ? `อิงสถิติจริงของคุณ (30 วันล่าสุด) ${shownRate}`
           : `อิงค่าประมาณ ${shownRate}`;
       }
 
@@ -16420,73 +16472,46 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         careDesc.textContent += ` (${formatThaiDateRange(rangeStart, rangeEnd)})`;
 
-        const days = aggregateByDay(list);
-        const timed = list.filter((r) => !isQuickExpenseRec(r) && Number(r.hours) > 0 && Number.isFinite(Number(r.hours)));
+        avgHourlyRateForPlanner = recentRunRate(logs, today);
+        const timed = timedRunProfits(list);
         const dayBarsEl = document.getElementById('time-day-bars');
         const platGridEl = document.getElementById('time-plat-grid');
         document.getElementById('time-plat-note').classList.toggle('hidden', !timed.length);
 
         if (timed.length === 0) {
-          hasRealHourlyRate = false;
           dayBarsEl.innerHTML = '<div class="text-[11px] text-[#a6998c] py-2 text-center">จดชั่วโมงขับอย่างน้อย 1 กะ เพื่อดูวันทองและแอปที่คุ้มที่สุดของคุณ</div>';
           platGridEl.innerHTML = '';
         } else {
-          const statsByDate = Object.create(null);
-          for (const r of timed) {
-            const iso = r.isoDate || todayISO();
-            if (!statsByDate[iso]) {
-              const day = days[iso];
-              const expenseCash = day.expenses.reduce((sum, expense) => sum + (Number(expense.cashFlow) || 0), 0);
-              statsByDate[iso] = { hours: 0, costs: day.fixed + day.taxIns - expenseCash };
-            }
-            statsByDate[iso].hours += Number(r.hours);
-          }
-
-          let totNet = 0;
-          let totHrs = 0;
           const dowNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
           const dowStats = {};
           const platStats = Object.create(null);
 
-          for (const r of timed) {
-            const iso = r.isoDate || todayISO();
-            const hrs = Number(r.hours) || 0;
-            const day = statsByDate[iso];
-            // Share day-level costs across recorded hours so they are counted once.
-            const dayCostShare = day.costs * hrs / day.hours;
-            const shiftNet = r.cashFlow == null ? (Number(r.net) || 0) : (Number(r.cashFlow) || 0) - (Number(r.wearCost) || 0);
-            const trueShiftNet = shiftNet - dayCostShare;
-
-            totNet += trueShiftNet;
-            totHrs += hrs;
-
+          for (const { r, iso, hrs, net } of timed) {
             const p = iso.split('-').map(Number);
             if (p.length === 3) {
               const dow = new Date(p[0], p[1] - 1, p[2]).getDay();
               if (!dowStats[dow]) dowStats[dow] = { name: dowNames[dow], net: 0, hrs: 0 };
-              dowStats[dow].net += trueShiftNet;
+              dowStats[dow].net += net;
               dowStats[dow].hrs += hrs;
             }
-            const [platform, ...otherPlatforms] = cardPlatforms([r]);
-            if (platform && platform !== 'งานสด' && !otherPlatforms.length) {
+            const platform = cardPlatforms([r]).sort().join(' + ');
+            if (platform && platform !== 'งานสด') {
               if (!platStats[platform]) platStats[platform] = { name: platform, net: 0, hrs: 0 };
-              platStats[platform].net += trueShiftNet;
+              platStats[platform].net += net;
               platStats[platform].hrs += hrs;
             }
           }
-
-          hasRealHourlyRate = true;
-          avgHourlyRateForPlanner = totNet / totHrs;
 
           const fmtRate = (rate) => `${rate < 0 ? '-฿' : '฿'}${Math.round(Math.abs(rate))}/ชม.`;
 
           const dowList = Object.values(dowStats)
             .map((d) => ({ ...d, rate: d.net / d.hrs }))
             .sort((a, b) => b.rate - a.rate);
-          const maxRate = Math.max(100, ...dowList.map((d) => Math.abs(d.rate)));
+          const peak = Math.max(0, ...dowList.map(d => d.rate));
+          const lowest = Math.min(0, ...dowList.map(d => d.rate));
 
           dayBarsEl.innerHTML = dowList.map((d, idx) => {
-            const w = Math.max(14, Math.min(100, Math.round((Math.abs(d.rate) / maxRate) * 100)));
+            const w = d.rate < 0 ? (d.rate / lowest) * 25 : peak ? (d.rate / peak) * 100 : 0;
             const barCol = d.rate < 0 ? '#eb7a6b' : (idx === 0 ? '#489b75' : '#f2b44d');
             return `
               <div class="flex items-center gap-2">

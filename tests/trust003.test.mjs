@@ -44,7 +44,14 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   const h=new Function(helpers+';return {accountScope,workspaceKey,selectWorkspace,ownerMatches}')();
   const sync=extract(html,'      function currentCloudOwner()','      function renderCloudSyncUI()');
   const init=extract(html,'      async function initCloudSync()','      const btnCloseSync2');
-  await test('Sprint frontend inline application syntax',()=>{const script=html.match(/<script>\s*\(async \(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/,'').replace(/<\/script>$/,'');new Function(script);return true});
+  await test('Sprint frontend inline application syntax', () => {
+    // Helper declarations can precede the app bootstrap in the same script.
+    const app = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .find(([, source]) => source.includes('(async () => {'));
+    if (!app) throw Error('missing inline application');
+    new Function(app[1]);
+    return true;
+  });
   await test('first guest preserves legacy',()=>h.selectWorkspace(G,null,false)==='legacy');
   await test('A signs in to its own scope',()=>h.selectWorkspace(A,'legacy',false)==='account:A');
   await test('B never selects A scope on successful identity',()=>h.selectWorkspace(B,'account:A',true)==='account:B');
