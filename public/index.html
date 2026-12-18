@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-D2N1ESMcDwGGEd0SQP+6GvP8yIc4KDWpfu5YQSqIphs=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-qDuxmjmXGUUAGpRxVkS/6iR49DbMmS72txkOavjYmtQ=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -38,7 +38,7 @@
     .v-ico { width: 19px; height: 19px; flex-shrink: 0; display: inline-block; vertical-align: -0.22em; }
     .v-ico-sm { width: 16px; height: 16px; }
     body.dark-mode .v-ico { filter: drop-shadow(0 0 1px rgba(255, 246, 232, 0.28)); }
-    .v-card-icon { display: inline-block; width: 28px; height: 28px; flex-shrink: 0; vertical-align: middle; }
+    .v-card-icon { display: inline-block; object-fit: contain; flex-shrink: 0; vertical-align: middle; }
     #pill-fuel-line, #pill-eff-line { white-space: nowrap; }
     @media (max-width: 359px) {
       #global-utility-bar { gap: 3px; }
@@ -3273,7 +3273,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <button id="btn-toggle-tip" type="button"
               class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] text-xs font-semibold text-[#5a4e43] hover:bg-[#f3ede3] transition cursor-pointer vroomi-tip-toggle">
               <span class="flex items-center gap-1.5">
-                <span><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="28" height="28" alt=""></span>
+                <span><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="30" height="30" alt=""></span>
                 <span>ทิป / อินเซนทีฟ</span>
                 <span class="text-[10.5px] font-normal text-[#8c7e70]">(ไม่บังคับ)</span>
               </span>
@@ -3528,7 +3528,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               </button>
               <button id="btn-open-energy-card-summary" type="button" title="แชร์การ์ดค่าพลังงาน"
                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[10.5px] font-bold text-[#276348] hover:border-[#489b75] cursor-pointer whitespace-nowrap">
-                <span aria-hidden="true">🖼️</span>
+                <img class="v-card-icon" src="/icons/icon-share-card.webp" width="22" height="22" alt="">
                 <span>การ์ดพลังงาน</span>
               </button>
             </div>
@@ -3568,7 +3568,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
 
         <div id="plus-history-actions" class="hidden plus-history-actions" aria-label="เครื่องมือสรุปยอด">
-          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog">📊 ดูความคุ้ม &amp; ภาษี</button>
+          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="26" height="26" alt=""> ดูความคุ้ม &amp; ภาษี</button>
           <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog">📄 พิมพ์สรุปรายได้ (PDF)</button>
         </div>
       <!-- V2.5 Two-Layer Monthly Fixed Cost & Break-Even Reality Card -->
@@ -3579,7 +3579,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           <div class="flex items-center justify-between gap-2 text-xs tabular">
             <span class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
-              <span class="shrink-0"><img class="v-card-icon" src="/icons/icon-installment.webp" width="28" height="28" alt=""></span>
+              <span class="shrink-0"><img class="v-card-icon" src="/icons/icon-installment.webp" width="30" height="30" alt=""></span>
               <span id="inst-title-lbl" class="truncate">เก็บค่างวด+ประกัน (0 วัน)</span>
             </span>
             <span class="flex items-center gap-1.5 shrink-0">
@@ -4052,7 +4052,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </button>
         </div>
         <details class="cozy-card wellness" id="life-goal">
-          <summary><img class="v-card-icon" src="/icons/icon-goal-sprout.webp" width="28" height="28" alt=""> วางแผนเป้าหมายชีวิต</summary>
+          <summary><img class="v-card-icon" src="/icons/icon-goal-sprout.webp" width="36" height="36" alt=""> วางแผนเป้าหมายชีวิต</summary>
           <form id="life-form" class="well-stack tabular" novalidate>
             <p>ใส่เฉพาะค่าใช้จ่ายส่วนตัวต่อเดือน เว้นว่างได้ ไม่ต้องรวมค่างวดและต้นทุนรถ</p>
             <div class="life-monthly">
@@ -9605,7 +9605,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               const tipSub = calTipParts.length > 3
                 ? ` (${calTipParts.length} ครั้ง)`
                 : (calTipParts.length > 1 ? ` (${calTipParts.map((n) => '฿' + fmt(n)).join(' + ')})` : '');
-              rows.push(`<div class="flex items-center justify-between gap-2 text-[#5a4e43]"><span class="min-w-0"><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="28" height="28" alt=""> ทิป / อินเซนทีฟ${tipSub}</span><span class="font-bold text-[#489b75] tabular shrink-0 whitespace-nowrap">+฿${fmt(calDayTip)}</span></div>`);
+              rows.push(`<div class="flex items-center justify-between gap-2 text-[#5a4e43]"><span class="min-w-0"><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="30" height="30" alt=""> ทิป / อินเซนทีฟ${tipSub}</span><span class="font-bold text-[#489b75] tabular shrink-0 whitespace-nowrap">+฿${fmt(calDayTip)}</span></div>`);
             }
             if (info.energy > 0) {
               rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>${isEVFuel() ? '<svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bolt"/></svg> ค่าไฟ' : '<svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-fuel"/></svg> ค่าพลังงาน'}</span><span class="font-bold text-[#9a6714] tabular">-฿${fmt(info.energy)}</span></div>`);
@@ -11498,7 +11498,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 ? ` (${singleRec.tipItems.map((n) => '฿' + fmt(n)).join(' + ')})`
                 : '');
             const singleTipRow = singleTip > 0
-              ? `<div class="flex items-center justify-between gap-2 text-[11.5px] font-semibold"><span class="text-[#5a4e43] min-w-0"><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="28" height="28" alt=""> ทิป / อินเซนทีฟ${singleTipParts}</span><span class="font-bold text-[#489b75] tabular shrink-0 whitespace-nowrap">+฿${fmt(singleTip)}</span></div>`
+              ? `<div class="flex items-center justify-between gap-2 text-[11.5px] font-semibold"><span class="text-[#5a4e43] min-w-0"><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="30" height="30" alt=""> ทิป / อินเซนทีฟ${singleTipParts}</span><span class="font-bold text-[#489b75] tabular shrink-0 whitespace-nowrap">+฿${fmt(singleTip)}</span></div>`
               : '';
             revenueHtml = `
               <div class="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
