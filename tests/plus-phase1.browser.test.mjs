@@ -1190,3 +1190,99 @@ test('EX-086 offline expiry closes Plus, online recovery shows the actual server
   assert.match(await page.innerText('#trial-detail'),/จดยอดและดูกำไร/);
   assert.deepEqual(errors,[]);
 });
+
+test('Header CTA: guest, dismissed, preview link and flag off', async t => {
+  for (const [enabled,query,label] of [
+    [false,'',null], [false,'?plus=preview','✦ PLUS ทดลอง'],
+    [true,'?plus=preview','✨ PLUS'], [true,'','✨ ลองฟรี 7 วัน']
+  ]) {
+    const {page,errors}=await openApp(t,{query,api:(_,url)=>url.pathname==='/api/me'?
+      {json:{configured:true,loggedIn:false,...(enabled?{trial:{}}:{})}}:null});
+    page.setDefaultTimeout(6000);
+    const menu=page.locator('#trial-menu');
+    const badge=page.locator('#vroomi-plus-header-badge');
+    await page.waitForFunction(()=>localStorage.getItem('vroomi_trust_active_scope_v1')!==null ||
+      document.querySelector('#inp-date').value);
+    if(query) {
+      await badge.waitFor();
+      assert.equal(await badge.innerText(),label);
+      assert.equal(await menu.isVisible(),false);
+    } else if(enabled) {
+      await menu.waitFor();
+      assert.equal(await menu.innerText(),label);
+      await menu.click();
+      await page.click('#trial-close');
+      await page.reload();
+      await menu.waitFor();
+      assert.equal(await menu.innerText(),label);
+      await menu.click();
+      await page.waitForSelector('#trial-sheet[open]');
+    } else {
+      assert.equal(await menu.isVisible(),false);
+      assert.equal(await badge.isVisible(),false);
+    }
+    assert.deepEqual(errors,[]);
+  }
+});
+
+test('Header CTA: loading, paid, preview/admin, free, active, expired, error, offline and stable mobile geometry',async t=>{
+  let tier='paid', release;
+  const delay=new Promise(resolve=>{release=resolve});
+  const {page,errors}=await openApp(t,{api:async(_,url)=>{
+    if(url.pathname==='/api/me')return {json:{configured:true,loggedIn:true,user:{id:'driver',sub:'driver'},trial:{}}};
+    if(url.pathname==='/api/plus-trial'){
+      await delay;
+      return tier==='error'?{status:503,json:{ok:false}}:
+        {json:{owner:'driver',ok:true,tier,now:1000,end:4.5*86400000+1000,remaining:4,total:1}};
+    }
+  }});
+  page.setDefaultTimeout(6000);
+  const menu=page.locator('#trial-menu');
+  await menu.waitFor();
+  assert.equal(await menu.innerText(),'✨ PLUS');
+  await menu.evaluate(el=>{
+    window.labels=[];
+    new MutationObserver(()=>window.labels.push(el.textContent)).observe(el,{childList:true});
+  });
+  release();
+  await page.waitForSelector('body.vroomi-plus-active');
+  assert(!await page.evaluate(()=>window.labels.some(s=>s.includes('ลองฟรี'))));
+  const update=async (next,label)=>{
+    tier=next;
+    const response=page.waitForResponse(r=>r.url().endsWith('/api/plus-trial'));
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await response;
+    await page.waitForFunction(label=>document.querySelector('#trial-menu').textContent===label,label);
+    assert.ok((await menu.getAttribute('aria-label')).includes(label));
+  };
+  for(const width of [320,360,390,430]){
+    await page.setViewportSize({width,height:740});
+    for(const dark of [false,true]){
+      await page.emulateMedia({reducedMotion:dark?'reduce':'no-preference'});
+      await page.evaluate(d=>document.body.classList.toggle('dark-mode',d),dark);
+      let previous;
+      for(const [next,label] of [['paid','✨ PLUS'],['preview','✨ PLUS'],['free','✨ ลองฟรี 7 วัน'],['active','✨ PLUS · เหลือ 5 วัน'],['expired','✨ ดูแพ็กเกจ Plus']]){
+        await update(next,label);
+        const box=await menu.evaluate(el=>{
+          const rect=el.getBoundingClientRect();
+          const safe=['#header-veh-icon','header .brand-font','header nav','#btn-header-sos'].every(sel=>{
+            const other=document.querySelector(sel).getBoundingClientRect();
+            return other.right<=rect.left || other.left>=rect.right || other.bottom<=rect.top || other.top>=rect.bottom;
+          });
+          return [rect.x,rect.y,rect.width,rect.height,safe && rect.right<=innerWidth &&
+            el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth];
+        });
+        assert.equal(box[4],true,width+' '+label);
+        if(previous)assert.deepEqual(box,previous,width+' '+label);
+        previous=box;
+      }
+      if(dark)assert.equal(await menu.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+    }
+  }
+  await update('free','✨ ลองฟรี 7 วัน');
+  await update('error','✨ PLUS');
+  await update('free','✨ ลองฟรี 7 วัน');
+  await page.context().setOffline(true);
+  await page.waitForSelector('#trial-menu:has-text("✨ PLUS")');
+  assert.deepEqual(errors,[]);
+});

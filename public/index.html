@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-dQ9sty0CN/olayrdkJRfFbK4teqdfgWkUnKSomGAt5Y=' 'sha256-JMXImoHS1XI+MNRVOiZTMji27lmF1ct1+UqOoxloDvM=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-pwrch9OctjZVIdiTxVY6QTSC+zof3kwm6XVk5Qbha8w=' 'sha256-JMXImoHS1XI+MNRVOiZTMji27lmF1ct1+UqOoxloDvM=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -2669,7 +2669,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #trial-body button { width:100%; min-height:46px; border-radius:16px; padding:10px; font-weight:700 }
     #trial-primary { background:#195440; color:white }
     #trial-close { margin-top:4px; color:var(--ink-main) }
-    #trial-menu { padding:6px 10px; font-size:.75rem; min-height:32px }
+    #trial-menu {
+      justify-content:center; width:12em; max-width:100%; min-height:34px;
+      font-size:.75rem; padding:6px 8px; cursor:pointer; white-space:normal;
+      border:1px solid #ead090; box-shadow:inset 0 1px 0 #ffffff38,0 2px 0 #103d30;
+    }
+    #trial-menu:focus-visible { outline:3px solid var(--ink-main); outline-offset:3px }
+    #trial-menu:active { box-shadow:inset 0 2px 4px #0004; background:#103d30 }
+    @media (prefers-reduced-motion:no-preference) {
+      #trial-menu { transition:transform 120ms ease-out }
+      #trial-menu:active { transform:scale(.96) }
+    }
     #trial-sheet [hidden], #trial-menu[hidden] { display:none!important }
 </style>
 </head>
@@ -18427,7 +18437,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (assistBar) assistBar.classList.toggle('hidden', !showPlusVisuals);
         document.body.classList.toggle('vroomi-plus-active', showPlusVisuals);
         if (plusHeaderBadge) {
-          plusHeaderBadge.textContent = isPaidPlus ? '✦ PLUS' : '✦ PLUS ทดลอง';
+          plusHeaderBadge.textContent = trialConfig ? '✨ PLUS' : isPaidPlus ? '✦ PLUS' : '✦ PLUS ทดลอง';
           plusHeaderBadge.classList.toggle('hidden', !showPlusVisuals);
         }
 
@@ -20006,6 +20016,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const menu = byId('trial-menu'), sheet = byId('trial-sheet');
         const primary = byId('trial-primary'), close = byId('trial-close');
         const owner = currentCloudOwner();
+        function labelTrialMenu(tier, days) {
+          const label = !navigator.onLine ? '✨ PLUS' :
+            tier === 'active' ? '✨ PLUS · เหลือ ' + days + ' วัน' :
+            tier === 'expired' ? '✨ ดูแพ็กเกจ Plus' :
+            tier === 'free' ? '✨ ลองฟรี 7 วัน' : '✨ PLUS';
+          menu.textContent = label;
+          menu.setAttribute('aria-label', label + ' เปิดรายละเอียด Vroomi Plus');
+        }
+        window.addEventListener('offline', () => labelTrialMenu());
         const prefix = 'plus-invite:v1:' + scope + ':';
         const seen = key => safeGet(prefix + key) === '1';
         function remember(key) {
@@ -20123,13 +20142,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
               access(enabled);
               const left = next.end - next.now;
               expiresAt = active ? performance.now() + left : Infinity;
-              menu.textContent = active ? '✨ PLUS · เหลือ ' + Math.ceil(left / 86400000) + ' วัน' : '✨ PLUS';
+              labelTrialMenu(next.tier, Math.ceil(left / 86400000));
               // Keep expiry independent of retries, tab visibility and the device wall clock.
               if (active) {
                 deadlineTimer = setTimeout(() => {
                   access(false);
                   state = null;
-                  menu.textContent = '✨ PLUS';
+                  labelTrialMenu();
                   if (sheet.open) sheet.close();
                   refresh();
                 }, Math.max(0, left));
@@ -20145,8 +20164,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
               if (!state || performance.now() >= expiresAt) {
                 state = null;
                 access(false);
-                menu.textContent = '✨ PLUS';
               }
+              labelTrialMenu();
               const message = 'ตรวจสอบสิทธิ์ไม่ได้ ลองอีกครั้งเมื่อออนไลน์';
               if (sheet.open) byId('trial-status').textContent = message;
               else if (start) showToast(message, true);
@@ -20173,6 +20192,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (state?.tier === 'free') await refresh(true);
           } finally { primary.disabled = close.disabled = false; }
         };
+        labelTrialMenu();
         menu.hidden = false;
         menu.onclick = async () => { if (await refresh()) show(); else if (current()) showToast('ยังตรวจสอบสิทธิ์ไม่ได้ ลองอีกครั้งเมื่อออนไลน์', true); };
         document.addEventListener('click', e => {
