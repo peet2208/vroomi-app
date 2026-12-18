@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.1">
+  <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-blsSrv4dBVQIX9o+PVhwE6GFvi/BezyjR9678MK6/TE=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Wcif1kUpJSo7tMtd4fE9npLLe3D3lYypXt/MZkE4cqI=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1622,6 +1622,43 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     body.dark-mode #btn-today-fuel { border-color:#356449; color:#baebcf }
     #btn-today-fuel:focus-visible { outline:2px solid var(--sage); outline-offset:2px }
+    #smart-row { display:contents }
+    #smart-row.smart-on { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+    .smart-on #btn-today-fuel, #smart-action {
+      min-width:0; min-height:48px; padding:6px 8px; margin:0; flex:1 0 max-content;
+      font-size:.875rem; white-space:nowrap; display:flex; align-items:center; justify-content:center;
+    }
+    #smart-action { border-radius:99px; gap:5px; background:var(--card-bg); color:var(--ink-main);
+      border:1px solid #c99f51; font-weight:700 }
+    #smart-action img { width:28px; height:28px }
+    #smart-status { min-height:44px; font-size:.8125rem; font-weight:600; color:var(--ink-main);
+      padding:3px 5px; border-radius:20px; font-variant-numeric:tabular-nums; line-height:1.35; flex:1 0 6rem }
+    #smart-status span { display:block }
+    #smart-status[data-rest=true] { background:var(--honey-soft); color:#755115 }
+    body.dark-mode #smart-status[data-rest=true] { background:#493718; color:#ffdea3 }
+    #smart-row [hidden], #smart-sheet [hidden], #smart-pref[hidden] { display:none!important }
+    #smart-row button:focus-visible, #smart-sheet button:focus-visible { outline:2px solid var(--sage) }
+    @media(min-width:385px) {
+      #smart-row.smart-on:has(#smart-status[hidden]) #btn-today-fuel { min-width:176px }
+    }
+    @media(max-width:360px) {
+      #smart-status { order:3; flex-basis:100%; background:var(--bg-cream) }
+      #smart-status span { display:inline; margin-inline-start:6px }
+    }
+    #smart-sheet { position:fixed; inset:auto 0 0; margin:0 auto; width:min(100%,28rem);
+      max-height:90dvh; overflow:auto; padding:18px 18px max(16px,env(safe-area-inset-bottom));
+      border:none; border-radius:24px 24px 0 0; background:var(--card-bg); color:var(--ink-main) }
+    #smart-sheet::backdrop { background:rgba(46,38,31,.42) }
+    #smart-sheet button, #smart-pref { min-height:44px; min-width:44px; border-radius:16px }
+    #smart-sheet button:not(#ss-x) { width:100%; margin-top:6px; font-weight:600 }
+    #ss-info { white-space:pre-line; background:var(--bg-cream); padding:12px; border-radius:16px;
+      margin:10px 0; font-size:.9rem; line-height:1.9; font-variant-numeric:tabular-nums }
+    #ss-input { display:block; width:100%; margin:6px 0; padding:12px; font-size:1rem; border-radius:14px }
+    #ss-preview, #ss-error { font-size:.9rem; margin-block:6px }
+    #ss-error, #ss-discard { color:#a6362c }
+    body.dark-mode :is(#ss-error,#ss-discard) { color:#ffb9a7 }
+    #smart-pref { display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:.875rem }
+    #smart-pref input { width:22px; height:22px; accent-color:var(--sage) }
     #btn-header-sos {
       min-width: 44px; min-height: 44px; height: 2.75rem; padding: 0 .6rem;
       border-radius: 999px; border: 1px solid #f0b8b1; background: #fdf0ee; color: #9e2a20;
@@ -2785,7 +2822,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
     <main id="view-today" class="flex-1 flex flex-col gap-2.5">
 
-      <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog"><img id="btn-today-fuel-ico" src="/icons/icon-fuel.webp" alt="" aria-hidden="true" class="vroomi-ico-fuel"><span id="btn-today-fuel-lbl">เติมน้ำมัน</span></button>
+      <div id="smart-row">
+        <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog"><img id="btn-today-fuel-ico" src="/icons/icon-fuel.webp" alt="" aria-hidden="true" class="vroomi-ico-fuel"><span id="btn-today-fuel-lbl">เติมน้ำมัน</span></button>
+        <button type="button" hidden id="smart-status" aria-haspopup="dialog"><span></span><span></span></button>
+        <button type="button" hidden id="smart-action"><img width="28" height="28" alt=""><span></span></button>
+      </div>
 
       <!-- Tomorrow 05:00 AM Oil Price Alert Banner (Auto-shown when PTT/Bangchak announces price change) -->
       <div id="oil-tomorrow-banner" class="hidden px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs">
@@ -4915,6 +4956,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         </div>
 
+        <label hidden id="smart-pref">ผู้ช่วยเปิด–ปิดกะ (Plus)<input type="checkbox" id="smart-enabled"></label>
         <!-- Optional Always-Review Before Save Toggle (Smart Anomaly Review Always Active) -->
         <div class="pt-2 border-t border-[#f0e9de]">
           <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -5222,6 +5264,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <p>Vroomi มีอัปเดตเพื่อความปลอดภัย ข้อมูลที่บันทึกในเครื่องยังอยู่ กรุณาบันทึกรายการที่กำลังกรอกก่อนอัปเดต</p>
     <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
   </div>
+  <dialog id="smart-sheet" aria-labelledby="ss-title">
+    <div class="flex items-center justify-between">
+      <h2 id="ss-title" class="text-lg font-bold"></h2>
+      <button id="ss-x" type="button" aria-label="ปิด">✕</button>
+    </div>
+    <div id="ss-info"></div>
+    <label id="ss-field"><span id="ss-label"></span>
+      <input id="ss-input" class="soft-input" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="เลขไมล์ (กม.)">
+    </label>
+    <p id="ss-preview" aria-live="polite"></p>
+    <p id="ss-error" role="alert"></p>
+    <button id="ss-primary" class="btn-sage" type="button"></button>
+    <button id="ss-back" type="button"></button>
+    <button id="ss-discard" type="button">ยกเลิกกะนี้</button>
+  </dialog>
   <dialog id="plus-coach" class="hidden plus-dialog" aria-labelledby="plus-coach-title">
     <header class="plus-dialog-header">
       <h2 id="plus-coach-title">ดูความคุ้ม &amp; ภาษี</h2>
@@ -5328,7 +5385,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1',
         'vroomi_daily_tax_v1', 'vroomi_live_trips_v1', 'vroomi_fuel_logs_v1',
         'vroomi_midday_sub_v1', 'vroomi_shift_timer_v1', 'vroomi_tip_draft_v1',
-        'vroomi_wear_recovery_v1', 'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2'
+        'vroomi_wear_recovery_v1', 'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2', 'vroomi_smart_enabled_v1'
       ]);
       function accountScope(sub,generation=null) {
         if(typeof sub!=='string'||!sub.length)return null;
@@ -7410,7 +7467,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           .catch(() => logChangeError('ดำเนินการไม่ได้ กรุณาตรวจสอบประวัติอีกครั้ง'));
       }
 
-      function commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed = dailyFixed, nextTax = dailyTax) {
+      function commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed = dailyFixed, nextTax = dailyTax, extraWrites = []) {
         if (!workspaceActive()) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
         const storageError = 'บันทึกการเปลี่ยนแปลงไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง';
         try {
@@ -7430,7 +7487,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
         if (nextFixed !== dailyFixed) writes.push([DAILY_FIXED_KEY, nextFixed]);
         if (nextTax !== dailyTax) writes.push([DAILY_TAX_KEY, nextTax]);
-        writes.push([META_KEY, nextMeta]);
+        writes.push([META_KEY, nextMeta],...extraWrites);
         if (!writeWorkspaceBatch(writes)) return logChangeError(storageError);
         appMeta = nextMeta;
         logs = nextLogs;
@@ -8422,6 +8479,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function startEditRecord(rec) {
+        if (shiftTimerState.shiftId) return showToast('สรุปกะที่ค้างก่อนแก้ไขประวัติ',true);
         if (!editingId) {
           tipDraftBeforeEdit = {
             items: getTipJarItems(),
@@ -13104,6 +13162,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
           showToast('เช็กตัวเลขในช่องยื่นภาษี หรือเว้นว่างแล้วบันทึกได้เลย', true);
           return;
         }
+        if (!PLUS_PREVIEW && !editingId && shiftTimerState.endedAt) {
+          const v=shiftTimerState.draft?.values || {};
+          try {
+            plusExtension=plusFinanceForSave(null,true,{gross:v['plus-gross']||'',fee:v['plus-fee']||'',wht:v['plus-wht']||''});
+            Object.assign(plusExtension,coachPeriodForSave(null,true,v['plus-shift-period']));
+          } catch { return showToast('ตรวจข้อมูลยอดก่อนหักในร่างเดิม',true); }
+        }
         if (prevRec && prevRec.depreciationUpdatedAt !== editingShiftCtx?.depreciationUpdatedAt) {
           showToast('ค่าเสื่อมของกะนี้เปลี่ยนแล้ว กรุณาเปิดกะใหม่ก่อนบันทึก',true);
           return;
@@ -13119,7 +13184,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
 
-        const recId = editingId || createRecordId();
+        const closing = !editingId && shiftTimerState.shiftId ? shiftTimerState : null;
+        const recId = editingId || closing?.shiftId || createRecordId();
         const openTrips = pendingTripIds.length
           ? getOpenLiveTrips(isoDate).filter((trip) => pendingTripIds.includes(String(trip.id)))
           : [];
@@ -13209,6 +13275,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (nextTax !== dailyTax) writes.push([DAILY_TAX_KEY, nextTax]);
         if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
         writes.push([LOG_KEY, nextLogs]);
+        if (closing) {
+          if (!currentClock() || !closing.endedAt || closing.isoDate!==isoDate ||
+              logs.some(r=>r.id===recId) || !sameValue(logs,readJSON(LOG_KEY,[])) ||
+              !sameValue(liveTrips,readJSON(LIVE_TRIPS_KEY,[]))) return showToast(smartMismatch,true);
+          writes.push([SHIFT_TIMER_KEY,{...idleClock(),savedId:recId}]);
+        }
         if (!writeWorkspaceBatch(writes)) {
           showToast('บันทึกกะไม่ได้ ข้อมูลยังอยู่ในฟอร์ม', true);
           return;
@@ -13242,8 +13314,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         // Sync ending ODO back to config.lastOdo for next shift!
-        const enOdo = parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0;
-        if (!editingId && isoDate === todayISO() && enOdo > 0) {
+        const enOdo = closing ? closing.endOdo : parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0;
+        if (!editingId && (closing || isoDate === todayISO()) && enOdo > 0) {
           config.lastOdo = Math.max(Number(config.lastOdo) || 0, enOdo);
           writeJSON(CFG_KEY, config);
           if (typeof inpOdoStart !== 'undefined' && inpOdoStart) inpOdoStart.value = config.lastOdo;
@@ -13255,7 +13327,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         if (!editingId) {
           clearTipsForDate(isoDate);
-          if (shiftTimerState.isoDate === isoDate) {
+          if (closing) {
+            shiftTimerState={...idleClock(),savedId:recId};
+            renderShiftTimerUI();
+          } else if (shiftTimerState.isoDate === isoDate) {
             shiftTimerState = { status: 'idle', startedAt: 0, accMs: 0 };
             writeJSON(SHIFT_TIMER_KEY, shiftTimerState);
             renderShiftTimerUI();
@@ -13264,7 +13339,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const isNewShift = !editingId;
         const savedNet = currentCalc.displayNet;
         if (isNewShift) lastSavedDay = isoDate;
-        clearEntryForm(isoDate);
+        clearEntryForm(closing ? todayISO() : isoDate);
+        if (closing) {
+          const undo=()=>withLogLock(()=>{
+            if (readJSON(SHIFT_TIMER_KEY,{}).savedId!==recId || editingId || hasShiftValues() ||
+                !logs.includes(record)) return logChangeError('มีรายการใหม่แล้ว แก้ไขได้ในประวัติ');
+            const meta={...appMeta,deletedIds:{...appMeta.deletedIds,[recId]:Math.max(Date.now(),record.updatedAt+1)}};
+            const restored={...closing,shiftId:createRecordId()};
+            const reopened=liveTrips.map(t=>t.closedShiftId===recId?{...t,closedShiftId:null,updatedAt:meta.deletedIds[recId]}:t);
+            const remaining=logs.filter(r=>r!==record);
+            const fixed={...dailyFixed}, tax={...dailyTax};
+            if (!remaining.some(r=>r.isoDate===isoDate&&!isQuickExpenseRec(r))) {
+              delete fixed[isoDate]; delete tax[isoDate];
+            }
+            if (!commitLogChange(remaining,reopened,meta,fixed,tax,[[SHIFT_TIMER_KEY,restored]])) return false;
+            shiftTimerState=restored;
+            restoreShiftDraft();
+            renderShiftTimerUI();
+            updateTodayCalc();
+            window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+            return true;
+          });
+          offerUndo(Object.assign(undo,{label:'บันทึกกะแล้ว'}));
+        }
         el.btnSaveToday.classList.add('morph-success');
         saveSuccessTimer = setTimeout(clearSaveConfirmation, 950);
         if (isNewShift) {
@@ -13288,6 +13385,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       el.btnSaveToday.addEventListener('click', () => {
         if (exampleDraft) return;
+        if (!editingId && !currentClock()) return showToast(smartMismatch,true);
+        if (!editingId && shiftTimerState.shiftId) {
+          if (!shiftTimerState.endedAt) return smartOpen('close');
+          if (el.inpDate.value!==shiftTimerState.isoDate) return showToast('เลือกวันที่เปิดกะ '+formatThaiDate(shiftTimerState.isoDate),true);
+        }
+        const expectedId=shiftTimerState.shiftId;
+        const saveChecked=()=>{
+          if (!expectedId) {
+            if (editingId || (!shiftTimerState.shiftId && currentClock())) executeSaveTodayShift();
+            return;
+          }
+          if (smartSaving) return;
+          smartSaving=true;
+          return Promise.resolve(withLogLock(()=>{
+            if (expectedId!==shiftTimerState.shiftId || !currentClock() || !writeShiftDraft()) return showToast(smartMismatch,true);
+            executeSaveTodayShift();
+          })).finally(()=>{smartSaving=false;});
+        };
         clearSaveConfirmation();
         const isoDate = el.inpDate.value || todayISO();
         if (editingId) {
@@ -13348,12 +13463,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
             lines.join('\n'),
             'ยืนยันบันทึก',
             '#489b75',
-            executeSaveTodayShift
+            saveChecked
           );
           return;
         }
 
-        executeSaveTodayShift();
+        saveChecked();
       });
 
       document.getElementById('btn-share-card').addEventListener('click', exportShiftCardPNG);
@@ -16659,6 +16774,160 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const btnTimerPause = document.getElementById('btn-timer-pause');
       const btnTimerStop = document.getElementById('btn-timer-stop');
 
+      const smartEl = id => document.getElementById(id);
+      const smartRow = smartEl('smart-row'), smartStatus = smartEl('smart-status');
+      const smartAction = smartEl('smart-action'), smartSheet = smartEl('smart-sheet');
+      const ss = key => smartEl('ss-'+key);
+      const smartSetting = 'vroomi_smart_enabled_v1';
+      const canStartSmart = () => PLUS_PREVIEW && readJSON(smartSetting,true);
+      const idleClock = () => ({status:'idle',startedAt:0,accMs:0});
+      let sheetMode, sheetState, smartStale = false, smartSaving = false;
+      const smartMismatch = 'กะเปลี่ยนในอีกหน้าต่าง เปิดใหม่เพื่อตรวจสอบก่อนบันทึก';
+      function currentClock() {
+        const saved = readJSON(SHIFT_TIMER_KEY,idleClock());
+        return workspaceActive() && !smartStale && (!saved.shiftId && !shiftTimerState.shiftId
+          ? saved.status === shiftTimerState.status : sameValue(saved,shiftTimerState));
+      }
+      const smartTime = ms => formatTimerHMS(ms).slice(0,-3);
+      const smartAt = at => bangkokNow(at).toISOString().slice(11,16);
+      function smartTick() {
+        const s = shiftTimerState;
+        if (!s.shiftId || document.hidden) return;
+        const minutes = smartTime(getShiftTimerElapsedMs());
+        const text = s.endedAt ? '' : minutes+' ชม.';
+        if (smartStatus.lastElementChild.textContent !== text) smartStatus.lastElementChild.textContent = text;
+        if (smartSheet.open && sheetMode !== 'start') {
+          const paused = Math.max(0,(s.endedAt || Date.now())-s.openedAt-getShiftTimerElapsedMs());
+          ss('info').textContent = formatThaiDate(s.isoDate)+' · เริ่ม '+smartAt(s.openedAt)+' น.\n'
+            +'ไมล์เริ่ม '+s.startOdo.toLocaleString('th-TH')+' กม.\nทำงาน '+minutes+' ชม. · พัก '+smartTime(paused)+' ชม.';
+        }
+      }
+      function smartRender() {
+        const s=shiftTimerState, on=!!s.shiftId, closing=!!s.endedAt;
+        const show=on || (s.status==='idle' && canStartSmart());
+        smartRow.classList.toggle('smart-on',show);
+        smartAction.hidden=!show;
+        smartStatus.hidden=!on;
+        smartEl('smart-pref').hidden=!PLUS_PREVIEW;
+        smartEl('smart-enabled').checked=!!canStartSmart();
+        if (!show) return;
+        smartAction.querySelector('img').src='/icons/icon-shift-'+(on?'end':'start')+'.webp';
+        smartAction.lastElementChild.textContent=!on?'เปิดกะ':closing?'สรุปต่อ':'ปิดกะ';
+        smartStatus.dataset.rest=String(!closing && s.status==='paused');
+        smartStatus.firstElementChild.textContent=closing?'รอสรุปกะ':s.status==='paused'?'พักกะ':'กำลังวิ่ง';
+        smartTick();
+      }
+      function goToSummary() {
+        if (editingId || exampleDraft || !currentClock()) return showToast(smartMismatch,true);
+        setEntryKind('shift');
+        window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+        el.inpPayout.scrollIntoView({block:'center'});
+      }
+      function smartOpen(mode) {
+        if (!currentClock()) return showToast(smartMismatch,true);
+        const s=shiftTimerState;
+        if (editingId || exampleDraft) return showToast('จัดการรายการที่กำลังแก้ไขก่อนนะ',true);
+        if (mode==='start' && (!canStartSmart() || s.status!=='idle')) return;
+        const start=mode==='start', details=mode==='details', rest=s.status==='paused';
+        sheetMode=mode;
+        sheetState=s;
+        ss('title').textContent=start?'เปิดกะวันนี้':details?'รายละเอียดกะ':'ปิดกะวันนี้';
+        ss('info').textContent=formatThaiDate(todayISO())+' · '+smartAt(Date.now())+' น. เริ่มเมื่อยืนยัน';
+        ss('field').hidden=details;
+        ss('label').textContent=start?'เลขไมล์เริ่มต้น (กม.)':'เลขไมล์จบงาน (กม.)';
+        ss('input').value=start && config.lastOdo>0 ? config.lastOdo : '';
+        ss('primary').textContent=start?'ยืนยันเปิดกะ':details?(s.endedAt?'สรุปต่อ':rest?'วิ่งต่อ':'พักกะ'):'ไปสรุปกะ';
+        ss('back').textContent=start?'ยกเลิก':details?'กลับ':rest?'กลับไปพักต่อ':'กลับไปวิ่งต่อ';
+        ss('discard').hidden=!details;
+        ss('preview').textContent=ss('error').textContent='';
+        smartSheet.showModal();
+        smartTick();
+        if (!details) ss('input').focus();
+      }
+      function smartChange(action, raw) {
+        const expected=sheetState;
+        ss('primary').disabled=true;
+        return Promise.resolve(withLogLock(()=>{
+          if (!smartSheet.open || expected!==sheetState || expected!==shiftTimerState || !currentClock())
+            return ss('error').textContent=smartMismatch;
+          const start=action==='start', close=action==='close';
+          if ((start || close) && el.inpDate.value!==(start?todayISO():expected.isoDate) && hasShiftValues())
+            return ss('error').textContent='มีร่างของวันอื่น กรุณาจัดการร่างเดิมก่อน';
+          try {
+            const next=action==='discard'?idleClock():advanceShift(expected,action,Date.now(),raw,canStartSmart(),start?createRecordId():null);
+            if (action==='discard') {
+              if (!writeShiftDraft()) return ss('error').textContent='เก็บร่างไม่ได้ ตรวจพื้นที่ในเครื่อง';
+            } else {
+              const draft=captureShiftDraft();
+              if (start || close) draft.date=next.isoDate;
+              if (close) {
+                // Do not dispatch date change: it clears linked trips and their payout.
+                draft.values[entryMode==='auto'?'inp-km':'inp-bill-km']=String(next.km);
+                const minutes=Math.round(next.accMs/60000);
+                draft.values['inp-hours']=String(Math.floor(minutes/60));
+                draft.values['inp-mins']=String(minutes%60);
+                draft.entryKind='shift';
+              }
+              next.draft=draft;
+            }
+            if (!writeJSON(SHIFT_TIMER_KEY,next,false)) return ss('error').textContent='บันทึกกะไม่ได้ กรุณาตรวจพื้นที่ในเครื่อง';
+            shiftTimerState=next;
+            smartSheet.close();
+            if (start || close) {
+              el.inpDate.value=tipJarDate=next.isoDate;
+              window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+            }
+            if (close) {
+              (entryMode==='auto'?el.inpKm:el.inpBillKm).value=next.km;
+              setShiftHoursInputs(next.accMs/3600000);
+              goToSummary();
+            }
+            renderShiftTimerUI();
+            updateTodayCalc();
+            writeShiftDraft();
+            if (start) showToast('เปิดกะแล้ว');
+            if (action==='discard') showToast('ยกเลิกการจับกะแล้ว เก็บข้อมูลในฟอร์มไว้ให้');
+          } catch(e) { ss('error').textContent=e.message; }
+        })).finally(()=>{ss('primary').disabled=false;});
+      }
+      smartEl('smart-enabled').addEventListener('change',event=>{
+        if (!PLUS_PREVIEW || !writeJSON(smartSetting,event.target.checked,false)) return smartRender();
+        smartRender();
+        if (shiftTimerState.shiftId) showToast('ตั้งค่าสำหรับกะถัดไป กะนี้ยังทำต่อได้');
+      });
+      smartAction.onclick=()=>shiftTimerState.endedAt?goToSummary():smartOpen(shiftTimerState.shiftId?'close':'start');
+      smartStatus.onclick=()=>smartOpen('details');
+      ss('x').onclick=ss('back').onclick=()=>smartSheet.close();
+      smartSheet.onclick=e=>{if(e.target===smartSheet && e.clientY<smartSheet.getBoundingClientRect().top) smartSheet.close();};
+      ss('input').oninput=()=>{
+        ss('error').textContent=ss('preview').textContent='';
+        if (sheetMode==='close' && ss('input').value) {
+          try {
+            const next=advanceShift(sheetState,'close',Date.now(),ss('input').value);
+            ss('preview').textContent='ระยะทาง '+next.km.toLocaleString('th-TH')+' กม.';
+          } catch(e) {ss('error').textContent=e.message;}
+        }
+      };
+      ss('discard').onclick=()=>{
+        sheetMode='discard';
+        ss('error').textContent='ยกเลิกเวลาและเลขไมล์ของกะนี้เท่านั้น ยอดในฟอร์มและประวัติยังอยู่';
+        ss('discard').hidden=true;
+        ss('primary').textContent='ยืนยันยกเลิกกะ';
+      };
+      ss('primary').onclick=()=>{
+        const s=sheetState, raw=ss('input').value;
+        if (sheetMode==='details' && s.endedAt) {smartSheet.close();return goToSummary();}
+        if (['start','close'].includes(sheetMode)) {
+          try {
+            const km=shiftOdo(raw);
+            const warning=sheetMode==='start' ? (km<config.lastOdo?'ไมล์ต่ำกว่าครั้งล่าสุด':'')
+              : km===s.startOdo?'ระยะทาง 0 กม.':km-s.startOdo>=1000?'ระยะทางสูงผิดปกติ':'';
+            if (warning && !ss('error').textContent.startsWith(warning))
+              return ss('error').textContent=warning+' ตรวจแล้วกดอีกครั้งเพื่อยืนยัน';
+          } catch(e) {return ss('error').textContent=e.message;}
+        }
+        smartChange(sheetMode==='details'?(s.status==='paused'?'resume':'pause'):sheetMode,raw);
+      };
       function getShiftTimerElapsedMs() {
         const base = Math.max(0, Number(shiftTimerState.accMs) || 0);
         if (shiftTimerState.status === 'running' && shiftTimerState.startedAt > 0) {
@@ -16679,7 +16948,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function renderShiftTimerUI() {
         const isIdle = shiftTimerState.status === 'idle';
         const isRunning = shiftTimerState.status === 'running';
-        if (shiftTimerBar) shiftTimerBar.classList.toggle('hidden', isIdle);
+        smartRender();
+        if (shiftTimerBar) shiftTimerBar.classList.toggle('hidden', isIdle || !!shiftTimerState.shiftId);
         if (timerIdleRow) timerIdleRow.classList.toggle('hidden', !isIdle);
         if (timerActiveRow) timerActiveRow.classList.toggle('hidden', isIdle);
         if (!isIdle) {
@@ -16692,8 +16962,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
           clearInterval(shiftTimerInterval);
           shiftTimerInterval = null;
         }
-        if (isRunning) {
+        if ((isRunning || shiftTimerState.shiftId && !shiftTimerState.endedAt) && !document.hidden) {
           shiftTimerInterval = setInterval(() => {
+            if (shiftTimerState.shiftId) return smartTick();
             if (timerClockEl) timerClockEl.textContent = formatTimerHMS(getShiftTimerElapsedMs());
           }, 1000);
         }
@@ -16701,6 +16972,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       if (btnTimerStart) {
         btnTimerStart.addEventListener('click', () => {
+          if (shiftTimerState.shiftId || !currentClock()) return showToast(smartMismatch,true);
           shiftTimerState = { status: 'running', startedAt: Date.now(), accMs: 0, isoDate: el.inpDate.value || todayISO() };
           writeJSON(SHIFT_TIMER_KEY, shiftTimerState);
           renderShiftTimerUI();
@@ -16709,6 +16981,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       if (btnTimerPause) {
         btnTimerPause.addEventListener('click', () => {
+          if (shiftTimerState.shiftId || !currentClock()) return showToast(smartMismatch,true);
           if (shiftTimerState.status === 'running') {
             shiftTimerState = { ...shiftTimerState, status: 'paused', startedAt: 0, accMs: getShiftTimerElapsedMs() };
             showToast('พักจับเวลาชั่วคราวแล้ว กด “ต่อ” เมื่อเริ่มวิ่งใหม่');
@@ -16722,6 +16995,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       if (btnTimerStop) {
         btnTimerStop.addEventListener('click', () => {
+          if (shiftTimerState.shiftId || !currentClock()) return showToast(smartMismatch,true);
           const elapsedMs = getShiftTimerElapsedMs();
           const totalMins = Math.max(1, Math.min(1440, Math.round(elapsedMs / 60000)));
           const h = Math.floor(totalMins / 60);
@@ -16741,7 +17015,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && shiftTimerState.status === 'running') renderShiftTimerUI();
+        renderShiftTimerUI();
       });
       renderShiftTimerUI();
 
@@ -17733,7 +18007,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let refreshingDate = false;
 
       function shiftHasInput() {
-        return Boolean(editingId || shiftTimerState.status !== 'idle' || getTipJarItems().length
+        return shiftTimerState.status !== 'idle' || hasShiftValues();
+      }
+      function hasShiftValues() {
+        return Boolean(editingId || getTipJarItems().length
           || extraExpenses.some((item) => item.label || item.amount) || pendingTripIds.length
           || SHIFT_INPUTS.some((id) => id !== 'inp-odo-start' && document.getElementById(id)?.value));
       }
@@ -17821,9 +18098,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function readShiftDraft() {
         try {
+          if (shiftTimerState.shiftId && shiftTimerState.draft) return jsonCopy(shiftTimerState.draft);
           const draft = JSON.parse(sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)));
+          if (draft?.smartId && draft.smartId !== shiftTimerState.shiftId) return null;
           return isRecord(draft) && isBackupDate(draft.date) ? draft : null;
         } catch { return null; }
+      }
+
+      function captureShiftDraft() {
+          const values = {...shiftTimerState.draft?.values};
+          for (const id of SHIFT_INPUTS) {
+            const input = document.getElementById(id);
+            if (input) values[id] = input.value;
+          }
+          return jsonCopy({ date: el.inpDate.value || todayISO(), values,
+            extraExpenses, selectedPlatform, entryMode, entryKind, middaySubMode, pendingTripIds,
+            tripSelectedPlat, quickSelectedCat, odoOpen: !odoDrawer?.classList.contains('hidden'),
+            dualShiftOverride, tipItems: getTipJarItems() });
       }
 
       function writeShiftDraft() {
@@ -17834,15 +18125,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
             sessionStorage.removeItem(workspaceKey(scope, SHIFT_DRAFT_KEY));
             return true;
           }
-          const values = {};
-          for (const id of SHIFT_INPUTS) {
-            const input = document.getElementById(id);
-            if (input) values[id] = input.value;
+          const data = captureShiftDraft();
+          if (shiftTimerState.shiftId) {
+            if (!currentClock()) return false;
+            if (!sameValue(data,shiftTimerState.draft)) {
+              const next={...shiftTimerState,draft:{...data}};
+              if (!writeJSON(SHIFT_TIMER_KEY,next,false)) return false;
+              shiftTimerState=next;
+            }
+            data.smartId=shiftTimerState.shiftId;
           }
-          const draft = JSON.stringify({ date: el.inpDate.value || todayISO(), values,
-            extraExpenses, selectedPlatform, entryMode, entryKind, middaySubMode, pendingTripIds,
-            tripSelectedPlat, quickSelectedCat, odoOpen: !odoDrawer?.classList.contains('hidden'),
-            dualShiftOverride, tipItems: getTipJarItems() });
+          const draft = JSON.stringify(data);
           sessionStorage.setItem(workspaceKey(scope, SHIFT_DRAFT_KEY), draft);
           return sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)) === draft;
         } catch { return false; }
@@ -17933,7 +18226,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         function noteOtherForm({ target }) {
           if (!target.matches('input,textarea,select') || SHIFT_INPUTS.includes(target.id)
               || target === el.inpDate || el.expenseRows.contains(target)
-              || target.closest('#plus-print-dialog, #plus-coach, #fl-form-wrap, #modal-vehicle')) return;
+              || target.closest('#smart-sheet, #plus-print-dialog, #plus-coach, #fl-form-wrap, #modal-vehicle')) return;
           changed.add(target);
         }
         document.addEventListener('input', noteOtherForm);
@@ -18181,6 +18474,40 @@ body:not(.dark-mode) #vroomi-preview-bar {
       updateCfgWearHint();
       // Init
       restoreShiftDraft();
+      function remindSmart() {
+        const s=shiftTimerState;
+        if (!s.shiftId || s.isoDate===todayISO() || document.hidden || s.reminded) return;
+        if (currentClock() && writeJSON(SHIFT_TIMER_KEY,{...s,reminded:true},false)) {
+          shiftTimerState={...s,reminded:true};
+          showToast(s.endedAt?'ยังมีกะรอสรุป แตะสรุปต่อ':'ยังมีกะที่เปิดไว้ก่อนวันนี้ แตะกำลังวิ่งหรือพักกะเพื่อดูกะ');
+        }
+      }
+      remindSmart();
+      document.addEventListener('visibilitychange',remindSmart);
+      window.addEventListener('storage',event=>{
+        if (event.key===workspaceKey(scope,smartSetting)) smartRender();
+        if (event.key!==workspaceKey(scope,SHIFT_TIMER_KEY) || !workspaceActive()) return;
+        const next=readJSON(SHIFT_TIMER_KEY,idleClock());
+        if (sameValue(next,shiftTimerState)) return;
+        if (smartSheet.open) smartSheet.close();
+        if (shiftTimerState.shiftId || next.shiftId) {
+          if (hasShiftValues() && !sameValue(captureShiftDraft(),shiftTimerState.draft)) {
+            smartStale=true;
+            return showToast(smartMismatch,true);
+          }
+          const wasSmart=!!shiftTimerState.shiftId;
+          shiftTimerState=next;
+          if (next.shiftId && next.draft) restoreShiftDraft();
+          else if (wasSmart && next.savedId) {
+            clearEntryForm();
+            smartStale=true;
+            showToast('บันทึกในอีกหน้าต่างแล้ว เปิดใหม่เพื่อดูยอดล่าสุด');
+          }
+          renderShiftTimerUI();
+          updateTodayCalc();
+          window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+        } else { shiftTimerState=next; renderShiftTimerUI(); }
+      });
       ['input', 'change', 'click'].forEach((event) => document.getElementById('view-today')
         ?.addEventListener(event, () => queueMicrotask(writeShiftDraft)));
       window.addEventListener('pagehide', writeShiftDraft);
