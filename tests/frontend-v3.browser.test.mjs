@@ -578,7 +578,7 @@ test('Unknown PWA action stays on Today and the existing EV form stays in EV mod
   assert.deepEqual(errors,[]);
 });
 
-test('Plus Coach tracks calendar months and the all-time filter, including tax changes', async t => {
+test('Plus Coach independently selects calendar months and the all-time filter, including tax changes', async t => {
   const {page, errors} = await openFixture(t, {
     query:'?shortcut=summary&plus=preview',
     storage:{vroomi_logs_v1:[record(2), record(1, {
@@ -586,13 +586,13 @@ test('Plus Coach tracks calendar months and the all-time filter, including tax c
     })]}
   });
   for (const [selector, amount, expectedPeriod] of [
-    [null, 395, /ข้อมูลช่วง: รายเดือน/],
-    ['#btn-cal-prev', 495, /ข้อมูลช่วง: รายเดือน/],
-    ['[data-filter="all"]', 890, /ข้อมูลช่วง: ทั้งหมด/]
+    [null, 395, /ธันวาคม 2569/],
+    ['[data-step="-1"]', 495, /พฤศจิกายน 2569/],
+    ['[data-mode="all"]', 890, /ทั้งหมด/]
   ]) {
-    if (selector) await page.locator(selector).click();
-    assert.equal(await page.locator('#sum-total-net').textContent(), '฿'+amount);
     await page.locator('#plus-coach-open').click();
+    if (selector) await page.locator('#plus-coach-range '+selector).click();
+    assert.equal(await page.locator('#sum-total-net').textContent(), '฿395');
     assert.match(await page.locator('#plus-coach-period').textContent(), expectedPeriod);
     if (!await page.locator('#plus-tax-rate').isVisible()) {
       await page.locator('#plus-coach .plus-tax-box summary').click();
@@ -604,6 +604,13 @@ test('Plus Coach tracks calendar months and the all-time filter, including tax c
     assert.equal(await page.locator('#plus-coach-metrics .plus-metric-value').last().textContent(), '฿'+amount);
     await page.keyboard.press('Escape');
   }
+  await page.click('#btn-cal-prev');
+  assert.equal(await page.textContent('#sum-total-net'),'฿495');
+  await page.click('#plus-coach-open');
+  assert.match(await page.textContent('#plus-coach-period'),/ทั้งหมด/);
+  await page.keyboard.press('Escape');
+  await page.click('[data-filter="all"]');
+  assert.equal(await page.textContent('#sum-total-net'),'฿890');
   assert.deepEqual(errors, []);
 });
 
@@ -1755,7 +1762,10 @@ test('Batch 2 EX-053 local matched shifts follow period, adjustable assumptions 
   await page.click('#btn-cal-prev');
   await page.click('#tab-btn-tools');
   await page.click('#driver-ev-open');
+  assert.equal(await page.textContent('#ev-current'),'฿250');
+  await page.click('#ev-range [data-step="-1"]');
   assert.equal(await page.isVisible('#ev-panel'),false);
+  assert.equal(await page.textContent('#ev-current'),'');
   assert.match(await page.innerText('#ev-comparison'),/กะเดียวกัน/);
   assert.doesNotMatch(await page.innerText('#ev-comparison'),/฿|kWh/);
   assert.deepEqual(errors,[]);
@@ -4385,5 +4395,104 @@ test('Coach verdict fits small screens in light, dark and Eye Shield', async t =
       assert.ok(evidence[0]);
     }
   }
+  assert.deepEqual(errors,[]);
+});
+
+test('PER: Thai Monday boundary, leap day, independent session ranges, tax, PDF and mobile layout', async t => {
+  const dates = ['2024-02-25','2024-02-26','2024-02-29','2024-03-03','2024-03-04'];
+  const {page,errors} = await openFixture(t, {
+    query:'?shortcut=summary&plus=preview',
+    beforeGoto:p=>p.clock.setFixedTime(new Date('2024-03-03T17:01:00Z')),
+    storage:{vroomi_logs_v1:dates.map((isoDate,i)=>record(500+i,{isoDate,payout:500+i,net:395+i,cashFlow:395+i}))}
+  });
+  const summary = () => page.evaluate(()=>[window.__VROOMI_WEEK_CTRL__.getState(),
+    document.querySelector('#sum-total-net').textContent,document.querySelector('#week-nav-range').textContent]);
+  const layout = async (root) => {
+    for (const width of [320,360,390,430]) {
+      await page.setViewportSize({width,height:740});
+      for (const mode of ['light','dark','shield']) {
+        const result = await page.locator(root).evaluate(async (el,mode)=>{
+          document.body.classList.toggle('dark-mode',mode!=='light');
+          document.body.classList.toggle('eye-shield-on',mode==='shield');
+          await document.fonts.ready;
+          // Let ResizeObserver reposition the app's tab indicators after rotating.
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return [document.documentElement,el,...el.querySelectorAll('.tool-range,.tool-period,.tool-range button,.vroomi-cozy-stepper')]
+            .filter(n=>n.clientWidth && (n.scrollWidth>n.clientWidth+1 || n.getBoundingClientRect().right>innerWidth+1))
+            .map(n=>n.id || n.className);
+        },mode);
+        assert.deepEqual(result,[],root+' '+width+' '+mode+' '+result);
+      }
+    }
+  };
+  const close = () => page.keyboard.press('Escape');
+  const coach = () => page.click('#plus-coach-open');
+  const profit = () => page.locator('#plus-coach-metrics .plus-metric-value').last().textContent();
+  await page.click('[data-filter="7d"]');
+  await page.click('#btn-week-prev');
+  const initial = await summary();
+  assert.equal(initial[0].selectedWeekStart,'2024-02-26');
+  await coach();
+  assert.equal(await profit(),'฿1,191');
+  await layout('#plus-coach');
+  await page.click('#plus-coach-range [data-mode="month"]');
+  await page.click('#plus-coach-range [data-step="-1"]');
+  assert.match(await page.textContent('#plus-coach-period'),/กุมภาพันธ์ 2567/);
+  assert.equal(await profit(),'฿1,188');
+  await close();
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-ev-open');
+  assert.equal(await page.textContent('#ev-current'),'฿225');
+  await layout('#ev-comparison .wellness');
+  await page.click('#ev-range [data-mode="month"]');
+  assert.equal(await page.textContent('#ev-current'),'฿150');
+  await close();
+  await page.click('#tab-btn-history');
+  for (let i=0;i<4;i++) {
+    await coach();
+    assert.match(await page.textContent('#plus-coach-period'),/กุมภาพันธ์ 2567/);
+    await close();
+  }
+  await coach();
+  await page.click('#plus-coach-range [data-step="-1"]');
+  assert.match(await page.textContent('#plus-coach-period'),/มกราคม 2567/);
+  assert.match(await page.textContent('#plus-coach-verdict'),/ยังไม่มียอด/);
+  assert.doesNotMatch(await page.textContent('#plus-coach-metrics'),/1,188/);
+  await page.click('#plus-coach-range [data-step="-1"]');
+  assert.match(await page.textContent('#plus-coach-period'),/ธันวาคม 2566/);
+  await page.click('#plus-coach-range [data-mode="7d"]');
+  assert.equal(await profit(),'฿1,191');
+  await close();
+  await page.click('#plus-print-open');
+  await layout('#plus-print-dialog');
+  await page.click('[data-print-period="month"]');
+  await page.click('#plus-print-month-prev');
+  await page.evaluate(()=>{window.print=()=>{};});
+  await page.click('#plus-print-button');
+  const sheet = await page.textContent('#plus-print-sheet');
+  assert.match(sheet,/1 ก.พ. 2567 – 29 ก.พ. 2567/);
+  assert.match(sheet,/3 รายการ · 3 กะ/);
+  assert.match(sheet,/1,188\.00/);
+  const pdf = await page.pdf({preferCSSPageSize:true});
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  const parsed = spawnSync('pdftotext',['-','-'],{input:pdf,encoding:'utf8'});
+  if (!parsed.error) assert.match(parsed.stdout,/1,188\.00/);
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await close();
+  await page.click('#plus-print-open');
+  assert.equal(await page.inputValue('#plus-print-month'),'2024-02');
+  await close();
+  await page.click('#btn-open-energy-card-summary');
+  await page.click('[data-vec-period="last_month"]');
+  await page.waitForSelector('#vec-preview-img:visible');
+  await layout('#vroomi-energy-backdrop');
+  await page.click('#vec-close');
+  await page.click('#btn-open-energy-card-summary');
+  assert.equal(await page.getAttribute('#vroomi-energy-backdrop','data-period'),'last_month');
+  await page.click('#vec-close');
+  assert.deepEqual(await summary(),initial);
+  await page.click('#tab-btn-tools');
+  await page.click('#driver-ev-open');
+  assert.equal(await page.textContent('#ev-current'),'฿150');
   assert.deepEqual(errors,[]);
 });

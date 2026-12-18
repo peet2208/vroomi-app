@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.1">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-/et/Htu7F4iRQ4itKNAssT7Lk2HCNPQAMiVKJeEznzw=' 'sha256-JMXImoHS1XI+MNRVOiZTMji27lmF1ct1+UqOoxloDvM=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-/Bzeb6zk18U0hgEyC22MZzQWA056rLJ3cnG4bLCxNVk=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1186,7 +1186,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body.dark-mode.eye-shield-on #vroomi-night-shield {
       opacity: 1;
     }
-    .history-track {
+    .history-track, .tool-period {
       --track: #f0ebe3;
       --pill: #fff;
       --selected: #30533f;
@@ -1195,12 +1195,25 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-radius: 2rem;
       font-size: .8125rem;
     }
-    body.dark-mode .history-track {
+    body.dark-mode .history-track, body.dark-mode .tool-period {
       --track: var(--bg-cream);
       --pill: #36302a;
       --selected: #edfff4;
       --idle: var(--ink-main);
     }
+    .tool-period { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:4px; }
+    .tool-range .tool-period button {
+      margin:0; padding:0; min-height:44px; border:0; border-radius:2rem;
+      font-size:.8125rem; background:transparent !important; color:var(--idle) !important;
+    }
+    .tool-range .tool-period button[aria-pressed="true"] {
+      background:var(--pill) !important; color:var(--selected) !important;
+      font-weight:700; box-shadow:0 2px 6px rgba(46,38,31,.14);
+    }
+    .tool-range .vroomi-cozy-stepper { margin-top:.4rem; gap:.25rem; }
+    .tool-range .vroomi-cozy-stepper-btn { width:44px; margin:0; }
+    .tool-range .vroomi-cozy-stepper-lbl { min-width:0; font-size:.8125rem; overflow-wrap:anywhere; }
+    .tool-range button[hidden] { display:none; }
     #view-history .filter-pill {
       min-height: max(48px, 3rem);
       border: 0;
@@ -4419,6 +4432,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
     </div>
   </div>
 
+  <template id="tool-range-template">
+    <div class="tool-period" role="group" aria-label="ช่วงข้อมูล">
+      <button type="button" data-mode="7d">รายสัปดาห์</button>
+      <button type="button" data-mode="month">รายเดือน</button>
+      <button type="button" data-mode="all">ทั้งหมด</button>
+    </div>
+    <div class="vroomi-cozy-stepper">
+      <button type="button" class="vroomi-cozy-stepper-btn" data-step="-1" aria-label="ช่วงก่อนหน้า">‹</button>
+      <span class="vroomi-cozy-stepper-lbl" aria-live="polite"></span>
+      <button type="button" class="vroomi-cozy-stepper-btn" data-step="1" aria-label="ช่วงถัดไป">›</button>
+    </div>
+  </template>
   <div id="ev-comparison" role="dialog" aria-modal="true" aria-labelledby="ev-title" class="driver-tool-dialog fixed inset-0 hidden flex items-end sm:items-center justify-center">
     <div class="driver-tool-sheet wellness w-full max-w-md overflow-y-auto">
       <div class="flex justify-between items-center mb-2">
@@ -4426,7 +4451,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <button type="button" class="driver-dialog-close" aria-label="ปิด">✕</button>
       </div>
         <div class="well-stack tabular">
-          <p>ใช้ช่วงที่เลือกในหน้าสรุปยอด • <strong id="ev-period"></strong></p>
+          <div class="tool-range" id="ev-range"></div>
           <p id="ev-coverage"></p>
           <div class="well-stack" id="ev-panel" hidden>
             <div class="well-note" aria-live="polite" aria-atomic="true">
@@ -5203,7 +5228,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <form method="dialog"><button type="submit" autofocus>ปิด</button></form>
     </header>
     <div class="plus-dialog-body">
-      <p id="plus-coach-period" class="plus-muted">ดูตามช่วงที่เลือกไว้ในหน้าประวัติ</p>
+      <div class="tool-range" id="plus-coach-range"></div>
       <section class="plus-tax-preview-box" style="overflow-wrap:anywhere" aria-labelledby="plus-verdict-title">
         <h3 id="plus-verdict-title">สรุปฟันธงให้เลย</h3>
         <div id="plus-coach-verdict"></div>
@@ -9280,10 +9305,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function getHistoryPeriod() {
         syncWeeklyRollover(false);
-        const mode = historyFilter;
+        return filterPeriod(historyFilter, calendarMonthKey(), selectedWeekStart);
+      }
+
+      function filterPeriod(mode, monthKey, weekStart) {
         const today = todayISO();
-        const monthKey = calendarMonthKey();
-        const weekBounds = getCalendarWeekBounds(selectedWeekStart);
+        const weekBounds = getCalendarWeekBounds(weekStart);
         const isCurrentWeek = weekBounds.start === getCurrentWeekStartISO();
         const includes = (iso) => {
           if (mode === 'month') return iso.startsWith(monthKey + '-');
@@ -9294,7 +9321,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const weekRangeText = formatThaiDateRange(weekBounds.start, weekBounds.end);
         let label = 'ทั้งหมด';
         if (mode === 'month') {
-          label = formatThaiMonth(calViewYear, calViewMonth);
+          label = formatThaiMonth(Number(monthKey.slice(0,4)), Number(monthKey.slice(5))-1);
         } else if (mode === '7d') {
           label = `รายสัปดาห์ · ${weekRangeText}`;
         } else if (list.length) {
@@ -10282,6 +10309,46 @@ body:not(.dark-mode) #vroomi-preview-bar {
         card.dispatchEvent(new Event('vroomi:monthly-summary'));
       }
 
+      // One closure per tool. Copy only calendar coordinates on first open,
+      // then filter the live ledger again on every render (including sync).
+      function toolRange(name, render) {
+        const root = document.getElementById(name+'-range');
+        root.append(document.getElementById('tool-range-template').content.cloneNode(true));
+        const label = root.querySelector('span');
+        label.id = name+'-period';
+        const prev = root.querySelector('[data-step="-1"]');
+        const next = root.querySelector('[data-step="1"]');
+        let selection;
+        function refresh() {
+          selection ??= {mode:historyFilter, month:calendarMonthKey(), week:selectedWeekStart};
+          const {mode,month,week} = selection;
+          const period = filterPeriod(mode, month, week);
+          for (const button of root.querySelectorAll('[data-mode]')) {
+            button.setAttribute('aria-pressed',String(button.dataset.mode === mode));
+          }
+          prev.hidden = next.hidden = mode === 'all';
+          prev.disabled = mode === 'month' ? month <= '1900-01' : week <= '1900-01-01';
+          next.disabled = mode === 'month' ? month >= todayISO().slice(0,7) : week >= getCurrentWeekStartISO();
+          label.textContent = mode === '7d' ? period.weekRangeText : period.label;
+          render(period);
+        }
+        root.addEventListener('click', event => {
+          const button = event.target.closest('button');
+          if (!button || button.disabled || button.hidden || !selection) return;
+          const {mode,step} = button.dataset;
+          if (mode) selection.mode = mode;
+          else if (selection.mode === '7d') selection.week = addCalendarDays(selection.week, Number(step)*7);
+          else if (selection.mode === 'month') {
+            const [year,month] = selection.month.split('-').map(Number);
+            selection.month = new Date(Date.UTC(year,month-1+Number(step),1)).toISOString().slice(0,7);
+          }
+          refresh();
+        });
+        return refresh;
+      }
+      const refreshCoach = PLUS_PREVIEW && toolRange('plus-coach', period => renderPlusCoach(period.list));
+      const refreshEv = toolRange('ev', renderEvComparison);
+
       // BEGIN PLUS002 COACH UI
       function renderPlusCoach(list){
         if(!PLUS_PREVIEW)return;
@@ -10292,14 +10359,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
           return;
         }
         panel.classList.remove('hidden');
-        const periodEl=document.getElementById('plus-coach-period');
-        if (periodEl) {
-          const pInfo = typeof getHistoryPeriod === 'function' ? getHistoryPeriod() : null;
-          if (pInfo?.mode === 'month') periodEl.textContent = 'ข้อมูลช่วง: รายเดือน (' + pInfo.label + ')';
-          else if (pInfo?.mode === '7d') periodEl.textContent = 'ข้อมูลช่วง: ' + pInfo.label;
-          else if (pInfo?.mode === 'all') periodEl.textContent = 'ข้อมูลช่วง: ทั้งหมด';
-          else periodEl.textContent = 'ดูตามช่วงที่เลือกไว้ในหน้าประวัติ';
-        }
         const a=coachAnalyze(list,dailyFixed,dailyTax);
         const money=(value, digits=0)=>{
           if (value===null) return '—';
@@ -11032,7 +11091,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (evCard.classList.contains('hidden')) return;
         evData = evSample(period.list, todayISO());
         const {shifts, used, km, current} = evData;
-        well('ev-period').textContent = period.label;
         const enough = used > 0 && current > 0 && Number.isSafeInteger(current);
         well('ev-panel').hidden = !enough;
         well('ev-coverage').textContent = enough
@@ -11144,9 +11202,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderPocket();
         renderFirstLog();
         renderBackupStatus();
-        const { includes, list, label } = getHistoryPeriod();
-        if (PLUS_PREVIEW && document.getElementById('plus-coach').open) renderPlusCoach(list);
         const period = getHistoryPeriod();
+        const { includes, list, label } = period;
+        if (PLUS_PREVIEW && document.getElementById('plus-coach').open) refreshCoach();
         const { mode, weekRangeText, isCurrentWeek } = period;
         const weekNavBar = document.getElementById('week-nav-bar');
         if (weekNavBar) {
@@ -11165,7 +11223,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
           }
         }
-        renderEvComparison({list, label});
+        if (!evCard.classList.contains('hidden')) refreshEv();
         const dayMap = aggregateByDay(list);
         const days = Object.values(dayMap);
 
@@ -11762,7 +11820,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         };
         byId('driver-ev-open').addEventListener('click', event => {
           show(evCard, event.currentTarget);
-          renderEvComparison(getHistoryPeriod());
+          refreshEv();
         });
         const close = dialog => { dialog.classList.add('hidden'); lastTrigger?.focus(); };
         dialogs.forEach(dialog => {
@@ -17931,7 +17989,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('plus-history-actions').classList.remove('hidden');
         document.getElementById('plus-coach-open').addEventListener('click', () => {
           if (!workspaceActive()) return;
-          renderPlusCoach(getHistoryPeriod().list);
+          refreshCoach();
           coachDialog.showModal();
         });
         document.getElementById('plus-print-open').addEventListener('click', () => {
@@ -17947,8 +18005,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('plus-print-button').addEventListener('click',printPlusReport);
         window.addEventListener('beforeprint',()=>{if(!workspaceActive())clearPlusReport();});
         window.addEventListener('afterprint',clearPlusReport);
-        document.getElementById('plus-tax-rate').addEventListener('change', () => renderPlusCoach(getHistoryPeriod().list));
-        document.getElementById('plus-tax-custom').addEventListener('input', () => renderPlusCoach(getHistoryPeriod().list));
+        document.getElementById('plus-tax-rate').addEventListener('change', refreshCoach);
+        document.getElementById('plus-tax-custom').addEventListener('input', refreshCoach);
 
         // UI-2 & UI-3: 2-way sync for Cozy Minimal Pills, Chips & Steppers (no native Android dark dropdowns)
         const syncTaxRatePills = () => {
@@ -21520,7 +21578,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       const energyBgCache = new Map();
       let vecTheme = 'light';
-      let vecPeriod = 'this_month';
+      let vecPeriod;
       let vecSourcePref = 'auto'; // 'auto' | 'fuellog' | 'shifts'
       let vecResolvedSource = 'fuellog';
       let vecAutoFallback = false;
@@ -21918,7 +21976,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         function openEnergyCardModal(initialPeriod) {
           if (!window.__VROOMI_CAN_SHARE__?.()) return;
           const activeFlBtn = document.querySelector('#fl-period-insights [data-fl-period].active');
-          vecPeriod = initialPeriod || activeFlBtn?.getAttribute('data-fl-period') || 'this_month';
+          vecPeriod ??= initialPeriod || activeFlBtn?.getAttribute('data-fl-period') || 'this_month';
           vecTheme = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
           vecSourcePref = 'auto';
           backdrop.classList.add('open');
