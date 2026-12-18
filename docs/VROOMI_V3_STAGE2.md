@@ -174,3 +174,9 @@ Commit `feat(ux): add 1-tap fuel log shortcut and PWA app shortcuts` ต่อ�
 - รัน `python tests/smart-shift.browser.py` ด้วย Python Playwright และ Chromium ระบุ executable ผ่าน VROOMI_CHROME ได้ ตั้ง SSA_SHOTS เป็นโฟลเดอร์เพื่อเก็บภาพ 8 ภาพ ใช้ข้อมูลสมมติบน loopback และ `?plus=preview`
 - ผ่าน CSP/SRI, Node 402, SQLite 44, EV 3, Plus 15, Frontend 164 และตรวจเฉพาะส่วนซ้ำ 35 บนโค้ดสุดท้าย, browser-regression 26 กลุ่ม และ Smart Shift 9 กลุ่ม ทดสอบ 320/360/390/430 px รวมจอแคบและ Eye Shield
 - ปิดเครือข่ายแล้วพบ ERR_INTERNET_DISCONNECTED จาก /api/me เหมือนฐานเดิม เปิดกะค้างและไอคอนได้ การหมดสิทธิ์จำลองด้วยการออกจาก Preview ต้องตรวจ Back, suspend/resume และอัปเดตบน iOS/Android ที่ติดตั้งจริงหลังอนุมัติ ไม่มีการเปลี่ยน Production หรือฐานข้อมูล
+
+### UAT follow-up · 18 ธันวาคม 2569
+
+- คอมมิต `fix(shift): preserve rapid payout drafts and polish status and bottom sheet` ต่อจาก `a73b099` แก้ `public/index.html` ให้บันทึกร่างก่อนเปิดหน้าต่าง เทียบสถานะกะ 7 ฟิลด์ และป้องกันการเขียนทับร่างจากอีกแท็บ ปรับสีสถานะและแผ่นเมนูชิดขอบล่าง
+- ยืนยันบั๊กบนฐานเดิม เพิ่มการทดสอบใน `tests/smart-shift.browser.py` ผ่าน 10 กลุ่ม รวมกรอกยอดแล้วปิดทันที พักในอีกแท็บ และตรวจหน้าต่าง 320–540 px บน Chromium ผ่าน CSP/SRI, Smart Shift unit 8, Plus 15 และ Frontend ที่เกี่ยวข้อง 20
+- เฉพาะ Staging ตรวจซ้ำบนมือถือจริงเมื่อเปิดคีย์บอร์ดและบนจอมี safe area ยังไม่เปลี่ยน Production

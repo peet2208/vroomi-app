@@ -41,6 +41,19 @@ def check(page, errors):
                     bs[1].offsetTop>=bs[0].offsetTop+bs[0].offsetHeight && bs[1].offsetWidth===r.offsetWidth :
                     bs[0].offsetTop===bs[2].offsetTop))
                 }"""), (phase,width,dark)
+                if phase in ('active','paused','closing'):
+                    status=page.locator('#smart-status')
+                    dot=status.evaluate('''b=>{
+                      const css=getComputedStyle(b.firstElementChild,'::before')
+                      return [css.backgroundColor,css.boxShadow,css.content,getComputedStyle(b).borderTopStyle]
+                    }''')
+                    assert dot[3]=='solid'
+                    if phase=='active':
+                        assert dot[0]=='rgb(34, 197, 94)' and '3px' in dot[1]
+                    elif phase=='paused':
+                        assert dot[0]=='rgb(245, 158, 11)'
+                    else:
+                        assert dot[2]=='none'
                 if (phase,width,dark) in [('idle',390,False),('active',390,False),('paused',390,True),
                                           ('closing',390,False),('active',320,False),('closing',320,True)]:
                     shot(f"{phase}-{width}-"+('dark' if dark else 'light'))
@@ -282,6 +295,40 @@ def fuel(browser,url,ev):
     p.context.close()
 
 
+def rapid_close(browser,url):
+    p,errors=boot(browser,url+'?plus=preview')
+    odo(p,50000)
+    fixture['clock'](p,(2026,12,18,14))
+    # Keep input and click in one task, ahead of the queued autosave.
+    p.evaluate("""()=>{
+        const field=document.querySelector('#inp-payout');
+        field.value='1234';
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        document.querySelector('#smart-action').click();
+    }""")
+    expect(p.locator('#smart-sheet')).to_be_visible()
+    assert fixture['state'](p,timer)['draft']['values']['inp-payout']=='1234'
+    for width in (320,360,390,430,540):
+        p.set_viewport_size({'width':width,'height':844})
+        assert p.locator('#smart-sheet').evaluate('''sheet=>{
+          const box=sheet.getBoundingClientRect()
+          return Math.abs(box.bottom-innerHeight)<1 && box.width===Math.min(480,innerWidth)
+            && getComputedStyle(sheet,'::backdrop').backdropFilter==='blur(4px)'
+            && getComputedStyle(sheet,'::before').height==='4px'
+        }'''),width
+    # A second local draft write while the dialog is already open changes object identity.
+    fixture['change'](p,'inp-note','keep this draft')
+    p.fill('#ss-input','50250')
+    p.click('#ss-primary')
+    expect(p.locator('#ss-error')).to_be_empty()
+    expect(p.locator('#smart-status')).to_contain_text('รอสรุปกะ')
+    assert p.input_value('#inp-payout')=='1234' and p.input_value('#inp-note')=='keep this draft'
+    assert p.input_value('#inp-km')=='250'
+    assert not errors,errors
+    p.context.close()
+    print('PASS immediate close and pending local autosave')
+
+
 def isolation(browser,url,fx):
     p,errors=boot(browser,url)
     expect(p.locator('#smart-action')).not_to_be_visible()
@@ -328,6 +375,16 @@ def isolation(browser,url,fx):
     odo(p,100)
     expect(other.locator('#smart-sheet')).not_to_be_visible()
     expect(other.locator('#smart-action')).to_have_text('ปิดกะ')
+    other.click('#smart-action')
+    other.fill('#ss-input','220')
+    p.click('#smart-status')
+    p.click('#ss-primary')
+    expect(other.locator('#smart-sheet')).not_to_be_visible()
+    expect(other.locator('#smart-status')).to_contain_text('พักกะ')
+    assert not fixture['state'](p,timer).get('endedAt')
+    p.click('#smart-status')
+    p.click('#ss-primary')
+    expect(other.locator('#smart-status')).to_contain_text('กำลังวิ่ง')
     p.fill('#inp-payout','1500')
     expect(other.locator('#inp-payout')).to_have_value('1500')
     fixture['clock'](p,(2026,12,18,14))
@@ -376,6 +433,7 @@ def isolation(browser,url,fx):
 if __name__=='__main__':
     with sync_playwright() as pw, fixture['serve'](b'',b'') as (url,fx):
         browser=pw.chromium.launch(executable_path=os.environ.get('VROOMI_CHROME'))
+        rapid_close(browser,url)
         isolation(browser,url,fx)
         page,errors=boot(browser,url+'?plus=preview')
         check(page,errors)

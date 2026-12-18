@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-XTJffGgW8dnwgfsuaHDZde/sV1b+s8mdVdulSCHDcNU=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-GnlxiA/5cy/DnCKYqceYYyRnP4QFUMpNxIxqh6322N4=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -1632,23 +1632,33 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border:1px solid #c99f51; font-weight:700 }
     #smart-action img { width:28px; height:28px }
     #smart-status { min-height:44px; font-size:.8125rem; font-weight:600; color:var(--ink-main);
-      padding:3px 5px; border-radius:20px; font-variant-numeric:tabular-nums; line-height:1.35; flex:1 0 6rem }
+      padding:3px 5px; border-radius:999px; font-variant-numeric:tabular-nums; line-height:1.35; flex:1 0 6rem;
+      background:var(--sage-soft); border:1px solid rgba(72,155,117,.38); cursor:pointer }
     #smart-status span { display:block }
-    #smart-status[data-rest=true] { background:var(--honey-soft); color:#755115 }
-    body.dark-mode #smart-status[data-rest=true] { background:#493718; color:#ffdea3 }
+    #smart-status[data-phase=PAUSED] { background:var(--honey-soft); border-color:rgba(217,137,35,.42); color:#755115 }
+    #smart-status[data-phase=CLOSING_DRAFT] { background:#faf3d6; border-color:rgba(185,146,47,.48); color:#644d15 }
+    body.dark-mode #smart-status[data-phase=PAUSED] { color:#ffdea3 }
+    body.dark-mode #smart-status[data-phase=CLOSING_DRAFT] { background:#37301b; color:#f6e4a9 }
+    #smart-status:is([data-phase=ACTIVE],[data-phase=PAUSED]) span:first-child::before {
+      content:""; display:inline-block; width:7px; height:7px; margin-right:7px; vertical-align:middle;
+      border-radius:50%; background:#22C55E; box-shadow:0 0 0 3px rgba(34,197,94,.22) }
+    #smart-status[data-phase=PAUSED] span:first-child::before {
+      background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.20) }
     #smart-row [hidden], #smart-sheet [hidden], #smart-pref[hidden] { display:none!important }
     #smart-row button:focus-visible, #smart-sheet button:focus-visible { outline:2px solid var(--sage) }
     @media(min-width:385px) {
       #smart-row.smart-on:has(#smart-status[hidden]) #btn-today-fuel { min-width:176px }
     }
     @media(max-width:360px) {
-      #smart-status { order:3; flex-basis:100%; background:var(--bg-cream) }
+      #smart-status { order:3; flex-basis:100% }
       #smart-status span { display:inline; margin-inline-start:6px }
     }
-    #smart-sheet { position:fixed; inset:auto 0 0; margin:0 auto; width:min(100%,28rem);
-      max-height:90dvh; overflow:auto; padding:18px 18px max(16px,env(safe-area-inset-bottom));
+    #smart-sheet { position:fixed; inset:auto 0 0; margin:0 auto; width:100%; max-width:480px; box-sizing:border-box;
+      max-height:90dvh; overflow:auto; padding:10px 18px calc(16px + env(safe-area-inset-bottom,0px));
       border:none; border-radius:24px 24px 0 0; background:var(--card-bg); color:var(--ink-main) }
-    #smart-sheet::backdrop { background:rgba(46,38,31,.42) }
+    #smart-sheet::before { content:""; display:block; width:38px; height:4px; margin:0 auto 6px;
+      border-radius:99px; background:currentColor; opacity:.23 }
+    #smart-sheet::backdrop { background:rgba(35,30,26,.38); -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px) }
     #smart-sheet button, #smart-pref { min-height:44px; min-width:44px; border-radius:16px }
     #smart-sheet button:not(#ss-x) { width:100%; margin-top:6px; font-weight:600 }
     #ss-info { white-space:pre-line; background:var(--bg-cream); padding:12px; border-radius:16px;
@@ -16783,10 +16793,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const idleClock = () => ({status:'idle',startedAt:0,accMs:0});
       let sheetMode, sheetState, smartStale = false, smartSaving = false;
       const smartMismatch = 'กะเปลี่ยนในอีกหน้าต่าง เปิดใหม่เพื่อตรวจสอบก่อนบันทึก';
+      // Autosave replaces the state object even when the shift itself hasn't changed.
+      const lifecycleFields=['shiftId','status','startedAt','endedAt','accMs','startOdo','isoDate'];
+      const sameLifecycle=(a,b)=>lifecycleFields.every(key=>a[key]===b[key]);
       function currentClock() {
         const saved = readJSON(SHIFT_TIMER_KEY,idleClock());
         return workspaceActive() && !smartStale && (!saved.shiftId && !shiftTimerState.shiftId
-          ? saved.status === shiftTimerState.status : sameValue(saved,shiftTimerState));
+          ? saved.status === shiftTimerState.status
+          // Protect a newer draft written by another tab before its storage event arrives.
+          : sameLifecycle(saved,shiftTimerState) && sameValue(saved.draft,shiftTimerState.draft));
       }
       const smartTime = ms => formatTimerHMS(ms).slice(0,-3);
       const smartAt = at => bangkokNow(at).toISOString().slice(11,16);
@@ -16813,7 +16828,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (!show) return;
         smartAction.querySelector('img').src='/icons/icon-shift-'+(on?'end':'start')+'.webp';
         smartAction.lastElementChild.textContent=!on?'เปิดกะ':closing?'สรุปต่อ':'ปิดกะ';
-        smartStatus.dataset.rest=String(!closing && s.status==='paused');
+        smartStatus.dataset.phase=smartPhase(s);
         smartStatus.firstElementChild.textContent=closing?'รอสรุปกะ':s.status==='paused'?'พักกะ':'กำลังวิ่ง';
         smartTick();
       }
@@ -16825,8 +16840,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
       function smartOpen(mode) {
         if (!currentClock()) return showToast(smartMismatch,true);
-        const s=shiftTimerState;
         if (editingId || exampleDraft) return showToast('จัดการรายการที่กำลังแก้ไขก่อนนะ',true);
+        if (!writeShiftDraft()) return showToast('เก็บร่างไม่ได้ ตรวจพื้นที่ในเครื่อง',true);
+        const s=shiftTimerState;
         if (mode==='start' && (!canStartSmart() || s.status!=='idle')) return;
         const start=mode==='start', details=mode==='details', rest=s.status==='paused';
         sheetMode=mode;
@@ -16848,13 +16864,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const expected=sheetState;
         ss('primary').disabled=true;
         return Promise.resolve(withLogLock(()=>{
-          if (!smartSheet.open || expected!==sheetState || expected!==shiftTimerState || !currentClock())
+          if (!smartSheet.open || expected!==sheetState || !sameLifecycle(expected,shiftTimerState) || !currentClock())
             return ss('error').textContent=smartMismatch;
           const start=action==='start', close=action==='close';
           if ((start || close) && el.inpDate.value!==(start?todayISO():expected.isoDate) && hasShiftValues())
             return ss('error').textContent='มีร่างของวันอื่น กรุณาจัดการร่างเดิมก่อน';
           try {
-            const next=action==='discard'?idleClock():advanceShift(expected,action,Date.now(),raw,canStartSmart(),start?createRecordId():null);
+            const next=action==='discard'?idleClock():advanceShift(shiftTimerState,action,Date.now(),raw,canStartSmart(),start?createRecordId():null);
             if (action==='discard') {
               if (!writeShiftDraft()) return ss('error').textContent='เก็บร่างไม่ได้ ตรวจพื้นที่ในเครื่อง';
             } else {
