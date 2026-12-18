@@ -163,3 +163,14 @@ Commit `feat(ux): add 1-tap fuel log shortcut and PWA app shortcuts` ต่อ�
 - `public/manifest.json` ใช้ `?action=today`, `?action=fuel` และ `?action=summary` ตามลำดับ หน้าแอปยังรับ `?shortcut=` เดิม ส่วน `public/sw.js` ตรวจเมนูใหม่เมื่อออนไลน์และใช้แคชเมื่อออฟไลน์
 - ผ่าน CSP 1/1, Unit 390/390 รวม `tests/driver-tools.test.mjs` และ `tests/frontend-v3.browser.test.mjs` 161/161 ใน Chromium แบบวาดภาพด้วย CPU ไม่มีข้ามในชุดตรวจรับ ทดสอบสว่างและมืดที่ 320/360/390 px ปุ่มสูง 44 px ไม่ทับ SOS ตรวจเพิ่มในเครื่องด้วย Service Worker จริง เปิดได้ครบสามทางลัดเมื่อออฟไลน์ และกลับมาแก้รายการเดิมได้เมื่อใช้ตัวอักษรขนาดใหญ่
 - พร้อมให้ Antigravity ตรวจบน Staging หลังได้รับอนุมัติ ตรวจการกดค้างไอคอนบน Android ทั้งแอปติดตั้งใหม่และแอปเดิมที่อัปเดตเมนู เพราะยังไม่ได้ทดสอบเมนูของระบบบนมือถือจริง ไม่มีการ Deploy หรือเปลี่ยน D1 และ Production ยังคงล็อก
+
+## V3.0.2 Smart Shift Assistant · 18 ธันวาคม 2569
+
+พัฒนาบน `feature/v3.0.2-smart-shift` จาก `656d21f` เท่านั้น รออนุมัติ Staging UAT
+
+- `758505d` เพิ่มวงจรกะและการพักใน `public/index.html` ทดสอบด้วย `node tests/smart-shift.test.mjs`
+- `723476e` เชื่อมตัวจับเวลา ฟอร์ม และร่างกะ เพิ่ม `public/icons/icon-shift-{start,end}.webp` ลงใน `public/sw.js` และปรับรุ่นที่ตรวจใน `tests/trust003.test.mjs` และ `tests/browser-regression.py`
+- คอมมิตที่มีบันทึกนี้แก้การเทียบรายการหลังบันทึกและการรับเหตุการณ์อัปเดต เพิ่มการตรวจ Voice/Scan ใน `tests/plus-phase1.browser.test.mjs` และการย้ายตัวจับเวลาเดิมใน `tests/browser-regression.py`
+- รัน `python tests/smart-shift.browser.py` ด้วย Python Playwright และ Chromium ระบุ executable ผ่าน VROOMI_CHROME ได้ ตั้ง SSA_SHOTS เป็นโฟลเดอร์เพื่อเก็บภาพ 8 ภาพ ใช้ข้อมูลสมมติบน loopback และ `?plus=preview`
+- ผ่าน CSP/SRI, Node 402, SQLite 44, EV 3, Plus 15, Frontend 164 และตรวจเฉพาะส่วนซ้ำ 35 บนโค้ดสุดท้าย, browser-regression 26 กลุ่ม และ Smart Shift 9 กลุ่ม ทดสอบ 320/360/390/430 px รวมจอแคบและ Eye Shield
+- ปิดเครือข่ายแล้วพบ ERR_INTERNET_DISCONNECTED จาก /api/me เหมือนฐานเดิม เปิดกะค้างและไอคอนได้ การหมดสิทธิ์จำลองด้วยการออกจาก Preview ต้องตรวจ Back, suspend/resume และอัปเดตบน iOS/Android ที่ติดตั้งจริงหลังอนุมัติ ไม่มีการเปลี่ยน Production หรือฐานข้อมูล

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Wcif1kUpJSo7tMtd4fE9npLLe3D3lYypXt/MZkE4cqI=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-XTJffGgW8dnwgfsuaHDZde/sV1b+s8mdVdulSCHDcNU=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -13277,8 +13277,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         writes.push([LOG_KEY, nextLogs]);
         if (closing) {
           if (!currentClock() || !closing.endedAt || closing.isoDate!==isoDate ||
-              logs.some(r=>r.id===recId) || !sameValue(logs,readJSON(LOG_KEY,[])) ||
-              !sameValue(liveTrips,readJSON(LIVE_TRIPS_KEY,[]))) return showToast(smartMismatch,true);
+              logs.some(r=>r.id===recId) || JSON.stringify(logs)!==JSON.stringify(readJSON(LOG_KEY,[])) ||
+              JSON.stringify(liveTrips)!==JSON.stringify(readJSON(LIVE_TRIPS_KEY,[]))) return showToast(smartMismatch,true);
           writes.push([SHIFT_TIMER_KEY,{...idleClock(),savedId:recId}]);
         }
         if (!writeWorkspaceBatch(writes)) {
@@ -13385,7 +13385,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       el.btnSaveToday.addEventListener('click', () => {
         if (exampleDraft) return;
-        if (!editingId && !currentClock()) return showToast(smartMismatch,true);
+        if (!editingId && !currentClock()) return showToast(storageReadFailed ? 'บันทึกกะไม่ได้ ข้อมูลยังอยู่ในฟอร์ม' : smartMismatch,true);
         if (!editingId && shiftTimerState.shiftId) {
           if (!shiftTimerState.endedAt) return smartOpen('close');
           if (el.inpDate.value!==shiftTimerState.isoDate) return showToast('เลือกวันที่เปิดกะ '+formatThaiDate(shiftTimerState.isoDate),true);
@@ -18218,7 +18218,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function startAppUpgrade() {
         const banner = document.getElementById('vroomi-update-banner');
         const button = document.getElementById('vroomi-update-now');
-        let requested = false;
+        let requested = null;
         let dismissed;
         let activatedElsewhere = false;
         // Keep only element references. Never copy private form values to storage.
@@ -18256,8 +18256,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (upgradeRequired || activatedElsewhere) location.reload();
             return;
           }
-          requested = true;
-          activeRegistration.waiting.postMessage({ type: 'VROOMI_ACTIVATE_UPDATE' });
+          requested = activeRegistration.waiting;
+          requested.postMessage({ type: 'VROOMI_ACTIVATE_UPDATE' });
         });
         if (!navigator.serviceWorker) return;
         navigator.serviceWorker.addEventListener('message', (event) => {
@@ -18273,7 +18273,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               || (!registration.waiting && !activatedElsewhere));
           };
           const watch = worker => worker?.addEventListener('statechange', () => {
-            if (worker.state === 'redundant') requested = false;
+            if (worker === requested && worker.state === 'redundant') requested = null;
             prompt();
           });
           watch(registration.installing);
@@ -18284,7 +18284,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (previous && previous !== controller) activatedElsewhere = true;
             prompt();
             if (!requested) return;
-            requested = false;
+            requested = null;
             if (readyForReload()) location.reload();
           });
           prompt();

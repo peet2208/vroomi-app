@@ -439,6 +439,9 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         fixtures['release']='24'
         old, errors=boot(browser,url,mobile=mobile)
         wait_until_true(old, 'Boolean(navigator.serviceWorker.controller)')
+        if source == '3.0.1':
+            click(old, 'btn-timer-start')
+            original_timer = state(old, K+'shift_timer_v1')
         change(old,'inp-payout',555.25)
         assert old.locator('#inp-payout').input_value()=='555.25'
         old.evaluate("window.legacyDocumentIsAlive = true")
@@ -470,6 +473,9 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.locator('#inp-km').input_value()=='70'
+        if source == '3.0.1':
+            assert state(new, K+'shift_timer_v1') == original_timer
+            expect(new.locator('#btn-timer-pause')).to_be_visible()
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
