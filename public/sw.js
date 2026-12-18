@@ -18,6 +18,7 @@ const STATIC_PATHS = new Set([
   '/icons/icon-share-card.webp',
   '/icons/icon-tip-jar.webp',
   '/icons/icon-warranty-shield.webp',
+  '/icons/icon-pdf-doc.webp',
   '/icons/icon-camera.webp',
   '/icons/icon-mic.webp',
   '/icons/icon-cash.webp',

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-qDuxmjmXGUUAGpRxVkS/6iR49DbMmS72txkOavjYmtQ=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Ij0Iuc49B8njpv54AHCKqdJwz3danp5z5hpWx6Z99RY=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -3523,7 +3523,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div class="mt-1.5 flex flex-col items-end gap-1">
               <button id="btn-share-summary" type="button" title="เซฟการ์ดสรุปยอดสวยๆ แชร์ลงกลุ่ม"
                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[10.5px] font-bold text-[#489b75] hover:border-[#489b75] cursor-pointer whitespace-nowrap">
-                <span aria-hidden="true">📸</span>
+                <span aria-hidden="true"><img class="v-card-icon" src="/icons/icon-camera.webp" width="22" height="22" alt=""></span>
                 <span id="share-summary-lbl">เซฟการ์ด</span>
               </button>
               <button id="btn-open-energy-card-summary" type="button" title="แชร์การ์ดค่าพลังงาน"
@@ -3548,7 +3548,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
         </div>
         <button id="btn-sum-formula-open" type="button" aria-haspopup="dialog" aria-controls="sum-formula-dialog" class="sum-formula-btn">
-          <span aria-hidden="true">🧮</span>
+          <img class="v-card-icon" src="/icons/icon-calc.webp" width="24" height="24" alt="">
           <span>ดูว่าคำนวณอย่างไร</span>
         </button>
 
@@ -3568,8 +3568,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
 
         <div id="plus-history-actions" class="hidden plus-history-actions" aria-label="เครื่องมือสรุปยอด">
-          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="26" height="26" alt=""> ดูความคุ้ม &amp; ภาษี</button>
-          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog">📄 พิมพ์สรุปรายได้ (PDF)</button>
+          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="28" height="28" alt=""> ดูความคุ้ม &amp; ภาษี</button>
+          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-pdf-doc.webp" width="28" height="28" alt=""> พิมพ์สรุปรายได้ (PDF)</button>
         </div>
       <!-- V2.5 Two-Layer Monthly Fixed Cost & Break-Even Reality Card -->
         <div id="monthly-installment-card" class="hidden mt-4 inst-flip-scene">
@@ -4052,7 +4052,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </button>
         </div>
         <details class="cozy-card wellness" id="life-goal">
-          <summary><img class="v-card-icon" src="/icons/icon-goal-sprout.webp" width="36" height="36" alt=""> วางแผนเป้าหมายชีวิต</summary>
+          <summary><img class="v-card-icon" src="/icons/icon-goal-sprout.webp" width="48" height="48" alt=""> วางแผนเป้าหมายชีวิต</summary>
           <form id="life-form" class="well-stack tabular" novalidate>
             <p>ใส่เฉพาะค่าใช้จ่ายส่วนตัวต่อเดือน เว้นว่างได้ ไม่ต้องรวมค่างวดและต้นทุนรถ</p>
             <div class="life-monthly">
@@ -4509,7 +4509,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <div class="driver-tool-sheet w-full max-w-md overflow-y-auto space-y-3">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <h2 id="sum-formula-title" class="text-base font-bold">🧮 ดูว่าคำนวณอย่างไร</h2>
+          <h2 id="sum-formula-title" class="text-base font-bold"><img class="v-card-icon" src="/icons/icon-calc.webp" width="24" height="24" alt=""> ดูว่าคำนวณอย่างไร</h2>
           <div id="sum-formula-period" class="text-xs text-[#75685c] mt-0.5"></div>
         </div>
         <button id="btn-sum-formula-close" type="button" class="driver-dialog-close shrink-0" aria-label="ปิด">✕</button>
@@ -8865,7 +8865,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.shareSummaryLbl.textContent = isNY ? 'เซฟการ์ด 2570' : 'เซฟการ์ด';
         }
         if (el.btnShareSummary && el.btnShareSummary.firstElementChild) {
-          el.btnShareSummary.firstElementChild.textContent = isNY ? '🎆' : '📸';
+          el.btnShareSummary.firstElementChild.innerHTML = isNY ? '🎆' : '<img class="v-card-icon" src="/icons/icon-camera.webp" width="22" height="22" alt="">';
           el.btnShareSummary.title = isNY
             ? 'เซฟการ์ดพิเศษปีใหม่ 2570 (กดซ้ำเพื่อสลับลายปกติได้)'
             : 'เซฟการ์ดสรุปยอดสวยๆ (กดซ้ำเพื่อสลับลาย 3 แบบ)';
