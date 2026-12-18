@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.1">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-/Bzeb6zk18U0hgEyC22MZzQWA056rLJ3cnG4bLCxNVk=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-blsSrv4dBVQIX9o+PVhwE6GFvi/BezyjR9678MK6/TE=' 'sha256-2+nozzmDkEdZofJrqyxXkxq7aQw0KkxsajvVewPjWLc=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -16602,6 +16602,42 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         });
       }
+
+      // BEGIN SMART SHIFT CORE
+      function shiftOdo(raw) {
+        const value = String(raw).trim();
+        if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) throw Error('กรอกเลขไมล์ 0–9,999,999.99 กม.');
+        return Number(value);
+      }
+
+      // Reuse running/paused and accMs from the manual clock. endedAt freezes
+      // a closing draft, openedAt and isoDate never move when resuming.
+      function smartPhase(s) {
+        if (!s.shiftId) return 'IDLE';
+        return s.endedAt ? 'CLOSING_DRAFT' : s.status === 'paused' ? 'PAUSED' : 'ACTIVE';
+      }
+      function advanceShift(s, action, now, raw, canStart, id) {
+        const phase = smartPhase(s);
+        if (action === 'start' && canStart && s.status === 'idle' && id) {
+          return {shiftId:id, status:'running', openedAt:now, startedAt:now, accMs:0,
+            isoDate:bangkokNow(now).toISOString().slice(0,10), startOdo:shiftOdo(raw)};
+        }
+        if (phase === 'ACTIVE' || phase === 'PAUSED') {
+          const running = phase === 'ACTIVE';
+          if (now < (running ? s.startedAt : s.pausedAt)) throw Error('ตรวจสอบเวลาในเครื่องก่อนทำต่อ');
+          const accMs = s.accMs + (running ? now - s.startedAt : 0);
+          const paused = {...s, status:'paused', pausedAt:now, startedAt:0, accMs};
+          if (action === 'pause' && running) return paused;
+          if (action === 'resume' && !running) return {...s,status:'running',startedAt:now,pausedAt:null};
+          if (action === 'close') {
+            const endOdo = shiftOdo(raw);
+            if (endOdo < s.startOdo) throw Error('เลขไมล์จบต้องไม่ต่ำกว่าเลขไมล์เริ่ม');
+            return {...paused, endedAt:now, endOdo, km:Math.round((endOdo-s.startOdo)*100)/100};
+          }
+        }
+        throw Error('สถานะกะเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+      }
+      // END SMART SHIFT CORE
 
       // --- Persistent Timestamp-Based Shift Driving Timer (Zero Battery Drain, Survives App Close) ---
       let shiftTimerState = readJSON(SHIFT_TIMER_KEY, { status: 'idle', startedAt: 0, accMs: 0 });
