@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.0">
+  <meta name="vroomi-release" content="v3.0.1">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-j6otvTF23JOjb4M1c2LEdMb3BFtEj32WvUCek2C0rnk=' 'sha256-JMXImoHS1XI+MNRVOiZTMji27lmF1ct1+UqOoxloDvM=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-/et/Htu7F4iRQ4itKNAssT7Lk2HCNPQAMiVKJeEznzw=' 'sha256-JMXImoHS1XI+MNRVOiZTMji27lmF1ct1+UqOoxloDvM=' 'sha256-2yUXur7HpvMT8lBT6fjAKptwK0ExBsD5lWCJ5pOu/ng=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -2674,8 +2674,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <button id="storage-retry" type="button" hidden class="btn-sage px-3 py-2 rounded-xl font-bold">ลองอีกครั้ง</button>
     </div>
     <div id="vroomi-update-banner" hidden role="status" class="mb-3 rounded-xl bg-[#eaf5ef] p-3 flex items-center justify-between gap-2 text-xs">
-      <span>Vroomi เวอร์ชันใหม่พร้อมใช้งาน</span>
-      <button id="vroomi-update-now" type="button" class="btn-sage px-3 py-2 rounded-xl font-bold">อัปเดตตอนนี้</button>
+      <span class="flex-1">มี Vroomi เวอร์ชันใหม่พร้อมใช้งาน</span>
+      <button id="vroomi-update-later" type="button" class="py-2">ไว้ก่อน</button>
+      <button id="vroomi-update-now" type="button" class="btn-sage px-3 py-2 rounded-xl font-bold">อัปเดตเลย</button>
     </div>
     <div id="vroomi-staging-badge" hidden role="status" aria-label="สภาพแวดล้อมทดสอบ">
       <span class="staging-pill">STAGING</span>
@@ -17831,30 +17832,41 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const banner = document.getElementById('vroomi-update-banner');
         const button = document.getElementById('vroomi-update-now');
         let requested = false;
-        let otherFormChanged = false;
-        // Never stash contact details, feedback or deletion confirmation in a draft.
-        function noteOtherForm(event) {
-          const input = event.target;
-          if (input.matches('input,textarea,select') && !SHIFT_INPUTS.includes(input.id)
-              && input !== el.inpDate && !el.expenseRows.contains(input)) otherFormChanged = true;
+        let dismissed;
+        let activatedElsewhere = false;
+        // Keep only element references. Never copy private form values to storage.
+        const changed = new Set();
+        function noteOtherForm({ target }) {
+          if (!target.matches('input,textarea,select') || SHIFT_INPUTS.includes(target.id)
+              || target === el.inpDate || el.expenseRows.contains(target)
+              || target.closest('#plus-print-dialog, #plus-coach, #fl-form-wrap, #modal-vehicle')) return;
+          changed.add(target);
         }
         document.addEventListener('input', noteOtherForm);
         document.addEventListener('change', noteOtherForm);
         function readyForReload() {
-          if (editingId || syncInProgress || importBusy || deleteBusy || pendingConfirmFn || deferredWrites.size || !writeShiftDraft()) {
+          const modal = [...document.querySelectorAll('dialog[open], [role="dialog"], .fixed.inset-0')]
+            .some(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+          const unsaved = [...changed].some(field => field.isConnected && (
+            field.matches('[type=checkbox],[type=radio]') ? field.checked !== field.defaultChecked :
+            field.value && field.value !== field.defaultValue));
+          if (modal || unsaved || flFormOpen || editingId || syncInProgress || importBusy || deleteBusy
+              || pendingConfirmFn || deferredWrites.size || !writeShiftDraft()) {
             showToast('บันทึกหรือปิดรายการที่กำลังทำก่อน แล้วกดอัปเดตอีกครั้ง', true);
             return false;
           }
-          if (otherFormChanged && !window.confirm('แอปจะคืนร่างจดกะ แต่ข้อมูลในฟอร์มอื่นที่ยังไม่บันทึกอาจหาย ต้องการอัปเดตตอนนี้ไหม?')) return false;
-          otherFormChanged = false;
           return true;
         }
         let lastCheck = 0;
         let activeRegistration;
+        document.getElementById('vroomi-update-later').addEventListener('click', () => {
+          dismissed = activeRegistration?.waiting || navigator.serviceWorker?.controller;
+          banner.hidden = true;
+        });
         button.addEventListener('click', () => {
           if (requested || !readyForReload()) return;
           if (!activeRegistration?.waiting) {
-            if (upgradeRequired) location.reload();
+            if (upgradeRequired || activatedElsewhere) location.reload();
             return;
           }
           requested = true;
@@ -17864,33 +17876,53 @@ body:not(.dark-mode) #vroomi-preview-bar {
         navigator.serviceWorker.addEventListener('message', (event) => {
           if (event.data?.type === 'VROOMI_UPDATE_REQUIRED') requestClientUpgrade();
         });
-        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
-          const prompt = () => { banner.hidden = !upgradeRequired && (!registration.waiting || !navigator.serviceWorker.controller); };
-          const watch = (worker) => worker?.addEventListener('statechange', prompt);
+        let checking = false;
+        function bind(registration) {
+          activeRegistration = registration;
+          let controller = navigator.serviceWorker.controller;
+          const prompt = () => {
+            const candidate = registration.waiting || controller;
+            banner.hidden = !upgradeRequired && (!controller || dismissed === candidate
+              || (!registration.waiting && !activatedElsewhere));
+          };
+          const watch = worker => worker?.addEventListener('statechange', () => {
+            if (worker.state === 'redundant') requested = false;
+            prompt();
+          });
           watch(registration.installing);
           registration.addEventListener('updatefound', () => watch(registration.installing));
           navigator.serviceWorker.addEventListener('controllerchange', () => {
+            const previous = controller;
+            controller = navigator.serviceWorker.controller;
+            if (previous && previous !== controller) activatedElsewhere = true;
             prompt();
             if (!requested) return;
             requested = false;
-            // A user may type again while the worker is activating.
             if (readyForReload()) location.reload();
-            else { upgradeRequired = true; prompt(); }
           });
-          activeRegistration = registration;
           prompt();
-          function checkUpdate() {
-            if (Date.now() - lastCheck < 15 * 60 * 1000) return;
-            lastCheck = Date.now();
-            registration.update().catch(() => {});
-          }
-          document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) checkUpdate();
-          });
-          window.addEventListener('online', checkUpdate);
-          setInterval(() => { if (!document.hidden) checkUpdate(); }, 15 * 60 * 1000);
-          checkUpdate();
-        }).catch(() => {});
+        }
+        async function checkUpdate() {
+          if (checking || (activeRegistration && !navigator.onLine) || Date.now() - lastCheck < 15 * 60 * 1000) return;
+          checking = true;
+          lastCheck = Date.now();
+          try {
+            if (!activeRegistration) {
+              const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+              bind(reg);
+              if (!reg.active || !navigator.onLine) return;
+            }
+            if (!activeRegistration.installing && !activeRegistration.waiting) await activeRegistration.update();
+          } catch { lastCheck = 0; }
+          finally { checking = false; }
+        }
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) checkUpdate();
+        });
+        window.addEventListener('offline', () => { lastCheck = 0; });
+        window.addEventListener('online', checkUpdate);
+        setInterval(() => { if (!document.hidden) checkUpdate(); }, 15 * 60 * 1000);
+        checkUpdate();
       }
 
       if(PLUS_PREVIEW){

@@ -1,11 +1,12 @@
-const RELEASE = 'v3.0.0';
+const RELEASE = 'v3.0.1';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v3.0.0-rc7';
+const PREVIOUS_RELEASE = 'v3.0.0';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
+const MODULE_PATH = '/ev-charge-calc.js';
 const STATIC_PATHS = new Set([
   '/styles.css', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
   '/og-image.png', '/donate-qr.png', '/mascot-idle.jpg', '/mascot-goal.jpg', '/mascot-tough.jpg',
@@ -59,9 +60,16 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const response = await fetch('/', { cache: 'reload' });
     if (!await isCurrentShell(response)) throw new Error('Vroomi shell release mismatch');
+    // CSS and app logic are inline. Pin the only external app module to this HTML.
+    const html = await response.clone().text();
+    const integrity = html.match(/src="\/ev-charge-calc\.js" integrity="(sha256-[^"]+)"/)?.[1];
+    if (!integrity) throw new Error('Missing module integrity');
+    const module = await fetch(MODULE_PATH, { cache: 'reload', integrity, redirect: 'error' });
+    if (!module.ok || !module.headers.get('Content-Type')?.includes('javascript')) throw new Error('Invalid module');
+    const staticCache = await caches.open(STATIC_CACHE);
+    await staticCache.put(MODULE_PATH, module);
     const cache = await caches.open(SHELL_CACHE);
     await cache.put('/', response);
-    const staticCache = await caches.open(STATIC_CACHE);
     await Promise.allSettled(Array.from(STATIC_PATHS, async (path) => {
       const previous = IMMUTABLE_ASSET.test(path) && await caches.match(path, { cacheName: PREVIOUS_STATIC_CACHE });
       const asset = previous || await fetch(path, { cache: 'reload' });
@@ -117,13 +125,8 @@ async function getShell(request, event) {
   let response;
   try {
     response = await withTimeout(request);
-    if (response.ok || response.status < 500) {
-      if (response.ok && !response.redirected) {
-        const copy = response.clone();
-        event.waitUntil((async () => {
-          if (await isCurrentShell(copy)) await cache.put('/', copy);
-        })().catch(() => {}));
-      }
+    if (await isCurrentShell(response)) {
+      event.waitUntil(cache.put('/', response.clone()).catch(() => {}));
       return response;
     }
   } catch {
@@ -154,6 +157,7 @@ async function getPublicResource(request, path, event) {
   } catch {
     // Allow older V2.4 documents to request their static assets while offline.
   }
+  if (path === MODULE_PATH) return response || offline();
   if (path === OIL_PATH) {
     const cached = await cache.match(request);
     if (cached) {
@@ -209,7 +213,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   if (request.mode === 'navigate' && (path === '/' || path === '/index.html')) {
     event.respondWith(getShell(request, event).catch(() => offline()));
-  } else if (STATIC_PATHS.has(path) || path === OIL_PATH) {
+  } else if (STATIC_PATHS.has(path) || path === MODULE_PATH || path === OIL_PATH) {
     event.respondWith(getPublicResource(request, path, event).catch(() => offline()));
   }
 });
