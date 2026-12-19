@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-pX2He+RJzFcfo/N9eYR99tYiJtjoDs+gsa+XkVsXxw0=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Gl8WDID1JJ3SRYuUsp5UwIKau+N4yR+DQG8wu3D82M4=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -265,6 +265,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     body.dark-mode #oil-mascot-mini,
     body.dark-mode #donate-mini-mascot,
+    #time-period { padding: 2px; gap: 2px; }
+    #time-period button {
+      min-width: 0; min-height: 44px; padding: 0; white-space: nowrap;
+      color: var(--idle); background: transparent; border-radius: 2rem;
+      font-size: .75rem; font-weight: 600; cursor: pointer;
+    }
+    #time-period button[aria-pressed="true"] {
+      background: var(--selected); color: var(--pill); font-weight: 700;
+    }
+    #time-period button:focus-visible { outline: 2px solid var(--ink-main); outline-offset: 1px; }
     #time-plat-grid > div { flex-wrap: wrap; }
     #time-plat-grid span:first-child { white-space: normal; overflow-wrap: anywhere; }
     #time-plat-grid span:last-child { white-space: nowrap; }
@@ -3771,6 +3781,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
           <!-- Panel C: Vroomi Time Insight (Burnout Care + Peak Day/App + Monthly Planner) -->
           <div id="viz-time-panel" class="hidden space-y-3.5">
+            <div id="time-period" class="tool-period" role="group" aria-label="ช่วงสรุปยอดและวิเคราะห์เวลา">
+              <button type="button" data-time-filter="7d">สัปดาห์</button>
+              <button type="button" data-time-filter="month">เดือน</button>
+              <button type="button" data-time-filter="all">ทั้งหมด</button>
+            </div>
             <!-- Weekly Burnout & Rest Care -->
             <div id="time-care-card" class="p-3.5 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] flex items-center gap-3">
               <div id="time-care-mascot" class="w-12 h-12 rounded-2xl overflow-hidden bg-[#f9f4e7] border border-[#efe7d6] shrink-0"></div>
@@ -3785,7 +3800,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div class="text-[11px] font-semibold text-[#75685c]">วันทอง &amp; แพลตฟอร์มที่คุ้มเวลาสุด (กำไร/ชม.)</div>
               <div id="time-day-bars" class="space-y-1.5 text-xs"></div>
               <div id="time-plat-grid" class="grid grid-cols-2 gap-2 pt-1"></div>
-              <p id="time-plat-note" class="text-[11px] text-[#75685c] hidden">รวมชั่วโมงจากกะที่กรอกเวลาจริง • คำนวณจากกำไรการวิ่งก่อนหักค่างวดรถ</p>
+              <p id="time-plat-note" class="text-[11px] text-[#75685c] hidden">รวมเฉพาะกะที่ขับตั้งแต่ 30 นาที • คำนวณจากกำไรการวิ่งก่อนหักค่างวดรถ</p>
             </div>
 
             <!-- Interactive Monthly Income Planner -->
@@ -12587,15 +12602,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
       }
 
-      document.querySelectorAll('[data-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          historyFilter = btn.getAttribute('data-filter') || 'month';
+      const historyButtons = document.querySelectorAll('[data-filter], [data-time-filter]');
+      function syncHistoryButtons() {
+        for (const button of historyButtons) {
+          const active = (button.dataset.filter ?? button.dataset.timeFilter) === historyFilter;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        }
+      }
+      syncHistoryButtons();
+      for (const button of historyButtons) {
+        button.addEventListener('click', () => {
+          const anchor = button.dataset.timeFilter ? button.getBoundingClientRect().top : null;
+          historyFilter = button.dataset.filter ?? button.dataset.timeFilter;
           historyPageLimit = HISTORY_INITIAL_DAYS;
-          document.querySelectorAll('[data-filter]').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
+          syncHistoryButtons();
           renderHistory();
+          // Weekly navigation and monthly cards above this panel can change height.
+          if (anchor !== null) {
+            window.scrollBy({ top: button.getBoundingClientRect().top - anchor, behavior: 'instant' });
+          }
         });
-      });
+      }
 
       document.getElementById('btn-week-prev')?.addEventListener('click', () => shiftSelectedWeek(-1));
       document.getElementById('btn-week-next')?.addEventListener('click', () => shiftSelectedWeek(1));
@@ -16359,7 +16387,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const hrs = Number(r.hours);
           if (isQuickExpenseRec(r)) {
             day.expenseCash += Number(r.cashFlow) || 0;
-          } else if (Number.isFinite(hrs) && hrs > 0) {
+          } else if (Number.isFinite(hrs) && hrs >= 0.5) {
             day.hours += hrs;
             const net = r.cashFlow == null ? Number(r.net) || 0
               : (Number(r.cashFlow) || 0) - (Number(r.wearCost) || 0);
@@ -16479,7 +16507,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('time-plat-note').classList.toggle('hidden', !timed.length);
 
         if (timed.length === 0) {
-          dayBarsEl.innerHTML = '<div class="text-[11px] text-[#a6998c] py-2 text-center">จดชั่วโมงขับอย่างน้อย 1 กะ เพื่อดูวันทองและแอปที่คุ้มที่สุดของคุณ</div>';
+          dayBarsEl.innerHTML = '<div class="text-[11px] py-2 text-center" style="color:var(--ink-main)">ยังไม่มีกะที่ขับตั้งแต่ 30 นาทีในช่วงนี้</div>';
           platGridEl.innerHTML = '';
         } else {
           const dowNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];

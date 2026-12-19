@@ -40,6 +40,13 @@ with sync_playwright() as pw:
       const render = (all, selected=all) => {logs=all; renderTimeInsights(selected,{});};
       const badge = el('time-rate-badge'), result=el('v-plan-res-hrs'), sub=el('v-plan-res-sub');
       const short = row(0,1,100,{wearCost:12});
+      const accidental = row(0,0.49,999,{platform:'Grab'});
+      render([accidental]);
+      check(badge.textContent.includes('ประมาณ ฿180') && !el('time-plat-grid').children.length &&
+        el('time-day-bars').textContent.includes('30 นาที'), 'only short shifts');
+      render([accidental,row(0,0.5,50)]);
+      check([badge,el('time-day-bars'),el('time-plat-grid')].every(e=>e.textContent.includes('฿100/ชม.'))
+        && !el('time-plat-grid').textContent.includes('Grab'),'30 minute cutoff');
       render([short]);
       check(badge.textContent.includes('฿88/ชม.') && el('time-plat-grid').textContent.includes('฿88/ชม.'),'short');
       render([short,row(-29,3,312),row(-30,1,999),row(1,1,999),row(-1,0,999)],[]);
@@ -69,7 +76,7 @@ with sync_playwright() as pw:
       const bars = [...el('time-day-bars').querySelectorAll('[style]')];
       check(bars.map(b=>b.style.width).join()==='100%,0%,25%' && bars[2].style.background==='rgb(235, 122, 107)','bars '+bars.map(b=>b.style.cssText));
       check(el('time-plat-grid').textContent.includes('Bolt + Grab') && el('time-plat-grid').textContent.includes('฿95/'),'combined');
-      check(el('time-plat-note').textContent==='รวมชั่วโมงจากกะที่กรอกเวลาจริง • คำนวณจากกำไรการวิ่งก่อนหักค่างวดรถ','copy');
+      check(el('time-plat-note').textContent==='รวมเฉพาะกะที่ขับตั้งแต่ 30 นาที • คำนวณจากกำไรการวิ่งก่อนหักค่างวดรถ','copy');
       window.setRate = n => render([row(0,1,n,{tripItems:mix})]);
     }""")
     print('Planner and chart assertions passed')
