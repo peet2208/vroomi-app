@@ -169,11 +169,11 @@ html:is(.vroomi-font-lg,.vroomi-font-md) #ev-prepaid aside {padding:7px 10px}
 function template() {
   return `<style>${style}</style>
   <details class="cozy-card">
-    <summary>⚡ คำนวณเติมเงินตู้ชาร์จ EV</summary>
+    <summary><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bolt"/></svg> คำนวณเติมเงินตู้ชาร์จ EV</summary>
     <section>
       <div class="row">
         <button type="button" class="pick" id="evcalc-edit" aria-haspopup="dialog"><span id="evcalc-model"></span><small id="evcalc-cap"></small></button>
-        <button type="button" class="pick" id="evcalc-station" aria-haspopup="dialog"><span id="evcalc-network"></span><small id="evcalc-summary"></small></button>
+        <button type="button" class="pick" id="evcalc-station" aria-haspopup="dialog"><span><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bolt"/></svg> <b id="evcalc-network"></b></span><small id="evcalc-summary"></small></button>
       </div>
       <div class="row modes">
         <button type="button" data-mode="target">อยากได้กี่ %</button>
@@ -209,7 +209,7 @@ function template() {
         </div>
       </aside>
       <small id="evcalc-note" role="status"></small>
-      <button id="evcalc-send" class="primary" type="button">⚡ ส่งยอดไปสมุดชาร์จไฟ</button>
+      <button id="evcalc-send" class="primary" type="button"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bolt"/></svg> ส่งยอดไปสมุดชาร์จไฟ</button>
       <table id="evcalc-table" hidden><caption>เทียบเร็วจากแบตตอนนี้</caption>
         <thead><tr><th>เติม</th><th>แบตถึง</th><th>จ่ายเกิน</th></tr></thead><tbody></tbody></table>
     </section>
@@ -277,7 +277,7 @@ function mount(root) {
     el('edit').setAttribute('aria-label', state.displayName ? 'แก้ไข ' + state.displayName + ' ' + capacity + ' kWh' : 'เลือกรถ');
     put('cap', (capacity ? capacity + ' kWh' : 'ระบุความจุ') + ' ▾');
     const shortStation = state.station === 'EV Station PluZ' ? 'PluZ' : state.station;
-    put('network','⚡ ' + (shortStation || 'เลือกตู้ชาร์จ'));
+    put('network',(shortStation || 'เลือกตู้ชาร์จ'));
     put('summary', (rate ? money(rate) + '/หน่วย' : 'เลือกราคา') + ' ▾');
     for (const id of ['current',mode]) press(id,num(id));
     press('mode',mode);

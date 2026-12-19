@@ -4496,3 +4496,78 @@ test('PER: Thai Monday boundary, leap day, independent session ranges, tax, PDF 
   assert.equal(await page.textContent('#ev-current'),'฿150');
   assert.deepEqual(errors,[]);
 });
+
+test('Mini Pill syncs both directions, anchors scroll and preserves short shift money', async t => {
+  const shift = (id,isoDate,hours,amount,platform) => record(id, {
+    isoDate,hours,platform,payout:amount,cashFlow:amount,net:amount,energyCost:0,extra:0
+  });
+  const {page,errors} = await openFixture(t,{storage:{vroomi_logs_v1:[
+    shift(1,day,0.1,400,'Grab'),shift(2,day,0.5,50,'Bolt'),
+    shift(3,'2026-12-01',1,150,'LINE MAN'),shift(4,'2026-10-01',1,200,'Taxi')
+  ]}});
+  await page.click('#tab-btn-history');
+  assert.ok((await page.locator('#cal-grid .cal-mini').allTextContents()).includes('+450'));
+  await page.click('#viz-btn-time');
+  const mini = page.locator('#time-period');
+  let minContrast = Infinity;
+  async function verify(mode,total) {
+    for (const attr of ['data-filter','data-time-filter']) {
+      assert.equal(await page.locator('['+attr+'].active[aria-pressed=true]').getAttribute(attr),mode);
+    }
+    assert.equal(await page.textContent('#sum-total-net'),'฿'+total);
+    assert.equal(await page.textContent('#sum-gross-income'),'฿'+total);
+    assert.equal(await page.isVisible('#week-nav-bar'),mode==='7d');
+    const platforms = await page.textContent('#time-plat-grid');
+    assert.equal(platforms.includes('Grab'),false);
+    assert.equal(platforms.includes('LINE MAN'),mode!=='7d');
+    assert.equal(platforms.includes('Taxi'),mode==='all');
+    assert.match(await page.textContent('#time-rate-badge'),/฿133\/ชม/);
+  }
+  await verify('month',600);
+  for (const width of [320,360,375,382,390,430]) {
+    await page.setViewportSize({width,height:740});
+    for (const theme of ['','dark-mode','dark-mode eye-shield-on']) {
+      for (const scale of [100,110,118]) {
+        await page.evaluate(([theme,scale])=>{
+          document.body.classList.toggle('dark-mode',!!theme);
+          document.body.classList.toggle('eye-shield-on',theme.includes('eye-shield'));
+          document.documentElement.style.fontSize=scale+'%';
+        },[theme,scale]);
+        const contrast = await mini.evaluate(group=>{
+          const rgb = color => color.match(/\d+/g).map(Number);
+          function luminance(color) {
+            const overlay = document.body.classList.contains('eye-shield-on');
+            return .05 + rgb(color).reduce((sum,c,i)=>{
+              const v = (overlay ? c*.84+[48,28,10][i]*.16 : c)/255;
+              return sum + [.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+            },0);
+          }
+          const buttons = [...group.children];
+          if(group.scrollWidth>group.clientWidth || buttons.some(b=>b.offsetTop!==buttons[0].offsetTop ||
+              b.scrollWidth>b.clientWidth || b.offsetHeight<44 || b.getBoundingClientRect().right>innerWidth)) return 0;
+          return Math.min(...buttons.map(b=>{
+            const css=getComputedStyle(b);
+            const fg=luminance(css.color);
+            const bg=luminance(css.backgroundColor==='rgba(0, 0, 0, 0)'?getComputedStyle(group).backgroundColor:css.backgroundColor);
+            return Math.max(fg,bg)/Math.min(fg,bg);
+          }));
+        });
+        minContrast = Math.min(minContrast,contrast);
+        assert.ok(contrast>=7,JSON.stringify({theme,width,scale,contrast}));
+      }
+      for (const [mode,total] of [['7d',450],['all',800],['month',600]]) {
+        await mini.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+        const y=(await mini.boundingBox()).y;
+        await page.click('[data-time-filter="'+mode+'"]');
+        await verify(mode,total);
+        assert.ok(Math.abs((await mini.boundingBox()).y-y)<3 && await page.evaluate(()=>scrollY>0),'scroll anchor '+mode);
+      }
+    }
+  }
+  await page.click('[data-filter="7d"]');
+  await verify('7d',450);
+  await page.click('#viz-btn-cal');
+  assert.equal(await mini.isVisible(),false);
+  t.diagnostic("Minimum pill contrast "+minContrast.toFixed(2)+":1");
+  assert.deepEqual(errors,[]);
+});
