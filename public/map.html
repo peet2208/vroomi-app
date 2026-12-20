@@ -1,39 +1,141 @@
 <!doctype html>
 <html lang="th">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; style-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>เช็กโซนตัวอย่าง • Vroomi Map</title>
-  <link rel="icon" href="/icon-192.png">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
-  <link rel="stylesheet" href="/map.css">
-  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-  <script type="module" src="/map.js"></script>
-</head>
-<body>
-<main>
-  <header>
-    <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Vroomi Map</h1>
-    <button id="reset">ดูทั้งโซน</button>
-  </header>
-  <p class="notice">ข้อมูลตัวอย่างทดสอบ • ไม่ใช่ขอบเขตโซนจริง</p>
-  <div id="platforms" role="group" aria-label="เลือกแพลตฟอร์มตัวอย่าง">
-    <button aria-pressed="true">Grab</button><button aria-pressed="false">LINE MAN</button>
-    <button aria-pressed="false">ShopeeFood</button><button aria-pressed="false">Bolt</button>
-  </div>
-  <section class="cozy-card">
-    <div id="map" role="region" aria-label="แผนที่ แตะเพื่อปักหมุด หรือกด Enter เพื่อเลือกกลางแผนที่"></div>
-    <div class="panel">
-      <p id="tile-error" hidden>โหลดแผนที่พื้นหลังไม่ได้ ลองอีกครั้งเมื่อเชื่อมต่อได้</p>
-      <button id="gps" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg>เช็กตำแหน่งของฉัน</button>
-      <div role="status"><strong id="result">กำลังโหลดแผนที่…</strong><p id="detail"></p></div>
-      <p>ใช้เพื่อทดลองเท่านั้น ก่อนรับงานเช็กกับแอปต้นทางอีกครั้งนะ</p>
-    </div>
-  </section>
-  <a class="home" href="/">กลับไปจดยอดฟรีที่ Vroomi →</a>
-  <footer>ตรวจพิกัดในเครื่อง • OpenStreetMap ให้บริการภาพแผนที่ตามพื้นที่ที่เปิดดู</footer>
-</main>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; style-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>แผนที่คู่ใจคนขับ • Vroomi Map</title>
+    <link rel="icon" href="/icon-192.png" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="/map.css" />
+    <script
+      defer
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"
+    ></script>
+    <script type="module" src="/map.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/" aria-label="กลับไปจดยอดฟรีที่ Vroomi" data-icon="back"></a>
+        <div>
+          <h1>Vroomi Map</h1>
+          <small>แผนที่คู่ใจคนขับ</small>
+        </div>
+        <button id="info" aria-label="ข้อมูลและความเป็นส่วนตัว" data-icon="info"></button>
+      </header>
+      <nav aria-label="เครื่องมือแผนที่">
+        <button id="zone" aria-pressed="true" data-icon="map">เช็กโซน</button>
+        <button id="places" aria-haspopup="dialog" data-icon="pin">จุดของฉัน</button>
+        <button id="calc" aria-haspopup="dialog" data-icon="calc">คำนวณ</button>
+      </nav>
+      <p class="notice">ข้อมูลจำลอง • ไม่ใช่โซนจริง</p>
+      <section class="canvas" aria-label="แผนที่เช็กโซน">
+        <div id="map" role="region" aria-label="แตะแผนที่เพื่อเลือกจุด หรือใช้ลูกศรแล้วกด Enter ที่กลางแผนที่"></div>
+        <select id="platform" aria-label="แพลตฟอร์มตัวอย่าง">
+          <option>Grab</option>
+          <option>LINE MAN</option>
+          <option>ShopeeFood</option>
+          <option>Bolt</option>
+        </select>
+        <div class="controls">
+          <button id="layers" aria-label="ชั้นข้อมูล" data-icon="layers"></button>
+          <button id="plus" aria-label="ซูมเข้า" data-icon="plus"></button>
+          <button id="minus" aria-label="ซูมออก" data-icon="minus"></button>
+          <button id="fit" aria-label="ดูทั้งโซน" data-icon="fit"></button>
+          <button id="gps" class="primary" aria-label="เช็กตำแหน่งของฉัน" data-icon="gps"></button>
+        </div>
+        <p id="tile-error" hidden role="alert">โหลดภาพแผนที่ไม่ได้ ลองเชื่อมต่อใหม่</p>
+      </section>
+      <section id="sheet" aria-label="ผลเช็กโซน">
+        <button id="toggle" aria-controls="actions" aria-expanded="false">
+          <span id="badge" data-icon="pin"></span>
+          <span class="status" role="status" aria-live="polite"
+            ><strong id="result">กำลังโหลดแผนที่…</strong><small id="detail"></small
+          ></span>
+          <span data-icon="up"></span>
+        </button>
+        <div id="actions" hidden>
+          <button id="check" data-icon="map">เช็กตำแหน่งนี้</button>
+          <button id="save" data-icon="pin">บันทึกจุดนี้</button>
+          <button id="cost" data-icon="calc">คำนวณต้นทุนการเดินทาง</button>
+          <button id="route" data-icon="route">เปิดในแอปนำทาง</button>
+          <small>ตรวจโซนจริงกับแอปต้นทางก่อนรับงาน</small>
+        </div>
+        <footer>ใช้งานเมื่อจอดรถในที่ปลอดภัยเท่านั้น</footer>
+      </section>
+    </main>
+    <dialog id="privacy" aria-labelledby="privacyTitle">
+      <h2 id="privacyTitle">ข้อมูลและความเป็นส่วนตัว</h2>
+      <p>โซนทั้งหมดเป็นข้อมูลจำลองระดับ D สำหรับทดลองเท่านั้น โปรดเช็กโซนจริงจากแอปต้นทาง</p>
+      <p>ขอ GPS ครั้งเดียวเมื่อกดปุ่มตำแหน่ง คำนวณในเครื่อง ไม่ติดตามเบื้องหลัง ไม่ส่งพิกัดไป Vroomi หรือ D1</p>
+      <p>OpenStreetMap เห็นพื้นที่โดยประมาณจากภาพแผนที่ที่เปิดดู ส่วน unpkg ให้บริการ Leaflet ทั้งสองบริการเห็น IP ของอุปกรณ์</p>
+      <p>จุดที่บันทึกอยู่ในเบราว์เซอร์นี้ ทุกคนที่ใช้โปรไฟล์เดียวกันอาจเห็นได้ ลบได้ที่ “จุดของฉัน” การล้างข้อมูลเว็บไซต์จะลบจุดด้วย</p>
+      <p>เมื่อยืนยันนำทาง Google Maps จะได้รับพิกัดปลายทาง</p>
+      <a href="/">กลับไปจดยอดฟรีที่ Vroomi</a>
+    </dialog>
+    <dialog id="layer" aria-labelledby="layerTitle">
+      <h2 id="layerTitle">ชั้นข้อมูล</h2>
+      <label><input id="areas" type="checkbox" checked /> โซนจำลอง</label>
+      <label><input id="personal" type="checkbox" checked /> จุดของฉัน</label>
+      <label><input id="accuracy" type="checkbox" checked /> วงระยะเผื่อ</label>
+      <small>การซ่อนชั้นข้อมูลไม่มีผลต่อการคำนวณ</small>
+    </dialog>
+    <dialog id="list" aria-labelledby="listTitle">
+      <h2 id="listTitle">จุดของฉัน</h2>
+      <p>เฉพาะเบราว์เซอร์นี้ • ไม่ซิงก์กับบัญชี</p>
+      <div id="rows"></div>
+      <button id="add" class="primary">เพิ่มจุดจากแผนที่</button>
+    </dialog>
+    <dialog id="place" aria-labelledby="placeTitle">
+      <h2 id="placeTitle">บันทึกจุดนี้</h2>
+      <form id="editor">
+        <label
+          >ชื่อจุด<input id="label" required maxlength="60" autocomplete="off" placeholder="เช่น ที่พักระหว่างกะ"
+        /></label>
+        <label>ประเภท<select id="category"></select></label>
+        <label>หมายเหตุ (ถ้ามี)<input id="note" maxlength="160" autocomplete="off" /></label>
+        <p>บันทึกในเบราว์เซอร์นี้เท่านั้น ผู้ใช้เครื่องเดียวกันอาจเห็นจุดนี้</p>
+        <p role="alert" id="problem"></p>
+        <button class="primary">บันทึก</button>
+      </form>
+    </dialog>
+    <dialog id="remove" aria-labelledby="removeTitle">
+      <h2 id="removeTitle">ลบจุดนี้หรือไม่</h2>
+      <p id="removeName"></p>
+      <button id="confirmDelete">ยืนยันลบจากเครื่อง</button>
+    </dialog>
+    <dialog id="external" aria-labelledby="extTitle">
+      <h2 id="extTitle">เปิด Google Maps หรือไม่</h2>
+      <p>หากไปต่อ พิกัดจุดที่เลือกจะถูกส่งให้ Google Maps เพื่อใช้เป็นปลายทาง</p>
+      <button class="primary" id="go">ยืนยันและเปิดนำทาง</button>
+    </dialog>
+    <dialog id="move" aria-labelledby="moveTitle">
+      <h2 id="moveTitle">คุ้มไหมถ้าขับไปต่อ</h2>
+      <p>กรอกระยะทางตามถนนเอง ใช้ประเมินต้นทุน ไม่ใช่การทำนายรายได้</p>
+      <form id="numbers" autocomplete="off">
+        <label>ระยะทาง (กม.)<input inputmode="decimal" placeholder="เช่น 12" /></label>
+        <label>เวลา (นาที)<input inputmode="decimal" placeholder="เช่น 30" /></label>
+        <label>ต้นทุน (บาท/กม.)<input inputmode="decimal" placeholder="เช่น 3" /></label>
+        <label>ค่าเวลา (บาท/ชม.)<input inputmode="decimal" placeholder="เช่น 100" /></label>
+        <label>ค่าใช้จ่ายเพิ่ม (บาท)<input inputmode="decimal" value="0" /></label>
+      </form>
+      <div class="totals" role="status">
+        <div>ค่าเดินทาง <b id="travel">—</b></div>
+        <div>ค่าเสียโอกาส <b id="time">—</b></div>
+        <div>ผลตอบแทนส่วนเพิ่มที่ต้องการ <b id="total">—</b></div>
+      </div>
+      <p id="hint"></p>
+      <button id="clear">ล้างค่า</button>
+    </dialog>
+  </body>
 </html>
