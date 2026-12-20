@@ -7,6 +7,13 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/", "/guide"]
 
+[vars]
+PLUS_TRIAL_OPTIN_ENABLED = "1"
+PLUS_TRIAL_IMAGES = "5"
+PLUS_GLOBAL_IMAGES = "100"
+AI_SCAN_ENABLED = "1"
+PLUS_PROMPTPAY_QR_PATH = "/assets/plus-promptpay-qr.webp"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "vroomi-db"
