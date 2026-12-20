@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.3">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-KepaWGTXMN8uz/ADru4zq5qiwfecEKGhXz55AAup9zw=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-fCH/x5touWRhImSrPdHVO2XdLFxPhzUvq+YY0iJLT4M=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -13605,13 +13605,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         // Sync ending ODO back to config.lastOdo for next shift!
-        const enOdo = closing ? closing.endOdo : parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0;
-        if (!editingId && (closing || isoDate === todayISO()) && enOdo > 0) {
-          config.lastOdo = Math.max(Number(config.lastOdo) || 0, enOdo);
+        const prevLastOdo = Number(config.lastOdo) || 0;
+        const enOdo = closing
+          ? Number(closing.endOdo) || 0
+          : (entryMode === 'auto' ? (parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0) : 0);
+        const manualKm = Number(currentCalc.km) || 0;
+        let nextLastOdo = 0;
+        if (!editingId && (closing || isoDate === todayISO())) {
+          if (enOdo > 0) {
+            nextLastOdo = Math.max(prevLastOdo, enOdo);
+          } else if (!closing && prevLastOdo > 0 && manualKm > 0) {
+            nextLastOdo = Math.round((prevLastOdo + manualKm) * 10) / 10;
+          }
+        }
+        if (nextLastOdo > 0) {
+          config.lastOdo = nextLastOdo;
           writeJSON(CFG_KEY, config);
           if (typeof inpOdoStart !== 'undefined' && inpOdoStart) inpOdoStart.value = config.lastOdo;
           if (typeof inpOdoEnd !== 'undefined' && inpOdoEnd) inpOdoEnd.value = '';
           if (typeof odoDiffLbl !== 'undefined' && odoDiffLbl) odoDiffLbl.textContent = '= 0 กม.';
+          if (typeof lastOdoAutoKm !== 'undefined') lastOdoAutoKm = null;
+          const inpCfgOdo = document.getElementById('cfg-last-odo');
+          if (inpCfgOdo) inpCfgOdo.value = String(Math.round(Number(config.lastOdo)));
         }
 
         expandedHistoryDays.add(isoDate);
