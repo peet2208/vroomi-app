@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-prkhvI6XGUSCQX5Dsf+gSiiuWiZqOCxDFGIghgTWbeg=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SBEaT6n53xLbx5tIoeoUyYpphZ2RSMEEH5Lqr384KuA=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -25,14 +25,14 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://vroomi.app/og-image.png" />
   <style>
-    #care-km-list,.sc-sheet { color:var(--ink-main); font-size:.875rem; line-height:1.55; overflow-wrap:anywhere }
+    :is(#care-km-list,#sc-warranties,#sc-history),.sc-sheet { color:var(--ink-main); font-size:.875rem; line-height:1.55; overflow-wrap:anywhere }
     .sc-card,.sc-sheet { background:var(--bg-cream); padding:14px; border:1px solid var(--border-warm); border-radius:20px; margin:10px 0 }
     .sc-card strong,.sc-sheet h2 { font-size:1rem; font-weight:700 }
     .sc-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
     .sc-row>* { min-width:0; max-width:100% }
     .sc-card progress { width:100%; height:8px; accent-color:var(--sage) }
-    #care-km-list :is(button,summary),.sc-sheet button { min-height:44px; padding:9px 12px; border-radius:14px; font-weight:600; background:var(--card-bg); border:1px solid var(--border-warm); cursor:pointer; color:inherit }
-    #care-km-list :is(.sc-primary,[aria-pressed=true]),.sc-sheet .sc-primary { background:var(--sage-soft); border-color:var(--sage) }
+    :is(#care-km-list,#sc-warranties,#sc-history) :is(button,summary),.sc-sheet button { min-height:44px; padding:9px 12px; border-radius:14px; font-weight:600; background:var(--card-bg); border:1px solid var(--border-warm); cursor:pointer; color:inherit }
+    :is(#care-km-list,#sc-warranties,#sc-history) :is(.sc-primary,[aria-pressed=true]),.sc-sheet .sc-primary { background:var(--sage-soft); border-color:var(--sage) }
     .sc-card p,.sc-sheet p { margin:7px 0 }
     .sc-soon,.sc-over { background:var(--honey-soft); padding:8px; border-radius:10px; font-weight:600 }
     .sc-over { background:var(--peach-soft) }
@@ -42,7 +42,14 @@
     .sc-sheet input { display:block; box-sizing:border-box; width:100%; min-width:0; height:46px; font-size:1rem; background:var(--bg-cream); color:inherit; padding:8px; border-radius:12px; border:1px solid var(--ink-soft) }
     .sc-sheet input[type=checkbox] { display:inline-block; width:24px; vertical-align:middle; margin-left:12px }
     .sc-sheet form>.sc-row:last-child { justify-content:flex-end }
-    #care-km-list .sc-card .sc-row button { padding:8px; flex:1 0 auto; min-width:44px }
+    :is(#care-km-list,#sc-warranties,#sc-history) .sc-card .sc-row button { padding:8px; flex:1 0 auto; min-width:44px }
+    #sc-tabs { display:grid; grid-template-columns:1fr 1.55fr 1.25fr; gap:3px; padding:4px; border-radius:16px; background:var(--bg-cream) }
+    #sc-tabs button { min-width:0; min-height:44px; padding:6px 2px; border:1px solid transparent; border-radius:12px; font-size:.78rem; line-height:1.45; font-weight:600; color:var(--ink-main); cursor:pointer; text-wrap:balance }
+    #sc-tabs button[aria-selected=true] { background:var(--sage-soft); border-color:var(--sage); font-weight:700 }
+    #sc-tabs button:focus-visible { outline:2px solid var(--ink-main); outline-offset:1px }
+    #sc-tabs .sc-attention::after { content:""; display:inline-block; width:7px; height:7px; margin-left:3px; border-radius:50%; background:var(--peach) }
+    #sub-panel-care [role=tabpanel][hidden] { display:none !important }
+    #care-km-list .sc-budget { margin-top:16px; line-height:1.65 }
     .sc-card progress { display:block; margin:10px 0; border-radius:8px; overflow:hidden }
     .sc-card progress::-webkit-progress-bar { background:var(--border-warm) }
     .sc-card progress::-webkit-progress-value { background:var(--sage) }
@@ -4586,50 +4593,55 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
 
-          <!-- Near-Due Maintenance Alert Banner -->
-          <div id="care-alert-banner" class="hidden p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-[11px] font-semibold text-[#b8493b] leading-snug"></div>
-
-          <!-- Mileage-based trackers -->
-          <div id="care-km-list" class="space-y-3"></div>
-
-          <!-- Date-based trackers (PRB / Tax / Insurance) -->
-          <div id="care-docs-section" class="pt-3 border-t border-[#f0e9de] space-y-3">
-            <div class="text-xs font-bold text-[#5a4e43]">วันหมดอายุเอกสารรถ</div>
-            <div class="grid grid-cols-1 gap-2.5">
-              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
-                <div>
-                  <div id="care-prb-title" class="text-xs font-bold text-[#2e261f]">พ.ร.บ. รถยนต์</div>
-                  <div id="care-prb-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+          <div id="sc-tabs" role="tablist" aria-label="หมวดดูแลรถ">
+            <button type="button" role="tab" id="sc-tab-service" aria-controls="care-km-list" aria-selected="true">เช็กระยะ</button>
+            <button type="button" role="tab" id="sc-tab-docs" aria-controls="sc-docs" aria-selected="false" tabindex="-1">วารันตี &amp; เอกสาร</button>
+            <button type="button" role="tab" id="sc-tab-history" aria-controls="sc-history" aria-selected="false" tabindex="-1">ประวัติ &amp; รถ</button>
+          </div>
+          <div id="care-km-list" role="tabpanel" aria-labelledby="sc-tab-service" class="space-y-3"></div>
+          <div id="sc-docs" role="tabpanel" aria-labelledby="sc-tab-docs" class="space-y-3" hidden>
+            <div id="sc-warranties"></div>
+            <div id="care-alert-banner" class="hidden p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-[11px] font-semibold text-[#b8493b] leading-snug"></div>
+            <!-- Date-based trackers (PRB / Tax / Insurance) -->
+            <div id="care-docs-section" class="pt-3 border-t border-[#f0e9de] space-y-3">
+              <div class="text-xs font-bold text-[#5a4e43]">วันหมดอายุเอกสารรถ</div>
+              <div class="grid grid-cols-1 gap-2.5">
+                <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                  <div>
+                    <div id="care-prb-title" class="text-xs font-bold text-[#2e261f]">พ.ร.บ. รถยนต์</div>
+                    <div id="care-prb-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                  </div>
+                  <input id="care-prb-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
                 </div>
-                <input id="care-prb-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
-              </div>
 
-              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div id="care-tax-title" class="text-xs font-bold text-[#2e261f]">ภาษีรถยนต์ (ป้ายวงกลม)</div>
-                  <div id="care-tax-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
-                  <button id="btn-copy-prb-to-tax" type="button" class="hidden mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#489b75] bg-[#eef7f2] hover:bg-[#e1f1e8] border border-[#cde6d8] rounded-lg px-2 py-0.5 transition cursor-pointer">↳ ใช้วันเดียวกับ พ.ร.บ.</button>
+                <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div id="care-tax-title" class="text-xs font-bold text-[#2e261f]">ภาษีรถยนต์ (ป้ายวงกลม)</div>
+                    <div id="care-tax-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                    <button id="btn-copy-prb-to-tax" type="button" class="hidden mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#489b75] bg-[#eef7f2] hover:bg-[#e1f1e8] border border-[#cde6d8] rounded-lg px-2 py-0.5 transition cursor-pointer">↳ ใช้วันเดียวกับ พ.ร.บ.</button>
+                  </div>
+                  <input id="care-tax-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
                 </div>
-                <input id="care-tax-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
-              </div>
 
-              <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
-                <div>
-                  <div id="care-ins-title" class="text-xs font-bold text-[#2e261f]">ประกันภัยรถยนต์</div>
-                  <div id="care-ins-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                  <div>
+                    <div id="care-ins-title" class="text-xs font-bold text-[#2e261f]">ประกันภัยรถยนต์</div>
+                    <div id="care-ins-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                  </div>
+                  <input id="care-ins-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
                 </div>
-                <input id="care-ins-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
-              </div>
 
-              <div id="care-gas-row" class="hidden p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div id="care-gas-title" class="text-xs font-bold text-[#2e261f]">ตรวจสภาพถังแก๊ส (ตรอ.แก๊ส)</div>
-                  <div id="care-gas-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                <div id="care-gas-row" class="hidden p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div id="care-gas-title" class="text-xs font-bold text-[#2e261f]">ตรวจสภาพถังแก๊ส (ตรอ.แก๊ส)</div>
+                    <div id="care-gas-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
+                  </div>
+                  <input id="care-gas-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
                 </div>
-                <input id="care-gas-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
               </div>
             </div>
           </div>
+          <div id="sc-history" role="tabpanel" aria-labelledby="sc-tab-history" class="space-y-3" hidden></div>
         </div>
       </div>
 
@@ -17609,10 +17621,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const warnKm = isMoto ? 300 : 1000;
         const alerts = [];
 
-        for (const task of careModel().tasks) {
+        const tasks = careModel().tasks;
+        for (const task of tasks) {
           if (task.score <= 1) alerts.push(task.name + ' • ' + careStatus(task));
         }
 
+        const taskAlertCount = alerts.length;
         const isGasCar = !isMoto && (config.fuelId === 'lpg' || config.fuelId === 'ngv');
         const docList = [
           [carCare.prbDate, 'พ.ร.บ.'],
@@ -17650,13 +17664,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
         window.__VROOMI_CARE_LEVEL__ = hasRed ? 'red' : (hasAmber ? 'amber' : 'none');
         hasCareAlert = vehicleSeverity !== 'none';
 
+        // Keep the existing global alerts. Inside each tab, cards already show their own status.
+        const docAlerts = alerts.slice(taskAlertCount);
+        well('sc-tab-docs').classList.toggle('sc-attention', Boolean(docAlerts.length || earlyAlerts.length ||
+          tasks.some(task => task.warranty && task.score <= 1)));
         const banner = document.getElementById('care-alert-banner');
         if (banner) {
-          const allBannerItems = [...alerts, ...earlyAlerts];
+          const allBannerItems = [...docAlerts, ...earlyAlerts];
           if (allBannerItems.length > 0) {
-            banner.textContent = (hasRed ? 'เตือนดูแลรถ • ' : 'เตือนล่วงหน้า (90 วัน) • ') + allBannerItems.join(' • ');
+            banner.textContent = (hasUrgentDoc ? 'เตือนเอกสารรถ • ' : 'เตือนล่วงหน้า (90 วัน) • ') + allBannerItems.join(' • ');
             banner.classList.remove('hidden');
-            if (hasRed) {
+            if (hasUrgentDoc) {
               banner.className = 'p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-[11px] font-semibold text-[#b8493b] leading-snug';
             } else {
               banner.className = 'p-3 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] text-[11px] font-semibold text-[#9a6714] leading-snug';
@@ -17709,6 +17727,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         switchSubToolV13(sub);
 
         const targetId = options.scrollTargetId;
+        if (targetId === 'care-docs-section') selectCareTab(well('sc-tab-docs'));
         if (!targetId) return;
         const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         let attempts = 0;
@@ -18067,9 +18086,35 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (t.unlimited) bits.push('ไม่จำกัดระยะทาง');
         return bits.join(' · ') || 'ตั้งวันนัดครั้งถัดไป';
       }
+      // Keep the active panel across edits, account refreshes and entitlement changes.
+      function selectCareTab(active) {
+        for (const tab of well('sc-tabs').children) {
+          const selected = tab === active;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          well(tab.getAttribute('aria-controls')).hidden = !selected;
+        }
+      }
+      for (const tab of well('sc-tabs').children) {
+        tab.onclick = () => selectCareTab(tab);
+        tab.onkeydown = event => {
+          const tabs = [...well('sc-tabs').children];
+          const i = tabs.indexOf(tab);
+          const next = {ArrowLeft: i - 1, ArrowRight: (i + 1) % tabs.length, Home: 0, End: -1}[event.key];
+          if (!Number.isInteger(next)) return;
+          event.preventDefault();
+          selectCareTab(tabs.at(next));
+          tabs.at(next).focus();
+        };
+      }
+
       function renderSmartCare() {
         const root = well('care-km-list');
         const m = careModel();
+        const warranties = well('sc-warranties');
+        const history = well('sc-history');
+        warranties.replaceChildren();
+        history.replaceChildren();
         root.replaceChildren();
         well('care-total-km').textContent = m.km.toLocaleString() + ' กม.';
         well('sc-source').textContent = m.source;
@@ -18388,11 +18433,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
               m.today,
             )
           : {};
-        const more = m.tasks.length > 3 ? document.createElement('details') : null;
-        if (more) el(more, 'summary', 'ดูอีก ' + (m.tasks.length - 3) + ' รายการ');
-        m.tasks.forEach((t, i) => {
+        const w = card(warranties, 'วารันตีรถ', 'warranty-shield');
+        el(w, 'p', 'เช็กวันและเลขไมล์ตามสมุดรับประกัน ยึดอย่างที่ถึงก่อน การรับงานอาจมีเงื่อนไขเพิ่มเติม');
+        button(w, 'เพิ่มวารันตี', () => edit({ warranty: true }));
+        m.tasks.forEach(t => {
           const c = card(
-            i < 3 ? root : more,
+            t.warranty ? warranties : root,
             t.warranty ? 'วารันตี • ' + t.name : t.name,
             t.warranty ? 'warranty-shield' : null,
           );
@@ -18436,12 +18482,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             button(r, 'ลบ', () => remove(t));
           }
         });
-        if (more) root.append(more);
         el(root, 'p', 'ทำแล้ว ใช้จดประวัติ • นับใหม่ ใช้เริ่มรอบโดยไม่จด');
-        const w = card(root, 'วารันตีรถ', 'warranty-shield');
-        el(w, 'p', 'เช็กวันและเลขไมล์ตามสมุดรับประกัน ยึดอย่างที่ถึงก่อน การรับงานอาจมีเงื่อนไขเพิ่มเติม');
-        button(w, 'เพิ่มวารันตี', () => edit({ warranty: true }));
-        const h = group(root, 'ประวัติดูแลรถ (' + m.history.length + ')');
+        const h = el(history, 'div');
+        el(h, 'strong', 'ประวัติดูแลรถ (' + m.history.length + ')');
         el(h, 'p', 'เก็บไว้ดูเท่านั้น ไม่หักจากกำไรหรือกระปุก');
         for (const item of m.history) {
           const c = card(h, item.name + (item.vehicle !== m.id ? ' • รถคันก่อน' : ''));
@@ -18492,7 +18535,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const state = pocketState();
           const balance = state.balance.wear;
           const choices = row(plan),
-            out = el(plan, 'div');
+            out = el(plan, 'div', '', 'sc-budget');
           out.setAttribute('aria-live', 'polite');
           function period(n) {
             for (const b of choices.children) b.setAttribute('aria-pressed', b.textContent === n + ' วัน');
@@ -18510,8 +18553,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   ' · ' +
                   (t.budget == null ? 'ยังไม่ใส่งบ' : t.budget + ' บาท'),
               );
-            if (a.pending || a.unknown)
-              el(out, 'p', 'ยังไม่รวมรายการที่ไม่รู้งบ ' + a.unknown + ' รายการ หรือยังไม่รู้วัน ' + a.pending + ' รายการ');
+            if (a.unknown) el(out, 'p', 'ยังไม่ได้ใส่งบ ' + a.unknown + ' รายการ');
+            if (a.pending) el(out, 'p', 'ยังไม่ทราบวัน ' + a.pending + ' รายการ');
             if (state.abnormal || !Number.isSafeInteger(balance) || balance < 0) el(out, 'p', 'ตรวจยอดกระปุกก่อนวางแผน');
             else {
               el(
@@ -18533,7 +18576,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             pocket.scrollIntoView({ block: 'center' });
           });
         }
-        const vehicle = group(root, 'เปลี่ยนรถ');
+        const vehicle = group(history, 'เปลี่ยนรถ');
         button(vehicle, 'เริ่มดูแลรถคันใหม่', () => meter(true));
       }
 

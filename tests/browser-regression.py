@@ -1104,6 +1104,7 @@ def run_hotfix_dates(browser, mobile, downloads):
         click(page, 'tab-btn-tools')
         click(page, 'driver-vehicle-open')
         click(page, 'sub-btn-care')
+        click(page, 'sc-tab-docs')
         for field in ['prb', 'tax', 'ins', 'gas']:
             inp = page.locator(f'#care-{field}-date')
             trigger = page.locator(f'#care-{field}-date + .vroomi-date-trigger')
