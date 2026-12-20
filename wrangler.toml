@@ -29,6 +29,7 @@ PLUS_TRIAL_IMAGES = "5"
 PLUS_GLOBAL_IMAGES = "100"
 AI_SCAN_ENABLED = "1"
 AI_SCAN_ALLOW_IN_MEMORY_RL = "1"
+PLUS_PROMPTPAY_QR_PATH = "/assets/plus-promptpay-qr.webp"
 AUTH_ALLOWED_ORIGINS = "https://vroomi-app-staging.peet2208.workers.dev"
 
 [[env.staging.d1_databases]]

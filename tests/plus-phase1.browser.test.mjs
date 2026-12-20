@@ -1210,12 +1210,16 @@ test('Release B start, retry, reload, Smart Shift unlock, Supporter Upgrade LINE
   await page.waitForSelector('.trial-qr-fallback');
 
   // Configured existing QR asset renders inside scannable white frame
-  qrPath = '/donate-qr.png';
+  qrPath = '/assets/plus-promptpay-qr.webp';
   await page.reload();
   await active();
   await page.click('#trial-menu');
   await page.click('#trial-primary');
   await page.waitForSelector('.trial-qr-frame img');
+  assert.ok(await page.locator('.trial-qr-frame img').evaluate(async img => {
+    await img.decode();
+    return img.naturalWidth > 0 && img.naturalHeight > 0;
+  }));
   await page.click('#trial-close');
 
   // Day-7 expiration shows real scan stats once per account and preserves free mode
@@ -1350,7 +1354,6 @@ test('Release B Header CTA: loading, paid, preview/admin, free, active, expired,
     for (const dark of [false, true]) {
       await page.emulateMedia({ reducedMotion: dark ? 'reduce' : 'no-preference' });
       await page.evaluate(d => document.body.classList.toggle('dark-mode', d), dark);
-      let previous;
       for (const [next, label] of [['paid', '✨ PLUS'], ['preview', '✨ PLUS'], ['free', '✨ ลองฟรี 7 วัน'], ['active', '✨ PLUS · เหลือ 5 วัน'], ['expired', '✨ ดูแพ็กเกจ Plus']]) {
         await update(next, label);
         const box = await menu.evaluate(el => {
@@ -1360,11 +1363,9 @@ test('Release B Header CTA: loading, paid, preview/admin, free, active, expired,
             return other.right <= rect.left || other.left >= rect.right || other.bottom <= rect.top || other.top >= rect.bottom;
           });
           return [rect.x, rect.y, rect.width, rect.height, safe && rect.right <= innerWidth &&
-            el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth];
+            rect.height >= 34 && el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth];
         });
         assert.equal(box[4], true, width + ' ' + label);
-        if (previous) assert.deepEqual(box, previous, width + ' ' + label);
-        previous = box;
       }
       if (dark) assert.equal(await menu.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
     }

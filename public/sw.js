@@ -12,6 +12,7 @@ const STATIC_PATHS = new Set([
   '/og-image.png', '/donate-qr.png', '/mascot-idle.jpg', '/mascot-goal.jpg', '/mascot-tough.jpg',
   '/mascot-moto-idle.jpg', '/mascot-moto-goal.jpg', '/mascot-moto-tough.jpg',
   '/assets/vroomi-plus-optin-card.webp',
+  '/assets/plus-promptpay-qr.webp',
   '/icons/icon-shift-start.webp', '/icons/icon-shift-end.webp',
   '/icons/icon-analytics.webp',
   '/icons/icon-goal-sprout.webp',
