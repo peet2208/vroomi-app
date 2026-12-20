@@ -1,6 +1,7 @@
 export const types = {
   wait: 'รอรับงาน',
   rest: 'พักรถ',
+  toilets: 'ห้องน้ำ',
   fuel: 'เติมน้ำมัน',
   charge: 'ชาร์จไฟ',
   food: 'อาหาร',
@@ -64,4 +65,30 @@ export function moveCost(values) {
   const travel = Math.round((d * r + e * 1000) / 10000),
     time = Math.round((m * h) / 600000);
   return { travel: travel / 100, time: time / 100, total: (travel + time) / 100 };
+}
+
+export function remaining(expected, sums) {
+  if (!sums || typeof expected !== 'string' || !/^\d{1,7}(\.\d{1,2})?$/.test(expected.trim())) return null;
+  return (Math.round(Number(expected) * 100) - Math.round(sums.total * 100)) / 100;
+}
+
+const validRate = (value) =>
+  typeof value === 'string' && /^\d{1,7}(\.\d{1,3})?$/.test(value) && Number(value) <= 1000000;
+const preferenceKey = 'vroomi_map_rates_v1';
+export function readRates(storage) {
+  const result = {};
+  let saved;
+  try {
+    saved = JSON.parse(storage.getItem(preferenceKey));
+  } catch {
+    return result;
+  }
+  for (const key of ['rate', 'hourly']) if (validRate(saved?.[key])) result[key] = saved[key];
+  return result;
+}
+export function saveRates(storage, rates) {
+  const safe = {};
+  for (const key of ['rate', 'hourly']) if (validRate(rates[key])) safe[key] = rates[key];
+  if (Object.keys(safe).length) storage.setItem(preferenceKey, JSON.stringify(safe));
+  else storage.removeItem(preferenceKey);
 }

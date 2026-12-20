@@ -11,6 +11,7 @@ function store() {
     key: (n) => [...values.keys()][n],
     getItem: (k) => values.get(k) ?? null,
     setItem: (k, v) => values.set(k, v),
+    removeItem: (k) => values.delete(k),
   };
 }
 test('distance plus extras and time compensation remain separate', () => {
@@ -50,4 +51,51 @@ test('reject malformed coordinates, category and unbounded labels', () => {
     { point: [100, NaN] },
   ])
     assert.equal(validPlace({ ...point, ...p }), false);
+});
+
+import { remaining, readRates, saveRates } from '../public/map-tools.js';
+test('optional income compares against travel and time down to satang', () => {
+  const sums = moveCost(['12', '30', '3', '100', '0']);
+  assert.equal(remaining('150', sums), 64);
+  assert.equal(remaining('85.99', sums), -0.01);
+  assert.equal(remaining('86', sums), 0);
+  assert.equal(remaining('0', sums), -86);
+  for (const val of ['', '-1', 'abc', '1.234', 'Infinity', '1e5']) assert.equal(remaining(val, sums), null);
+  assert.equal(remaining('150', null), null);
+});
+test('remember rates individually and forget without touching ledger or pins', () => {
+  const s = store();
+  s.setItem('vroomi_cfg_v1', 'original');
+  writePlace(s, point);
+  assert.deepEqual(readRates(s), {});
+  saveRates(s, { rate: '1.5', expected: '150', km: '30' });
+  assert.deepEqual(readRates(s), { rate: '1.5' });
+  assert.deepEqual(JSON.parse(s.getItem('vroomi_map_rates_v1')), { rate: '1.5' });
+  saveRates(s, { hourly: '100', rate: '3.0' });
+  assert.deepEqual(readRates(s), { hourly: '100', rate: '3.0' });
+  saveRates(s, { hourly: '0' });
+  assert.deepEqual(readRates(s), { hourly: '0' });
+  saveRates(s, {});
+  assert.equal(s.length, 2);
+  assert.deepEqual(readPlaces(s), [point]);
+  assert.equal(s.getItem('vroomi_cfg_v1'), 'original');
+});
+test('invalid persisted data ignored; storage failures surfaced for writes', () => {
+  const s = store();
+  s.setItem('vroomi_map_rates_v1', '{');
+  assert.deepEqual(readRates(s), {});
+  saveRates(s, { rate: '-1', hourly: '1e3' });
+  assert.deepEqual(readRates(s), {});
+  assert.throws(
+    () =>
+      saveRates(
+        {
+          setItem() {
+            throw Error('quota');
+          },
+        },
+        { rate: '3' },
+      ),
+    /quota/,
+  );
 });

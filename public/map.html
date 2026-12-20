@@ -47,12 +47,13 @@
           <option>ShopeeFood</option>
           <option>Bolt</option>
         </select>
+        <button id="near" aria-haspopup="dialog" data-icon="pin">ใกล้ฉัน</button>
         <div class="controls">
           <button id="layers" data-icon="layers"><span>ชั้นข้อมูล</span></button>
           <button id="plus" aria-label="ซูมเข้า" data-icon="plus"></button>
           <button id="minus" aria-label="ซูมออก" data-icon="minus"></button>
           <button id="fit" data-icon="fit"><span>ดูทั้งโซน</span></button>
-          <button id="gps" class="primary" aria-label="เช็กตำแหน่งของฉัน" data-icon="gps"></button>
+          <button id="gps" class="primary" aria-label="เช็กตำแหน่งของฉัน" data-icon="gps"><span>GPS</span></button>
         </div>
         <p id="tile-error" hidden role="alert">โหลดภาพแผนที่ไม่ได้ ลองเชื่อมต่อใหม่</p>
       </section>
@@ -80,6 +81,7 @@
       <p>เมื่อกดปุ่มตำแหน่ง เราจะหาตำแหน่งของคุณครั้งเดียวและเช็กโซนในเครื่อง ไม่ติดตามต่อและไม่ส่งพิกัดให้ Vroomi</p>
       <p>คนที่ใช้เบราว์เซอร์เดียวกันอาจเห็นหมุดของคุณ ลบได้ใน “จุดของฉัน” ถ้าล้างข้อมูลเว็บ หมุดจะหายด้วย</p>
       <p>ผู้ให้บริการแผนที่รู้ได้คร่าว ๆ ว่าคุณกำลังดูบริเวณไหน หากยืนยันเปิดนำทาง Google Maps จะได้รับพิกัดปลายทาง</p>
+      <p>“ใกล้ฉัน” ใช้ข้อมูลสถานที่จาก OpenStreetMap คำนวณระยะในเครื่อง หากเลือกให้จำค่าเดินทาง เราเก็บเฉพาะต้นทุนต่อกิโลเมตรหรือค่าเวลาที่เลือกในเครื่องนี้</p>
       <details>
         <summary>รายละเอียดทางเทคนิค</summary>
         <p>ข้อมูลโซนจำลองจัดอยู่ในระดับ D ระบบเช็กพิกัด GPS ในเครื่อง ไม่บันทึกพิกัดลง Cloudflare D1</p>
@@ -96,7 +98,7 @@
     </dialog>
     <dialog id="list" aria-labelledby="listTitle">
       <h2 id="listTitle">จุดของฉัน</h2>
-      <p>เก็บไว้ในเครื่องนี้เท่านั้น • ล้างข้อมูลเว็บแล้วหมุดจะหาย</p>
+      <p>เก็บในเครื่องนี้เท่านั้น • ล้างข้อมูลเว็บแล้วหมุดจะหาย</p>
       <div id="rows"></div>
       <button id="add" class="primary">เพิ่มจุดจากแผนที่</button>
     </dialog>
@@ -108,7 +110,7 @@
         /></label>
         <label>ประเภท<select id="category"></select></label>
         <label>หมายเหตุ (ถ้ามี)<input id="note" maxlength="160" autocomplete="off" /></label>
-        <p>บันทึกในเบราว์เซอร์นี้เท่านั้น ผู้ใช้เครื่องเดียวกันอาจเห็นจุดนี้</p>
+        <p>เก็บในเครื่องนี้เท่านั้น • ล้างข้อมูลเว็บแล้วหมุดจะหาย</p>
         <p role="alert" id="problem"></p>
         <button class="primary">บันทึก</button>
       </form>
@@ -123,28 +125,66 @@
       <p>หากไปต่อ พิกัดจุดที่เลือกจะถูกส่งให้ Google Maps เพื่อใช้เป็นปลายทาง</p>
       <button class="primary" id="go">ยืนยันและเปิดนำทาง</button>
     </dialog>
+    <dialog id="nearby" aria-labelledby="nearTitle">
+      <h2 id="nearTitle">ใกล้ฉัน</h2>
+      <p>สถานที่นำร่องบางจุดในกรุงเทพฯ และปริมณฑล แยกจากโซนจำลอง</p>
+      <div id="kinds" role="group" aria-label="เลือกหนึ่งหมวด"></div>
+      <div class="location-actions">
+        <button id="locateNear" data-icon="gps">ใช้ตำแหน่งฉัน</button>
+        <button id="centerNear">ใช้กลางแผนที่</button>
+      </div>
+      <p id="origin" role="status"></p>
+      <small>ระยะทางเส้นตรงโดยประมาณ • แตะหมวดเดิมอีกครั้งเพื่อปิด</small>
+      <p id="nearStatus" role="status"></p>
+      <div id="nearRows"></div>
+      <button id="more" hidden>ดูเพิ่ม</button>
+      <small>© OpenStreetMap contributors • <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a></small>
+    </dialog>
+    <dialog id="placeCard" aria-labelledby="pointName">
+      <h2 id="pointName"></h2>
+      <strong id="pointType"></strong>
+      <p id="pointDistance"></p>
+      <dl id="facts"></dl>
+      <small>ข้อมูลจากแผนที่ ไม่ได้ตรวจหน้างาน พิกัดอาจอยู่กลางพื้นที่ ตรวจทางเข้า เวลา ค่าบริการ และสิทธิ์เข้าใช้ก่อนเดินทาง</small>
+      <small>© OpenStreetMap contributors • ODbL 1.0</small>
+      <button id="viewPoint">ดูบนแผนที่</button>
+      <button id="savePublic" data-icon="pin">บันทึกเป็นจุดของฉัน</button>
+      <button id="navPublic" class="primary" data-icon="route">นำทางด้วย Google Maps</button>
+    </dialog>
     <dialog id="move" aria-labelledby="moveTitle">
       <h2 id="moveTitle">คุ้มไหมถ้าขับไปต่อ</h2>
       <p>กรอกระยะทางตามถนนเอง ใช้ประเมินต้นทุน ไม่ใช่การทำนายรายได้</p>
       <div id="rates" role="group" aria-label="เลือกต้นทุนตัวอย่างต่อกิโลเมตร">
         <small>ไม่แน่ใจต้นทุนต่อกิโลเมตร? เลือกค่าตัวอย่างแล้วแก้ได้</small>
-        <button type="button" data-rate="1.5">รถ EV ≈ 1.5</button>
-        <button type="button" data-rate="3.0">รถน้ำมัน ≈ 3.0</button>
+        <button type="button" data-rate="1.5">รถ EV ≈ 1.5 บาท/กม.</button>
+        <button type="button" data-rate="3.0">รถน้ำมัน ≈ 3.0 บาท/กม.</button>
       </div>
       <form id="numbers" autocomplete="off">
         <label>ระยะทาง (กม.)<input inputmode="decimal" placeholder="เช่น 12" /></label>
         <label>เวลา (นาที)<input inputmode="decimal" placeholder="เช่น 30" /></label>
         <label>ต้นทุน (บาท/กม.)<input id="rate" inputmode="decimal" placeholder="เช่น 3" /></label>
-        <label>ค่าเวลา (บาท/ชม.)<input aria-describedby="hour-tip" inputmode="decimal" placeholder="เช่น 100" /></label>
+        <label>ค่าเวลา (บาท/ชม.)<input id="hourly" aria-describedby="hour-tip" inputmode="decimal" placeholder="เช่น 100" /></label>
         <small id="hour-tip">ค่าเวลา คือเงินที่อยากได้ต่อชั่วโมง เช่น 100 บาท/ชม. ถ้าไม่คิดค่าเวลา ใส่ 0</small>
-        <label>ค่าใช้จ่ายเพิ่ม (บาท)<input inputmode="decimal" value="0" /></label>
+        <label>ค่าใช้จ่ายเพิ่ม (บาท)<input inputmode="decimal" value="0" /><small>เช่น ค่าทางด่วน ค่าจอดรถ</small></label>
+        <label>คาดว่าจะได้งานเพิ่มกี่บาท?<input id="expected" inputmode="decimal" placeholder="ไม่บังคับกรอก" /></label>
       </form>
       <div class="totals" role="status">
         <div>ค่าเดินทาง <b id="travel">—</b></div>
         <div>ค่าเวลาที่เสียไป <b id="time">—</b></div>
         <div>อย่างน้อยควรได้งานเพิ่ม <b id="total">—</b></div>
       </div>
+      <div id="estimate" role="status" hidden>
+        <strong>เหลือหลังหักต้นทุนและค่าเวลา</strong>
+        <p id="summary"></p>
+      </div>
       <p id="hint"></p>
+      <details id="memory">
+        <summary>จดจำค่าในเครื่องนี้</summary>
+        <label><input type="checkbox" id="rememberRate" /> จดจำต้นทุนต่อ กม.</label>
+        <label><input type="checkbox" id="rememberHourly" /> จดจำค่าเวลาต่อ ชม.</label>
+        <button id="forget">ล้างค่าที่จดจำ</button>
+        <small id="memoryStatus" role="status"></small>
+      </details>
       <button id="clear">ล้างค่า</button>
     </dialog>
   </body>

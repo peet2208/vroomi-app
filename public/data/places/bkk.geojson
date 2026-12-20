@@ -1,0 +1,492 @@
+{
+  "type": "FeatureCollection",
+  "enabled": true,
+  "categories": {
+    "charge": true,
+    "fuel": true,
+    "toilets": true,
+    "parking": true,
+    "rest": true
+  },
+  "source": "https://download.bbbike.org/osm/bbbike/Bangkok/Bangkok.osm.pbf",
+  "sha256": "f158b36bd843fee6a1e2923bb3983bc34ca8e78bd10965363be0e15cc5216a71",
+  "attribution": "© OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5221088,
+          13.7475083
+        ]
+      },
+      "properties": {
+        "osm": "node/2628607686",
+        "category": "fuel",
+        "name": "เชลล์",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.511043,
+          13.7475685
+        ]
+      },
+      "properties": {
+        "osm": "node/3052627094",
+        "category": "fuel",
+        "name": "Shell",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5426421,
+          13.9149158
+        ]
+      },
+      "properties": {
+        "osm": "node/10309447990",
+        "category": "charge",
+        "name": "Chuan Kitchen",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": "yes",
+        "access": "yes"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.4901837,
+          13.75265
+        ]
+      },
+      "properties": {
+        "osm": "node/11345929961",
+        "category": "toilets",
+        "name": "ห้องน้ำสวนแก้ว",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": "permissive"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5706465,
+          13.8046287
+        ]
+      },
+      "properties": {
+        "osm": "node/12435236404",
+        "category": "charge",
+        "name": "Car charging",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5684442,
+          13.7192831
+        ]
+      },
+      "properties": {
+        "osm": "node/13366279778",
+        "category": "charge",
+        "name": "ChargePoint",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.4431256,
+          13.8236396
+        ]
+      },
+      "properties": {
+        "osm": "node/13409869834",
+        "category": "charge",
+        "name": "Tesla Supercharger",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": "yes",
+        "access": "yes"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.4986492,
+          13.7610988
+        ]
+      },
+      "properties": {
+        "osm": "way/134003280",
+        "category": "parking",
+        "name": "อาคารที่จอดรถสาธารณะ",
+        "checked_at": "2026-12-21",
+        "opening_hours": "06:00-02:30",
+        "fee": "yes",
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5344169,
+          13.7390968
+        ]
+      },
+      "properties": {
+        "osm": "way/158138513",
+        "category": "parking",
+        "name": "อาคารจอดรถ 2",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": "permissive"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5144751,
+          13.743176
+        ]
+      },
+      "properties": {
+        "osm": "way/526493874",
+        "category": "fuel",
+        "name": "บางจาก",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5524909,
+          13.7463477
+        ]
+      },
+      "properties": {
+        "osm": "way/856663511",
+        "category": "toilets",
+        "name": "toilet-1",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": "yes"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5269275,
+          13.7418771
+        ]
+      },
+      "properties": {
+        "osm": "way/894466945",
+        "category": "parking",
+        "name": "ลานจอดรถ 5",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": "no",
+        "access": "permissive"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5255422,
+          13.7512493
+        ]
+      },
+      "properties": {
+        "osm": "way/898104233",
+        "category": "fuel",
+        "name": "เชลล์",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5249582,
+          13.7346993
+        ]
+      },
+      "properties": {
+        "osm": "way/1081735733",
+        "category": "fuel",
+        "name": "ปั้มน้ำมัน ปตท สามย่าน",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5327132,
+          13.7387384
+        ]
+      },
+      "properties": {
+        "osm": "way/1099311198",
+        "category": "parking",
+        "name": "ลานจอดรถ 7",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": "permissive"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5342009,
+          13.7441486
+        ]
+      },
+      "properties": {
+        "osm": "way/1186663891",
+        "category": "charge",
+        "name": "G-Charge",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": "yes"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5203212,
+          13.7312933
+        ]
+      },
+      "properties": {
+        "osm": "way/1189181534",
+        "category": "fuel",
+        "name": "Shell Express",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5225071,
+          13.7311419
+        ]
+      },
+      "properties": {
+        "osm": "way/1189209030",
+        "category": "fuel",
+        "name": "Caltex",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.4934522,
+          13.7567054
+        ]
+      },
+      "properties": {
+        "osm": "way/1191859893",
+        "category": "parking",
+        "name": "ลานจอดรถสนามหลวงเหนือ",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.492649,
+          13.6518258
+        ]
+      },
+      "properties": {
+        "osm": "way/1333533937",
+        "category": "toilets",
+        "name": "N14",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": "no",
+        "access": "yes"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.6900847,
+          13.7732345
+        ]
+      },
+      "properties": {
+        "osm": "way/1335750053",
+        "category": "rest",
+        "name": "จุดพักรถ ทับช้าง 1",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.685649,
+          13.7797639
+        ]
+      },
+      "properties": {
+        "osm": "way/1335751276",
+        "category": "rest",
+        "name": "จุดพักรถ ทับช้าง 2",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.7005765,
+          14.0167745
+        ]
+      },
+      "properties": {
+        "osm": "way/1502769362",
+        "category": "rest",
+        "name": "จุดพักรถคลองหลวง (ขาออก)",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5078241,
+          13.7561118
+        ]
+      },
+      "properties": {
+        "osm": "way/1506766773",
+        "category": "fuel",
+        "name": "ปั๊มน้ำมันซัสโก้หลานหลวง",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": null,
+        "access": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.5099997,
+          13.7504665
+        ]
+      },
+      "properties": {
+        "osm": "way/1560753792",
+        "category": "parking",
+        "name": "อาคารจอดรถสวนมะลิ",
+        "checked_at": "2026-12-21",
+        "opening_hours": null,
+        "fee": "yes",
+        "access": "yes"
+      }
+    }
+  ]
+}

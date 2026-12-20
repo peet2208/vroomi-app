@@ -23,6 +23,7 @@ const paths = {
   fuel: 'M3 21h12M5 21V3h8v18M6 10h7m0 3h3v4a2 2 0 0 0 4 0V8l-3-3',
   charge: 'M14 2 4 14h7l-1 8 10-12h-7z',
   food: 'M4 3v7h6V3M7 3v18m11 0V3q-5 3-4 11h4',
+  toilets: 'M7 2v2m10-2v2M4 12V7h6v5M7 9v12m10 0v-6m-4 0 3-8h2l3 8z',
   parking: 'M8 20V4h5a5 5 0 0 1 0 10H8',
 };
 function icon(name) {
@@ -312,7 +313,13 @@ function start(L) {
     expand(false);
     el('map').focus();
   };
-  gps.onclick = () => {
+  gps.onclick = () => locate();
+  function locate(done) {
+    if (pending && done) {
+      done(false);
+      return;
+    }
+
     const id = ++request;
     selection = null;
     pending = true;
@@ -320,7 +327,10 @@ function start(L) {
     expand(false);
     render();
     function fail(code) {
-      if (id !== request) return;
+      if (id !== request) {
+        done?.(false);
+        return;
+      }
       pending = false;
       error =
         code === 1
@@ -329,11 +339,15 @@ function start(L) {
             ? ['timeout', 'ค้นหาตำแหน่งนานเกินไป', 'กด GPS เพื่อลองอีกครั้ง หรือแตะแผนที่']
             : ['unavailable', labels.unavailable, 'GPS ไม่พร้อมหรือคลาดเคลื่อนมาก ลองแตะแผนที่'];
       render();
+      done?.(false);
     }
     try {
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
-          if (id !== request) return;
+          if (id !== request) {
+            done?.(false);
+            return;
+          }
           const { longitude: lng, latitude: lat, accuracy } = coords;
           if (
             !Number.isFinite(accuracy) ||
@@ -347,6 +361,7 @@ function start(L) {
             return fail();
           choose({ lng, lat }, accuracy);
           map.setView([lat, lng], 14, { animate: false });
+          done?.(true);
         },
         (e) => fail(e.code),
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
@@ -354,7 +369,7 @@ function start(L) {
     } catch {
       fail();
     }
-  };
+  }
   let destination;
   el('route').onclick = () => {
     if (selection) {
@@ -378,13 +393,13 @@ function start(L) {
     }
   };
 
-  function edit(tools, p) {
-    const point = p?.point || selection.point;
+  function edit(tools, p, source) {
+    const point = p?.point || source?.point || selection.point;
     el('placeTitle').textContent = p ? 'แก้ไขจุด' : 'บันทึกจุดนี้';
-    el('label').value = p?.name || '';
+    el('label').value = p?.name || source?.name.slice(0, 60) || '';
     el('note').value = p?.note || '';
     el('category').replaceChildren(...Object.entries(tools.types).map(([v, t]) => new Option(t, v)));
-    el('category').value = p?.type || 'wait';
+    el('category').value = p?.type || source?.category || 'wait';
     el('problem').textContent = '';
     el('editor').onsubmit = (e) => {
       e.preventDefault();
@@ -445,7 +460,18 @@ function start(L) {
       const row = document.createElement('div');
       row.className = 'row';
       const open = button(p.type, p.name, select);
-      open.append(document.createTextNode(p.name));
+      const body = document.createElement('span');
+      const type = document.createElement('small');
+      type.textContent = tools.types[p.type];
+      type.className = 'type-tag';
+      body.append(p.name, type);
+      if (p.note) {
+        const note = document.createElement('small');
+        note.textContent = p.note;
+        body.append(note);
+      }
+      open.append(body);
+      open.setAttribute('aria-label', p.name + ' ' + tools.types[p.type]);
       row.append(
         open,
         button('edit', 'แก้ไข ' + p.name, () => edit(tools, p)),
@@ -465,9 +491,7 @@ function start(L) {
           el('remove').showModal();
         }),
       );
-      const note = document.createElement('small');
-      note.textContent = tools.types[p.type] + (p.note ? ' • ' + p.note : '');
-      rows.append(row, note);
+      rows.append(row);
     }
   }
   el('save').onclick = () =>
@@ -496,12 +520,87 @@ function start(L) {
   try {
     if (Object.keys(localStorage).some((k) => k.startsWith('vroomi_map_place_v1:'))) lazy(list);
   } catch {}
+  let openNearby;
+  el('near').onclick = async () => {
+    el('near').disabled = true;
+    try {
+      const { startNearby } = await import('./map-nearby.js');
+      openNearby ??= startNearby({
+        map,
+        L,
+        icon,
+        button,
+        locate,
+        current: () => selection,
+        save: (source) => lazy((tools) => edit(tools, null, source)),
+        navigate: (point) => {
+          destination = point;
+          el('external').showModal();
+        },
+      });
+      openNearby();
+    } catch {
+      show('unavailable', 'เปิดสถานที่ไม่ได้', 'เชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่');
+    } finally {
+      el('near').disabled = false;
+    }
+  };
   el('calc').onclick = el('cost').onclick = () =>
-    lazy(({ moveCost }) => {
+    lazy(({ moveCost, readRates, saveRates, remaining }) => {
       const form = el('numbers');
+      const fields = { rate: el('rememberRate'), hourly: el('rememberHourly') };
+      try {
+        const saved = readRates(localStorage);
+        for (const [key, checkbox] of Object.entries(fields)) {
+          checkbox.checked = Object.hasOwn(saved, key);
+          if (checkbox.checked) el(key).value = saved[key];
+        }
+      } catch {
+        el('memoryStatus').textContent = 'เครื่องนี้ไม่อนุญาตให้จดจำค่า';
+      }
+      function remember() {
+        const rates = {};
+        for (const [key, checkbox] of Object.entries(fields))
+          if (checkbox.checked) rates[key] = el(key).value.trim();
+        try {
+          saveRates(localStorage, rates);
+          const saved = readRates(localStorage);
+          el('memoryStatus').textContent =
+            Object.keys(rates).length !== Object.keys(saved).length
+              ? 'กรอกค่าที่ถูกต้องเพื่อจดจำ'
+              : Object.keys(saved).length
+                ? 'จำค่าที่เลือกแล้ว'
+                : 'ไม่ได้จดจำค่าไว้';
+        } catch {
+          el('memoryStatus').textContent = 'จัดเก็บหรือล้างค่าไม่ได้ ตรวจสิทธิ์ของเบราว์เซอร์';
+        }
+      }
+      for (const checkbox of Object.values(fields)) checkbox.onchange = remember;
+      el('forget').onclick = () => {
+        for (const checkbox of Object.values(fields)) checkbox.checked = false;
+        remember();
+      };
       function update() {
-        const values = Array.from(form.elements, (n) => n.value);
+        const values = Array.from(form.elements, (n) => n.value).slice(0, 5);
         const sums = moveCost(values);
+        for (const preset of el('rates').querySelectorAll('button'))
+          preset.setAttribute('aria-pressed', String(Number(values[2]) === Number(preset.dataset.rate)));
+        const expected = el('expected').value.trim();
+        const balance = remaining(expected, sums);
+        el('estimate').hidden = !expected || !sums;
+        const money = (n) => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+        el('summary').textContent =
+          balance === null
+            ? 'กรอกยอดตั้งแต่ 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง'
+            : 'หากได้งานเพิ่ม ' +
+              money(expected) +
+              ' บาท ตามที่กรอก ' +
+              (balance < 0
+                ? 'จะขาดอีกประมาณ ' + money(-balance) + ' บาท'
+                : balance === 0
+                  ? 'จะพอดีต้นทุน'
+                  : 'จะเหลือประมาณ ' + money(balance) + ' บาท') +
+              ' หลังหักค่าเดินทางและค่าเวลา';
         for (const key of ['travel', 'time', 'total'])
           el(key).textContent = sums
             ? sums[key].toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
@@ -516,10 +615,14 @@ function start(L) {
       for (const preset of el('rates').querySelectorAll('button')) {
         preset.onclick = () => {
           el('rate').value = preset.dataset.rate;
+          if (fields.rate.checked) remember();
           update();
         };
       }
-      form.oninput = update;
+      form.oninput = (e) => {
+        if (fields[e.target.id]?.checked) remember();
+        update();
+      };
       form.onsubmit = (e) => e.preventDefault();
       el('clear').onclick = () => {
         form.reset();

@@ -6,3 +6,6 @@
 
 /data/zones/*
   Cache-Control: no-store
+
+/data/places/*
+  Cache-Control: no-store

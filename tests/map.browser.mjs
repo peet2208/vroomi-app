@@ -15,7 +15,8 @@ async function run(width, theme, big) {
   });
   page.setDefaultTimeout(3500);
   const errs = [];
-  let mode = 'normal';
+  let mode = 'normal',
+    publicEnabled = true;
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') errs.push(m.text());
@@ -32,6 +33,11 @@ async function run(width, theme, big) {
         path: resolve(process.env.LEAFLET_DIST || 'node_modules/leaflet/dist', u.pathname.split('/').pop()),
         headers: { 'access-control-allow-origin': '*' },
       });
+    if (u.href === origin + '/data/places/bkk.geojson' && r.request().method() === 'GET') {
+      const data = JSON.parse(readFileSync('public/data/places/bkk.geojson', 'utf8'));
+      if (!publicEnabled) data.enabled = false;
+      return r.fulfill({ json: data });
+    }
     if (
       u.origin !== origin ||
       u.search ||
@@ -135,20 +141,52 @@ async function run(width, theme, big) {
     const ratio = await check();
     const contrast = await page.evaluate(() => {
       function luminance(rgb) {
-        const [r, g, b] = rgb.match(/\d+/g).map(Number).map((n) => n / 255)
-          .map((x) => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
-        return .2126 * r + .7152 * g + .0722 * b;
+        const [r, g, b] = rgb
+          .match(/\d+/g)
+          .map(Number)
+          .map((n) => n / 255)
+          .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       }
-      return Math.min(...Array.from(document.querySelectorAll('#platform, #platform option'), (node) => {
-        const css = getComputedStyle(node);
-        const fg = luminance(css.webkitTextFillColor || css.color);
-        const bg = luminance(css.backgroundColor);
-        return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
-      }));
+      return Math.min(
+        ...Array.from(document.querySelectorAll('#platform, #platform option'), (node) => {
+          const css = getComputedStyle(node);
+          const fg = luminance(css.webkitTextFillColor || css.color);
+          const bg = luminance(css.backgroundColor);
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        }),
+      );
     });
     assert.ok(contrast >= 4.5, String(contrast));
     assert.equal(await page.innerText('#layers'), 'ชั้นข้อมูล');
     assert.equal(await page.innerText('#fit'), 'ดูทั้งโซน');
+    assert.equal(await page.locator('.public-point').count(), 0);
+    await tap('#near');
+    await page.waitForSelector('#kinds button:not(:disabled)');
+    assert.equal(await page.locator('#kinds [aria-pressed=true]').count(), 0);
+    await check();
+    for (const key of ['charge', 'parking', 'toilets', 'rest', 'fuel']) {
+      await tap('[data-kind=' + key + ']');
+      assert.equal(await page.locator('#kinds [aria-pressed=true]').count(), 1);
+      assert.ok((await page.locator('#nearRows button').count()) > 0);
+    }
+    await tap('#nearRows button:first-child');
+    assert.match(await page.innerText('#facts'), /OpenStreetMap/);
+    await tap('#navPublic');
+    await escape();
+    assert.equal(await page.evaluate(() => window.opens.length), 0);
+    await tap('#savePublic');
+    await page.waitForSelector('#place[open]');
+    assert.equal(await page.inputValue('#category'), 'fuel');
+    await tap('#editor button');
+    await page.waitForSelector('.row .type-tag');
+    await tap('.row button:last-child');
+    await tap('#confirmDelete');
+    await escape();
+    await tap('#near');
+    await tap('[data-kind=fuel]');
+    await escape();
+    assert.equal(await page.locator('.public-point').count(), 0);
     await tap('#info');
     assert.doesNotMatch(await page.innerText('#privacy'), /D1|ระดับ D|unpkg|Leaflet|IP/);
     await tap('#privacy summary');
@@ -222,17 +260,34 @@ async function run(width, theme, big) {
     for (const [i, x] of ['12', '30', '3', '100', '20'].entries())
       await page.locator('#move input').nth(i).fill(x);
     assert.equal(await page.innerText('#total'), '106.00 บาท');
+    await page.fill('#expected', '150');
+    assert.match(await page.innerText('#summary'), /เหลือประมาณ 44 บาท/);
     await tap('#rates button:first-of-type');
+    assert.equal(await page.getAttribute('#rates button:first-of-type', 'aria-pressed'), 'true');
     assert.equal(await page.innerText('#total'), '88.00 บาท');
     await tap('#rates button:last-of-type');
     assert.equal(await page.innerText('#total'), '106.00 บาท');
     await page.fill('#rate', '2');
     assert.equal(await page.innerText('#total'), '94.00 บาท');
+    await tap('#memory summary');
+    await tap('#rememberRate');
+    await tap('#rememberHourly');
     await tap('#clear');
     assert.equal(await page.inputValue('#rate'), '');
     assert.equal(await page.innerText('#total'), '—');
     await check();
     await escape();
+    await page.reload();
+    await state('ready');
+    await tap('#calc');
+    await page.waitForSelector('#move[open]');
+    assert.equal(await page.inputValue('#rate'), '2');
+    assert.equal(await page.inputValue('#hourly'), '100');
+    assert.equal(await page.inputValue('#expected'), '');
+    await tap('#memory summary');
+    await tap('#forget');
+    await escape();
+    assert.equal(await page.evaluate(() => localStorage.getItem('vroomi_map_rates_v1')), null);
     for (const [code, status] of [
       [1, 'denied'],
       [3, 'timeout'],
@@ -274,6 +329,23 @@ async function run(width, theme, big) {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'toggle');
     await page.keyboard.press('Escape');
     await page.waitForSelector('#actions', { state: 'hidden' });
+    await tap('#near');
+    await page.waitForSelector('#kinds button:not(:disabled)');
+    await tap('#locateNear');
+    await state('locating');
+    await page.evaluate(() => window.respond(10));
+    assert.match(await page.innerText('#origin'), /GPS/);
+    await tap('[data-kind=fuel]');
+    await page.waitForSelector('.public-point');
+    await tap('#nearRows button:first-child');
+    await tap('#navPublic');
+    await page.waitForSelector('#external[open]');
+    publicEnabled = false;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForSelector('#external', { state: 'hidden' });
+    assert.equal(await page.locator('.public-point').count(), 0);
+    assert.equal(await page.locator('#placeCard[open]').count(), 0);
+    assert.equal(await page.locator('#nearRows button').count(), 0);
     assert.deepEqual(errs, []);
     console.log('PASS', width, theme, big ? 'lg' : 'sm', ratio + '%', contrast.toFixed(2) + ':1');
   } catch (e) {
