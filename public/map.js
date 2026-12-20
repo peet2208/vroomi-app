@@ -225,7 +225,7 @@ function start(L) {
       name +
         ' • ' +
         (selection.accuracy ? 'GPS ±' + Math.ceil(selection.accuracy) + ' ม. • ' : '') +
-        'เผื่อระยะ ' +
+        'เผื่อ GPS คลาดเคลื่อน ' +
         Math.ceil(Math.max(50, selection.accuracy)) +
         ' ม.',
     );
@@ -512,6 +512,12 @@ function start(L) {
           : values.includes('')
             ? 'กรอกให้ครบทุกช่อง ใส่ 0 ได้หากไม่มีค่าใช้จ่าย'
             : 'ตรวจตัวเลขอีกครั้ง ระยะทางและเวลาต้องมากกว่า 0 ไม่เกิน 10,000 กม. และ 1,440 นาที ค่าใช้จ่ายไม่เกิน 1 ล้านบาท';
+      }
+      for (const preset of el('rates').querySelectorAll('button')) {
+        preset.onclick = () => {
+          el('rate').value = preset.dataset.rate;
+          update();
+        };
       }
       form.oninput = update;
       form.onsubmit = (e) => e.preventDefault();

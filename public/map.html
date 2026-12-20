@@ -48,10 +48,10 @@
           <option>Bolt</option>
         </select>
         <div class="controls">
-          <button id="layers" aria-label="ชั้นข้อมูล" data-icon="layers"></button>
+          <button id="layers" data-icon="layers"><span>ชั้นข้อมูล</span></button>
           <button id="plus" aria-label="ซูมเข้า" data-icon="plus"></button>
           <button id="minus" aria-label="ซูมออก" data-icon="minus"></button>
-          <button id="fit" aria-label="ดูทั้งโซน" data-icon="fit"></button>
+          <button id="fit" data-icon="fit"><span>ดูทั้งโซน</span></button>
           <button id="gps" class="primary" aria-label="เช็กตำแหน่งของฉัน" data-icon="gps"></button>
         </div>
         <p id="tile-error" hidden role="alert">โหลดภาพแผนที่ไม่ได้ ลองเชื่อมต่อใหม่</p>
@@ -76,23 +76,27 @@
     </main>
     <dialog id="privacy" aria-labelledby="privacyTitle">
       <h2 id="privacyTitle">ข้อมูลและความเป็นส่วนตัว</h2>
-      <p>โซนทั้งหมดเป็นข้อมูลจำลองระดับ D สำหรับทดลองเท่านั้น โปรดเช็กโซนจริงจากแอปต้นทาง</p>
-      <p>ขอ GPS ครั้งเดียวเมื่อกดปุ่มตำแหน่ง คำนวณในเครื่อง ไม่ติดตามเบื้องหลัง ไม่ส่งพิกัดไป Vroomi หรือ D1</p>
-      <p>OpenStreetMap เห็นพื้นที่โดยประมาณจากภาพแผนที่ที่เปิดดู ส่วน unpkg ให้บริการ Leaflet ทั้งสองบริการเห็น IP ของอุปกรณ์</p>
-      <p>จุดที่บันทึกอยู่ในเบราว์เซอร์นี้ ทุกคนที่ใช้โปรไฟล์เดียวกันอาจเห็นได้ ลบได้ที่ “จุดของฉัน” การล้างข้อมูลเว็บไซต์จะลบจุดด้วย</p>
-      <p>เมื่อยืนยันนำทาง Google Maps จะได้รับพิกัดปลายทาง</p>
+      <p><strong>โซนบนแผนที่เป็นตัวอย่าง</strong> ก่อนรับงาน เช็กโซนจริงในแอปที่ใช้ขับอีกครั้งนะ</p>
+      <p>เมื่อกดปุ่มตำแหน่ง เราจะหาตำแหน่งของคุณครั้งเดียวและเช็กโซนในเครื่อง ไม่ติดตามต่อและไม่ส่งพิกัดให้ Vroomi</p>
+      <p>คนที่ใช้เบราว์เซอร์เดียวกันอาจเห็นหมุดของคุณ ลบได้ใน “จุดของฉัน” ถ้าล้างข้อมูลเว็บ หมุดจะหายด้วย</p>
+      <p>ผู้ให้บริการแผนที่รู้ได้คร่าว ๆ ว่าคุณกำลังดูบริเวณไหน หากยืนยันเปิดนำทาง Google Maps จะได้รับพิกัดปลายทาง</p>
+      <details>
+        <summary>รายละเอียดทางเทคนิค</summary>
+        <p>ข้อมูลโซนจำลองจัดอยู่ในระดับ D ระบบเช็กพิกัด GPS ในเครื่อง ไม่บันทึกพิกัดลง Cloudflare D1</p>
+        <p>OpenStreetMap ให้บริการภาพแผนที่ ส่วน unpkg ให้บริการ Leaflet ทั้งสองบริการเห็นที่อยู่ IP ที่ใช้เชื่อมต่อ</p>
+      </details>
       <a href="/">กลับไปจดยอดฟรีที่ Vroomi</a>
     </dialog>
     <dialog id="layer" aria-labelledby="layerTitle">
       <h2 id="layerTitle">ชั้นข้อมูล</h2>
       <label><input id="areas" type="checkbox" checked /> โซนจำลอง</label>
       <label><input id="personal" type="checkbox" checked /> จุดของฉัน</label>
-      <label><input id="accuracy" type="checkbox" checked /> วงระยะเผื่อ</label>
+      <label><input id="accuracy" type="checkbox" checked /> วงเผื่อ GPS</label>
       <small>การซ่อนชั้นข้อมูลไม่มีผลต่อการคำนวณ</small>
     </dialog>
     <dialog id="list" aria-labelledby="listTitle">
       <h2 id="listTitle">จุดของฉัน</h2>
-      <p>เฉพาะเบราว์เซอร์นี้ • ไม่ซิงก์กับบัญชี</p>
+      <p>เก็บไว้ในเครื่องนี้เท่านั้น • ล้างข้อมูลเว็บแล้วหมุดจะหาย</p>
       <div id="rows"></div>
       <button id="add" class="primary">เพิ่มจุดจากแผนที่</button>
     </dialog>
@@ -122,17 +126,23 @@
     <dialog id="move" aria-labelledby="moveTitle">
       <h2 id="moveTitle">คุ้มไหมถ้าขับไปต่อ</h2>
       <p>กรอกระยะทางตามถนนเอง ใช้ประเมินต้นทุน ไม่ใช่การทำนายรายได้</p>
+      <div id="rates" role="group" aria-label="เลือกต้นทุนตัวอย่างต่อกิโลเมตร">
+        <small>ไม่แน่ใจต้นทุนต่อกิโลเมตร? เลือกค่าตัวอย่างแล้วแก้ได้</small>
+        <button type="button" data-rate="1.5">รถ EV ≈ 1.5</button>
+        <button type="button" data-rate="3.0">รถน้ำมัน ≈ 3.0</button>
+      </div>
       <form id="numbers" autocomplete="off">
         <label>ระยะทาง (กม.)<input inputmode="decimal" placeholder="เช่น 12" /></label>
         <label>เวลา (นาที)<input inputmode="decimal" placeholder="เช่น 30" /></label>
-        <label>ต้นทุน (บาท/กม.)<input inputmode="decimal" placeholder="เช่น 3" /></label>
-        <label>ค่าเวลา (บาท/ชม.)<input inputmode="decimal" placeholder="เช่น 100" /></label>
+        <label>ต้นทุน (บาท/กม.)<input id="rate" inputmode="decimal" placeholder="เช่น 3" /></label>
+        <label>ค่าเวลา (บาท/ชม.)<input aria-describedby="hour-tip" inputmode="decimal" placeholder="เช่น 100" /></label>
+        <small id="hour-tip">ค่าเวลา คือเงินที่อยากได้ต่อชั่วโมง เช่น 100 บาท/ชม. ถ้าไม่คิดค่าเวลา ใส่ 0</small>
         <label>ค่าใช้จ่ายเพิ่ม (บาท)<input inputmode="decimal" value="0" /></label>
       </form>
       <div class="totals" role="status">
         <div>ค่าเดินทาง <b id="travel">—</b></div>
-        <div>ค่าเสียโอกาส <b id="time">—</b></div>
-        <div>ผลตอบแทนส่วนเพิ่มที่ต้องการ <b id="total">—</b></div>
+        <div>ค่าเวลาที่เสียไป <b id="time">—</b></div>
+        <div>อย่างน้อยควรได้งานเพิ่ม <b id="total">—</b></div>
       </div>
       <p id="hint"></p>
       <button id="clear">ล้างค่า</button>

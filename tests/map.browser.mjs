@@ -133,6 +133,28 @@ async function run(width, theme, big) {
     await page.goto(origin + '/map');
     await state('ready');
     const ratio = await check();
+    const contrast = await page.evaluate(() => {
+      function luminance(rgb) {
+        const [r, g, b] = rgb.match(/\d+/g).map(Number).map((n) => n / 255)
+          .map((x) => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+        return .2126 * r + .7152 * g + .0722 * b;
+      }
+      return Math.min(...Array.from(document.querySelectorAll('#platform, #platform option'), (node) => {
+        const css = getComputedStyle(node);
+        const fg = luminance(css.webkitTextFillColor || css.color);
+        const bg = luminance(css.backgroundColor);
+        return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+      }));
+    });
+    assert.ok(contrast >= 4.5, String(contrast));
+    assert.equal(await page.innerText('#layers'), 'ชั้นข้อมูล');
+    assert.equal(await page.innerText('#fit'), 'ดูทั้งโซน');
+    await tap('#info');
+    assert.doesNotMatch(await page.innerText('#privacy'), /D1|ระดับ D|unpkg|Leaflet|IP/);
+    await tap('#privacy summary');
+    assert.match(await page.innerText('#privacy'), /Leaflet/);
+    await check();
+    await escape();
     assert.equal(await page.evaluate(() => window.requests), 0);
     if (width === 320 && !big && theme === 'light') {
       const box = await page.locator('#map').boundingBox();
@@ -153,6 +175,7 @@ async function run(width, theme, big) {
       assert.equal(await marker(), d);
       assert.match(await page.innerText('#detail'), new RegExp(name));
     }
+    assert.match(await page.innerText('#detail'), /เผื่อ GPS คลาดเคลื่อน 50 ม./);
     await check();
     for (const height of [480, 568, 740]) {
       await page.setViewportSize({ width, height });
@@ -199,6 +222,15 @@ async function run(width, theme, big) {
     for (const [i, x] of ['12', '30', '3', '100', '20'].entries())
       await page.locator('#move input').nth(i).fill(x);
     assert.equal(await page.innerText('#total'), '106.00 บาท');
+    await tap('#rates button:first-of-type');
+    assert.equal(await page.innerText('#total'), '88.00 บาท');
+    await tap('#rates button:last-of-type');
+    assert.equal(await page.innerText('#total'), '106.00 บาท');
+    await page.fill('#rate', '2');
+    assert.equal(await page.innerText('#total'), '94.00 บาท');
+    await tap('#clear');
+    assert.equal(await page.inputValue('#rate'), '');
+    assert.equal(await page.innerText('#total'), '—');
     await check();
     await escape();
     for (const [code, status] of [
@@ -243,7 +275,7 @@ async function run(width, theme, big) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('#actions', { state: 'hidden' });
     assert.deepEqual(errs, []);
-    console.log('PASS', width, theme, big ? 'lg' : 'sm', ratio + '%');
+    console.log('PASS', width, theme, big ? 'lg' : 'sm', ratio + '%', contrast.toFixed(2) + ':1');
   } catch (e) {
     console.error(width, theme, big, errs);
     throw e;
