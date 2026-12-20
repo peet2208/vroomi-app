@@ -81,7 +81,7 @@ def serve(legacy_html, legacy_sw):
                     state['module_mismatch_seen'] = True
             elif path == '/styles.css':
                 data, mime = (PUBLIC / 'styles.css').read_bytes(), 'text/css'
-            elif path.startswith(('/illustrations/', '/fonts/', '/icons/')) and (PUBLIC / path.lstrip('/')).is_file():
+            elif path.startswith(('/illustrations/', '/fonts/', '/icons/', '/assets/')) and (PUBLIC / path.lstrip('/')).is_file():
                 asset = PUBLIC / path.lstrip('/')
                 data, mime = asset.read_bytes(), {'.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png'}[asset.suffix]
             elif path.endswith(('.jpg', '.png', '.ico')):
@@ -91,7 +91,7 @@ def serve(legacy_html, legacy_sw):
             else:
                 status, data, mime = 404, b'unknown fixture route', 'text/plain'
             if state.get('next_release') and path in ('/', '/index.html', '/sw.js'):
-                data = data.replace(b'v3.0.1', b'v3.0.2').replace(b'v3.0.2', b'v3.0.3', 1)
+                data = data.replace(b'v3.0.2', b'v3.0.3').replace(b'v3.0.3', b'v3.0.4', 1)
             self.send_response(status)
             self.send_header('Content-Type', mime)
             self.send_header('Cache-Control', 'no-store')
@@ -399,7 +399,7 @@ def run_safe_update(browser, html, sw):
         other.goto(url, wait_until='domcontentloaded')
         wait_until_true(other, "document.querySelector('#inp-date')?.value")
         other.on('pageerror',lambda error:errors.append(str(error)))
-        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.2'
+        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.3'
         change(other, 'inp-payout', 379)
         other.evaluate("document.getElementById('modal-feedback').classList.remove('hidden')")
         other.evaluate("document.getElementById('vroomi-update-now').click()")
@@ -425,8 +425,8 @@ def run_safe_update(browser, html, sw):
             row.onsuccess=()=>resolve(row.result);
           };
         })""")=='saved'
-        assert page.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.2'
-        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.3'
+        assert page.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.3'
+        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.4'
         other.context.set_offline(True)
         assert other.evaluate("fetch('/ev-charge-calc.js').then(r=>r.ok)")
         assert len(navigations)==1 and not errors, (navigations, errors)
@@ -439,7 +439,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         fixtures['release']='24'
         old, errors=boot(browser,url,mobile=mobile)
         wait_until_true(old, 'Boolean(navigator.serviceWorker.controller)')
-        if source == '3.0.1':
+        if source in ('3.0.1', '3.0.2'):
             click(old, 'btn-timer-start')
             original_timer = state(old, K+'shift_timer_v1')
         change(old,'inp-payout',555.25)
@@ -464,47 +464,54 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')==('v3.0.1' if source=='3.0.1' else 'v3.0.2')
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')==('v'+source if source in ('3.0.1','3.0.2') else 'v3.0.3')
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.1", "vroomi-assets-v3.0.3", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.2", "vroomi-assets-v3.0.4", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
         assert new.locator('#inp-payout').input_value()=='712.35'
         assert new.locator('#inp-km').input_value()=='70'
-        if source == '3.0.1':
+        if source in ('3.0.1', '3.0.2'):
             assert state(new, K+'shift_timer_v1') == original_timer
             expect(new.locator('#btn-timer-pause')).to_be_visible()
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        if source == '3.0.1':
-            assert 'vroomi-shell-v3.0.1' in names
+        if source == '3.0.2':
+            assert 'vroomi-shell-v3.0.2' in names
+        elif source == '3.0.1':
+            assert 'vroomi-shell-v3.0.1' not in names
         elif source in ('2.5.3', '2.5.4', '3.0.0-rc1', '3.0.0-rc2'):
             assert 'vroomi-shell-v' + source not in names
         else:
             assert 'vroomi-static-v2.4.0' in names
-        assert {"vroomi-shell-v3.0.2", "vroomi-assets-v3.0.1",
-                "vroomi-assets-v3.0.3", "unrelated-cache"}.issubset(names), names
+        assert {"vroomi-shell-v3.0.3", "vroomi-assets-v3.0.2",
+                "vroomi-assets-v3.0.4", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-assets-v2.5.4", "vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         fixtures['disconnect'] = True
         if mobile:
             old.context.set_offline(True)
         new.reload(wait_until='domcontentloaded')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.2'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.3'
         assert new.locator('#inp-payout').input_value()=='712.35'
         for level in ('empty','low','medium','full'):
             asset = '/illustrations/pocket-jar-' + level + '.webp'
             assert new.evaluate("""async path => {
-                const cache = await caches.open('vroomi-assets-v3.0.2');
+                const cache = await caches.open('vroomi-assets-v3.0.3');
                 const hit = await cache.match(path);
                 const img = new Image();
                 img.src = path;
                 await img.decode();
                 return hit?.ok && img.naturalWidth === 384 && img.naturalHeight === 384;
             }""", asset)
+        assert new.evaluate("""async () => {
+            const cache = await caches.open('vroomi-assets-v3.0.3');
+            const hit = await cache.match('/assets/vroomi-plus-optin-card.webp');
+            return Boolean(hit && hit.ok);
+        }""")
         # Guarded requests bypass the worker. Legacy probes get an explicit,
         # non-cacheable failure when the origin is offline.
         assert new.evaluate('''async () => {
@@ -520,7 +527,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         }''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print(f'PASS real V{source} → V3.0.2 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print(f'PASS real V{source} → V3.0.3 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
 
 
 def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
@@ -552,8 +559,8 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         with page.expect_navigation(wait_until='domcontentloaded'):
             click(page, 'vroomi-update-now')
         wait_until_true(page, "document.querySelector('#inp-date')?.value")
-        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.2')
-        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.2') && !keys.includes('vroomi-shell-v2.5.2'))")
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.3')
+        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.3') && !keys.includes('vroomi-shell-v2.5.2'))")
 
     def verify_month(page, label, expected_dates):
         expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)

@@ -1,8 +1,8 @@
-const RELEASE = 'v3.0.2';
+const RELEASE = 'v3.0.3';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v3.0.1';
+const PREVIOUS_RELEASE = 'v3.0.2';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
@@ -11,6 +11,7 @@ const STATIC_PATHS = new Set([
   '/styles.css', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
   '/og-image.png', '/donate-qr.png', '/mascot-idle.jpg', '/mascot-goal.jpg', '/mascot-tough.jpg',
   '/mascot-moto-idle.jpg', '/mascot-moto-goal.jpg', '/mascot-moto-tough.jpg',
+  '/assets/vroomi-plus-optin-card.webp',
   '/icons/icon-shift-start.webp', '/icons/icon-shift-end.webp',
   '/icons/icon-analytics.webp',
   '/icons/icon-goal-sprout.webp',

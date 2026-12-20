@@ -61,3 +61,20 @@ CREATE TABLE IF NOT EXISTS feedback_retention_review (
   hold INTEGER NOT NULL DEFAULT 1 CHECK(hold IN (0,1))
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_retention_due ON feedback_retention_review(hold,closed_at,feedback_id);
+
+-- Release B: Vroomi Plus 7-Day Opt-in Trial & Supporter Entitlements (D1 Free Plan)
+CREATE TABLE IF NOT EXISTS plus_entitlements (
+  google_sub TEXT PRIMARY KEY,
+  plan_status TEXT NOT NULL DEFAULT 'free',
+  trial_started_at TEXT,
+  trial_expires_at TEXT,
+  plus_expires_at TEXT,
+  ai_daily_count INTEGER NOT NULL DEFAULT 0,
+  ai_daily_date TEXT,
+  ai_total_count INTEGER NOT NULL DEFAULT 0,
+  activated_by TEXT,
+  note TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plus_entitlements_daily ON plus_entitlements(ai_daily_date);
+

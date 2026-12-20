@@ -1115,3 +1115,265 @@ test('SSA-34–36: Smart Shift preserves voice, scan, campaign, efficiency and t
   assert.equal(await page.inputValue('#inp-eff-override'), '');
   assert.deepEqual(errors, []);
 });
+
+test('Release B invitation, scoped dismissal, guest login, mobile art and controls (320-430px Light & Dark)', async t => {
+  const { page, errors } = await openApp(t, { api: (_, url) => url.pathname === '/api/me' ?
+    { json: { configured: true, loggedIn: false, trial: { line: 'https://lin.ee/759yQP1', qr: '' } } } : null });
+  page.setDefaultTimeout(5000);
+  await page.waitForSelector('#trial-menu');
+  assert.equal(await page.isVisible('#trial-sheet'), false);
+  await page.click('#btn-open-voice-log');
+  await page.waitForSelector('#trial-art');
+  await page.locator('#trial-art').evaluate(el => el.decode());
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 680 });
+    for (const dark of [true, false]) {
+      await page.emulateMedia({ reducedMotion: dark ? 'reduce' : 'no-preference' });
+      await page.evaluate(d => document.body.classList.toggle('dark-mode', d), dark);
+      assert.ok(await page.locator('#trial-sheet').evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().right <= innerWidth && el.offsetHeight <= innerHeight));
+      assert.ok(await page.locator('#trial-primary').evaluate(el => el.offsetHeight >= 44));
+    }
+  }
+  await page.click('#trial-close');
+  await page.reload();
+  await page.waitForSelector('#trial-menu');
+  assert.equal(await page.isVisible('#plus-assist-bar'), false);
+  await page.click('#trial-menu');
+  await page.click('#trial-primary');
+  await page.waitForSelector('#modal-sync');
+  assert.deepEqual(errors, []);
+});
+
+test('Release B start, retry, reload, Smart Shift unlock, Supporter Upgrade LINE OA + QR fallback, Day-7 stats & switch user', async t => {
+  let owner = 'driver-a', tier = 'free', starts = 0, unavailable = true, qrPath = '';
+  const { page, errors } = await openApp(t, { api: (req, url) => {
+    if (url.pathname === '/api/me') return { json: {
+      configured: true, loggedIn: true,
+      user: { id: owner, sub: owner, email: owner + '@example.com' },
+      trial: { line: 'https://lin.ee/759yQP1', qr: qrPath }
+    } };
+    if (url.pathname === '/api/plus-trial') {
+      if (req.method() === 'POST') {
+        if (unavailable) return { status: 503, json: { ok: false } };
+        starts++;
+        tier = 'active';
+      }
+      return { json: { ok: true, owner, tier, now: 1000, end: 604801000, remaining: 3, limit: 5, total: 2 } };
+    }
+  } });
+  page.setDefaultTimeout(6000);
+  await page.click('#trial-menu');
+  await page.click('#trial-primary');
+  await page.waitForSelector('#trial-status:not(:empty)');
+  unavailable = false;
+  await page.click('#trial-primary');
+  const active = () => page.waitForSelector('#trial-menu:has-text("เหลือ 7 วัน")');
+  await active();
+  assert.equal(starts, 1);
+  // Smart Shift & Plus Coach unlock dynamically when trial activates
+  assert.equal(await page.isVisible('#smart-action'), true);
+  assert.equal(await page.isVisible('#plus-assist-bar'), true);
+
+  // Device clock tampering & localStorage clear cannot break server-enforced trial
+  await page.evaluate(() => { localStorage.clear(); Date.now = () => 9999999999999; });
+  await page.reload();
+  await active();
+  await page.evaluate(() => { Date.now = () => 9999999999999; });
+  await page.click('#trial-menu');
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.match(await page.innerText('#trial-detail'), /อีก 3 ภาพ/);
+
+  // Supporter Upgrade modal: 249 THB/yr copy, LINE OA button, graceful QR fallback when qr is empty
+  await page.click('#trial-primary');
+  assert.match(await page.innerText('#trial-title'), /ร่วมสนับสนุนผู้พัฒนา · รับ Plus 1 ปี \(249 บาท\/ปี\)/);
+  assert.equal(await page.locator('#trial-line-oa').getAttribute('href'), 'https://lin.ee/759yQP1');
+  assert.equal(await page.locator('.trial-qr-fallback').isVisible(), true);
+  assert.match(await page.innerText('.trial-account-pill'), /driver-a@example\.com/);
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const dark of [false, true]) {
+      await page.evaluate(d => document.body.classList.toggle('dark-mode', d), dark);
+      assert.ok(await page.locator('#trial-sheet').evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().right <= innerWidth));
+    }
+  }
+  assert.equal(starts, 1);
+  await page.click('#trial-close');
+
+  // Configured QR path falls back cleanly when image is not yet uploaded (404)
+  qrPath = '/assets/not-uploaded-qr.webp';
+  await page.reload();
+  await active();
+  await page.click('#trial-menu');
+  await page.click('#trial-primary');
+  await page.waitForSelector('.trial-qr-fallback');
+
+  // Configured existing QR asset renders inside scannable white frame
+  qrPath = '/donate-qr.png';
+  await page.reload();
+  await active();
+  await page.click('#trial-menu');
+  await page.click('#trial-primary');
+  await page.waitForSelector('.trial-qr-frame img');
+  await page.click('#trial-close');
+
+  // Day-7 expiration shows real scan stats once per account and preserves free mode
+  tier = 'expired';
+  await page.reload();
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.match(await page.innerText('#trial-detail'), /2 ภาพ/);
+  assert.equal(await page.isVisible('#plus-finance-panel'), false);
+  await page.click('#trial-close');
+  await page.reload();
+  await page.waitForTimeout(1900);
+  assert.equal(await page.isVisible('#trial-sheet'), false);
+  owner = 'driver-b';
+  await page.reload();
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.deepEqual(errors, []);
+});
+
+test('Release B first save, update guard and history invitation, offline keeps free logs', async t => {
+  const { page, errors } = await openApp(t, { api: (_, url) => url.pathname === '/api/me' ?
+    { json: { configured: true, loggedIn: false, trial: { line: 'https://lin.ee/759yQP1', qr: '' } } } : null });
+  page.setDefaultTimeout(8000);
+  await page.waitForSelector('#trial-menu');
+  await page.fill('#inp-payout', '723');
+  await page.click('#btn-save-today');
+  await page.evaluate(() => document.querySelector('#vroomi-update-banner').hidden = false);
+  await page.waitForTimeout(5800);
+  assert.equal(await page.isVisible('#trial-sheet'), false);
+  await page.evaluate(() => document.querySelector('#vroomi-update-banner').hidden = true);
+  await page.waitForSelector('#trial-sheet[open]');
+  await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('plus-invite:')).forEach(k => localStorage.removeItem(k)));
+  await page.reload();
+  await page.click('#tab-btn-history');
+  await page.waitForSelector('#trial-sheet[open]');
+  await page.click('#trial-close');
+  await page.context().setOffline(true);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.vroomi_logs_v1)[0].payout), 723);
+  assert.deepEqual(errors, []);
+});
+
+test('Release B offline expiry closes Plus, online recovery shows actual server result once', async t => {
+  let online = true, expired = false;
+  const { page, errors } = await openApp(t, { api: (req, url) => {
+    if (url.pathname === '/api/me') return { json: { configured: true, loggedIn: true, user: { id: 'u', sub: 'u' }, trial: { line: 'https://lin.ee/759yQP1', qr: '' } } };
+    if (url.pathname === '/api/plus-trial') return online ?
+      { json: { owner: 'u', ok: true, tier: expired ? 'expired' : 'active', now: expired ? 2000 : 0, end: 2000, total: 0, remaining: 5, limit: 5 } } :
+      { status: 503, json: { ok: false } };
+  } });
+  page.setDefaultTimeout(7000);
+  await page.waitForSelector('#trial-menu:has-text("เหลือ 1 วัน")');
+  await page.click('#btn-open-voice-log');
+  await page.waitForSelector('#modal-voice-log');
+  online = false;
+  await page.context().setOffline(true);
+  await page.waitForSelector('#modal-voice-log', { state: 'hidden' });
+  assert.equal(await page.isVisible('#plus-finance-panel'), false);
+  assert.equal(await page.isVisible('#trial-sheet'), false);
+  expired = true;
+  online = true;
+  await page.context().setOffline(false);
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.match(await page.innerText('#trial-detail'), /จดยอดและดูกำไร/);
+  assert.deepEqual(errors, []);
+});
+
+test('Release B Header CTA: guest, dismissed, preview link and flag off', async t => {
+  for (const [enabled, query, label] of [
+    [false, '', null], [false, '?plus=preview', '✦ PLUS ทดลอง'],
+    [true, '?plus=preview', '✨ PLUS'], [true, '', '✨ ลองฟรี 7 วัน']
+  ]) {
+    const { page, errors } = await openApp(t, { query, api: (_, url) => url.pathname === '/api/me' ?
+      { json: { configured: true, loggedIn: false, ...(enabled ? { trial: { line: 'https://lin.ee/759yQP1', qr: '' } } : {}) } } : null });
+    page.setDefaultTimeout(6000);
+    const menu = page.locator('#trial-menu');
+    const badge = page.locator('#vroomi-plus-header-badge');
+    await page.waitForFunction(() => localStorage.getItem('vroomi_trust_active_scope_v1') !== null ||
+      document.querySelector('#inp-date').value);
+    if (query) {
+      await badge.waitFor();
+      assert.equal(await badge.innerText(), label);
+      assert.equal(await menu.isVisible(), false);
+    } else if (enabled) {
+      await menu.waitFor();
+      assert.equal(await menu.innerText(), label);
+      await menu.click();
+      await page.click('#trial-close');
+      await page.reload();
+      await menu.waitFor();
+      assert.equal(await menu.innerText(), label);
+      await menu.click();
+      await page.waitForSelector('#trial-sheet[open]');
+    } else {
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await badge.isVisible(), false);
+    }
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('Release B Header CTA: loading, paid, preview/admin, free, active, expired, error, offline and stable mobile geometry (320-430px)', async t => {
+  let tier = 'paid', release;
+  const delay = new Promise(resolve => { release = resolve; });
+  const { page, errors } = await openApp(t, { api: async (_, url) => {
+    if (url.pathname === '/api/me') return { json: { configured: true, loggedIn: true, user: { id: 'driver', sub: 'driver' }, trial: { line: 'https://lin.ee/759yQP1', qr: '' } } };
+    if (url.pathname === '/api/plus-trial') {
+      await delay;
+      return tier === 'error' ? { status: 503, json: { ok: false } } :
+        { json: { owner: 'driver', ok: true, tier, now: 1000, end: 4.5 * 86400000 + 1000, remaining: 4, limit: 5, total: 1 } };
+    }
+  } });
+  page.setDefaultTimeout(6000);
+  const menu = page.locator('#trial-menu');
+  await menu.waitFor();
+  assert.equal(await menu.innerText(), '✨ PLUS');
+  await menu.evaluate(el => {
+    window.labels = [];
+    new MutationObserver(() => window.labels.push(el.textContent)).observe(el, { childList: true });
+  });
+  release();
+  await page.waitForSelector('body.vroomi-plus-active');
+  assert(!await page.evaluate(() => window.labels.some(s => s.includes('ลองฟรี'))));
+  const update = async (next, label) => {
+    tier = next;
+    const response = page.waitForResponse(r => r.url().endsWith('/api/plus-trial'));
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await response;
+    await page.waitForFunction(label => document.querySelector('#trial-menu').textContent === label, label);
+    assert.ok((await menu.getAttribute('aria-label')).includes(label));
+  };
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const dark of [false, true]) {
+      await page.emulateMedia({ reducedMotion: dark ? 'reduce' : 'no-preference' });
+      await page.evaluate(d => document.body.classList.toggle('dark-mode', d), dark);
+      let previous;
+      for (const [next, label] of [['paid', '✨ PLUS'], ['preview', '✨ PLUS'], ['free', '✨ ลองฟรี 7 วัน'], ['active', '✨ PLUS · เหลือ 5 วัน'], ['expired', '✨ ดูแพ็กเกจ Plus']]) {
+        await update(next, label);
+        const box = await menu.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          const safe = ['#header-veh-icon', 'header .brand-font', 'header nav', '#btn-header-sos'].every(sel => {
+            const other = document.querySelector(sel).getBoundingClientRect();
+            return other.right <= rect.left || other.left >= rect.right || other.bottom <= rect.top || other.top >= rect.bottom;
+          });
+          return [rect.x, rect.y, rect.width, rect.height, safe && rect.right <= innerWidth &&
+            el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth];
+        });
+        assert.equal(box[4], true, width + ' ' + label);
+        if (previous) assert.deepEqual(box, previous, width + ' ' + label);
+        previous = box;
+      }
+      if (dark) assert.equal(await menu.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+    }
+  }
+  await update('free', '✨ ลองฟรี 7 วัน');
+  await update('error', '✨ PLUS');
+  await update('free', '✨ ลองฟรี 7 วัน');
+  await page.context().setOffline(true);
+  await page.waitForSelector('#trial-menu:has-text("✨ PLUS")');
+  assert.deepEqual(errors, []);
+});
+

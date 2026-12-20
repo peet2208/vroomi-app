@@ -712,3 +712,186 @@ test('partial English labels preserve Bolt and Grab cues cannot unblock unrelate
   assert.equal(blocked.canSelect, false);
   assert.equal(blocked.amountSatang, null);
 });
+
+test('Release B D1 plus_entitlements: 168h trial, 1 trial per google_sub, Bangkok UTC+7 5/day quota, paid precedence, owner override and kill switch', async t => {
+  resetAiScanRuntimeState();
+  const db = createSqliteD1();
+  // Verify standalone migration file is idempotent on existing DB
+  const migrationSql = readFileSync(new URL('../migrations/0005_plus_entitlements.sql', import.meta.url), 'utf8');
+  db.db.exec(migrationSql);
+
+  const origin = 'https://vroomi-app-staging.peet2208.workers.dev';
+  const sub = 'trial-driver-d1';
+  const token = await seedSession(db, { sub, origin });
+  const device = await seedSession(db, { sub: 'second-device-tmp', origin });
+  db.db.prepare('UPDATE auth_sessions SET google_sub = ? WHERE google_sub = ?').run(sub, 'second-device-tmp');
+
+  const env = {
+    DB: db,
+    GOOGLE_CLIENT_ID: 'fixture',
+    GOOGLE_CLIENT_SECRET: 'fixture',
+    SESSION_SECRET: 's'.repeat(40),
+    APP_ENV: 'staging',
+    AUTH_ALLOWED_ORIGINS: origin,
+    PLUS_TRIAL_OPTIN_ENABLED: '1',
+    PLUS_PREVIEW_OPEN: '0',
+    PLUS_TRIAL_IMAGES: '5',
+    PLUS_GLOBAL_IMAGES: '6',
+    AI_SCAN_ENABLED: '1',
+    AI_SCAN_ALLOW_IN_MEMORY_RL: '1',
+    AI_SCAN_RATE_LIMIT_PER_MIN: '30',
+    GEMINI_API_KEY: 'staging-worker-key'
+  };
+
+  const path = '/api/plus-trial';
+  function request(route = path, method = 'GET', body = {}, cookie = token, owner = sub) {
+    const headers = {
+      ...(cookie ? { Cookie: '__Host-vroomi_session=' + cookie } : {}),
+      Origin: origin,
+      'X-Vroomi-Client': 'trust003-v2',
+      'X-Vroomi-Owner': owner,
+      'Content-Type': 'application/json',
+      'X-Vroomi-AI': 'scan-v1'
+    };
+    return worker.fetch(new Request(origin + route, {
+      method,
+      headers,
+      body: method === 'POST' ? JSON.stringify(body) : undefined
+    }), env, {});
+  }
+  const status = async (method = 'GET') => (await request(path, method, { started_at: 0, tier: 'paid' })).json();
+
+  // Auth & owner guards
+  assert.equal((await request(path, 'POST', {}, '')).status, 401);
+  assert.equal((await request(path, 'POST', {}, token, 'other-sub')).status, 409);
+  assert.equal((await status()).tier, 'free');
+  assert.equal((await request('/api/ai-scan?plus=preview', 'POST', { images: [] })).status, 403);
+
+  // /api/me exposes default official LINE OA link & empty configurable PromptPay QR fallback
+  const meJson = await (await request('/api/me')).json();
+  assert.deepEqual(meJson.trial, { line: 'https://lin.ee/759yQP1', qr: '' });
+  env.PLUS_PROMPTPAY_QR_PATH = '/assets/plus-promptpay-qr.webp';
+  assert.deepEqual((await (await request('/api/me')).json()).trial, {
+    line: 'https://lin.ee/759yQP1',
+    qr: '/assets/plus-promptpay-qr.webp'
+  });
+  env.PLUS_PROMPTPAY_QR_PATH = 'https://evil.invalid/qr.png';
+  assert.equal((await (await request('/api/me')).json()).trial.qr, '');
+  delete env.PLUS_PROMPTPAY_QR_PATH;
+
+  // Strictly 1 free 168h trial per google_sub even on concurrent multi-device POST
+  const [a, b] = await Promise.all([
+    status('POST'),
+    request(path, 'POST', {}, device).then(r => r.json())
+  ]);
+  assert.equal(a.tier, 'active');
+  assert.equal(a.end, b.end);
+  assert.equal(a.end - a.now, 604800000);
+  assert.equal(a.remaining, 5);
+  assert.equal(a.limit, 5);
+
+  // Verify D1 row persisted with ISO timestamps and plan_status = 'trial'
+  const rowAfterStart = db.db.prepare('SELECT * FROM plus_entitlements WHERE google_sub = ?').get(sub);
+  assert.equal(rowAfterStart.plan_status, 'trial');
+  assert.ok(rowAfterStart.trial_started_at && rowAfterStart.trial_expires_at);
+
+  // Owner override (PLUS_PREVIEW_SUBS) and Admin override preserve priority
+  env.PLUS_PREVIEW_SUBS = sub;
+  assert.equal((await status()).tier, 'preview');
+  delete env.PLUS_PREVIEW_SUBS;
+  env.ADMIN_GOOGLE_SUBS = sub;
+  assert.equal((await status()).tier, 'preview');
+
+  // D1 Supporter Plus (`plan_status='plus'`) takes precedence over preview/admin/trial
+  const futurePlusIso = new Date(Date.now() + 365 * 86400000).toISOString();
+  db.db.prepare(
+    "UPDATE plus_entitlements SET plan_status = 'plus', plus_expires_at = ?, activated_by = 'ceo-line-oa', note = '249 THB' WHERE google_sub = ?"
+  ).run(futurePlusIso, sub);
+  const paidSt = await status();
+  assert.equal(paidSt.tier, 'paid');
+  assert.equal(paidSt.end, Date.parse(futurePlusIso));
+  // Revert row back to trial to test trial quota & expiry
+  db.db.prepare("UPDATE plus_entitlements SET plan_status = 'trial', plus_expires_at = NULL WHERE google_sub = ?").run(sub);
+  delete env.ADMIN_GOOGLE_SUBS;
+
+  // Mock Gemini & verify 5/day trial quota + invalid image non-charge + global cap
+  const calls = t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.headers['x-goog-api-key'], 'staging-worker-key');
+    return mockGeminiResponse({ documentType: 'app_summary', platform: 'Grab', amount: 500 });
+  });
+  const scan = (...ids) => request('/api/ai-scan', 'POST', {
+    images: ids.map(id => ({ mimeType: 'image/png', dataBase64: id ? makeFakePng(id) : 'AAAA' }))
+  });
+
+  // Kill switch AI_SCAN_ENABLED=0 fails closed without charging quota
+  env.AI_SCAN_ENABLED = '0';
+  assert.equal((await scan(1)).status, 503);
+  assert.equal((await status()).remaining, 5);
+  env.AI_SCAN_ENABLED = '1';
+
+  // 2 valid + 1 invalid -> charges 2 only; visible across both devices
+  assert.equal((await scan(1, 2, 0)).status, 200);
+  assert.equal((await status()).remaining, 3);
+  assert.equal((await (await request(path, 'GET', {}, device)).json()).remaining, 3);
+
+  // Revoked second device cannot read/start trial
+  assert.equal((await request('/auth/logout', 'POST', {}, device)).status, 200);
+  assert.equal((await request(path, 'POST', {}, device)).status, 401);
+
+  // Repeated POST cannot extend trial_expires_at
+  assert.equal((await status('POST')).end, a.end);
+
+  // Over-limit batch rejected as a whole (4 > 3 remaining)
+  assert.equal((await scan(3, 4, 5, 6)).status, 429);
+  assert.equal((await status()).remaining, 3);
+
+  // Exact remaining batch succeeds (3 <= 3), total reaches 5
+  assert.equal((await scan(3, 4, 5)).status, 200);
+  const fullDay = await status();
+  assert.equal(fullDay.remaining, 0);
+  assert.equal(fullDay.total, 5);
+
+  // Next image hits trial_limit (429)
+  const over = await scan(7);
+  assert.equal(over.status, 429);
+  assert.equal((await over.json()).error, 'trial_limit');
+  assert.equal(calls.mock.callCount(), 5);
+
+  // Preview override bypasses per-user 5/day limit, still guarded by PLUS_GLOBAL_IMAGES (6)
+  env.PLUS_PREVIEW_SUBS = sub;
+  const globalHit = await scan(7, 8);
+  assert.equal(globalHit.status, 429);
+  assert.equal((await globalHit.json()).error, 'global_limit');
+  delete env.PLUS_PREVIEW_SUBS;
+
+  // Bangkok midnight UTC+7 rollover resets daily count to 5/5 while preserving cumulative total (5)
+  const nextDayMs = Date.now() + 86400000;
+  db.db.prepare('UPDATE auth_sessions SET expires_at = ?').run(a.end + 86400000 * 2);
+  const nextDayClock = t.mock.method(Date, 'now', () => nextDayMs);
+  const nextDayStatus = await status();
+  assert.equal(nextDayStatus.tier, 'active');
+  assert.equal(nextDayStatus.remaining, 5);
+  assert.equal(nextDayStatus.total, 5);
+  nextDayClock.mock.restore();
+
+  // Exact 168h expiry boundary blocks AI scan (403) and blocks restarting a second trial
+  const expiryClock = t.mock.method(Date, 'now', () => a.end);
+  const expiredPost = await status('POST');
+  assert.equal(expiredPost.tier, 'expired');
+  assert.equal(expiredPost.end, a.end);
+  assert.equal(expiredPost.total, 5);
+  assert.equal((await scan(9)).status, 403);
+  expiryClock.mock.restore();
+
+  // Server-side kill switch PLUS_TRIAL_OPTIN_ENABLED=0 disables trial route & hides /api/me trial config
+  env.PLUS_TRIAL_OPTIN_ENABLED = '0';
+  assert.equal((await request()).status, 404);
+  assert.equal((await (await request('/api/me')).json()).trial, undefined);
+  assert.equal((await request('/api/ai-scan/status')).status, 200);
+
+  // Verify src/staging.js retains minimal TrialLedger export without affecting runtime D1 path
+  const { TrialLedger } = await import('../src/staging.js');
+  const stubRes = await new TrialLedger({}, env).fetch();
+  assert.equal(stubRes.status, 410);
+});
+

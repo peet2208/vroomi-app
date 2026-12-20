@@ -215,7 +215,7 @@ def recover(browser, phase):
         with p.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             p.click('#vroomi-update-now')
         expect(p.locator('#inp-payout')).to_have_value('987')
-        assert p.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.3'
+        assert p.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.4'
         assert before==fixture['state'](p,timer)
         assert not errors, errors
         p.context.set_offline(True)

@@ -1433,8 +1433,225 @@ function aiJsonRes(body, status = 200) {
   });
 }
 
+const PLUS_TRIAL_DURATION_MS = 168 * 3600000;
+const PLUS_DEFAULT_LINE_OA_URL = 'https://lin.ee/759yQP1';
+
+function trialEnabled(env) {
+  return String(env?.PLUS_TRIAL_OPTIN_ENABLED || '') === '1';
+}
+
+function bangkokDateKey(nowMs = Date.now()) {
+  return new Date(nowMs + 7 * 3600000).toISOString().slice(0, 10);
+}
+
+function parseEntitlementTime(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  const text = String(raw).trim();
+  if (!text) return null;
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(text)
+    ? text.replace(' ', 'T') + 'Z'
+    : text;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function parseNonNegIntConfig(value, fallback) {
+  const n = value === undefined || value === null || value === '' ? fallback : Number(value);
+  if (!Number.isSafeInteger(n) || n < 0) throw Error('Invalid limits');
+  return n;
+}
+
+function trialUiConfig(env) {
+  const lineCandidates = [env?.PLUS_LINE_OA_URL, env?.TRIAL_TEST_LINE_URL];
+  const line = lineCandidates.find(v => typeof v === 'string' && /^https:\/\/lin\.ee\/[a-zA-Z0-9_-]+$/.test(v.trim()))?.trim()
+    || PLUS_DEFAULT_LINE_OA_URL;
+  const qrCandidates = [env?.PLUS_PROMPTPAY_QR_PATH, env?.TRIAL_TEST_LINE_QR];
+  const qr = qrCandidates.find(v => typeof v === 'string' && /^\/(?:assets\/)?[a-zA-Z0-9._-]+\.(?:webp|png|jpg)$/.test(v.trim()))?.trim()
+    || '';
+  return { line, qr };
+}
+
+function evaluatePlusEntitlement(row, session, env, nowMs) {
+  const paidMap = env?.PLUS_PAID_UNTIL_JSON ? JSON.parse(env.PLUS_PAID_UNTIL_JSON) : {};
+  const paidFixtureUntil = paidMap && typeof paidMap === 'object' ? paidMap[session.sub] : null;
+  const isPaidFixture = Number.isSafeInteger(paidFixtureUntil) && paidFixtureUntil > nowMs;
+
+  const plusExpiresMs = parseEntitlementTime(row?.plus_expires_at);
+  const trialStartedMs = parseEntitlementTime(row?.trial_started_at);
+  const trialExpiresMs = parseEntitlementTime(row?.trial_expires_at);
+  const isPaidD1 = row?.plan_status === 'plus' && plusExpiresMs !== null && plusExpiresMs > nowMs;
+  const isPaid = isPaidD1 || isPaidFixture;
+  const isPreview = isPlusEntitled(session, env);
+  const isTrialActive = trialStartedMs !== null && trialExpiresMs !== null && trialExpiresMs > nowMs;
+  const isExpired = (trialStartedMs !== null && (trialExpiresMs === null || trialExpiresMs <= nowMs))
+    || (row?.plan_status === 'plus' && plusExpiresMs !== null && plusExpiresMs <= nowMs);
+
+  let tier = 'free';
+  let end = null;
+  if (isPaid) {
+    tier = 'paid';
+    end = isPaidD1 ? plusExpiresMs : paidFixtureUntil;
+  } else if (isPreview) {
+    tier = 'preview';
+  } else if (isTrialActive) {
+    tier = 'active';
+    end = trialExpiresMs;
+  } else if (isExpired) {
+    tier = 'expired';
+    end = trialExpiresMs ?? plusExpiresMs ?? null;
+  }
+
+  const limit = parseNonNegIntConfig(env?.PLUS_TRIAL_IMAGES, 5);
+  const today = bangkokDateKey(nowMs);
+  const usedToday = row?.ai_daily_date === today ? Math.max(0, Number(row.ai_daily_count) || 0) : 0;
+  const total = Math.max(0, Number(row?.ai_total_count) || 0);
+  const remaining = Math.max(0, limit - usedToday);
+
+  return { tier, now: nowMs, end, total, remaining, limit };
+}
+
+// D1-backed 168-hour opt-in trial & Supporter Plus entitlement reader/starter.
+// Never trusts client-supplied timestamps, tiers, owners, or image counts.
+async function readPlusEntitlement(env, session, { start = false } = {}) {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const today = bangkokDateKey(nowMs);
+  const live = [session.sessionKey, session.sub, session.origin, nowMs];
+
+  if (start && !isPlusEntitled(session, env)) {
+    const paidMap = env?.PLUS_PAID_UNTIL_JSON ? JSON.parse(env.PLUS_PAID_UNTIL_JSON) : {};
+    const paidFixtureUntil = paidMap && typeof paidMap === 'object' ? paidMap[session.sub] : null;
+    const isPaidFixture = Number.isSafeInteger(paidFixtureUntil) && paidFixtureUntil > nowMs;
+    if (!isPaidFixture) {
+      const expiresIso = new Date(nowMs + PLUS_TRIAL_DURATION_MS).toISOString();
+      const startRes = await env.DB.prepare(
+        `INSERT INTO plus_entitlements (
+           google_sub, plan_status, trial_started_at, trial_expires_at,
+           ai_daily_count, ai_daily_date, ai_total_count, updated_at
+         )
+         SELECT ?, 'trial', ?, ?, 0, ?, 0, ?
+         WHERE EXISTS (
+           SELECT 1 FROM auth_sessions
+           WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?
+         )
+         ON CONFLICT(google_sub) DO UPDATE SET
+           plan_status = 'trial',
+           trial_started_at = excluded.trial_started_at,
+           trial_expires_at = excluded.trial_expires_at,
+           updated_at = excluded.updated_at
+         WHERE plus_entitlements.trial_started_at IS NULL
+           AND NOT (
+             plus_entitlements.plan_status = 'plus'
+             AND plus_entitlements.plus_expires_at IS NOT NULL
+             AND julianday(plus_entitlements.plus_expires_at) > julianday(excluded.updated_at)
+           )`
+      ).bind(session.sub, nowIso, expiresIso, today, nowIso, ...live).run();
+      if (!startRes.success) throw Error('trial_write_failed');
+    }
+  }
+
+  const row = await env.DB.prepare(
+    `SELECT s.google_sub AS live_sub,
+            e.plan_status, e.trial_started_at, e.trial_expires_at, e.plus_expires_at,
+            e.ai_daily_count, e.ai_daily_date, e.ai_total_count
+     FROM auth_sessions s
+     LEFT JOIN plus_entitlements e ON e.google_sub = s.google_sub
+     WHERE s.session_key = ? AND s.google_sub = ? AND s.origin = ? AND s.expires_at > ?`
+  ).bind(...live).first();
+  if (!row) return { unauthorized: true };
+  return evaluatePlusEntitlement(row, session, env, nowMs);
+}
+
+// Atomic D1 daily image quota charge in UTC+7 (Asia/Bangkok) with global safety cap.
+async function chargePlusAiQuota(env, session, status, count) {
+  if (!Number.isSafeInteger(count) || count < 1) throw Error('Invalid batch');
+  const limit = parseNonNegIntConfig(env?.PLUS_TRIAL_IMAGES, 5);
+  const globalCap = parseNonNegIntConfig(env?.PLUS_GLOBAL_IMAGES, 100);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const today = bangkokDateKey(nowMs);
+  const live = [session.sessionKey, session.sub, session.origin, nowMs];
+  const isPrivileged = status.tier === 'paid' || status.tier === 'preview';
+
+  if (!isPrivileged && status.tier !== 'active') {
+    return { ok: false, status: 403, error: 'trial_expired', message: 'ครบเวลาทดลองแล้ว' };
+  }
+
+  if (isPrivileged) {
+    const ensureRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO plus_entitlements (
+         google_sub, plan_status, ai_daily_count, ai_daily_date, ai_total_count, updated_at
+       ) VALUES (?, 'free', 0, ?, 0, ?)`
+    ).bind(session.sub, today, nowIso).run();
+    if (!ensureRes.success) throw Error('quota_ensure_failed');
+
+    const updateRes = await env.DB.prepare(
+      `UPDATE plus_entitlements
+       SET
+         ai_daily_count = CASE WHEN ai_daily_date = ? THEN ai_daily_count + ? ELSE ? END,
+         ai_daily_date = ?,
+         ai_total_count = ai_total_count + ?,
+         updated_at = ?
+       WHERE google_sub = ?
+         AND EXISTS (
+           SELECT 1 FROM auth_sessions
+           WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?
+         )
+         AND COALESCE((SELECT SUM(ai_daily_count) FROM plus_entitlements WHERE ai_daily_date = ?), 0) + ? <= ?`
+    ).bind(today, count, count, today, count, nowIso, session.sub, ...live, today, count, globalCap).run();
+    if (!updateRes.success) throw Error('quota_write_failed');
+    if (updateRes.meta?.changes === 1) return null;
+  } else {
+    const updateRes = await env.DB.prepare(
+      `UPDATE plus_entitlements
+       SET
+         ai_daily_count = CASE WHEN ai_daily_date = ? THEN ai_daily_count + ? ELSE ? END,
+         ai_daily_date = ?,
+         ai_total_count = ai_total_count + ?,
+         updated_at = ?
+       WHERE google_sub = ?
+         AND EXISTS (
+           SELECT 1 FROM auth_sessions
+           WHERE session_key = ? AND google_sub = ? AND origin = ? AND expires_at > ?
+         )
+         AND trial_expires_at IS NOT NULL
+         AND julianday(trial_expires_at) > julianday(?)
+         AND (CASE WHEN ai_daily_date = ? THEN ai_daily_count ELSE 0 END) + ? <= ?
+         AND COALESCE((SELECT SUM(ai_daily_count) FROM plus_entitlements WHERE ai_daily_date = ?), 0) + ? <= ?`
+    ).bind(today, count, count, today, count, nowIso, session.sub, ...live, nowIso, today, count, limit, today, count, globalCap).run();
+    if (!updateRes.success) throw Error('quota_write_failed');
+    if (updateRes.meta?.changes === 1) return null;
+  }
+
+  // Atomic check failed — inspect live session, expiry, and caps to return an exact status.
+  const latest = await readPlusEntitlement(env, session);
+  if (latest.unauthorized) {
+    return { ok: false, status: 401, error: 'unauthorized', message: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง' };
+  }
+  if (!isPrivileged && latest.tier !== 'active') {
+    return { ok: false, status: 403, error: 'trial_expired', message: 'ครบเวลาทดลองแล้ว' };
+  }
+  const globalRow = await env.DB.prepare(
+    'SELECT COALESCE(SUM(ai_daily_count), 0) AS total_today FROM plus_entitlements WHERE ai_daily_date = ?'
+  ).bind(today).first();
+  const globalUsed = Math.max(0, Number(globalRow?.total_today) || 0);
+  if (globalUsed + count > globalCap) {
+    return {
+      ok: false, status: 429, error: 'global_limit',
+      message: 'จำนวนภาพเกินโควตารวมวันนี้ ลองลดจำนวนภาพหรือจดเองได้เลย'
+    };
+  }
+  return {
+    ok: false, status: 429, error: 'trial_limit',
+    message: 'จำนวนภาพเกินโควตาวันนี้ ลองลดจำนวนภาพหรือจดเองได้เลย'
+  };
+}
+
 async function handleAiScan(request, env, path) {
-  const isStatus = path === '/api/ai-scan/status';
+  const trial = trialEnabled(env);
+  const trialRoute = path === '/api/plus-trial';
+  const isStatus = path === '/api/ai-scan/status' || (trialRoute && request.method === 'GET');
   if (!isAllowedAuthOrigin(request, env)) return aiJsonRes({ ok: false, error: 'origin_not_allowed' }, 403);
   if (request.method !== (isStatus ? 'GET' : 'POST')) return aiJsonRes({ ok: false, error: 'method_not_allowed' }, 405);
   if (!requestOriginOK(request, !isStatus)) return aiJsonRes({ ok: false, error: 'origin_not_allowed' }, 403);
@@ -1463,7 +1680,21 @@ async function handleAiScan(request, env, path) {
     return aiJsonRes({ ok: false, error: 'session_service_unavailable' }, 503);
   }
 
-  const entitled = isPlusEntitled(session, env);
+  let entitled = isPlusEntitled(session, env);
+  let trialStatus = null;
+  if (trial) {
+    try {
+      trialStatus = await readPlusEntitlement(env, session, { start: trialRoute && !isStatus });
+      if (trialStatus.unauthorized) return ownerError(401);
+      if (trialRoute) return aiJsonRes({ ok: true, ...trialStatus, owner: session.sub });
+      entitled = ['active', 'paid', 'preview'].includes(trialStatus.tier);
+      if (env.STAGING_GEMINI_API_KEY) {
+        env = { ...env, GEMINI_API_KEY: env.STAGING_GEMINI_API_KEY };
+      }
+    } catch {
+      return aiJsonRes({ ok: false, error: 'trial_unavailable' }, 503);
+    }
+  }
   const enabledState = isAiScanEnabled(env);
 
   if (isStatus) {
@@ -1473,6 +1704,12 @@ async function handleAiScan(request, env, path) {
       mode: enabledState.mode,
       reason: enabledState.ok ? null : enabledState.error,
       entitled,
+      ...(trialStatus ? {
+        tier: trialStatus.tier,
+        remaining: trialStatus.remaining,
+        limit: trialStatus.limit,
+        total: trialStatus.total
+      } : {}),
       model: enabledState.ok ? enabledState.model : null,
       maxImages: AI_SCAN_MAX_IMAGES,
       rateLimitPerMin: Math.max(1, Math.min(30, Number(env?.AI_SCAN_RATE_LIMIT_PER_MIN) || AI_SCAN_DEFAULT_RATE_LIMIT)),
@@ -1522,13 +1759,20 @@ async function handleAiScan(request, env, path) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return aiJsonRes({ ok: false, error: 'invalid_payload', message: 'ข้อมูลคำขอไม่ถูกต้อง' }, 400);
     }
-    const result = await processAiScanRequest({
-      mode: body.mode,
-      images: body.images,
-      targetIsoDate: typeof body.targetIsoDate === 'string' ? body.targetIsoDate : null,
-      env
-    });
-    return aiJsonRes(result, result.status || (result.ok ? 200 : 400));
+    const charge = trial ? (count => chargePlusAiQuota(env, session, trialStatus, count)) : null;
+    try {
+      const result = await processAiScanRequest({
+        mode: body.mode,
+        images: body.images,
+        targetIsoDate: typeof body.targetIsoDate === 'string' ? body.targetIsoDate : null,
+        charge,
+        env
+      });
+      return aiJsonRes(result, result.status || (result.ok ? 200 : 400));
+    } catch (error) {
+      if (!trial) throw error;
+      return aiJsonRes({ ok: false, error: 'trial_unavailable' }, 503);
+    }
   } finally {
     releaseUserConcurrency(session.sub);
   }
@@ -1551,6 +1795,11 @@ async function routeRequest(request, env, ctx, url) {
     return new Response('User-agent: *\nDisallow: /\n', {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
     });
+  }
+
+  if (url.pathname === '/api/plus-trial') {
+    if (!trialEnabled(env)) return aiJsonRes({ ok: false, error: 'trial_disabled' }, 404);
+    return handleAiScan(request, env, url.pathname);
   }
 
   if (url.pathname === '/api/ai-scan' || url.pathname === '/api/ai-scan/status') {
@@ -1613,6 +1862,7 @@ async function routeRequest(request, env, ctx, url) {
         const generation=session?await accountDeletionGeneration(session.sub,env):null;
         if(generation && request.headers.get('X-Vroomi-Account-Epoch')!=='1')return ownerError(428);
         return jsonRes({configured:true,loggedIn:Boolean(session),
+          ...(trialEnabled(env) ? { trial: trialUiConfig(env) } : {}),
           reauthRequired:!session&&Boolean(cookies[SESSION_COOKIE]||cookies[OLD_SESSION_COOKIE]),
           user:session?{id:session.sub,sub:session.sub,name:session.name,email:session.email,picture:session.picture,generation}:null});
       }
