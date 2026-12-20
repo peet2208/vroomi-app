@@ -4571,3 +4571,130 @@ test('Mini Pill syncs both directions, anchors scroll and preserves short shift 
   t.diagnostic("Minimum pill contrast "+minContrast.toFixed(2)+":1");
   assert.deepEqual(errors,[]);
 });
+
+async function enterCare(p) {
+  for (const id of ['tab-btn-tools','driver-vehicle-open','sub-btn-care']) await p.click('#'+id);
+  await p.waitForSelector('#care-km-list .sc-card');
+}
+const careBtn = (p,name) => p.locator('#care-km-list').getByRole('button',{name,exact:true}).first().click();
+const careForm = p => p.locator('.sc-sheet[open]');
+async function submitCare(p) {
+  const d=careForm(p);
+  await d.locator('button[type=submit]').click();
+  assert.equal(await d.count(),0,await d.count()?await d.innerText():'');
+}
+async function addCare(p,name) {
+  await careBtn(p,'เพิ่มรอบดูแล');
+  const d=careForm(p);
+  await d.locator('input[type=text]').fill(name);
+  await d.locator('input[type=date]').fill('2026-12-18');
+  await d.locator('input[type=number]').last().fill('1200');
+  await submitCare(p);
+}
+test('SC two devices merge independent tasks with a stale revision, isolated guest',async t=>{
+  const cloud=wearServer();
+  const a=await openFixture(t,{api:cloud.api}), b=await openFixture(t,{api:cloud.api});
+  for(const device of [a,b])await enterCare(device.page);
+  for(const [p,name] of [[a.page,'ล้างแอร์'],[b.page,'น้ำมันเบรก']]){
+    const posted=p.waitForResponse(r=>r.url().endsWith('/api/sync')&&r.request().method()==='POST'&&r.ok()&&JSON.stringify(cloud.state().carCare||{}).includes(name));
+    await addCare(p,name);
+    await posted;
+  }
+  assert.ok(cloud.retries()>0);
+  assert.equal(Object.keys(cloud.state().carCare).filter(k=>k.startsWith('sc_task_')).length,2);
+  await a.page.reload();
+  await enterCare(a.page);
+  await a.page.waitForFunction(()=>document.querySelector('#care-km-list').textContent.includes('น้ำมันเบรก'));
+  assert.equal(await a.page.evaluate(()=>localStorage.getItem('vroomi_carcare_v1')),null);
+  assert.deepEqual([...a.errors,...b.errors],[]);
+});
+test('SC mobile matrix, explicit migration, costs, warranty, backup and expiry',async t=>{
+  const {page:p,errors}=await openFixture(t,{query:'?plus=preview',storage:{
+    vroomi_logs_v1:[record(101)],vroomi_cfg_v1:{lastOdo:40000},vroomi_carcare_v1:{oilBaseKm:2,prbDate:'2027-02-01'}
+  }});
+  await enterCare(p);
+  const root=p.locator('#care-km-list'),d=careForm(p);
+  assert.match(await p.innerText('#care-total-km'),/^30 /);
+  await careBtn(p,'ใช้เลขหน้าปัด');
+  const readings=d.locator('input');
+  for(const [i,v] of ['40000','31000','29000'].entries())await readings.nth(i).fill(v);
+  await submitCare(p);
+  assert.match(await root.innerText(),/เหลืออีก 1,000 กม/);
+  await addCare(p,'เช็ก <b>รถ</b>');
+  assert.match(await root.innerText(),/1,200 บาท/);
+  assert.equal(await root.locator('b').count(),0);
+  await careBtn(p,'เพิ่มวารันตี');
+  await d.locator('input[type=text]').fill('ตัวรถ');
+  await d.locator('input[type=number]').fill('40100');
+  await submitCare(p);
+  assert.match(await root.innerText(),/เหลืออีก 100 กม/);
+  await careBtn(p,'ทำแล้ว');
+  await d.locator('input[type=number]').last().fill('350');
+  await d.locator('input[type=text]').fill('ทดสอบ');
+  await submitCare(p);
+  await careBtn(p,'เพิ่มรอบดูแล');
+  for(const width of [320,360,390,430])for(const mode of ['light','dark','shield'])for(const size of ['sm','md','lg']){
+    await p.setViewportSize({width,height:700});
+    const bad=await p.evaluate(({mode,size})=>{
+      document.body.classList.toggle('dark-mode',mode!=='light');
+      document.body.classList.toggle('eye-shield-on',mode==='shield');
+      for(const s of ['sm','md','lg'])document.documentElement.classList.toggle('vroomi-font-'+s,s===size);
+      return [...document.querySelectorAll('#care-km-list,.sc-card,.sc-sheet,.sc-sheet input,#care-km-list button,.sc-sheet button')].filter(e=>e.clientWidth&&(e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left< -1||e.matches('button,input')&&e.offsetHeight<44)).map(e=>e.outerHTML.slice(0,90));
+    },{mode,size});
+    assert.deepEqual(bad,[],[width,mode,size,JSON.stringify(bad)].join(' '));
+  }
+  await d.getByText('ยกเลิก').click();
+  const backup=await p.evaluate(()=>JSON.parse(localStorage.vroomi_carcare_v1));
+  assert.equal(backup.oilBaseKm,2);
+  assert.equal(backup.prbDate,'2027-02-01');
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.vroomi_logs_v1)[0].net),395);
+  await p.goto(origin+'/');
+  await enterCare(p);
+  assert.doesNotMatch(await root.innerText(),/เตรียมเงินดูแลรถ/);
+  const free=await openFixture(t);
+  await free.page.locator('#inp-restore-json').setInputFiles({name:'care.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'Vroomi',logs:[],carCare:backup}))});
+  await free.page.click('#btn-confirm-ok');
+  await enterCare(free.page);
+  const history=free.page.locator('#care-km-list details').filter({hasText:'ประวัติดูแลรถ ('});
+  await history.locator('summary').click();
+  assert.match(await history.innerText(),/350 บาท/);
+  await history.getByText('แก้ไข').click();
+  await careForm(free.page).locator('input[type=text]').fill('ตรวจแล้ว');
+  await submitCare(free.page);
+  await history.locator('summary').click();
+  assert.match(await history.innerText(),/ตรวจแล้ว/);
+  await history.getByText('ลบ').click();
+  await submitCare(free.page);
+  assert.match(await history.innerText(),/\(0\)/);
+  assert.deepEqual([...errors,...free.errors],[]);
+});
+
+test('SC trial expires during use, history remains editable and deletable, no balance changes',async t=>{
+  const cloud=wearServer();
+  cloud.state().carCare={sc_hist_77:{vehicle:'first',task:'oil',name:'น้ำมันเครื่อง',date:day,km:88,paid:99,time:1}};
+  let tier='active';
+  const {page:p,errors}=await openFixture(t,{api:(req,url)=>{
+    if(url.pathname==='/api/me')return {json:{configured:true,loggedIn:true,user:{id:'A',sub:'A'},trial:{line:'',qr:''}}};
+    if(url.pathname==='/api/plus-trial')return {json:{owner:'A',ok:true,tier,now:0,end:3000,remaining:5,limit:5,total:0}};
+    return cloud.api(req,url);
+  }});
+  await enterCare(p);
+  const root=p.locator('#care-km-list');
+  await root.getByText('เตรียมเงินดูแลรถ · Plus').waitFor();
+  const before=(await accountCost(p,'cfg')).pocketEntries;
+  tier='expired';
+  await p.context().setOffline(true);
+  await root.getByText('เตรียมเงินดูแลรถ · Plus').waitFor({state:'detached'});
+  const history=root.locator('details').filter({hasText:'ประวัติดูแลรถ ('});
+  await history.locator('summary').click();
+  await history.getByText('แก้ไข').click();
+  await careForm(p).locator('input[type=text]').fill('ยังแก้ได้');
+  await submitCare(p);
+  assert.equal((await accountCost(p,'carcare')).sc_hist_77.note,'ยังแก้ได้');
+  await history.locator('summary').click();
+  await history.getByText('ลบ').click();
+  await submitCare(p);
+  assert.equal((await accountCost(p,'carcare')).sc_hist_77.deleted,true);
+  assert.deepEqual((await accountCost(p,'cfg')).pocketEntries,before);
+  assert.deepEqual(errors,[]);
+});
