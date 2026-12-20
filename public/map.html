@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; style-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>เช็กโซนตัวอย่าง • Vroomi Map</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="stylesheet" href="/map.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script type="module" src="/map.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Vroomi Map</h1>
+    <button id="reset">ดูทั้งโซน</button>
+  </header>
+  <p class="notice">ข้อมูลตัวอย่างทดสอบ • ไม่ใช่ขอบเขตโซนจริง</p>
+  <div id="platforms" role="group" aria-label="เลือกแพลตฟอร์มตัวอย่าง">
+    <button aria-pressed="true">Grab</button><button aria-pressed="false">LINE MAN</button>
+    <button aria-pressed="false">ShopeeFood</button><button aria-pressed="false">Bolt</button>
+  </div>
+  <section class="cozy-card">
+    <div id="map" role="region" aria-label="แผนที่ แตะเพื่อปักหมุด หรือกด Enter เพื่อเลือกกลางแผนที่"></div>
+    <div class="panel">
+      <p id="tile-error" hidden>โหลดแผนที่พื้นหลังไม่ได้ ลองอีกครั้งเมื่อเชื่อมต่อได้</p>
+      <button id="gps" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg>เช็กตำแหน่งของฉัน</button>
+      <div role="status"><strong id="result">กำลังโหลดแผนที่…</strong><p id="detail"></p></div>
+      <p>ใช้เพื่อทดลองเท่านั้น ก่อนรับงานเช็กกับแอปต้นทางอีกครั้งนะ</p>
+    </div>
+  </section>
+  <a class="home" href="/">กลับไปจดยอดฟรีที่ Vroomi →</a>
+  <footer>ตรวจพิกัดในเครื่อง • OpenStreetMap ให้บริการภาพแผนที่ตามพื้นที่ที่เปิดดู</footer>
+</main>
+</body>
+</html>

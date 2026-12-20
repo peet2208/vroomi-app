@@ -1,0 +1,230 @@
+{
+  "type": "FeatureCollection",
+  "enabled": true,
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "platform": "Grab",
+        "service_type": "demo",
+        "campaign": "Growth Experiment 01",
+        "source": "Synthetic polygon for UI testing only",
+        "verified_level": "D",
+        "effective_date": "2026-12-20T00:00:00+07:00",
+        "expires_at": "2027-03-20T00:00:00+07:00",
+        "updated_at": "2026-12-20T00:00:00+07:00",
+        "updated_by": "Vroomi Map Prototype",
+        "version": 1,
+        "is_sample": true,
+        "enabled": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100.491,
+              13.751
+            ],
+            [
+              100.503,
+              13.728
+            ],
+            [
+              100.524,
+              13.725
+            ],
+            [
+              100.545,
+              13.737
+            ],
+            [
+              100.539,
+              13.757
+            ],
+            [
+              100.523,
+              13.766
+            ],
+            [
+              100.499,
+              13.762
+            ],
+            [
+              100.491,
+              13.751
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "platform": "LINE MAN",
+        "service_type": "demo",
+        "campaign": "Growth Experiment 01",
+        "source": "Synthetic polygon for UI testing only",
+        "verified_level": "D",
+        "effective_date": "2026-12-20T00:00:00+07:00",
+        "expires_at": "2027-03-20T00:00:00+07:00",
+        "updated_at": "2026-12-20T00:00:00+07:00",
+        "updated_by": "Vroomi Map Prototype",
+        "version": 1,
+        "is_sample": true,
+        "enabled": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100.51,
+              13.76
+            ],
+            [
+              100.522,
+              13.737
+            ],
+            [
+              100.543,
+              13.734
+            ],
+            [
+              100.564,
+              13.746
+            ],
+            [
+              100.558,
+              13.766
+            ],
+            [
+              100.542,
+              13.775
+            ],
+            [
+              100.518,
+              13.771
+            ],
+            [
+              100.51,
+              13.76
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "platform": "ShopeeFood",
+        "service_type": "demo",
+        "campaign": "Growth Experiment 01",
+        "source": "Synthetic polygon for UI testing only",
+        "verified_level": "D",
+        "effective_date": "2026-12-20T00:00:00+07:00",
+        "expires_at": "2027-03-20T00:00:00+07:00",
+        "updated_at": "2026-12-20T00:00:00+07:00",
+        "updated_by": "Vroomi Map Prototype",
+        "version": 1,
+        "is_sample": true,
+        "enabled": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100.477,
+              13.738
+            ],
+            [
+              100.489,
+              13.715
+            ],
+            [
+              100.51,
+              13.712
+            ],
+            [
+              100.531,
+              13.724
+            ],
+            [
+              100.525,
+              13.744
+            ],
+            [
+              100.509,
+              13.753
+            ],
+            [
+              100.485,
+              13.749
+            ],
+            [
+              100.477,
+              13.738
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "platform": "Bolt",
+        "service_type": "demo",
+        "campaign": "Growth Experiment 01",
+        "source": "Synthetic polygon for UI testing only",
+        "verified_level": "D",
+        "effective_date": "2026-12-20T00:00:00+07:00",
+        "expires_at": "2027-03-20T00:00:00+07:00",
+        "updated_at": "2026-12-20T00:00:00+07:00",
+        "updated_by": "Vroomi Map Prototype",
+        "version": 1,
+        "is_sample": true,
+        "enabled": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100.502,
+              13.735
+            ],
+            [
+              100.514,
+              13.712
+            ],
+            [
+              100.535,
+              13.709
+            ],
+            [
+              100.556,
+              13.721
+            ],
+            [
+              100.55,
+              13.741
+            ],
+            [
+              100.534,
+              13.75
+            ],
+            [
+              100.51,
+              13.746
+            ],
+            [
+              100.502,
+              13.735
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
