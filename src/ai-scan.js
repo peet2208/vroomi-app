@@ -1130,10 +1130,17 @@ async function callGeminiSingleImage(img, mode, env, fetchImpl = fetch) {
   }
 }
 
-export async function processAiScanRequest({ mode, images, targetIsoDate, env, fetchImpl = fetch }) {
+export async function processAiScanRequest({ mode, images, targetIsoDate, env, charge, fetchImpl = fetch }) {
   const scanMode = mode === 'energy' ? 'energy' : 'income';
   const validation = await validateScanImages(images);
   if (!validation.ok) return validation;
+
+  // Count validated images once per dispatch, including failed provider responses.
+  const count = validation.items.filter(item => item.valid).length;
+  if (charge && count) {
+    const rejection = await charge(count);
+    if (rejection) return rejection;
+  }
 
   const settled = await Promise.allSettled(
     validation.items.map(async (entry) => {

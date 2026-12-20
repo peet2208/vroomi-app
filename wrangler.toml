@@ -7,12 +7,20 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/", "/guide"]
 
+[vars]
+PLUS_TRIAL_OPTIN_ENABLED = "1"
+PLUS_TRIAL_IMAGES = "5"
+PLUS_GLOBAL_IMAGES = "100"
+AI_SCAN_ENABLED = "1"
+PLUS_PROMPTPAY_QR_PATH = "/assets/plus-promptpay-qr.webp"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "vroomi-db"
 database_id = "ad5c250d-88f9-499a-9462-56ebb24dfcc5"
 
 [env.staging]
+main = "src/staging.js"
 name = "vroomi-app-staging"
 
 [env.staging.assets]
@@ -22,9 +30,26 @@ run_worker_first = ["/", "/index.html", "/guide", "/guide.html", "/privacy", "/p
 
 [env.staging.vars]
 APP_ENV = "staging"
+PLUS_TRIAL_OPTIN_ENABLED = "1"
+PLUS_PREVIEW_OPEN = "0"
+PLUS_TRIAL_IMAGES = "5"
+PLUS_GLOBAL_IMAGES = "100"
+AI_SCAN_ENABLED = "1"
+AI_SCAN_ALLOW_IN_MEMORY_RL = "1"
+PLUS_PROMPTPAY_QR_PATH = "/assets/plus-promptpay-qr.webp"
 AUTH_ALLOWED_ORIGINS = "https://vroomi-app-staging.peet2208.workers.dev"
 
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "vroomi-db-staging"
 database_id = "7df3888d-8e67-4d68-b8c7-5479c7d2ffc4"
+
+# Retained Staging-only DO binding to avoid Cloudflare Error 10064 on existing trial-v1 namespace.
+# Runtime trial/Plus entitlements use D1 (`plus_entitlements`); Production has zero DO bindings.
+[[env.staging.durable_objects.bindings]]
+name = "TRIAL_LEDGER"
+class_name = "TrialLedger"
+
+[[env.staging.migrations]]
+tag = "trial-v1"
+new_sqlite_classes = ["TrialLedger"]
