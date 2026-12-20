@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.0.4">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SBEaT6n53xLbx5tIoeoUyYpphZ2RSMEEH5Lqr384KuA=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-59Ges1anGniRadwRQ3Fqqg1AIvxoASMKSWk38EVe+Ys=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -40,7 +40,6 @@
     .sc-sheet::backdrop { background:rgba(28,23,20,.54) }
     .sc-sheet label { display:block; margin:12px 0; font-weight:600 }
     .sc-sheet input { display:block; box-sizing:border-box; width:100%; min-width:0; height:46px; font-size:1rem; background:var(--bg-cream); color:inherit; padding:8px; border-radius:12px; border:1px solid var(--ink-soft) }
-    .sc-sheet input[type=checkbox] { display:inline-block; width:24px; vertical-align:middle; margin-left:12px }
     .sc-sheet form>.sc-row:last-child { justify-content:flex-end }
     :is(#care-km-list,#sc-warranties,#sc-history) .sc-card .sc-row button { padding:8px; flex:1 0 auto; min-width:44px }
     #sc-tabs { display:grid; grid-template-columns:1fr 1.55fr 1.25fr; gap:3px; padding:4px; border-radius:16px; background:var(--bg-cream) }
@@ -1756,6 +1755,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
     #btn-header-sos:active { transform: scale(.97); }
     body.dark-mode #btn-header-sos { background: #2f1d1b; border-color: #7c3a33; color: #ffb3ab; }
     body.dark-mode #btn-header-sos:hover { background: #3b2421; border-color: #9c4a41; }
+    #care-docs-section { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding-block:12px; border:0 }
+    #care-docs-section button { min-height:44px }
+    #care-docs-section > .grid > div { flex-wrap:wrap }
+    #care-docs-section > .grid > div > div { flex:1 0 min(100%, 8rem) }
+    #care-docs-section .vroomi-date-trigger { flex:1 0 auto; justify-content:center }
+    #sc-docs-title { margin:0; color:var(--ink-main); font-weight:700; font-size:1rem; line-height:1.6 }
+    #care-docs-section .sc-doc-target { outline:2px solid var(--honey); outline-offset:1px }
+    button.sc-dismiss:not([hidden]):not(.hidden) { display:inline-grid; place-items:center; min-width:44px; min-height:44px; flex:none; padding:0 }
+    .sc-sheet label.sc-check { display:flex; align-items:center; min-height:44px; gap:10px; cursor:pointer; margin:4px 0 }
+    .sc-sheet .sc-check input[type=checkbox] { width:21px; height:21px; margin:0; flex:none; accent-color:var(--sage) }
+    .sc-card .sc-amount { display:block; font-size:1.28rem; font-weight:700; line-height:1.45; font-variant-numeric:tabular-nums }
+    #care-km-list .sc-plan { background:var(--sage-soft); border-color:var(--sage) }
+    .sc-plan .sc-budget { background:var(--card-bg); padding:12px; border-radius:14px }
+    .sc-plan .sc-budget .sc-soon { border-inline-start:3px solid var(--honey) }
+    .sc-plan .sc-budget strong { display:block; margin-top:12px }
+    #care-km-list .sc-card .sc-row .sc-more { flex:0 0 44px; font-size:1.2rem; line-height:1 }
+    #care-km-list .sc-options { display:grid; gap:6px; margin-top:8px }
+    #care-km-list .sc-options[hidden] { display:none }
     #care-docs-section {
       scroll-margin-top: 5.5rem; scroll-margin-bottom: 5.5rem;
       border-radius: 1rem;
@@ -2991,7 +3008,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <div>
         <strong class="font-bold">แนะนำเปิดใน Chrome หรือ Safari:</strong> ตอนนี้เปิดผ่านเบราว์เซอร์ในแอปโซเชียล กดจุด 3 จุดมุมบนแล้วเลือก “เปิดในเบราว์เซอร์” เพื่อกันข้อมูลที่จดไว้หายนะครับ
       </div>
-      <button id="btn-close-inapp" type="button" aria-label="ปิดคำเตือน" class="text-[#8a5a10] font-bold px-1 shrink-0 cursor-pointer">✕</button>
+      <button id="btn-close-inapp" type="button" aria-label="ปิดคำเตือน" class="sc-dismiss text-[#8a5a10] font-bold px-1 shrink-0 cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
 
     <div id="storage-warning" hidden role="alert" class="mb-3 rounded-xl bg-[#fff3d6] text-[#8a5a10] p-3 text-xs">
@@ -3013,7 +3030,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <p class="leading-snug">Vroomi มีเว็บใหม่จำง่ายแล้วที่ <strong>vroomi.app</strong> แนะนำให้ล็อกอิน Google Sync หรือสำรองไฟล์ JSON ก่อนย้ายไปใช้งาน</p>
           <a href="https://vroomi.app/" target="_blank" rel="noopener noreferrer" class="btn-sage inline-flex mt-2 rounded-xl px-3 py-1.5 font-bold">เปิด vroomi.app ↗</a>
         </div>
-        <button id="btn-dismiss-domain-notice" type="button" aria-label="ปิดแจ้งย้ายเว็บไซต์" class="h-10 w-10 shrink-0 rounded-xl text-lg font-bold">&times;</button>
+        <button id="btn-dismiss-domain-notice" type="button" aria-label="ปิดแจ้งย้ายเว็บไซต์" class="sc-dismiss shrink-0 rounded-xl text-lg font-bold"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </aside>
 
@@ -3025,7 +3042,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button id="btn-pwa-install" type="button" class="px-2.5 py-1 rounded-xl bg-[#489b75] text-white font-bold text-[11px] cursor-pointer">ติดตั้ง</button>
-        <button id="btn-pwa-dismiss" type="button" aria-label="ซ่อนแถบติดตั้ง" class="px-1 text-[#276348] font-bold cursor-pointer">✕</button>
+        <button id="btn-pwa-dismiss" type="button" aria-label="ซ่อนแถบติดตั้ง" class="sc-dismiss px-1 text-[#276348] font-bold cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
 
@@ -3112,7 +3129,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="btn-oil-tmr-view" type="button" class="px-2.5 py-1 rounded-xl bg-white border border-black/10 text-[10.5px] font-bold text-[#2e261f] cursor-pointer">ดูราคา</button>
-          <button id="btn-oil-tmr-dismiss" type="button" aria-label="ปิดการแจ้งเตือน" class="w-6 h-6 rounded-lg hover:bg-black/5 text-xs font-bold opacity-70 cursor-pointer">✕</button>
+          <button id="btn-oil-tmr-dismiss" type="button" aria-label="ปิดการแจ้งเตือน" class="sc-dismiss w-6 h-6 rounded-lg hover:bg-black/5 text-xs font-bold opacity-70 cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
       </div>
 
@@ -3124,7 +3141,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="btn-care-home-view" type="button" class="px-2.5 py-1 rounded-xl bg-white border border-black/10 text-[10.5px] font-bold text-[#2e261f] cursor-pointer">อัปเดต</button>
-          <button id="btn-care-home-dismiss" type="button" aria-label="ปิดการแจ้งเตือนรอบนี้" class="w-6 h-6 rounded-lg hover:bg-black/5 text-xs font-bold opacity-70 cursor-pointer">✕</button>
+          <button id="btn-care-home-dismiss" type="button" aria-label="ปิดการแจ้งเตือนรอบนี้" class="sc-dismiss w-6 h-6 rounded-lg hover:bg-black/5 text-xs font-bold opacity-70 cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
       </div>
 
@@ -3193,7 +3210,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div id="inline-goal-drawer" class="hidden text-left p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <span id="inline-goal-title" class="font-bold text-[#2e261f]">ตั้งเป้าเฉพาะวันนี้</span>
-              <button id="btn-close-inline-goal" type="button" aria-label="ปิด" class="text-[#75685c] font-bold cursor-pointer">✕</button>
+              <button id="btn-close-inline-goal" type="button" aria-label="ปิด" class="sc-dismiss text-[#75685c] font-bold cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <div class="flex items-center gap-1.5 min-w-0">
               <input id="inp-inline-goal" type="number" inputmode="numeric" step="100" min="100" placeholder="เช่น 1500"
@@ -3248,7 +3265,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         <div id="first-log-banner" class="first-log" hidden>
           <button id="first-log-yesterday" type="button">ยังไม่ได้เริ่มกะวันนี้? <span>ลองจดยอดเมื่อวาน</span>ดูก่อนก็ได้นะ</button>
-          <button id="first-log-dismiss" type="button" aria-label="ปิดคำแนะนำจดยอดเมื่อวาน">✕</button>
+          <button id="first-log-dismiss" type="button" class="sc-dismiss" aria-label="ปิดคำแนะนำจดยอดเมื่อวาน"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
 
         <!-- Shared Date Row -->
@@ -4283,7 +4300,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <span id="dot-card-vehicle" class="vroomi-alert-dot hidden" data-severity="none" aria-label=""></span>
             <img src="/icons/icon-carcare.webp" alt="" aria-hidden="true" class="vroomi-ico-tool">
             <span class="tool-title">ดูแลรถของฉัน</span>
-            <span class="tool-note">ราคาพลังงาน • สมุดเติม • พ.ร.บ.</span>
+            <span class="tool-note">เช็กระยะ • วารันตี • เอกสารรถ • พลังงาน</span>
           </button>
         </div>
         <details class="cozy-card wellness" id="life-goal">
@@ -4603,10 +4620,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div id="sc-warranties"></div>
             <div id="care-alert-banner" class="hidden p-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-[11px] font-semibold text-[#b8493b] leading-snug"></div>
             <!-- Date-based trackers (PRB / Tax / Insurance) -->
-            <div id="care-docs-section" class="pt-3 border-t border-[#f0e9de] space-y-3">
-              <div class="text-xs font-bold text-[#5a4e43]">วันหมดอายุเอกสารรถ</div>
+            <div id="care-docs-section" aria-labelledby="sc-docs-title">
+              <h3 id="sc-docs-title">วันหมดอายุเอกสารรถ</h3>
               <div class="grid grid-cols-1 gap-2.5">
-                <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                <div id="care-prb-row" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
                   <div>
                     <div id="care-prb-title" class="text-xs font-bold text-[#2e261f]">พ.ร.บ. รถยนต์</div>
                     <div id="care-prb-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
@@ -4614,7 +4631,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   <input id="care-prb-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
                 </div>
 
-                <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                <div id="care-tax-row" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div id="care-tax-title" class="text-xs font-bold text-[#2e261f]">ภาษีรถยนต์ (ป้ายวงกลม)</div>
                     <div id="care-tax-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
@@ -4623,7 +4640,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   <input id="care-tax-date" type="date" class="soft-input rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular cursor-pointer" />
                 </div>
 
-                <div class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
+                <div id="care-ins-row" class="p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2">
                   <div>
                     <div id="care-ins-title" class="text-xs font-bold text-[#2e261f]">ประกันภัยรถยนต์</div>
                     <div id="care-ins-status" class="text-[11px] text-[#75685c] mt-0.5">ยังไม่ได้ตั้งวันหมดอายุ</div>
@@ -12182,7 +12199,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (open && typeof renderCarCare === 'function') renderCarCare();
         };
         window.__vroomiSetVehicleOpen = setVehicleOpen;
-        byId('driver-vehicle-open').addEventListener('click', () => setVehicleOpen(true));
+        byId('driver-vehicle-open').addEventListener('click', () => {
+          setVehicleOpen(true);
+          switchSubToolV13('care');
+          selectCareTab(well(well('sc-tabs').dataset.preferred || 'sc-tab-service'));
+        });
         byId('driver-vehicle-back').addEventListener('click', () => setVehicleOpen(false));
         const dialogs = [byId('driver-hotspots-dialog'), byId('driver-fare-dialog'), evCard];
         let lastTrigger = null;
@@ -17615,10 +17636,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function checkCarCareAlerts() {
-        const totalKm = Math.round(getTotalLoggedKm());
         const isMoto = config.vehicleType === 'moto';
-        const isEV = isEVFuel();
-        const warnKm = isMoto ? 300 : 1000;
         const alerts = [];
 
         const tasks = careModel().tasks;
@@ -17635,15 +17653,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
         ];
         if (isGasCar) docList.push([carCare.gasTankDate, config.fuelId === 'ngv' ? 'ตรวจถัง NGV' : 'ตรวจถัง LPG']);
 
+        // Compare urgency bands first. Prefer documents on ties without comparing km to days.
+        const priority = score => score < 0 ? 3 : score === 0 ? 2 : score <= 1 ? 1 : 0;
+        let servicePriority = 0, docsPriority = 0, firstDoc = '', earliest = Infinity;
+        for (const task of tasks) {
+          if (task.warranty) docsPriority = Math.max(docsPriority, priority(task.score));
+          else servicePriority = Math.max(servicePriority, priority(task.score));
+        }
         const earlyAlerts = [];
         const home60Items = [];
         let hasUrgentDoc = false;
 
-        for (const [iso, label] of docList) {
+        for (const [index, [iso, label]] of docList.entries()) {
           if (!iso) continue;
           const p = iso.split('-').map(Number);
           if (p.length !== 3) continue;
           const days = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.parse(todayISO() + 'T00:00:00Z')) / 86400000);
+          if (days <= 90) {
+            docsPriority = Math.max(docsPriority, priority(days / 90));
+            if (days < earliest) {
+              earliest = days;
+              firstDoc = ['prb','tax','ins','gas'][index];
+            }
+          }
           const msg = days < 0 ? `${label} หมดอายุแล้ว!` : `${label} เหลืออีก ${days} วัน`;
           if (days <= 30) {
             alerts.push(msg);
@@ -17657,6 +17689,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
 
+        well('sc-tabs').dataset.preferred = docsPriority && docsPriority >= servicePriority ? 'sc-tab-docs' : 'sc-tab-service';
+        well('care-docs-section').dataset.firstDoc = firstDoc;
         const hasRed = alerts.length > 0;
         const hasAmber = !hasRed && earlyAlerts.length > 0;
         const vehicleSeverity = hasRed ? 'urgent' : (hasAmber ? 'warning' : 'none');
@@ -17714,6 +17748,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (deepNavHighlightTimer) { clearTimeout(deepNavHighlightTimer); deepNavHighlightTimer = null; }
         const prevDocs = document.getElementById('care-docs-section');
         if (prevDocs) prevDocs.classList.remove('care-doc-highlight');
+        prevDocs?.querySelector('.sc-doc-target')?.classList.remove('sc-doc-target');
 
         // Open vehicle group before showing Tools tab so the 2x2 tools grid never flashes.
         if (typeof window.__vroomiSetVehicleOpen === 'function') {
@@ -17742,11 +17777,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
             return;
           }
           deepNavRaf = 0;
-          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+          const doc = target.dataset.firstDoc && well('care-' + target.dataset.firstDoc + '-row');
+          const destination = doc || target;
+          destination.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
           if (options.highlight) {
             target.classList.add('care-doc-highlight');
+            doc?.classList.add('sc-doc-target');
             deepNavHighlightTimer = setTimeout(() => {
-              if (epoch === deepNavEpoch) target.classList.remove('care-doc-highlight');
+              if (epoch !== deepNavEpoch) return;
+              target.classList.remove('care-doc-highlight');
+              doc?.classList.remove('sc-doc-target');
               deepNavHighlightTimer = null;
             }, 1800);
           }
@@ -18041,45 +18081,48 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const last = history.find((h) => h.vehicle === id && h.task === t.key && h.time > (t.restart || 0));
           const anchor = profile?.anchors?.[t.key];
           const reset = carCare['sc_reset_' + id + '_' + t.key];
-          const base =
-            last && last.time > Math.max(profile?.time || 0, reset?.time || 0)
-              ? last.km
-              : reset && reset.time >= (profile?.time || 0)
-                ? reset.km
-                : anchor != null && profile.time > (t.restart || 0)
-                  ? anchor
-                  : t.base;
-          t.left = t.interval
+          // An explicit null is unknown. A zero entered by the driver is a real reading.
+          let base = t.base;
+          if (profile && profile.time > (t.restart || 0) && anchor !== undefined) base = anchor;
+          if (reset && reset.time >= Math.max(profile?.time || 0, t.restart || 0)) base = reset.km;
+          if (last && last.time > Math.max(profile?.time || 0, reset?.time || 0)) base = last.km;
+          t.unknown = !!t.interval && base == null;
+          t.left = t.unknown ? Infinity : t.interval
             ? Math.round((Number(t.interval) - Math.max(0, km - base)) * 10) / 10
             : t.limit != null && profile
               ? t.limit - km
               : Infinity;
-          t.date = last && t.days ? addCalendarDays(last.date, t.days) : last && !t.warranty ? '' : t.date;
+          const restarted = reset && reset.time > Math.max(t.restart || 0, last?.time || 0);
+          t.date = restarted && reset.date ? (t.days ? addCalendarDays(reset.date, t.days) : '') :
+            last && t.days ? addCalendarDays(last.date, t.days) : last && !t.warranty ? '' : t.date;
           t.daysLeft = isBackupDate(t.date) ? careDays(t.date, today) : Infinity;
-          t.score = Math.min(t.daysLeft / 30, t.left / (moto ? 300 : 1000));
+          t.score = t.unknown ? Infinity : Math.min(t.daysLeft / 30, t.left / (moto ? 300 : 1000));
         }
         tasks.sort((a, b) => a.score - b.score);
         return { today, id, profile, own, history, logged, km, source, tasks, built, moto, ev };
       }
+      const careNumber = value => Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
+      const careCash = value => '฿' + careNumber(value);
       function careStatus(t) {
+        if (t.unknown) return 'ยังไม่มีข้อมูลครั้งล่าสุด' + (t.date ? ' • วันนัดที่จดไว้ ' + formatThaiDate(t.date) : '');
         const bits = [];
         if (Number.isFinite(t.left))
           bits.push(
             t.left <= 0
               ? (t.warranty ? 'ถึงระยะที่ระบุแล้ว' : 'ถึงรอบเช็กแล้ว') +
-                  (t.left < 0 ? ' • เกิน ' + Math.abs(t.left).toLocaleString() + ' กม.' : '')
-              : 'เหลืออีก ' + t.left.toLocaleString() + ' กม.',
+                  (t.left < 0 ? ' • เกิน ' + careNumber(Math.abs(t.left)) + ' กม.' : '')
+              : 'เหลืออีก ' + careNumber(t.left) + ' กม.',
           );
         if (Number.isFinite(t.daysLeft))
           bits.push(
             formatThaiDate(t.date) +
               ' • ' +
-              (t.daysLeft < 0 ? 'เลยมา ' + -t.daysLeft + ' วัน' : t.daysLeft === 0 ? 'วันนี้' : 'อีก ' + t.daysLeft + ' วัน'),
+              (t.daysLeft < 0 ? 'เลยมา ' + careNumber(-t.daysLeft) + ' วัน' : t.daysLeft === 0 ? 'วันนี้' : 'อีก ' + careNumber(t.daysLeft) + ' วัน'),
           );
         if (t.limit != null)
           bits.push(
             'ถึงเลขไมล์ ' +
-              t.limit.toLocaleString() +
+              careNumber(t.limit) +
               ' กม.' +
               (!Number.isFinite(t.left) ? ' • ยืนยันเลขไมล์เพื่อดูระยะที่เหลือ' : ''),
           );
@@ -18116,7 +18159,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         warranties.replaceChildren();
         history.replaceChildren();
         root.replaceChildren();
-        well('care-total-km').textContent = m.km.toLocaleString() + ' กม.';
+        well('care-total-km').textContent = careNumber(m.km) + ' กม.';
         well('sc-source').textContent = m.source;
         const el = (p, tag, text, cls = '') => {
           const e = document.createElement(tag);
@@ -18189,6 +18232,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
             i.type = type;
             i.required = required;
             i.value = value ?? '';
+            if (type === 'checkbox') {
+              box.className = 'sc-check';
+              box.prepend(i);
+            }
             if (type === 'number') {
               i.min = 0;
               i.max = max;
@@ -18247,7 +18294,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             'ยืนยัน',
             (f, p) => {
               const reading = f(
-                'เลขไมล์ปัจจุบัน (กม.)',
+                'เลขไมล์ปัจจุบันของรถ (กม.)',
                 'number',
                 swap ? '' : m.profile ? m.km : config.lastOdo || '',
                 true,
@@ -18270,20 +18317,26 @@ body:not(.dark-mode) #vroomi-preview-bar {
               if (fuel && !swap && m.id === 'first')
                 button(
                   p,
-                  'ใช้เลขจากสมุดเติม ' + fuel.odo + ' กม. (' + formatThaiDate(fuel.isoDate) + ')',
+                  'ใช้เลขจากสมุดเติม ' + careNumber(fuel.odo) + ' กม. (' + formatThaiDate(fuel.isoDate) + ')',
                   () => (reading.value = fuel.odo),
                 );
               const ack = first ? null : f('ตรวจเลขที่ต่างจากเดิมแล้ว', 'checkbox');
               const anchors = first
                 ? (swap ? m.built : m.tasks)
                     .filter((t) => t.interval)
-                    .map((t) => [t, f('เลขไมล์ครั้งล่าสุดที่' + t.name, 'number', '', true)])
+                    .map(t => {
+                      const input = f('เลขไมล์ครั้งล่าสุด • ' + t.name, 'number', '');
+                      const skip = f('จำไม่ได้ ไว้กรอกทีหลัง', 'checkbox');
+                      skip.setAttribute('aria-label', 'จำไม่ได้ ไว้กรอกทีหลัง • ' + t.name);
+                      skip.onchange = () => { input.disabled = skip.checked; };
+                      return [t, input];
+                    })
                 : [];
               return () => {
                 const km = num(reading),
                   time = nextTime();
                 if (!first && km < m.profile.km) throw Error('เลขไมล์น้อยกว่าครั้งก่อน กรุณาตรวจอีกครั้ง');
-                if (anchors.some(([, i]) => num(i) > km)) throw Error('เลขไมล์ครั้งก่อนต้องไม่เกินเลขปัจจุบัน');
+                if (anchors.some(([, i]) => !i.disabled && num(i) > km)) throw Error('เลขไมล์ครั้งก่อนต้องไม่เกินเลขปัจจุบัน');
                 if (!first && km !== m.km && (km < m.km || km - m.km > 5000) && !ack.checked)
                   throw Error('เลขไมล์ต่างจากที่จดไว้มาก กรุณาตรวจแล้วกดยืนยันเลขอีกครั้ง');
                 const vehicle = swap ? String(createRecordId()) : m.id;
@@ -18291,9 +18344,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   ? {
                       time,
                       start: m.today,
-                      anchors: Object.fromEntries(anchors.map(([t, i]) => [t.key, num(i)])),
-                      oil: 0,
-                      tire: 0,
+                      anchors: Object.fromEntries(anchors.map(([t, i]) => [t.key, i.disabled ? null : num(i)])),
+                      oil: null,
+                      tire: null,
                     }
                   : m.profile;
                 return {
@@ -18333,16 +18386,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 const presets = row(p);
                 const choices = w
                   ? ['ตัวรถ', ...(m.ev ? ['แบตเตอรี่ EV', 'มอเตอร์ไฟฟ้า'] : [])]
-                  : [
-                      m.ev ? 'ระบบไฟ' : 'ไส้กรอง',
-                      m.moto ? 'สายพาน' : 'ยางรถ',
-                      ...(['lpg', 'ngv'].includes(config.fuelId) ? ['ระบบแก๊ส'] : []),
-                    ];
+                  : m.moto
+                    ? ['น้ำมันเครื่อง', 'ผ้าเบรก', 'ยาง', 'สายพาน', 'โซ่และสเตอร์', 'แบตเตอรี่']
+                    : m.ev
+                      ? ['เช็กระยะศูนย์', 'ผ้าเบรก', 'แบตเตอรี่ 12V', 'ระบบปรับอากาศ', 'ยางรถ', 'ระบบหล่อเย็น']
+                      : ['ไส้กรองอากาศ', 'ผ้าเบรก', 'แบตเตอรี่ 12V', 'น้ำมันเกียร์', 'ยางรถ', 'ระบบปรับอากาศ'];
                 for (const s of choices) button(presets, s, () => (name.value = s));
               }
               const date = f(w ? 'วันสิ้นสุด' : 'วันนัดครั้งหน้า', 'date', t.date);
               const interval = f(w ? 'สิ้นสุดที่เลขไมล์ (กม.)' : 'ทุกกี่กิโลเมตร', 'number', w ? t.limit : t.interval);
               interval.min = 1;
+              if (!w) interval.placeholder = 'เช่น 10000';
               if (w) {
                 const unlimited = f('ไม่จำกัดระยะทาง', 'checkbox');
                 unlimited.checked = !!t.unlimited;
@@ -18366,7 +18420,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               const base = f(
                 m.profile ? 'เลขไมล์ตอนทำครั้งล่าสุด' : 'เริ่มนับจากระยะสะสมในแอป (กม.)',
                 'number',
-                Number.isFinite(t.left) ? Math.round((m.km + t.left - t.interval) * 100) / 100 : m.km,
+                Number.isFinite(t.left) ? Math.round((m.km + t.left - t.interval) * 100) / 100 : m.profile ? null : m.km,
               );
               const days = f('นัดซ้ำทุกกี่วัน (ถ้ามี)', 'number', t.days, false, 3650);
               days.min = 1;
@@ -18375,7 +18429,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               return () => {
                 if (!name.value.trim() || (!date.value && !num(interval)) || (num(days) && !date.value))
                   throw Error('กรอกชื่อ พร้อมระยะหรือวันนัด และระบุวันแรกหากนัดซ้ำ');
-                if (num(interval) && (num(base) == null || num(base) > m.km)) throw Error('ตรวจระยะเริ่มต้นอีกครั้ง');
+                if (num(interval) && ((!m.profile && num(base) == null) || num(base) > m.km)) throw Error('ตรวจระยะเริ่มต้นอีกครั้ง');
                 return {
                   [t.key || uid('task')]: {
                     vehicle: m.id,
@@ -18436,53 +18490,99 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const w = card(warranties, 'วารันตีรถ', 'warranty-shield');
         el(w, 'p', 'เช็กวันและเลขไมล์ตามสมุดรับประกัน ยึดอย่างที่ถึงก่อน การรับงานอาจมีเงื่อนไขเพิ่มเติม');
         button(w, 'เพิ่มวารันตี', () => edit({ warranty: true }));
+        function setAnchor(t) {
+          sheet(t.name, 'กรอกเลขหน้าปัดตอนทำครั้งล่าสุด โดยไม่เพิ่มประวัติ', 'บันทึก', f => {
+            const input = f('เลขไมล์ครั้งล่าสุด (กม.)', 'number', '', true, m.km);
+            return () => {
+              if (t.builtin || (m.profile && m.profile.time > (t.restart || 0)))
+                return {['sc_profile_' + m.id]: {...m.profile, anchors:{...m.profile.anchors, [t.key]:num(input)}}};
+              return {[t.key]: {...carCare[t.key], base:num(input)}};
+            };
+          });
+        }
+        function resetRound(t) {
+          sheet('เริ่มนับใหม่โดยไม่บันทึกประวัติ', t.name + ' • เริ่มนับจากระยะปัจจุบัน ' +
+            careNumber(m.km) + ' กม.' + (t.date && !t.days ? ' และล้างวันนัดเดิม' : ''), 'ยืนยันเริ่มนับใหม่',
+            () => () => ({
+              ...(t.builtin && !m.profile ? {[t.key + 'BaseKm']:m.logged} : {}),
+              ['sc_reset_' + m.id + '_' + t.key]: {time:nextTime(), km:m.km, date:m.today},
+            }));
+        }
+        function warrantyCard(t, c) {
+          if (t.limit != null && m.profile) {
+            el(c, 'p', t.left < 0 ? 'เกินระยะรับประกัน' : 'เหลือระยะรับประกัน');
+            el(c, 'strong', careNumber(Math.abs(t.left)) + ' กม.', 'sc-amount');
+            el(c, 'p', 'ใช้ไปแล้ว ' + careNumber(m.km) + ' จาก ' + careNumber(t.limit) + '\u00a0กม.');
+            const progress = el(c, 'progress');
+            progress.max = t.limit;
+            progress.value = Math.min(m.km, t.limit);
+            progress.setAttribute('aria-label', 'ระยะรับประกันที่ใช้ไป');
+          } else if (t.limit != null) {
+            el(c, 'p', 'ถึงเลขไมล์ ' + careNumber(t.limit) + ' กม.');
+            el(c, 'p', 'ยืนยันเลขหน้าปัดในแท็บเช็กระยะเพื่อดูระยะที่เหลือ');
+          } else if (t.unlimited) el(c, 'p', 'ไม่จำกัดระยะทาง');
+          if (t.date) {
+            el(c, 'p', 'ครบกำหนด ' + formatThaiDate(t.date) +
+              (t.daysLeft < 0 ? ' • เลยกำหนดแล้ว' : t.daysLeft === 0 ? ' • วันนี้' : ' • อีก ' + careNumber(t.daysLeft) + ' วัน'),
+              t.daysLeft <= 0 ? 'sc-over' : t.daysLeft <= 30 ? 'sc-soon' : '');
+            if (t.limit != null) el(c, 'p', 'ยึดวันหรือระยะทางที่ถึงก่อน');
+          }
+        }
         m.tasks.forEach(t => {
           const c = card(
             t.warranty ? warranties : root,
             t.warranty ? 'วารันตี • ' + t.name : t.name,
             t.warranty ? 'warranty-shield' : null,
           );
-          el(c, 'p', careStatus(t), t.score <= 0 ? 'sc-over' : t.score <= 1 ? 'sc-soon' : '');
-          if (t.interval) {
+          if (t.warranty) warrantyCard(t, c);
+          else el(c, 'p', careStatus(t), t.score <= 0 ? 'sc-over' : t.score <= 1 ? 'sc-soon' : '');
+          if (t.interval && !t.unknown) {
             const bar = el(c, 'progress');
             bar.max = t.interval;
             bar.value = Math.max(0, t.interval - t.left);
             bar.setAttribute('aria-label', 'ระยะที่ใช้ไป');
           }
-          t.due = careDeadline(t.left, t.daysLeft, rate.rate);
+          t.due = t.unknown ? Infinity : careDeadline(t.left, t.daysLeft, rate.rate);
           if (rate.rate && t.left > 0 && Number.isFinite(t.left) && t.due > 0 && t.due < 36500)
             el(c, 'p', 'คาดว่าถึงกำหนด ' + formatThaiDate(addCalendarDays(m.today, t.due)));
           if (t.budget != null && !Number.isFinite(t.budget)) t.budget = null;
-          if (t.budget != null) el(c, 'p', 'งบ ' + t.budget.toLocaleString() + ' บาท');
+          if (t.budget != null) el(c, 'p', 'งบ ' + careCash(t.budget));
           const r = row(c);
-          if (!t.warranty) button(r, 'ทำแล้ว', () => done(t), true);
-          if (t.builtin) {
-            button(r, 'ตั้งรอบ', () =>
-              sheet(t.name, 'ปรับตามคู่มือรถของคุณ', 'บันทึก', (f) => {
-                const interval = f('รอบเช็ก (กม.)', 'number', t.interval, true);
-                interval.min = 1;
-                const budget = cost(f, 'งบครั้งหน้า', t.budget);
-                return () => ({ [t.key + 'Interval']: num(interval), ['sc_budget_' + m.id + '_' + t.key]: num(budget) });
-              }),
-            );
-            const reset = button(r, 'นับใหม่', () => {
-              try {
-                save({
-                  [t.key + 'BaseKm']: m.logged,
-                  ['sc_reset_' + m.id + '_' + t.key]: { time: nextTime(), km: m.km },
-                });
-              } catch (e) {
-                showToast(e.message, true);
-              }
-            });
-            reset.dataset.careReset = t.key;
-            reset.setAttribute('aria-label', 'นับรอบใหม่โดยไม่เพิ่มประวัติ ' + t.name);
-          } else {
+          if (t.warranty) {
             button(r, 'แก้ไข', () => edit(t));
             button(r, 'ลบ', () => remove(t));
+            return;
           }
+          if (t.unknown) button(r, 'ระบุระยะครั้งล่าสุด', () => setAnchor(t), true);
+          button(r, 'ทำแล้ว', () => done(t), !t.unknown);
+          const settings = () => t.builtin
+            ? sheet(t.name, 'ปรับตามคู่มือรถของคุณ', 'บันทึก', (f) => {
+                const interval = f('รอบเช็ก (กม.)', 'number', t.interval, true);
+                interval.min = 1;
+                interval.placeholder = 'เช่น 10000';
+                const budget = cost(f, 'งบครั้งหน้า', t.budget);
+                return () => ({ [t.key + 'Interval']: num(interval), ['sc_budget_' + m.id + '_' + t.key]: num(budget) });
+              })
+            : edit(t);
+          if (!t.unknown) button(r, 'ตั้งรอบ', settings);
+          const menu = el(c, 'div', '', 'sc-options');
+          menu.hidden = true;
+          menu.id = 'sc-options-' + t.key;
+          const more = button(r, '⋯', () => {
+            menu.hidden = !menu.hidden;
+            more.setAttribute('aria-expanded', String(!menu.hidden));
+          });
+          more.className = 'sc-more';
+          more.setAttribute('aria-label', 'ตัวเลือกเพิ่มเติม ' + t.name);
+          more.setAttribute('aria-controls', menu.id);
+          more.setAttribute('aria-expanded', 'false');
+          c.onkeydown = e => {
+            if (e.key === 'Escape' && !menu.hidden) { more.click(); more.focus(); }
+          };
+          button(menu, 'เริ่มนับใหม่โดยไม่บันทึกประวัติ', () => resetRound(t)).dataset.careReset = t.key;
+          button(menu, 'แก้ไข', settings);
+          if (!t.builtin) button(menu, 'ลบรายการ', () => remove(t));
         });
-        el(root, 'p', 'ทำแล้ว ใช้จดประวัติ • นับใหม่ ใช้เริ่มรอบโดยไม่จด');
         const h = el(history, 'div');
         el(h, 'strong', 'ประวัติดูแลรถ (' + m.history.length + ')');
         el(h, 'p', 'เก็บไว้ดูเท่านั้น ไม่หักจากกำไรหรือกระปุก');
@@ -18494,9 +18594,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             formatThaiDate(item.date) +
               ' · ' +
               (item.dashboard ? 'หน้าปัด ' : 'ในแอป ') +
-              item.km +
+              careNumber(item.km) +
               ' กม.' +
-              (item.paid != null ? ' · ' + item.paid + ' บาท' : ''),
+              (item.paid != null ? ' · ' + careCash(item.paid) : ''),
           );
           if (item.note) el(c, 'p', item.note);
           const r = row(c);
@@ -18505,12 +18605,45 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         if (PLUS_PREVIEW) {
           const plan = card(root, 'เตรียมเงินดูแลรถ · Plus', 'goal-sprout');
+          plan.classList.add('sc-plan');
+          const state = pocketState();
+          const balance = state.balance.wear;
+          const choices = row(plan),
+            out = el(plan, 'div', '', 'sc-budget');
+          out.setAttribute('aria-live', 'polite');
+          function period(n) {
+            for (const b of choices.children) b.setAttribute('aria-pressed', b.textContent === n + ' วัน');
+            out.replaceChildren();
+            const items = m.tasks.filter((t) => !t.warranty);
+            const a = careBudget(items, n, balance);
+            el(out, 'div', 'ค่าใช้จ่ายที่คาดไว้');
+            el(out, 'span', careCash(a.total), 'sc-amount');
+            if (state.abnormal || !Number.isSafeInteger(balance) || balance < 0) {
+              el(out, 'p', 'ตรวจยอดกระปุกก่อนวางแผน');
+            } else {
+              el(out, 'p', 'เงินในกระปุกดูแลรถ ' + careCash(balance / 100));
+              el(out, 'p', 'ยังขาดอีก ' + careCash(a.gap));
+              if (a.now) el(out, 'p', 'ควรเตรียมตอนนี้ ' + careCash(a.now), 'sc-over');
+              if (a.daily) el(out, 'p', 'ลองเก็บเพิ่มวันละ ' + careCash(a.daily), 'sc-soon');
+            }
+            el(out, 'strong', 'รายการที่กำลังจะถึง');
+            const upcoming = items.filter(t => t.due <= n).sort((a,b) => a.due - b.due);
+            if (!upcoming.length) el(out, 'p', 'ยังไม่มีรายการที่ระบุวันได้ในช่วงนี้');
+            for (const t of upcoming)
+              el(out, 'p', t.name + ' · ' + (t.due <= 0 ? 'ถึงกำหนดแล้ว' : 'อีกประมาณ ' + t.due + ' วัน') +
+                ' · ' + (t.budget == null ? 'ยังไม่ใส่งบ' : careCash(t.budget)));
+            if (a.unknown) el(out, 'p', 'ยังไม่ได้ใส่งบ ' + a.unknown + ' รายการ');
+            if (a.pending) el(out, 'p', 'ยังไม่ทราบวัน ' + a.pending + ' รายการ');
+            el(out, 'p', 'รวมเฉพาะรายการที่ระบุงบและวันได้ ไม่มีการย้ายเงิน');
+          }
+          for (const n of [30, 60, 90]) button(choices, n + ' วัน', () => period(n));
+          period(30);
           el(
             plan,
             'p',
             rate.rate
               ? 'เฉลี่ย ' +
-                  rate.rate.toFixed(1) +
+                  careNumber(Number(rate.rate.toFixed(1))) +
                   ' กม./วัน รวมวันพัก จาก' +
                   (rate.confirmed ? 'เลขที่ยืนยัน' : 'กะที่จด') +
                   ' ช่วง 30 วันล่าสุด'
@@ -18529,48 +18662,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
               plan,
               'p',
               'ค่าดูแลที่จดใน 30 วัน ÷ ระยะที่จดช่วงเดียวกัน ' +
-                (costs.reduce((s, t) => s + t.paid, 0) / rate.distance).toFixed(2) +
-                ' บาท/กม.',
+                careCash(costs.reduce((s, t) => s + t.paid, 0) / rate.distance) +
+                ' ต่อ กม.',
             );
-          const state = pocketState();
-          const balance = state.balance.wear;
-          const choices = row(plan),
-            out = el(plan, 'div', '', 'sc-budget');
-          out.setAttribute('aria-live', 'polite');
-          function period(n) {
-            for (const b of choices.children) b.setAttribute('aria-pressed', b.textContent === n + ' วัน');
-            out.replaceChildren();
-            const items = m.tasks.filter((t) => !t.warranty);
-            const a = careBudget(items, n, balance);
-            el(out, 'strong', 'งบที่ระบุ ' + a.total.toLocaleString() + ' บาท');
-            for (const t of items.filter((t) => t.due <= n).sort((a, b) => a.due - b.due))
-              el(
-                out,
-                'p',
-                t.name +
-                  ' · ' +
-                  (t.due <= 0 ? 'ถึงกำหนดแล้ว' : 'อีกประมาณ ' + t.due + ' วัน') +
-                  ' · ' +
-                  (t.budget == null ? 'ยังไม่ใส่งบ' : t.budget + ' บาท'),
-              );
-            if (a.unknown) el(out, 'p', 'ยังไม่ได้ใส่งบ ' + a.unknown + ' รายการ');
-            if (a.pending) el(out, 'p', 'ยังไม่ทราบวัน ' + a.pending + ' รายการ');
-            if (state.abnormal || !Number.isSafeInteger(balance) || balance < 0) el(out, 'p', 'ตรวจยอดกระปุกก่อนวางแผน');
-            else {
-              el(
-                out,
-                'p',
-                'กระปุกดูแลรถ ' + (balance / 100).toLocaleString() + ' บาท · ขาดอีก ' + a.gap.toLocaleString() + ' บาท',
-              );
-              if (a.now) el(out, 'p', 'ควรเตรียมตอนนี้ ' + a.now.toLocaleString() + ' บาท', 'sc-soon');
-              if (a.daily)
-                el(out, 'p', 'ลองเก็บวันละ ' + a.daily.toLocaleString() + ' บาทจนพอสำหรับรอบที่ใกล้ที่สุด แล้วเช็กอีกครั้ง');
-            }
-            el(out, 'p', 'เป็นเพียงแผนประมาณการ ไม่มีการย้ายเงิน');
-          }
-          for (const n of [30, 60, 90]) button(choices, n + ' วัน', () => period(n));
-          period(30);
-          button(plan, 'ดูกระปุก', () => {
+          button(plan, 'ดูกระปุกดูแลรถ', () => {
             well('tab-btn-history').click();
             pocket.open = true;
             pocket.scrollIntoView({ block: 'center' });
@@ -18584,10 +18679,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       const _origRenderCarCare = renderCarCare;
       renderCarCare = function() {
         _origRenderCarCare();
-        const totalKm = Math.round(getTotalLoggedKm());
         const isMoto = config.vehicleType === 'moto';
-        const isEV = isEVFuel();
-        const warnKm = isMoto ? 300 : 1000;
 
         const prbTitle = document.getElementById('care-prb-title');
         const taxTitle = document.getElementById('care-tax-title');

@@ -362,6 +362,8 @@ test('Driver tools home opens airport sheet with two cards and safe missing-live
   assert.match(await page.locator('#driver-hotspots-events').innerText(), /ยังไม่มีงาน/);
   await page.locator('#driver-hotspots-dialog .driver-dialog-close').click();
   await page.locator('#driver-vehicle-open').click();
+  assert.ok(await page.isVisible('#care-km-list'));
+  await page.click('#sub-btn-oil');
   assert.equal(await page.locator('#sub-panel-oil').isVisible(), true);
   await page.locator('#sub-btn-care').click();
   assert.equal(await page.locator('#sub-panel-care').isVisible(), true);
@@ -427,7 +429,9 @@ test('Vehicle care keeps Buddhist calendar dates, tax copy and maintenance throu
   await page.click('#sc-tab-service');
   const oil = page.locator('#care-km-list > div').filter({has:page.locator('[data-care-reset="oil"]')});
   assert.match(await oil.innerText(),/ถึงรอบเช็กแล้ว/);
+  await oil.locator('.sc-more').click();
   await oil.locator('[data-care-reset="oil"]').click();
+  await submitCare(page);
   assert.match(await oil.innerText(),/เหลืออีก 10,000 กม\./);
   await page.reload();
   await openCare();
@@ -442,6 +446,8 @@ test('Vehicle card on EV still opens charging, care and SOS panels', async t => 
   const {page,errors} = await openFixture(t,{storage:{vroomi_cfg_v1:{fuelId:'ev_home',price:4.5,eff:6}}});
   await page.locator('#tab-btn-tools').click();
   await page.locator('#driver-vehicle-open').click();
+  assert.ok(await page.isVisible('#care-km-list'));
+  await page.click('#sub-btn-fuellog');
   assert.equal(await page.locator('#sub-btn-oil').isVisible(),false);
   assert.equal(await page.locator('#sub-panel-fuellog').isVisible(),true);
   await page.locator('#sub-btn-care').click();
@@ -1326,7 +1332,9 @@ test('Prefab: confirm, cancel, duplicate click, withdrawal, Undo, Car Care and n
   await page.click('#tab-btn-tools');
   await page.click('#driver-vehicle-open');
   await page.click('#sub-btn-care');
+  await page.click('[aria-controls=sc-options-oil]');
   await page.click('[data-care-reset="oil"]');
+  await submitCare(page);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.vroomi_carcare_v1).oilBaseKm),30);
   assert.equal(Object.keys((await readCfg(page)).pocketEntries).length,3);
   await page.context().setOffline(false);
@@ -3042,7 +3050,7 @@ test('TASK 01 Vehicle Alert Deep Navigation: 1-tap to care docs, smooth/reduced 
   assert.equal(await page.isVisible('#sub-panel-care'), true);
   await page.waitForFunction(() => document.getElementById('care-docs-section')?.classList.contains('care-doc-highlight'));
   const calls = await page.evaluate(() => window.__scrollCalls);
-  assert.ok(calls.some(c => c.id === 'care-docs-section' && c.arg?.behavior === 'smooth' && c.arg?.block === 'center'));
+  assert.ok(calls.some(c => c.id === 'care-prb-row' && c.arg?.behavior === 'smooth' && c.arg?.block === 'center'));
   // Must NOT auto-focus any date input (no keyboard/date picker popup)
   assert.equal(await page.evaluate(() => document.activeElement?.tagName === 'INPUT'), false);
   // Highlight clears automatically after ~1.8s
@@ -3059,7 +3067,7 @@ test('TASK 01 Vehicle Alert Deep Navigation: 1-tap to care docs, smooth/reduced 
   });
   await page.waitForFunction(() => document.getElementById('care-docs-section')?.classList.contains('care-doc-highlight'));
   const reducedCalls = await page.evaluate(() => window.__scrollCalls);
-  assert.ok(reducedCalls.some(c => c.id === 'care-docs-section' && c.arg?.behavior === 'auto' && c.arg?.block === 'center'));
+  assert.ok(reducedCalls.some(c => c.id === 'care-prb-row' && c.arg?.behavior === 'auto' && c.arg?.block === 'center'));
   assert.equal(await page.locator('#care-docs-section').evaluate(el => getComputedStyle(el).transitionDuration), '0s');
   assert.deepEqual(errors, []);
 });
@@ -3257,7 +3265,7 @@ test('TASK 04 & 05D Responsive + Visual: vehicle card copy, 44px SOS touch targe
   await page.setViewportSize({ width: 360, height: 800 });
   await page.click('#tab-btn-tools');
   const noteEl = page.locator('#driver-vehicle-open .tool-note');
-  assert.equal((await noteEl.innerText()).trim(), 'ราคาพลังงาน • สมุดเติม • พ.ร.บ.');
+  assert.equal((await noteEl.innerText()).trim(), 'เช็กระยะ • วารันตี • เอกสารรถ • พลังงาน');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
   assert.equal(await page.locator('#dot-card-vehicle').getAttribute('data-severity'), 'urgent');
   assert.deepEqual(errors, []);
@@ -4577,8 +4585,8 @@ test('Mini Pill syncs both directions, anchors scroll and preserves short shift 
 });
 
 async function enterCare(p) {
-  for (const id of ['tab-btn-tools','driver-vehicle-open','sub-btn-care']) await p.click('#'+id);
-  await p.waitForSelector('#care-km-list .sc-card');
+  for (const id of ['tab-btn-tools','driver-vehicle-open']) await p.click('#'+id);
+  await p.waitForSelector('#sub-panel-care');
 }
 const careBtn = (p,name) => p.locator('#sub-panel-care [role=tabpanel]:visible').getByRole('button',{name,exact:true}).first().click();
 const careForm = p => p.locator('.sc-sheet[open]');
@@ -4617,22 +4625,23 @@ test('SC mobile matrix, explicit migration, costs, warranty, backup and expiry',
     vroomi_logs_v1:[record(101)],vroomi_cfg_v1:{lastOdo:40000},vroomi_carcare_v1:{oilBaseKm:2,prbDate:'2027-02-01'}
   }});
   await enterCare(p);
+  await p.click('#sc-tab-service');
   const root=p.locator('#care-km-list'),d=careForm(p);
   assert.match(await p.innerText('#care-total-km'),/^30 /);
   await careBtn(p,'ใช้เลขหน้าปัด');
-  const readings=d.locator('input');
+  const readings=d.locator('input[type=number]');
   for(const [i,v] of ['40000','31000','29000'].entries())await readings.nth(i).fill(v);
   await submitCare(p);
   assert.match(await root.innerText(),/เหลืออีก 1,000 กม/);
   await addCare(p,'เช็ก <b>รถ</b>');
-  assert.match(await root.innerText(),/1,200 บาท/);
+  assert.match(await root.innerText(),/฿1,200/);
   assert.equal(await root.locator('b').count(),0);
   await p.click('#sc-tab-docs');
   await careBtn(p,'เพิ่มวารันตี');
   await d.locator('input[type=text]').fill('ตัวรถ');
   await d.locator('input[type=number]').fill('40100');
   await submitCare(p);
-  assert.match(await p.innerText('#sc-warranties'),/เหลืออีก 100 กม/);
+  assert.match(await p.innerText('#sc-warranties'),/เหลือระยะรับประกัน\s*100 กม/);
   await p.click('#sc-tab-service');
   assert.doesNotMatch(await root.innerText(),/วารันตี/);
   await careBtn(p,'ทำแล้ว');
@@ -4664,7 +4673,7 @@ test('SC mobile matrix, explicit migration, costs, warranty, backup and expiry',
   await enterCare(free.page);
   await free.page.click('#sc-tab-history');
   const history=free.page.locator('#sc-history');
-  assert.match(await history.innerText(),/350 บาท/);
+  assert.match(await history.innerText(),/฿350/);
   await history.getByText('แก้ไข').click();
   await careForm(free.page).locator('input[type=text]').fill('ตรวจแล้ว');
   await submitCare(free.page);
@@ -4716,12 +4725,14 @@ test('SC grouped panels keep warranties, documents, history and budget notices s
     }
   }});
   await enterCare(p);
+  assert.ok(await p.isVisible('#sc-docs'));
+  await p.click('#sc-tab-service');
   const tabs=p.locator('#sc-tabs [role=tab]');
   const service=p.locator('#care-km-list'), budget=service.locator('.sc-budget');
   assert.deepEqual(await tabs.allTextContents(),['เช็กระยะ','วารันตี & เอกสาร','ประวัติ & รถ']);
   assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
   assert.doesNotMatch(await service.textContent(),/วารันตี|มอเตอร์|เปลี่ยนยางแล้ว/);
-  assert.equal(await service.locator('[data-care-reset]').count(),2);
+  assert.equal(await service.locator('[data-care-reset]').count(),3);
   assert.match(await service.innerText(),/เช็กที่ศูนย์/);
   assert.match(await budget.innerText(),/ยังไม่ทราบวัน 2 รายการ/);
   assert.doesNotMatch(await budget.innerText(),/ยังไม่ได้ใส่งบ|0 รายการ/);
@@ -4738,7 +4749,7 @@ test('SC grouped panels keep warranties, documents, history and budget notices s
   await tabs.nth(1).press('ArrowRight');
   assert.ok(await p.getByText('เปลี่ยนยางแล้ว',{exact:true}).isVisible());
   await tabs.last().press('Home');
-  for(const width of [320,360,390,430]) for(const mode of ['light','dark','shield']) for(const size of ['sm','md','lg']){
+  for(const width of [320,360,375,382,390,430]) for(const mode of ['light','dark','shield']) for(const size of ['sm','md','lg']){
     await p.setViewportSize({width,height:700});
     await p.evaluate(({mode,size})=>{
       document.body.classList.toggle('dark-mode',mode!=='light');
@@ -4748,6 +4759,13 @@ test('SC grouped panels keep warranties, documents, history and budget notices s
     for(let i=0;i<3;i++){
       const layout=await tabs.nth(i).evaluate(tab=>{
         tab.click();
+        if (tab.id==='sc-tab-docs') {
+          const title=document.querySelector('#sc-docs-title');
+          if (title.nextElementSibling.firstElementChild.getBoundingClientRect().top-title.getBoundingClientRect().bottom<10) return false;
+        }
+        for(const b of document.querySelectorAll('#care-km-list .sc-card button')) {
+          if (b.offsetWidth && (b.offsetWidth<44 || b.offsetHeight<44 || b.scrollWidth>b.clientWidth+1)) return false;
+        }
         const panels=document.querySelectorAll('#sub-panel-care [role=tabpanel]:not([hidden])');
         const fits=[...document.querySelectorAll('#sc-tabs,#sc-tabs button,#sub-panel-care [role=tabpanel]:not([hidden]),#sub-panel-care .sc-card,#care-docs-section')]
           .filter(e=>e.clientWidth).every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1&&(!e.matches('button')||e.offsetHeight>=44));
@@ -4758,4 +4776,140 @@ test('SC grouped panels keep warranties, documents, history and budget notices s
     }
   }
   assert.deepEqual(errors,[]);
+});
+
+test('SC42 missing anchors stay unknown through reload, actual zero, recovery, reset and deletion', async t => {
+  const issues=[];
+  const {page:p,errors}=await openFixture(t,{
+    query:'?plus=preview',
+    viewport:{width:320,height:700},
+    api:(_,url)=>url.pathname==='/api/oil-prices'?{json:{live:false,prices:{g95:38}}}:null,
+    beforeGoto:async page=>{
+      await page.route('https://static.cloudflareinsights.com/beacon.min.js*', r=>r.fulfill({contentType:'application/javascript',body:'',headers:{'Access-Control-Allow-Origin':'*'}}));
+      page.on('console',msg=>{if(msg.type()==='error')issues.push(msg.location().url+' '+msg.text())});
+      await page.addInitScript(()=>window.addEventListener('securitypolicyviolation',e=>console.error(e.violatedDirective)));
+    },
+    storage:{
+      vroomi_carcare_v1:{oilBaseKm:1200,tireBaseKm:1500,sc_task_1:{name:'กรองอากาศ',vehicle:'first',interval:5000,base:0,budget:800}},
+      vroomi_logs_v1:Array.from({length:8},(_,i)=>record(300+i,{isoDate:new Date(Date.parse(day)-i*2*86400000).toISOString().slice(0,10),km:100}))
+    }
+  });
+  await enterCare(p);
+  await p.evaluate(()=>document.documentElement.classList.add('vroomi-font-lg'));
+  const service=p.locator('#care-km-list'), form=careForm(p);
+  const read=()=>p.evaluate(()=>JSON.parse(localStorage.vroomi_carcare_v1));
+  await careBtn(p,'ใช้เลขหน้าปัด');
+  assert.equal(await form.locator('input:required').count(),1);
+  const nums=form.locator('input[type=number]');
+  await nums.first().fill('45000');
+  for(const i of [1,2,3])assert.equal(await nums.nth(i).inputValue(),'');
+  await nums.nth(1).fill('2000');
+  await form.locator('.sc-check').first().click();
+  assert.ok(await nums.nth(1).isDisabled());
+  await submitCare(p);
+  const saved=await read();
+  assert.equal(saved.oilBaseKm,1200);
+  assert.equal(saved.tireBaseKm,1500);
+  assert.deepEqual(saved.sc_profile_first.anchors,{oil:null,tire:null,sc_task_1:null});
+  await p.reload();
+  await enterCare(p);
+  assert.equal(await service.getByText('ยังไม่มีข้อมูลครั้งล่าสุด',{exact:true}).count(),3);
+  assert.equal(await p.evaluate(()=>window.__VROOMI_CARE_LEVEL__),'none');
+  assert.doesNotMatch(await service.innerText(),/คาดว่าถึงกำหนด|ถึงรอบเช็กแล้ว/);
+  assert.equal(await service.locator('.sc-budget .sc-amount').innerText(),'฿0');
+  const oil=service.locator('.sc-card').filter({has:p.locator('#sc-options-oil')});
+  await oil.getByText('ระบุระยะครั้งล่าสุด').click();
+  await nums.first().fill('39000');
+  await submitCare(p);
+  assert.match(await oil.innerText(),/4,000 กม/);
+  await oil.locator('.sc-more').click();
+  await oil.locator('[data-care-reset]').click();
+  await form.getByText('ยกเลิก').click();
+  assert.match(await oil.innerText(),/4,000 กม/);
+  await oil.locator('[data-care-reset]').click();
+  await submitCare(p);
+  assert.match(await oil.innerText(),/10,000 กม/);
+  assert.ok(!Object.keys(await read()).some(k=>k.startsWith('sc_hist_')));
+  const tire=service.locator('.sc-card').filter({has:p.locator('#sc-options-tire')});
+  await tire.getByText('ทำแล้ว').click();
+  await nums.last().fill('1500');
+  await submitCare(p);
+  assert.match(await tire.innerText(),/15,000 กม/);
+  await p.click('#sc-tab-history');
+  assert.match(await p.innerText('#sc-history'),/หน้าปัด 45,000 กม. · ฿1,500/);
+  await p.click('#sc-tab-service');
+  const custom=service.locator('.sc-card').filter({has:p.locator('#sc-options-sc_task_1')});
+  await custom.getByText('ระบุระยะครั้งล่าสุด').click();
+  await nums.first().fill('0');
+  await submitCare(p);
+  assert.match(await custom.innerText(),/เกิน 40,000 กม/);
+  await custom.locator('.sc-more').click();
+  await custom.getByText('ลบรายการ').click();
+  await submitCare(p);
+  assert.equal((await read()).sc_task_1.deleted,true);
+  assert.deepEqual([...errors,...issues],[]);
+});
+
+test('SC42 two taps, highest urgency, first expired document, warranty progress and SVG controls', async t=>{
+  for(const [km,prbDate,limit,docs] of [
+    [500,'',100000,false], [9500,'',100000,false], [10500,'2026-12-20',100000,false],
+    [9500,'2026-12-20',100000,true], [9500,'',9900,true], [9500,'',9000,true]
+  ]){
+    const {page:p,errors}=await openFixture(t,{storage:{vroomi_carcare_v1:{
+      sc_profile_first:{km,time:2,anchors:{oil:0,tire:0}},prbDate,
+      sc_task_1:{vehicle:'first',name:'ตัวรถ',warranty:true,limit,date:'2029-12-11'}
+    }}});
+    await enterCare(p);
+    assert.equal(await p.isVisible('#sc-docs'),docs);
+    assert.equal(await p.isVisible('#care-km-list'),!docs);
+    assert.equal(await p.locator('.sc-plan').count(),0);
+    await p.click('#sc-tab-docs');
+    assert.equal(await p.locator('#sc-warranties progress').getAttribute('max'),String(limit));
+    assert.match(await p.innerText('#sc-warranties'),/ครบกำหนด .*2572/);
+    if(limit===9900)assert.match(await p.innerText('#sc-warranties'),/400 กม/);
+    assert.deepEqual(errors,[]);
+    await p.context().close();
+  }
+  const {page:p,errors}=await openFixture(t,{storage:{vroomi_carcare_v1:{prbDate:'2026-12-25',taxDate:'2026-11-28'}}});
+  for(const id of ['btn-care-home-dismiss','btn-pwa-dismiss','btn-oil-tmr-dismiss','btn-close-inapp','first-log-dismiss','btn-dismiss-domain-notice']){
+    assert.ok(await p.locator('#'+id).evaluate(b=>b.querySelector('svg')&&parseFloat(getComputedStyle(b).minHeight)>=44&&parseFloat(getComputedStyle(b).minWidth)>=44),id);
+  }
+  await p.click('#btn-care-home-view');
+  await p.waitForSelector('#care-tax-row.sc-doc-target');
+  assert.deepEqual(errors,[]);
+});
+
+test('SC42 vehicle-specific chips, optional warranty mileage and Plus money-first order',async t=>{
+  for(const [vehicleType,fuelId,names] of [
+    ['car','g95','ไส้กรองอากาศ,ผ้าเบรก,แบตเตอรี่ 12V,น้ำมันเกียร์,ยางรถ,ระบบปรับอากาศ'],
+    ['car','ev_home','เช็กระยะศูนย์,ผ้าเบรก,แบตเตอรี่ 12V,ระบบปรับอากาศ,ยางรถ,ระบบหล่อเย็น'],
+    ['moto','g95','น้ำมันเครื่อง,ผ้าเบรก,ยาง,สายพาน,โซ่และสเตอร์,แบตเตอรี่']
+  ]){
+    const {page:p,errors}=await openFixture(t,{query:'?plus=preview',viewport:{width:320,height:700},storage:{
+      vroomi_cfg_v1:{vehicleType,fuelId},vroomi_carcare_v1:{sc_task_1:{name:'นัดศูนย์',vehicle:'first',date:'2026-12-21',budget:1500}}
+    }});
+    await enterCare(p);
+    await p.evaluate(()=>document.documentElement.classList.add('vroomi-font-lg'));
+    const plan=p.locator('.sc-plan');
+    assert.match(await plan.innerText(),/90 วัน[\s\S]+ค่าใช้จ่ายที่คาดไว้\s*฿1,500[\s\S]+เงินในกระปุกดูแลรถ ฿0\s*ยังขาดอีก ฿1,500\s*ลองเก็บเพิ่มวันละ ฿150\s*รายการที่กำลังจะถึง[\s\S]+ดูกระปุกดูแลรถ/);
+    await careBtn(p,'เพิ่มรอบดูแล');
+    const d=careForm(p), chips=d.locator('.sc-row').first().locator('button');
+    assert.deepEqual(await chips.allTextContents(),names.split(','));
+    await chips.first().click();
+    assert.equal(await d.getByPlaceholder('เช่น 10000').inputValue(),'');
+    assert.equal(await d.locator('input[type=text]').inputValue(),names.split(',')[0]);
+    await d.getByText('ยกเลิก').click();
+    await p.click('#sc-tab-docs');
+    await careBtn(p,'เพิ่มวารันตี');
+    const label=d.locator('.sc-check');
+    assert.ok(await label.evaluate(e=>e.firstChild.type==='checkbox'&&e.offsetHeight>=44));
+    await label.click();
+    assert.ok(await d.locator('input[type=number]').isDisabled());
+    await d.locator('input[type=text]').fill('วารันตีพิเศษ');
+    await d.locator('input[type=date]').fill('2030-01-01');
+    await submitCare(p);
+    assert.match(await p.innerText('#sc-warranties'),/ไม่จำกัดระยะทาง/);
+    assert.equal(await p.locator('#sc-warranties progress').count(),0);
+    assert.deepEqual(errors,[]);
+  }
 });

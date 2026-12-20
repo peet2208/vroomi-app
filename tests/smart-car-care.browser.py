@@ -33,7 +33,7 @@ def run(browser, url):
     dialog.get_by_text('ใช้เลขจากสมุดเติม', exact=False).click()
     expect(dialog.locator('input').first).to_have_value('50100')
     for i in [1, 2]:
-        dialog.locator('input').nth(i).fill('48000')
+        dialog.locator('input[type=number]').nth(i).fill('48000')
     submit()
     assert fixture['state'](p, 'vroomi_cfg_v1')['lastOdo'] == 50000
     p.click('#tab-btn-today')
@@ -72,7 +72,7 @@ def run(browser, url):
     history.get_by_text('เปลี่ยนรถ', exact=True).click()
     history.get_by_text('เริ่มดูแลรถคันใหม่').click()
     for i, value in enumerate(['100', '0', '0']):
-        dialog.locator('input').nth(i).fill(value)
+        dialog.locator('input[type=number]').nth(i).fill(value)
     submit()
     expect(p.locator('#care-total-km')).to_have_text('100 กม.')
     expect(history.get_by_text('เปลี่ยนที่อู่')).to_be_visible()

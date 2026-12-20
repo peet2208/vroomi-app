@@ -1000,6 +1000,7 @@ def run_oil_price_sources(browser, legacy_html, legacy_sw, mobile):
         }, mobile=mobile)
         click(page, 'tab-btn-tools')
         click(page, 'driver-vehicle-open')
+        click(page, 'sub-btn-oil')
         benzine = page.locator('[data-oil-fuel="benzine95"]')
         e85 = page.locator('[data-oil-fuel="e85"]')
         ngv = page.locator('[data-oil-fuel="ngv"]')
@@ -1020,6 +1021,7 @@ def run_oil_price_sources(browser, legacy_html, legacy_sw, mobile):
         page.reload(wait_until='domcontentloaded')
         click(page, 'tab-btn-tools')
         click(page, 'driver-vehicle-open')
+        click(page, 'sub-btn-oil')
         expect(benzine).to_contain_text('ราคาที่บันทึกไว้ · ปตท.')
 
         fixtures['oil_status'] = 503
