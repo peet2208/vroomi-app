@@ -73,3 +73,24 @@ node tests/check-inline-csp.mjs
 node --test tests/frontend-v3.browser.test.mjs tests/plus-phase1.browser.test.mjs
 node --test tests/life.test.mjs tests/life.browser.test.mjs
 ```
+
+## Batch 00 · 21 ธันวาคม 2569 · ตรวจฐานและ rebase ในเครื่อง
+
+**หยุดรอ CEO ก่อน Batch 01** นำ 5 commit จาก `38002bfaff0722f59321642b35e1091b739fb159` ขึ้นบน `origin/main` ที่ `94b6d13ebb9212816229301dabad645ed0f80df8` ได้ `3a74d86f247a86fe18d57c6bb9498f2a1d8bcabe` ไม่มี conflict สำรองในเครื่องที่ `refs/heads/backup/v3.1-vroomi-life-pre-rebase-20261221-38002bfa` ตรวจ range-diff เท่ากัน 5/5 และ diff --check ผ่าน เทียบ 13 ไฟล์ของ Life ตรงกับต้นฉบับก่อนเพิ่มบันทึกนี้ เปลี่ยนเพิ่มเฉพาะ `docs/VROOMI_LIFE.md` ดู commit เอกสารด้วย `git log -1 --format=%H -- docs/VROOMI_LIFE.md` ไม่มี push, merge, deploy หรือแก้ main, Production, D1, Sync, OAuth, Map และสิทธิ์ Plus
+
+ตรวจ AGENTS ที่ 0dc359b, Roadmap ที่ d1ae78d กับส่วน Life ที่ 38002bf, Design System ที่ 7906537 และเอกสาร Trust, Plus, Stage 1/2, Smart Car Care V3.0.4.2 ฐาน main รวม Release B D1 และ SC-01 ถึง SC-11 แล้ว ตัวเลข release ของ SW ยังเป็น v3.0.4 สาขานี้ไม่มีการเปลี่ยน `public/index.html`, `public/sw.js`, `src/`, WebP, Wrangler หรือสัญญา syncVersion 2 / payload schemaVersion 3 ตัว stub TrialLedger ของ Staging อยู่ใน `src/staging.js` ตามเดิม ไม่ได้ตรวจ Cloudflare สด
+
+ผลทดสอบด้วยข้อมูลจำลอง Node 24.24.0, Python 3.12.16 และ Chromium 158 เทียบ main กับจุดหลัง rebase
+
+- Node นอก browser และ Life 110/113 ทั้งคู่ รวม harness เก่า Plus 106/109 ชื่อข้อผิดพลาดตรงกันทั้งสามข้อ PLUS-001/002 เทียบข้อความ updateTodayCalc กับ d78f1c6 ต่างที่ helper แสดงผล และ PLUS-003 หา async IIFE ไม่พบเพราะมี setCozyLabel อยู่ก่อน ตัวตรวจ syntax และ CSP/SRI ผ่าน ไม่แก้ชุดทดสอบ
+- TRUST รวม native 196/196, TRUST-003 รันซ้ำ 58/58, SQLite 51/51, Smart Shift 10/10, Smart Car Care Python ผ่าน, เลขไมล์ 6/6, Time Planner 54 layouts ทั้งคู่
+- ชุด Chromium ของ Node ตรงกันทั้งสองฐาน Frontend V3 172/172, Plus Phase 1 และ Release B 21/21, EV Calculator 3/3 ไม่ข้ามเคส
+- PWA run_upgrade จาก f3505f8 ผ่านทั้งคู่ ส่วน run_safe_update จาก fb561bb ติด SRI เพราะ server จำลองส่งโมดูล EV รุ่นปัจจุบันให้หน้าเก่า ทดสอบเสริมด้วย EV จาก fb561bb เฉพาะช่วงโหลดรุ่นเก่าและ assertions เดิม ผ่านทั้งคู่
+- Life ก่อนและหลัง rebase 22/22 (Node 9 และ browser 13) รวม CSV, PDF, แยกบัญชี, ข้อมูลเสีย และสองแท็บ ตรวจ hash ของ preview เปิดและปิดผ่าน ชุดเดิมไม่ครอบคลุม A01–A22 ใหม่ ไม่มี UAT จริง
+
+ข้อจำกัดที่ต้องคุมในรอบถัดไป
+
+- `config.lifeGoal.{home,family,utilities,saving}` จาก Tools เป็นแหล่งงบเดียว ตรวจผ่าน Chromium แล้วว่าเมื่อ home เป็น 6000 ช่อง family ว่างกับกรอก 0 ให้ข้อมูลเดียวกัน และระบบไม่รับแผนที่รวมเป็นศูนย์ แยก missing ตามข้อมูลที่มีจริง ห้ามเดาเจตนาของช่องที่ถูกแปลงแล้ว
+- ใช้เฉพาะ `aggregateByDay(list)` และ `day.netProfit` ตาม isoDate เหมือน renderHistory ยกเลิกการนับ transfer เดิมซ้ำกับกำไรโดยรักษาข้อมูลต้นฉบับ ห้ามใช้ plan()/goal() เดิมแทน Safe-to-Spend หรือรวม config.pocketEntries ของรถเป็นเงินออมส่วนตัว
+- `vroomi_life_v1:<scope>` อยู่เฉพาะเครื่อง ไม่มีสัญญา D1 แยก และ accountDeletionKeys ยังไม่ครอบคลุม Life ต้องป้องกันการเปิดเผยใน guest และข้ามรุ่นบัญชี ตัวจำลอง 127.0.0.1 ไม่ให้บริการ EV JS (404) และไม่มี Staging flag จริง ขนาด Life เปิดเดิมเพิ่ม 35,363 ไบต์ก่อนบีบอัด หรือ 11,047 ไบต์ gzip ระดับ 9 ปิดเพิ่ม 0 ไบต์บน Today
+- ขั้นถัดไปเมื่อ CEO อนุมัติเท่านั้นคือ Batch 01 ในเครื่อง ยอดยกมาและกระทบยอดเป็นตัวเลือก เริ่มด้วยค่าประมาณได้ทันที เก็บข้อกำหนด inline SVG donut สี Sage #8DB196, Honey #D8B06B, Slate #9AA3B0 และ pill สีอ่อนสำหรับรอบ Life Insight ภายหลัง ไม่ได้พัฒนารอบนี้
