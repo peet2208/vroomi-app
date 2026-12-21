@@ -652,10 +652,30 @@ test('UAT Polish • ปรับยอด ✎, strict .70 decimals, max 2 paid 
   assert.ok(Math.abs(afterY - beforeY) <= 40, `Expected scroll preserved near ${beforeY}, got ${afterY}`);
   const paidBtns = await root.locator('.l-it').first().locator('.l-acts button').allInnerTexts();
   assert.deepEqual(paidBtns, ['แก้ไข', 'ยกเลิกการจ่าย']);
-  // 6. Styled Cozy file picker button on backup screen
+  // 6. Styled Cozy file picker button on backup screen + comfortable padding on ‹ กลับ
   await click('สำรอง / กู้คืน / ลบข้อมูล');
   assert.equal(await root.getByRole('button', { name: 'เลือกไฟล์สำรอง (.json)', exact: true }).count(), 1);
   assert.equal(await root.locator('input[type=file]').evaluate(e => parseFloat(getComputedStyle(e).opacity)), 0);
+  const backPad = await root.getByRole('button', { name: '‹ กลับ', exact: true }).evaluate(e => parseFloat(getComputedStyle(e).paddingLeft));
+  assert.ok(backPad >= 15, `Expected ‹ กลับ paddingLeft >= 15px, got ${backPad}`);
+  await click('‹ กลับ');
+  // 7. Clear reserve breakdown hint on Hero card
+  assert.match(await root.locator('.l-rhint').innerText(), /บิลรอจ่าย ฿[\d,]+ \+ เป้าออมที่ยังขาด ฿[\d,]+/);
+  // 8. Plain-Thai opening balance copy on reconcile screen
+  await root.locator('.l-rec').click();
+  await root.locator('summary').click();
+  const recText = await root.innerText();
+  assert.match(recText, /เงินติดกระเป๋าวันเริ่มใช้ \(ไม่บังคับ\)/);
+  assert.match(recText, /ใส่เงินเก่าที่มีอยู่แล้วในวันที่เริ่มใช้ เพื่อไม่นับยอดก่อนหน้านั้น/);
+  assert.match(recText, /วันที่เริ่มใช้ Vroomi Life/);
+  assert.match(recText, /เงินที่มีติดบัญชีวันเริ่มใช้ \(บาท\)/);
+  assert.match(recText, /บันทึกเงินตั้งต้น/);
+  await click('‹ กลับ');
+  // 9. Dark mode paid-bill checkmark contrast (#0b1f16 on #94e2bc, not #fff)
+  await page.evaluate(() => document.body.classList.add('dark-mode'));
+  await subtab('บิลจริง');
+  const chkColor = await root.locator('.l-chk[aria-pressed="true"]').first().evaluate(e => getComputedStyle(e).color);
+  assert.equal(chkColor, 'rgb(11, 31, 22)');
+  const addPad = await root.getByRole('button', { name: '+ เพิ่มบิล', exact: true }).evaluate(e => parseFloat(getComputedStyle(e).paddingLeft));
+  assert.ok(addPad >= 15, `Expected + เพิ่มบิล paddingLeft >= 15px, got ${addPad}`);
 });
-
-

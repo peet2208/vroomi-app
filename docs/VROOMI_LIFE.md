@@ -148,5 +148,3 @@ node --test tests/life.test.mjs tests/life.browser.test.mjs
   - WCAG Contrast คู่สีใหม่ทุกคู่ ≥ 7.61:1 (Light & Dark), CSP/SRI PASS, Core Node + TRUST 110/110 (รวม TRUST 196/196), SQLite 51/51, EV + Plus Phase 1/Release B Browser 24/24 PASS
   - ภาพ QA ที่ตรวจแล้วใน [docs/qa/life](qa/life): `01-driver.png`, `02-light-320.png`, `02-light-390.png`, `06-dark-320.png`, `06-dark-390.png`, `07-free-390.png`
 - **STOP GATE:** ไม่มี push, merge, deploy, การแก้ `main` / Production / Staging / D1 / Sync / OAuth หยุดรอ CEO ตรวจสอบก่อน Batch 05
-
-

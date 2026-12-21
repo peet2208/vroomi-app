@@ -164,11 +164,11 @@ function mount(dr) {
 
   function openRec(m) {
     const act = fld('เงินสดที่มีอยู่จริงตอนนี้ (บาท)', Math.max(0, m.cash.available) / 100, 'money');
-    const det = el('details'), od = fld('วันที่เริ่มยอดยกมา', bangkok(), 'date'), oa = fld('ยอดยกมา 00:00 น. (บาท)', '0', 'money');
+    const det = el('details'), od = fld('วันที่เริ่มใช้ Vroomi Life', bangkok(), 'date'), oa = fld('เงินที่มีติดบัญชีวันเริ่มใช้ (บาท)', '0', 'money');
     od.inp.max = bangkok();
-    const sum = el('summary', 'ตั้งยอดยกมาต้นวัน (ไม่บังคับ)', 'l-sub'); sum.style.cursor = 'pointer';
-    det.append(sum, bx('l-frm grid gap-2 mt-2', od.wrap, oa.wrap, bt('บันทึกยอดยกมา', () => {
-      try { const v = satang(oa.v); requireValue(od.v && od.v <= bangkok(), 'เลือกวันที่ไม่เกินวันนี้'); save(d => setOpening(d, od.v, v, bangkok()), 'บันทึกยอดยกมาแล้ว', 1); } catch (e) { warn(e); }
+    const sum = el('summary', 'เงินติดกระเป๋าวันเริ่มใช้ (ไม่บังคับ)', 'l-sub'); sum.style.cursor = 'pointer';
+    det.append(sum, bx('l-frm grid gap-2 mt-2', el('p', 'ใส่เงินเก่าที่มีอยู่แล้วในวันที่เริ่มใช้ เพื่อไม่นับยอดก่อนหน้านั้น', 'l-sub'), od.wrap, oa.wrap, bt('บันทึกเงินตั้งต้น', () => {
+      try { const v = satang(oa.v); requireValue(od.v && od.v <= bangkok(), 'เลือกวันที่ไม่เกินวันนี้'); save(d => setOpening(d, od.v, v, bangkok()), 'บันทึกเงินตั้งต้นแล้ว', 1); } catch (e) { warn(e); }
     }, 'l-sec w-full')));
     mForm('ปรับยอดให้ตรงเงินจริง', [act], 'ยืนยันยอดจริง',
       () => save(d => reconcile(d, dr.read().days, satang(act.v), bangkok()), 'ปรับยอดตรงเงินจริงแล้ว', 1),
@@ -244,8 +244,13 @@ function mount(dr) {
       card.append(bx(RC, el('span', 'ใช้ได้วันละ ' + thb(c.daily * 100), 'l-dpill tabular'), el('span', 'เหลือ ' + c.remaining + ' วัน', 'l-sub tabular')));
       if (c.raw < 0) card.append(bx('l-sf mt-2', el('strong', (c.reserves > 0 ? 'ขาดเงินสำรองอีก ' : 'รายจ่ายเกินเงินสด ') + thb(c.shortfall), 'block'), el('span', 'ใช้ได้วันละ ฿0 จนกว่าจะมีรายรับเพิ่ม')));
     }
+    const resParts = c?.reserves > 0 ? [
+      ...(c.bills > 0 ? ['บิลรอจ่าย ' + thb(c.bills)] : []),
+      ...(c.saving > 0 ? ['เป้าออมที่ยังขาด ' + thb(c.saving)] : [])
+    ] : [];
     card.append(bx('l-hft',
       el('div', c?.reserves > 0 ? 'เงินสด ' + thb(c.available) + ' · กันไว้ ' + thb(c.reserves) : 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular'),
+      ...(resParts.length ? [el('div', resParts.join(' + '), 'l-rhint tabular')] : []),
       bx('inline-flex items-center gap-1.5 flex-wrap', pl('เก็บในเครื่อง', 'l-p-o'), el('span', 'ยังไม่ได้ซิงก์'))));
     return card;
   }
