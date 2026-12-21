@@ -5,7 +5,10 @@ import {
   reconcile, setOpening
 } from '../public/vroomi-life.js';
 
-const thb = n => (n < 0 ? '-฿' : '฿') + (Math.abs(n) / 100).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+const thb = n => {
+  const frac = Math.abs(n) % 100 === 0 ? 0 : 2;
+  return (n < 0 ? '-฿' : '฿') + (Math.abs(n) / 100).toLocaleString('th-TH', { minimumFractionDigits: frac, maximumFractionDigits: frac });
+};
 const fmt = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...o });
 const thai = d => fmt(d, { day: 'numeric', month: 'short', year: 'numeric' });
 const thaiM = m => fmt(m + '-01', { month: 'long', year: 'numeric' });
@@ -78,11 +81,16 @@ function mount(dr) {
   addEventListener('pagehide', release);
   addEventListener('storage', e => { if (!dr.active() || e.key === store?.key || e.key === null) release(); });
 
-  function show(...ns) {
+  function show(ns, keepScroll = 0) {
+    const y = keepScroll ? window.scrollY : 0;
     panel.replaceChildren(...ns);
-    scrollTo({ top: 0, behavior: 'instant' });
-    const h = panel.querySelector('h1');
-    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    if (keepScroll) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const h = panel.querySelector('h1');
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    }
   }
   async function save(chg, msg = 'บันทึกแล้ว', undo = 0, next = render) {
     if (busy) return;
@@ -107,15 +115,18 @@ function mount(dr) {
     const ok = el('button', okLbl, 'l-pri'); ok.type = 'submit';
     f.append(...flds.map(x => x.wrap), ...(help ? [el('p', help, 'l-sub')] : []), bx(G2, bt('ยกเลิก', back, 'l-gho'), ok), ...ex);
     f.onsubmit = e => { e.preventDefault(); try { fn(); } catch (err) { warn(err); } };
-    show(bx('flex items-center gap-2', bt('‹ กลับ', back, 'l-gho'), el('h1', title)), f);
+    show([bx('flex items-center gap-2', bt('‹ กลับ', back, 'l-gho'), el('h1', title)), f]);
   }
-  const unpayAsk = r => mForm('ยกเลิกการจ่าย ' + r.name, [], 'ยืนยันยกเลิกการจ่าย',
-    () => save(d => unpayBill(d, r.bill, r.month, true), 'ยกเลิกการจ่ายแล้ว', 1), render, 'ยอด ' + thb(r.amount) + ' จะกลับเป็นรอจ่าย');
+  const unpayAsk = r => {
+    const y = window.scrollY, back = () => { render(1); window.scrollTo({ top: y, behavior: 'instant' }); };
+    mForm('ยกเลิกการจ่าย ' + r.name, [], 'ยืนยันยกเลิกการจ่าย',
+      () => save(d => unpayBill(d, r.bill, r.month, true), 'ยกเลิกการจ่ายแล้ว', 1, back), back, 'ยอด ' + thb(r.amount) + ' จะกลับเป็นรอจ่าย');
+  };
 
   const itemRow = (t, m, a, b, bc, acts, l) => bx('l-it',
     bx('flex items-start gap-2', ...(l ? [l] : []), bx('flex-1', el('div', t, 'font-bold text-sm'), el('div', m, 'l-sub')),
       bx('shrink-0 text-right flex flex-col items-end gap-1', el('strong', thb(a), TB), pl(b, bc))),
-    ...(acts.length ? [bx('l-acts flex flex-wrap gap-1.5 mt-2', ...acts)] : []));
+    ...(acts.length ? [bx('l-acts', ...acts)] : []));
 
   function entryCtl(kind, prior, cfm = 0) {
     const isInc = incK.includes(kind);
@@ -183,9 +194,10 @@ function mount(dr) {
   function payForm(b, ed = 0) {
     const amt = fld('ยอดจ่ายจริง (บาท)', (ed ? b.paid.amount : b.version.amount) / 100, 'money'), dt = fld('วันที่จ่ายจริง', ed ? b.paid.date : bangkok(), 'date');
     dt.inp.max = bangkok();
+    const ex = ed ? [bt('แก้ไขรายละเอียดบิลประจำ', () => editBill(b), 'l-gho w-full')] : [];
     mForm((ed ? 'แก้ยอดจ่าย ' : 'จ่าย ') + b.version.name, [amt, dt], ed ? 'บันทึกยอดจ่าย' : 'ยืนยันจ่ายแล้ว',
-      () => save(d => payBill(d, b.template.id, b.month, dt.v, satang(amt.v), !!ed), ed ? 'แก้ยอดจ่ายแล้ว' : 'บันทึกการจ่ายแล้ว'),
-      render, 'บิล ' + thaiM(b.month));
+      () => save(d => payBill(d, b.template.id, b.month, dt.v, satang(amt.v), !!ed), ed ? 'แก้ยอดจ่ายแล้ว' : 'บันทึกการจ่ายแล้ว', 0, () => render(1)),
+      () => render(1), 'บิล ' + thaiM(b.month), ex);
   }
 
   function openFiles() {
@@ -195,25 +207,30 @@ function mount(dr) {
         const u = URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), a = el('a');
         a.href = u; a.download = 'vroomi-life-' + bangkok() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
       } catch (e) { warn(e); }
-    }, 'l-sec');
-    const f = fld('กู้คืนในสมุดว่างเท่านั้น', '', 'file'); f.inp.accept = '.json'; f.inp.disabled = !!state.revision;
-    f.inp.onchange = async () => {
-      const s = f.inp.files[0]; if (!s) return;
+    }, 'l-sec w-full');
+    const inp = el('input', null, 'l-file-hide', { type: 'file', accept: '.json', 'aria-hidden': 'true', tabindex: '-1' });
+    inp.disabled = !!state.revision;
+    inp.onchange = async () => {
+      const s = inp.files[0]; if (!s) return;
       try {
         requireValue(s.size <= 16 * 1024 * 1024, 'ไฟล์ใหญ่เกินไป');
         const res = validate(JSON.parse(await s.text()), dr.scope);
-        if (!dr.active() || !f.inp.isConnected || state.revision !== null) return;
+        if (!dr.active() || !inp.isConnected || state.revision !== null) return;
         mForm('กู้คืนข้อมูลชีวิตส่วนตัว', [], 'ยืนยันกู้คืน', () => save(d => { requireValue(d.revision === null, 'กู้คืนได้เฉพาะสมุดว่าง'); return res; }, 'กู้คืนแล้ว'),
           openFiles, res.entries.length + ' รายการ · ' + res.bills.length + ' บิล');
       } catch (e) { warn(e); }
     };
+    const pick = bt('เลือกไฟล์สำรอง (.json)', () => inp.click(), 'l-gho w-full');
+    pick.disabled = !!state.revision;
+    const restoreBox = bx('grid gap-1', pick, inp,
+      el('small', state.revision ? 'กู้คืนได้เฉพาะสมุดว่างเท่านั้น (ลบข้อมูลเดิมก่อนหากต้องการนำเข้า)' : 'เลือกไฟล์ .json ที่สำรองไว้จากโปรไฟล์เดิม', 'l-sub'));
     const clr = bt('ลบข้อมูลชีวิตส่วนตัว', () => {
       const w = fld('พิมพ์ ลบ เพื่อยืนยัน');
       mForm('ลบเฉพาะสมุดชีวิตส่วนตัว', [w], 'ยืนยันลบ', () => { requireValue(w.v === 'ลบ', 'พิมพ์ ลบ เพื่อยืนยัน'); save(() => null, 'ลบแล้ว'); },
         openFiles, 'ลบทุกเดือน ไม่กระทบงานขับรถ');
-    }, 'l-dng');
-    show(bx('flex items-center gap-2', bt('‹ กลับ', render, 'l-gho'), el('h1', 'ข้อมูลบนเครื่อง')),
-      bx('l-card l-frm grid gap-2', el('p', 'ไฟล์สำรองไม่เข้ารหัส กู้คืนได้เฉพาะโปรไฟล์เดิม', 'l-sub'), dl, f.wrap, clr));
+    }, 'l-dng w-full');
+    show([bx('flex items-center gap-2', bt('‹ กลับ', render, 'l-gho'), el('h1', 'ข้อมูลบนเครื่อง')),
+      bx('l-card l-frm grid gap-2.5', el('p', 'ไฟล์สำรองไม่เข้ารหัส กู้คืนได้เฉพาะโปรไฟล์เดิม', 'l-sub'), dl, restoreBox, clr)]);
   }
 
   function buildHero(m) {
@@ -221,15 +238,15 @@ function mount(dr) {
     const lbl = bx('inline-flex items-center gap-1.5 flex-wrap text-sm font-semibold l-sub', el('span', c ? c.label : 'ยอดสุทธิของเดือน'));
     if (c?.verified) lbl.append(pl('✓ ตรงเงินจริง', 'l-p-ok'));
     const card = bx('l-card l-hero',
-      bx(RC, lbl, ...(c ? [bt('ปรับยอดให้ตรงเงินจริง', () => openRec(m), 'l-rec')] : [])),
+      bx(RC, lbl, ...(c ? [bt('ปรับยอด ✎', () => openRec(m), 'l-rec', { 'aria-label': 'ปรับยอดให้ตรงเงินจริง' })] : [])),
       el('strong', thb(c ? c.raw : m.balance), 'life-amount tabular' + (neg ? ' neg' : '')));
     if (c) {
       card.append(bx(RC, el('span', 'ใช้ได้วันละ ' + thb(c.daily * 100), 'l-dpill tabular'), el('span', 'เหลือ ' + c.remaining + ' วัน', 'l-sub tabular')));
       if (c.raw < 0) card.append(bx('l-sf mt-2', el('strong', (c.reserves > 0 ? 'ขาดเงินสำรองอีก ' : 'รายจ่ายเกินเงินสด ') + thb(c.shortfall), 'block'), el('span', 'ใช้ได้วันละ ฿0 จนกว่าจะมีรายรับเพิ่ม')));
     }
-    card.append(bx('l-hft ' + RC,
-      el('span', c?.reserves > 0 ? 'เงินสด ' + thb(c.available) + ' · กันไว้ ' + thb(c.reserves) : 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular'),
-      el('span', 'เก็บในเครื่อง ยังไม่ได้ซิงก์')));
+    card.append(bx('l-hft',
+      el('div', c?.reserves > 0 ? 'เงินสด ' + thb(c.available) + ' · กันไว้ ' + thb(c.reserves) : 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular'),
+      bx('inline-flex items-center gap-1.5 flex-wrap', pl('เก็บในเครื่อง', 'l-p-o'), el('span', 'ยังไม่ได้ซิงก์'))));
     return card;
   }
 
@@ -266,11 +283,15 @@ function mount(dr) {
     for (const b of all) {
       const { paid, version: v } = b; let chk;
       if (paid || v.active) {
-        chk = bt(paid ? '✓' : '', () => paid ? unpayAsk(paid) : save(d => payBill(d, b.template.id, b.month, bangkok(), v.amount), 'จ่ายบิล ' + v.name + ' แล้ว'), 'l-chk',
+        chk = bt(paid ? '✓' : '', () => paid ? unpayAsk(paid, 1) : save(d => payBill(d, b.template.id, b.month, bangkok(), v.amount), 'จ่ายบิล ' + v.name + ' แล้ว', 0, () => render(1)), 'l-chk',
           { 'aria-pressed': String(!!paid), 'aria-label': (paid ? 'ยกเลิกการจ่าย ' : 'จ่ายบิล ') + (paid?.name || v.name) });
       }
       const meta = [v.category, paid ? 'จ่าย ' + thai(paid.date) : v.active ? 'ครบ ' + thai(b.due) : 'หยุดใช้', b.month !== month ? 'ค้าง ' + thaiM(b.month) : ''].filter(Boolean).join(' · ');
-      const acts = [...(paid ? [bt('แก้ยอดจ่าย', () => payForm(b, 1), 'l-gho'), bt('ยกเลิกการจ่าย', () => unpayAsk(paid), 'l-dng')] : v.active ? [bt('จ่ายระบุยอด', () => payForm(b), 'l-sec')] : []), bt('แก้ไขบิล', () => editBill(b), 'l-gho')];
+      const acts = paid
+        ? [bt('แก้ไข', () => payForm(b, 1), 'l-gho'), bt('ยกเลิกการจ่าย', () => unpayAsk(paid, 1), 'l-dng')]
+        : v.active
+          ? [bt('จ่ายระบุยอด', () => payForm(b), 'l-sec'), bt('แก้ไขบิล', () => editBill(b), 'l-gho')]
+          : [bt('แก้ไขบิล', () => editBill(b), 'l-gho')];
       list.append(itemRow(paid?.name || v.name, meta, paid?.amount ?? v.amount, b.status, stCls[b.status] || 'l-p-o', acts, chk));
     }
     w.append(list); return w;
@@ -375,7 +396,7 @@ function mount(dr) {
     return card;
   }
 
-  function render() {
+  function render(keepScroll = 0) {
     const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
     const prev = bt('‹', () => step(-1), 'l-ico', { 'aria-label': 'เดือนก่อน' });
@@ -384,16 +405,16 @@ function mount(dr) {
     prev.disabled = month === '1900-01'; next.disabled = month === cur();
     const seg = bx('l-seg'); at(seg, { role: 'tablist', 'aria-label': 'หมวดจัดการชีวิต' });
     for (const [id, lbl] of [['bills', 'บิลจริง'], ['income', 'รายได้หลายทาง'], ['expense', 'จดรายจ่าย']]) {
-      seg.append(bt(lbl, () => { tab = id; render(); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
+      seg.append(bt(lbl, () => { tab = id; render(1); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
     }
-    show(
+    show([
       bx('flex items-center gap-1.5', prev, el('h1', thaiM(month)), next, mgr),
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
       buildHero(m), buildIncomeCard(m), buildBudgetCard(m, today), seg,
       tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m),
       buildPlusCard(m, Boolean(snap.plus)),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
-    );
+    ], keepScroll);
   }
   setOpen(1);
 }

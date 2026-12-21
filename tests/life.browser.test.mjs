@@ -616,3 +616,46 @@ test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates
   assert.deepEqual(aiCalls, []);
 });
 
+test('UAT Polish • ปรับยอด ✎, strict .70 decimals, max 2 paid bill buttons, scrollY preserved on toggle, pill toast and styled file picker', async t => {
+  const page = await launch(t, true, 390);
+  const { root, openLife, click, subtab, fill } = lifeUI(page);
+  const seededCfg = { ...inputs.vroomi_cfg_v1, lifeGoal: { home: 6500, family: 3000, utilities: 1800, saving: 4000, days: 26 } };
+  await seed(page, { ...inputs, vroomi_cfg_v1: seededCfg, 'vroomi_life_v1:legacy': synthetic() });
+  await openLife();
+  // 1. Short Hero reconcile pill with white-space: nowrap & stacked 2-row footer
+  const recBtn = root.locator('.l-rec');
+  assert.equal(await recBtn.innerText(), 'ปรับยอด ✎');
+  assert.equal(await recBtn.evaluate(e => getComputedStyle(e).whiteSpace), 'nowrap');
+  assert.equal(await root.locator('.l-hft').evaluate(e => getComputedStyle(e).flexDirection), 'column');
+  // 2. Strict 2-decimal formatting (never .7)
+  await subtab('จดรายจ่าย');
+  await fill('ชื่อรายการ', 'ทศนิยม');
+  await fill('จำนวนเงิน (บาท)', '10.7');
+  await click('บันทึกรายการ');
+  assert.match(await root.locator('.life-amount').innerText(), /\.30$/);
+  assert.doesNotMatch(await root.innerText(), /฿[\d,]+\.\d(?!\d)/);
+  // 5. Compact pill toast (border-radius >= 999px, not edge-to-edge)
+  const toastInfo = await root.locator('.l-toast').evaluate(e => ({
+    radius: parseFloat(getComputedStyle(e).borderRadius),
+    width: e.getBoundingClientRect().width
+  }));
+  assert.ok(toastInfo.radius >= 999);
+  assert.ok(toastInfo.width < 360);
+  // 3 & 4. Scroll down to bills, toggle paid -> scrollY preserved & paid card has max 2 buttons
+  await subtab('บิลจริง');
+  await page.evaluate(() => window.scrollTo(0, 620));
+  const beforeY = await page.evaluate(() => window.scrollY);
+  assert.ok(beforeY >= 500);
+  await root.getByRole('button', { name: 'จ่ายบิล ค่าห้อง', exact: true }).click();
+  await root.locator('.l-it .l-p-ok').first().waitFor();
+  const afterY = await page.evaluate(() => window.scrollY);
+  assert.ok(Math.abs(afterY - beforeY) <= 40, `Expected scroll preserved near ${beforeY}, got ${afterY}`);
+  const paidBtns = await root.locator('.l-it').first().locator('.l-acts button').allInnerTexts();
+  assert.deepEqual(paidBtns, ['แก้ไข', 'ยกเลิกการจ่าย']);
+  // 6. Styled Cozy file picker button on backup screen
+  await click('สำรอง / กู้คืน / ลบข้อมูล');
+  assert.equal(await root.getByRole('button', { name: 'เลือกไฟล์สำรอง (.json)', exact: true }).count(), 1);
+  assert.equal(await root.locator('input[type=file]').evaluate(e => parseFloat(getComputedStyle(e).opacity)), 0);
+});
+
+
