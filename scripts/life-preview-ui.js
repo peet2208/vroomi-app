@@ -34,6 +34,13 @@ const infoIco = () => mkIco('l-iico', [
   ['path', { d: 'M10 9.1v4.4', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }],
   ['circle', { cx: 10, cy: 6.2, r: 1.05, fill: 'currentColor' }]
 ]);
+const pencilIco = () => mkIco('l-pico', [
+  ['path', { d: 'M13.7 3.7a1.7 1.7 0 0 1 2.4 2.4l-8.4 8.4-3.4.9.9-3.4 8.5-8.3Z', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
+  ['path', { d: 'M12.2 5.2l2.6 2.6', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' }]
+]);
+const sparkleIco = () => mkIco('l-sico', [
+  ['path', { d: 'M10 2.5 11.9 8.1 17.5 10 11.9 11.9 10 17.5 8.1 11.9 2.5 10 8.1 8.1Z', fill: 'currentColor' }]
+]);
 const infoHint = (txt, cls = '') => {
   const p = el('p', null, 'l-hint' + (cls ? ' ' + cls : ''));
   p.append(infoIco(), el('span', txt));
@@ -265,8 +272,10 @@ function mount(dr) {
     const c = m.cash, neg = c ? c.raw < 0 : m.balance < 0;
     const lbl = bx('inline-flex items-center gap-1.5 flex-wrap text-sm font-semibold l-sub', el('span', c ? c.label : 'ยอดสุทธิของเดือน'));
     if (c?.verified) lbl.append(pl('✓ ตรงเงินจริง', 'l-p-ok'));
+    const recBtn = c ? bt('', () => openRec(m), 'l-rec', { 'aria-label': 'ปรับยอดให้ตรงเงินจริง' }) : null;
+    if (recBtn) recBtn.append(el('span', 'ปรับยอด'), pencilIco());
     const card = bx('l-card l-hero',
-      bx(RC, lbl, ...(c ? [bt('ปรับยอด ✎', () => openRec(m), 'l-rec', { 'aria-label': 'ปรับยอดให้ตรงเงินจริง' })] : [])),
+      bx(RC, lbl, ...(recBtn ? [recBtn] : [])),
       el('strong', thb(c ? c.raw : m.balance), 'life-amount tabular' + (neg ? ' neg' : '')));
     if (c) {
       card.append(bx(RC, el('span', 'ใช้ได้วันละ ' + thb(c.daily * 100), 'l-dpill tabular'), el('span', 'เหลือ ' + c.remaining + ' วัน', 'l-sub tabular')));
@@ -344,7 +353,7 @@ function mount(dr) {
   }
 
   function buildExpenses(m) {
-    const w = bx('l-card', bx(RC, el('h2', 'จดรายจ่าย')), infoHint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง')), c = entryCtl('expense'), chs = [], chips = bx('flex flex-wrap gap-1.5 my-2.5');
+    const w = bx('l-card', bx(RC, el('h2', 'จดรายจ่าย')), infoHint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง', 'l-exp-hint')), c = entryCtl('expense'), chs = [], chips = bx('flex flex-wrap gap-1.5 my-2.5');
     for (const [lbl, k, n, cat] of [['+ 🍜 อาหาร', 'expense', 'อาหาร', categories[1]], ['+ ☕ กาแฟ', 'expense', 'กาแฟ', categories[1]], ['+ 💳 บัตรเครดิต/ผ่อนของ', 'card', 'บัตรเครดิต/ผ่อนของ', ''], ['+ 🐷 ออมเงิน', 'deposit', 'ออมเงิน', '']]) {
       const b = bt(lbl, () => { c.tSel.inp.value = k; c.nm.inp.value = n; if (cat) c.cat.inp.value = cat; c.sync(); for (const x of chs) at(x, { 'aria-pressed': String(x === b) }); c.amt.inp.focus(); }, 'l-chip', { 'aria-pressed': 'false' });
       chs.push(b); chips.append(b);
@@ -407,14 +416,18 @@ function mount(dr) {
       if (!isPlus) p.tabIndex = -1;
       pills.push(p); pRow.append(p);
     });
-    const card = bx('l-card l-plus', bx(RC, el('span', '✦ Life Insight · Plus', 'l-pb'), el('span', isPlus ? 'สมาชิก Plus' : '฿249/ปี', 'l-sub ' + TB)));
+    const pb = el('span', null, 'l-pb');
+    pb.append(sparkleIco(), el('span', 'Life Insight · Plus'));
+    const card = bx('l-card l-plus', bx(RC, pb, el('span', isPlus ? 'สมาชิก Plus' : '฿249/ปี', 'l-sub ' + TB)));
     if (!isPlus) {
       const fact = over.length ? 'เดือนนี้เกินงบ ' + over.length + ' หมวด (' + over.map(p => bLbl[p.key]).join(', ') + ')'
         : m.carry.length ? 'มีบิลเลยกำหนด ' + m.carry.length + ' รายการ รวม ' + thb(m.arrears)
           : m.pending ? 'มีบิลรอจ่ายเดือนนี้รวม ' + thb(m.pending)
             : m.budget?.saving ? 'ออมได้แล้ว ' + Math.round(Math.max(0, m.savings) / m.budget.saving * 100) + '% ของเป้าเดือนนี้'
               : 'เดือนนี้จดไปแล้ว ' + m.actual.length + ' รายการ';
-      card.append(at(bx('l-blur', dWrap, pRow), { 'aria-hidden': 'true' }), el('p', fact, 'l-fact'), bt('✦ ปลดล็อก Life Insight · ฿249/ปี', () => dr.openPlus(), 'l-gold'));
+      const cta = bt('', () => dr.openPlus(), 'l-gold');
+      cta.append(sparkleIco(), el('span', 'ปลดล็อก Life Insight · ฿249/ปี'));
+      card.append(at(bx('l-blur', dWrap, pRow), { 'aria-hidden': 'true' }), el('p', fact, 'l-fact'), cta);
       return card;
     }
     const burden = m.bills.reduce((a, b) => a + (b.paid ? b.paid.amount : 0), 0) + m.outstanding;

@@ -564,10 +564,10 @@ test('Batch 04 • Free User View shows blurred Morandi preview, 1 deterministic
   await plusCard.waitFor();
   assert.equal(await plusCard.locator('.l-blur svg.l-donut').count(), 1);
   assert.match(await plusCard.locator('.l-fact').innerText(), /เกินงบ 2 หมวด/);
-  assert.equal(await plusCard.getByRole('button', { name: '✦ ปลดล็อก Life Insight · ฿249/ปี', exact: true }).count(), 1);
+  assert.equal(await plusCard.getByRole('button', { name: 'ปลดล็อก Life Insight · ฿249/ปี', exact: true }).count(), 1);
   // Zero intrusive popups on open
   assert.equal(await page.locator('dialog[open]').count(), 0);
-  await click('✦ ปลดล็อก Life Insight · ฿249/ปี');
+  await click('ปลดล็อก Life Insight · ฿249/ปี');
   assert.deepEqual(aiCalls, []);
   await screen(page, '07-free-390');
 });
@@ -618,7 +618,7 @@ test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates
   assert.deepEqual(aiCalls, []);
 });
 
-test('UAT Polish • ปรับยอด ✎, strict .70 decimals, max 2 paid bill buttons, scrollY preserved on toggle, pill toast and styled file picker', async t => {
+test('UAT Polish • ปรับยอด SVG pencil, strict .70 decimals, max 2 paid bill buttons, scrollY preserved on toggle, pill toast and styled file picker', async t => {
   const page = await launch(t, true, 390);
   const { root, openLife, click, subtab, fill } = lifeUI(page);
   const seededCfg = { ...inputs.vroomi_cfg_v1, lifeGoal: { home: 6500, family: 3000, utilities: 1800, saving: 4000, days: 26 } };
@@ -626,7 +626,8 @@ test('UAT Polish • ปรับยอด ✎, strict .70 decimals, max 2 paid 
   await openLife();
   // 1. Short Hero reconcile pill with white-space: nowrap & stacked 2-row footer
   const recBtn = root.locator('.l-rec');
-  assert.equal(await recBtn.innerText(), 'ปรับยอด ✎');
+  assert.equal(await recBtn.innerText(), 'ปรับยอด');
+  assert.equal(await recBtn.locator('svg.l-pico[aria-hidden="true"]').count(), 1);
   assert.equal(await recBtn.evaluate(e => getComputedStyle(e).whiteSpace), 'nowrap');
   assert.equal(await root.locator('.l-hft').evaluate(e => getComputedStyle(e).flexDirection), 'column');
   // 2. Strict 2-decimal formatting (never .7)

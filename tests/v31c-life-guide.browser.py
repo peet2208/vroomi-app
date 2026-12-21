@@ -305,7 +305,7 @@ def main():
             ctx, page, errors = open_life_page(browser, url, width=320, height=700, seed=True)
             root = page.locator('#vroomi-life')
 
-            def check_hint(text):
+            def check_hint(text, expect_pb=False):
                 loc = root.locator('.l-hint', has_text=text)
                 assert loc.count() == 1, f'Expected hint: {text}'
                 assert loc.locator('svg.l-iico').count() == 1, f'Missing info icon for: {text}'
@@ -313,21 +313,63 @@ def main():
                     const cs = getComputedStyle(el);
                     const fs = parseFloat(cs.fontSize);
                     const lh = parseFloat(cs.lineHeight);
+                    const pb = parseFloat(cs.paddingBottom);
                     const r = el.getBoundingClientRect();
-                    return { fs, lh, h: r.height, right: r.right, iw: window.innerWidth };
+                    return { fs, lh, pb, h: r.height - pb, right: r.right, iw: window.innerWidth };
                 }""")
                 assert 12.0 <= metrics['fs'] <= 13.5, f'Font size out of 12-13px range: {metrics}'
                 assert metrics['h'] <= metrics['lh'] * 2.35, f'Wrapped beyond 2 lines at 320px: {text} -> {metrics}'
                 assert metrics['right'] <= metrics['iw'] + 1, f'Hint overflow at 320px: {metrics}'
+                if expect_pb:
+                    assert 6.0 <= metrics['pb'] <= 8.5, f'P3-01 spacing out of 6-8px range: {metrics}'
+                else:
+                    assert metrics['pb'] == 0, f'Non-expense hint must not have extra bottom padding: {text} -> {metrics}'
 
             check_hint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า')
             check_hint('เก็บเงินจริงแล้ว กด + ออมเงิน')
             check_hint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้')
             root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
-            check_hint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง')
+            check_hint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง', expect_pb=True)
+
+            # P3-02: Inline SVG pencil on ปรับยอด and sparkle on Life Insight · Plus (no ✎ or ✦)
+            p302 = root.evaluate("""node => {
+                const rec = node.querySelector('.l-rec');
+                const pb = node.querySelector('.l-pb');
+                const gold = node.querySelector('.l-gold');
+                const checkIcon = (parent, cls) => {
+                    const svg = parent?.querySelector('svg.' + cls);
+                    if (!svg) return { ok: false, reason: 'missing ' + cls };
+                    const r = svg.getBoundingClientRect();
+                    const cs = getComputedStyle(svg);
+                    const pcs = getComputedStyle(parent);
+                    const pr = parent.getBoundingClientRect();
+                    return {
+                        ok: true,
+                        ariaHidden: svg.getAttribute('aria-hidden'),
+                        w: r.width, h: r.height,
+                        shrink: cs.flexShrink,
+                        align: pcs.alignItems,
+                        display: pcs.display,
+                        centered: Math.abs((r.top + r.height / 2) - (pr.top + pr.height / 2)) <= 3,
+                        text: parent.innerText.trim()
+                    };
+                };
+                return {
+                    rec: checkIcon(rec, 'l-pico'),
+                    pb: checkIcon(pb, 'l-sico'),
+                    gold: checkIcon(gold, 'l-sico'),
+                    hasOldGlyphs: /[✎✦]/.test(node.innerText)
+                };
+            }""")
+            assert p302['hasOldGlyphs'] is False, f'Found legacy ✎/✦ glyphs: {p302}'
+            for key in ('rec', 'pb', 'gold'):
+                info = p302[key]
+                assert info['ok'] and info['ariaHidden'] == 'true', f'P3-02 {key} invalid: {info}'
+                assert 14 <= info['w'] <= 16 and 14 <= info['h'] <= 16, f'P3-02 {key} size out of 14-16px: {info}'
+                assert info['shrink'] == '0' and info['align'] == 'center' and info['centered'], f'P3-02 {key} alignment invalid: {info}'
             assert not errors, errors
             ctx.close()
-            print('PASS 2: All 4 micro-copy hints render 12-13px with info icon and fit <=2 lines at 320px')
+            print('PASS 2: All 4 micro-copy hints + P3-01 scoped spacing + P3-02 SVG pencil/sparkle verified')
 
             # 3. Viewport matrix (320, 360, 390, 430) x Themes (Light, Dark, Eye Shield) x reduced motion
             for width in [320, 360, 390, 430]:
