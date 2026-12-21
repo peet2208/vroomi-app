@@ -82,6 +82,41 @@ function mount(dr) {
     const f = panel.querySelector('form');
     return Boolean(f && (f.dataset.m || [...f.querySelectorAll('input')].some(i => i.type !== 'date' && i.type !== 'month' && i.value.trim())));
   };
+  // Keep only this view's last targets. Forms replace the panel between edits.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const still = () => reduced.matches || document.body.matches('.dark-mode.eye-shield-on');
+  let previous, frame, finish;
+  function stopMotion() {
+    if (frame != null) cancelAnimationFrame(frame);
+    finish?.(); // A detached draft can be mounted again.
+    frame = finish = null;
+  }
+  function updateVisuals(amount, bars) {
+    const from = previous;
+    previous = { month, amount, bars: bars.map(b => b.pct) };
+    if (from?.month !== month || !state.revision || still()) return;
+    const changed = bars.filter(b => b.pct !== b.start);
+    if (amount === from.amount && !changed.length) return;
+    const counter = panel.querySelector('.life-amount');
+    // Size once for both endpoints so intermediate satang cannot shift the layout.
+    const digits = Math.max(...[from.amount, amount].map(v => thb(v).split('.')[0].length)) + 2;
+    const paint = t => {
+      if (amount !== from.amount) {
+        const value = t === 1 ? amount : Math.round(from.amount + (amount - from.amount) * t);
+        drawAmount(counter, value, t < 1 ? digits : 0);
+      }
+      for (const { fil, pct, start } of changed) fil.style.width = (start + (pct - start) * t) + '%';
+    };
+    const begin = performance.now();
+    function tick(now) {
+      const t = Math.max(0, (now - begin) / 240);
+      if (still() || t >= 1) { stopMotion(); return; }
+      paint(1 - (1 - t) ** 3);
+      frame = requestAnimationFrame(tick);
+    }
+    finish = () => paint(1);
+    tick(begin);
+  }
   function setOpen(next) {
     if (open === next) return;
     open = next;
@@ -89,7 +124,12 @@ function mount(dr) {
     root.classList.toggle('hidden', !open);
     dr.tab.classList.toggle('active', !!open);
     at(dr.tab, { 'aria-current': open ? 'page' : 'false' });
-    if (!open) { closeQG?.(0); draft = dr.active() && hasDraft() ? Array.from(panel.childNodes) : null; panel.replaceChildren(); clrT(); return; }
+    if (!open) {
+      stopMotion(); previous = null;
+      closeQG?.(0);
+      draft = dr.active() && hasDraft() ? Array.from(panel.childNodes) : null;
+      panel.replaceChildren(); clrT(); return;
+    }
     dr.hideDriver(); panel.replaceChildren(); clrT();
     try {
       store = lifeStore(dr); const loaded = store.read();
@@ -99,6 +139,7 @@ function mount(dr) {
     } catch (e) { warn(e); }
   }
   function release() {
+    stopMotion(); previous = null;
     closeQG?.(0);
     clearTimeout(timer); const was = open; open = 0;
     document.body.classList.remove('life-open'); root.classList.add('hidden');
@@ -112,6 +153,7 @@ function mount(dr) {
   addEventListener('storage', e => { if (!dr.active() || e.key === store?.key || e.key === null) release(); });
 
   function show(ns, keepScroll = 0) {
+    stopMotion();
     const y = keepScroll ? window.scrollY : 0;
     panel.replaceChildren(...ns);
     if (keepScroll) {
@@ -268,27 +310,43 @@ function mount(dr) {
       bx('l-card l-frm grid gap-2.5', el('p', 'ไฟล์สำรองไม่เข้ารหัส กู้คืนได้เฉพาะโปรไฟล์เดิม', 'l-sub'), dl, restoreBox, clr)]);
   }
 
-  function buildHero(m) {
-    const c = m.cash, neg = c ? c.raw < 0 : m.balance < 0;
-    const lbl = bx('inline-flex items-center gap-1.5 flex-wrap text-sm font-semibold l-sub', el('span', c ? c.label : 'ยอดสุทธิของเดือน'));
+  function drawAmount(node, value, digits) {
+    const [whole, cents] = thb(value).split('.');
+    node.style.setProperty('--digits', digits || whole.length + (cents ? 2 : 0));
+    node.firstChild.textContent = whole;
+    node.lastChild.textContent = cents ? '.' + cents : '';
+    node.classList.toggle('neg', value < 0);
+  }
+  function buildHero(m, amount) {
+    const c = m.cash;
+    const counter = el('strong', null, 'life-amount tabular', { 'aria-label': thb(amount) });
+    counter.append(el('span'), el('small'));
+    drawAmount(counter, amount);
+    const lbl = bx('inline-flex items-center gap-1.5 flex-wrap text-sm font-semibold l-sub',
+      el('span', c ? c.label : 'ยอดสุทธิของเดือน', c && !c.verified ? 'l-estimate' : ''));
     if (c?.verified) lbl.append(pl('✓ ตรงเงินจริง', 'l-p-ok'));
     const recBtn = c ? bt('', () => openRec(m), 'l-rec', { 'aria-label': 'ปรับยอดให้ตรงเงินจริง' }) : null;
     if (recBtn) recBtn.append(el('span', 'ปรับยอด'), pencilIco());
     const card = bx('l-card l-hero',
       bx(RC, lbl, ...(recBtn ? [recBtn] : [])),
-      el('strong', thb(c ? c.raw : m.balance), 'life-amount tabular' + (neg ? ' neg' : '')));
+      counter);
     if (c) {
       card.append(bx(RC, el('span', 'ใช้ได้วันละ ' + thb(c.daily * 100), 'l-dpill tabular'), el('span', 'เหลือ ' + c.remaining + ' วัน', 'l-sub tabular')));
+      const chip = (name, n) => bx('', el('span', name), el('b', thb(n), 'tabular'));
+      card.append(bx('l-glass', chip('เงินสด', c.available), chip('กันจ่ายบิล', c.bills), chip('ออมที่ยังขาด', c.saving)));
       if (c.raw < 0) card.append(bx('l-sf mt-2', el('strong', (c.reserves > 0 ? 'ขาดเงินสำรองอีก ' : 'รายจ่ายเกินเงินสด ') + thb(c.shortfall), 'block'), el('span', 'ใช้ได้วันละ ฿0 จนกว่าจะมีรายรับเพิ่ม')));
     }
     const resParts = c?.reserves > 0 ? [
       ...(c.bills > 0 ? ['บิลรอจ่าย ' + thb(c.bills)] : []),
       ...(c.saving > 0 ? ['เป้าออมที่ยังขาด ' + thb(c.saving)] : [])
     ] : [];
+    // The three chips show the parts visually. Describe the total as one sum for assistive tech.
     card.append(bx('l-hft',
-      el('div', c?.reserves > 0 ? 'เงินสด ' + thb(c.available) + ' · กันไว้ ' + thb(c.reserves) : 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular'),
-      ...(resParts.length ? [el('div', resParts.join(' + '), 'l-rhint tabular')] : []),
-      ...(c?.reserves > 0 ? [infoHint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', 'l-hft-hint')] : []),
+      ...(resParts.length ? [
+        at(el('strong', 'กันไว้ ' + thb(c.reserves), 'tabular'), { 'aria-describedby': 'l-reserves' }),
+        el('div', resParts.join(' + '), 'l-rhint sr-only', { id: 'l-reserves' }),
+        infoHint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', 'l-hft-hint')
+      ] : [el('div', 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular')]),
       bx('inline-flex items-center gap-1.5 flex-wrap', pl('เก็บในเครื่อง', 'l-p-o'), el('span', 'ยังไม่ได้ซิงก์'))));
     return card;
   }
@@ -300,7 +358,7 @@ function mount(dr) {
       bx('l-split', r(T_DRV, T_AUTO, m.profit), r('รายได้ส่วนตัวอื่นๆ', m.expected ? 'รอรับ ' + thb(m.expected) : 'เงินเดือน ฟรีแลนซ์ อื่นๆ', per)));
   }
 
-  function buildBudgetCard(m, today) {
+  function buildBudgetCard(m, today, bars) {
     const list = bx('grid gap-2.5 mt-2.5'), dayN = +today.slice(8), maxD = +dueDate(month, 31).slice(8);
     const pace = Math.min(98, Math.max(2, dayN / maxD * 100));
     for (const [k, lbl] of bMeta) {
@@ -310,6 +368,7 @@ function mount(dr) {
       const rt = el('span', p.target !== null ? thb(p.actual) + ' / ' + thb(p.target) : thb(p.actual) + ' · ยังไม่ตั้งงบ', 'l-sub tabular');
       const pct = p.target > 0 ? Math.min(100, Math.max(0, Math.round(p.actual / p.target * 100))) : (p.over ? 100 : 0);
       const fil = el('div', null, 'l-fil'); fil.style.width = pct + '%';
+      bars.push({ fil, pct, start: previous?.bars[bars.length] });
       const trk = bx('l-trk' + (p.over ? ' ov' : ''), fil);
       if (m.cash) { const mk = el('span', null, 'l-pace', { 'aria-hidden': 'true' }); mk.style.left = pace.toFixed(1) + '%'; trk.append(mk); }
       list.append(bx('', bx(RC + ' mb-1', lb, rt), trk, ...(k === 'saving' ? [infoHint('เก็บเงินจริงแล้ว กด + ออมเงิน', 'l-sav-hint')] : [])));
@@ -642,17 +701,18 @@ function mount(dr) {
     for (const [id, lbl] of [['bills', 'บิลจริง'], ['income', 'รายได้หลายทาง'], ['expense', 'จดรายจ่าย']]) {
       seg.append(bt(lbl, () => { tab = id; render(1); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
     }
-    const guide = buildGuide();
+    const guide = buildGuide(), amount = m.cash?.raw ?? m.balance, bars = [];
     show([
       bx('l-top', hd, helpBtn),
-      bx('flex items-center gap-1.5', prev, el('div', thaiM(month), 'l-mlbl'), next, mgr),
+      bx('l-top', bx('l-month', prev, el('div', thaiM(month), 'l-mlbl'), next), mgr),
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
       ...(guide ? [guide] : []),
-      buildHero(m), buildIncomeCard(m), buildBudgetCard(m, today), seg,
+      buildHero(m, amount), buildIncomeCard(m), buildBudgetCard(m, today, bars), seg,
       tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m),
       buildPlusCard(m, Boolean(snap.plus)),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     ], keepScroll);
+    updateVisuals(amount, bars);
   }
   setOpen(1);
 }

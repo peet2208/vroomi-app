@@ -1,5 +1,6 @@
 import http.server
 import json
+import os
 import pathlib
 import socketserver
 import threading
@@ -101,7 +102,7 @@ def start_server():
     return server, f'http://127.0.0.1:{port}'
 
 
-def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference'):
+def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference', plus=False):
     ctx = browser.new_context(
         viewport={'width': width, 'height': height},
         service_workers='block',
@@ -123,8 +124,8 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
         }
         window.Date = MockDate;
     """)
-    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
-    page.goto(url, wait_until='domcontentloaded')
+    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url + '/') else r.abort())
+    page.goto(url + ('/?plus=preview' if plus else '/'), wait_until='domcontentloaded')
     page.wait_for_selector('#tab-btn-life')
     if seed:
         page.evaluate(
@@ -158,11 +159,155 @@ def dispatch_swipe(page, selector, dx):
     )
 
 
+def emerald_matrix(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, reduced_motion='reduce')
+    root = page.locator('#vroomi-life')
+    hero = root.locator('.l-hero')
+    amount = hero.locator('.life-amount')
+    assert 'เงินเหลือใช้โดยประมาณ' in hero.inner_text()
+    assert 'ตรงเงินจริง' not in hero.inner_text()
+    assert hero.locator('.l-sf').is_visible()
+    assert hero.locator('.life-amount.neg').is_visible()
+    assert hero.locator('.l-dpill').inner_text() == 'ใช้ได้วันละ ฿0'
+    assert hero.locator('.l-glass b').all_inner_texts() == ['฿4,900', '฿4,500', '฿2,000']
+    assert root.locator('.l-fil').count() == 4
+    assert root.locator('.l-blur').evaluate("""e => e.getAttribute('aria-hidden') === 'true'
+        && getComputedStyle(e).filter.includes('blur(') && getComputedStyle(e).pointerEvents === 'none'
+        && !e.querySelector('path[tabindex],button:not([tabindex="-1"])')""")
+
+    # The fixture reserves ฿6,500. Exercise the real reconciliation form in satang.
+    for cash, expected in [(None, '-฿1,600'), ('6500', '฿0'), ('156500.92', '฿150,000.92'),
+                           ('1241067.89', '฿1,234,567.89')]:
+        if cash:
+            hero.locator('.l-rec').click()
+            root.get_by_label('เงินสดที่มีอยู่จริงตอนนี้ (บาท)', exact=True).fill(cash)
+            root.get_by_role('button', name='ยืนยันยอดจริง').click()
+            amount.wait_for()
+            assert '✓ ตรงเงินจริง' in hero.inner_text() and 'โดยประมาณ' not in hero.inner_text()
+            assert not hero.locator('.l-sf').count()
+        assert amount.inner_text() == expected
+        assert amount.locator('small').inner_text() == (expected[-3:] if '.' in expected else '')
+        for width in (320, 360, 375, 382, 390, 430):
+            page.set_viewport_size({'width': width, 'height': 810})
+            issues = root.evaluate("""root => {
+                const html = document.documentElement, body = document.body, bad = [];
+                const hero = root.querySelector('.l-hero'), value = hero.querySelector('.life-amount');
+                const small = value.querySelector('small');
+                for (const size of ['sm','md','lg']) for (const theme of ['light','dark','shield']) {
+                    html.classList.toggle('vroomi-font-md', size === 'md');
+                    html.classList.toggle('vroomi-font-lg', size === 'lg');
+                    body.classList.toggle('dark-mode', theme !== 'light');
+                    body.classList.toggle('eye-shield-on', theme === 'shield');
+                    const fail = msg => bad.push([size, theme, msg]);
+                    if (html.scrollWidth > innerWidth || root.scrollWidth > root.clientWidth) fail('page overflow');
+                    if ([hero, ...hero.querySelectorAll('.l-glass > div')].some(
+                        e => getComputedStyle(e).backdropFilter !== 'none')) fail('glass blur');
+                    const ratio = parseFloat(getComputedStyle(small).fontSize) / parseFloat(getComputedStyle(value).fontSize);
+                    if (ratio < .55 || ratio > .60 || getComputedStyle(small).verticalAlign !== 'baseline') fail('decimal');
+                    if (value.offsetHeight > parseFloat(getComputedStyle(value).lineHeight)+1) fail('wrapped amount');
+                    for (const el of root.querySelectorAll('button, .life-amount, .l-glass b, .l-dpill, .l-mlbl')) {
+                        const r = el.getBoundingClientRect();
+                        if (!r.width) continue;
+                        if (el.matches('button') && (r.width < 44 || r.height < 44)) fail('target '+el.textContent);
+                        if (r.left < 0 || r.right > innerWidth || el.scrollWidth > el.clientWidth+1
+                            || getComputedStyle(el).textOverflow === 'ellipsis') fail('clip '+el.textContent);
+                    }
+                }
+                return bad;
+            }""")
+            assert not issues, (width, expected, issues)
+    prev = root.get_by_role('button', name='เดือนก่อน')
+    nxt = root.get_by_role('button', name='เดือนถัดไป')
+    assert nxt.is_disabled()
+    prev.press('Enter')
+    assert 'พฤศจิกายน 2569' in root.locator('.l-mlbl').inner_text()
+    assert 'ยอดสุทธิของเดือน' in hero.inner_text()
+    assert not hero.locator('.l-rec,.l-dpill,.l-glass').count()
+    nxt.click()
+    assert amount.inner_text() == expected and nxt.is_disabled()
+    prev.click()
+    root.get_by_role('button', name='กลับเดือนนี้').click()
+    assert amount.inner_text() == expected
+    root.get_by_role('button', name='ข้อมูลบนเครื่อง').press('Enter')
+    assert root.get_by_role('button', name='สำรองเป็นไฟล์ JSON').is_visible()
+    assert root.get_by_role('button', name='เลือกไฟล์สำรอง (.json)').is_disabled()
+    root.get_by_role('button', name='‹ กลับ').click()
+    assert amount.inner_text() == expected
+    assert not errors, errors
+    ctx.close()
+    print('PASS 5: 216 currency/viewport/font/theme cases, Free blur, history, settings and reconciliation')
+
+
+def emerald_motion(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=360, plus=True)
+    root = page.locator('#vroomi-life')
+    arc = root.locator('.l-darc').first
+    assert not root.locator('.l-blur').count()
+    assert arc.get_attribute('tabindex') == '0'
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0.24s'
+    arc.press('Enter')
+    assert arc.get_attribute('stroke-width') == '24'
+    assert '100%' in root.locator('.l-dcen').inner_text()
+    arc.press('Space')
+    assert arc.get_attribute('stroke-width') == '20'
+    root.get_by_role('tab', name='จดรายจ่าย').click()
+
+    # Freeze only the frame queue after startup. Real form submission still uses Web Locks.
+    page.evaluate("""() => {
+        const q = new Map(), root = document.querySelector('#vroomi-life');
+        let id = 0, cancelled = 0;
+        performance.now = () => 1000;
+        window.requestAnimationFrame = cb => { q.set(++id, cb); return id; };
+        window.cancelAnimationFrame = key => { if (q.delete(key)) cancelled++; };
+        window.readFrame = ms => {
+            if (ms != null) {
+                const callbacks = Array.from(q.values());
+                q.clear();
+                for (const cb of callbacks) cb(1000 + ms);
+            }
+            return [root.querySelector('.life-amount')?.textContent,
+                    root.querySelectorAll('.l-fil')[1]?.style.width, q.size, cancelled];
+        };
+        window.spend = () => new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(Error('Expense form did not save')), 5000);
+            const form = root.querySelector('form');
+            form.querySelector('input[inputmode="decimal"]').value = '500';
+            const observer = new MutationObserver(() => {
+                if (!form.isConnected) { clearTimeout(timeout); observer.disconnect(); resolve(readFrame()); }
+            });
+            observer.observe(root, {childList:true, subtree:true});
+            form.requestSubmit();
+        });
+    }""")
+    assert page.evaluate('spend()')[:3] == ['-฿1,600', '20%', 1]
+    assert page.evaluate('readFrame(120)')[:3] == ['-฿2,037.50', '28.75%', 1]
+    assert page.evaluate('readFrame(240)')[:3] == ['-฿2,100', '30%', 0]
+    assert page.evaluate('spend()')[:3] == ['-฿2,100', '30%', 1]
+    rerender = """() => { document.querySelector('.l-seg [aria-selected=true]').click(); return readFrame(); }"""
+    assert page.evaluate(rerender) == ['-฿2,600', '40%', 0, 1]
+    assert page.evaluate(rerender) == ['-฿2,600', '40%', 0, 1]
+    assert page.evaluate('spend()')[:3] == ['-฿2,600', '40%', 1]
+    assert page.evaluate("() => { document.querySelector('#tab-btn-today').click(); return readFrame(0); }")[2:] == [0, 2]
+    assert page.evaluate("() => { document.querySelector('#tab-btn-life').click(); return readFrame(0); }")[:3] == ['-฿3,100', '50%', 0]
+    assert page.evaluate('spend()')[2] == 1
+    page.evaluate("document.body.classList.add('dark-mode','eye-shield-on')")
+    assert page.evaluate('readFrame(60)')[:3] == ['-฿3,600', '60%', 0]
+    assert page.evaluate('spend()')[:3] == ['-฿4,100', '70%', 0]
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate('spend()')[:3] == ['-฿4,600', '80%', 0]
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    assert not errors, errors
+    ctx.close()
+    print('PASS 6: Plus donut keyboard, 240ms easing, prior bars, cancellation, Eye Shield and reduced motion')
+
+
 def main():
     server, url = start_server()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(executable_path=os.getenv('VROOMI_CHROME'))
 
             # 1. Full functional flow: button, 4 steps, swipe, reopen reset, focus trap, Escape, zero mutation
             ctx, page, errors = open_life_page(browser, url, width=375, height=812, seed=True)
@@ -436,6 +581,8 @@ def main():
             ctx.close()
             print('PASS 4: 118% font scale + prefers-reduced-motion verified with 0 overflow and 0 CSP errors')
 
+            emerald_matrix(browser, url)
+            emerald_motion(browser, url)
             browser.close()
     finally:
         server.shutdown()
