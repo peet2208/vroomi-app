@@ -17,6 +17,28 @@ const el = (t, txt, c, a) => { const n = document.createElement(t); if (txt != n
 const bx = (c, ...ch) => { const d = el('div', null, c); d.append(...ch); return d; };
 const bt = (lbl, fn, c, a) => { const b = el('button', lbl, c, a); b.type = 'button'; b.onclick = fn; return b; };
 const pl = (t, c) => el('span', t, 'l-pill ' + c);
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (t, a) => at(document.createElementNS(NS, t), a);
+const mkIco = (cls, parts) => {
+  const s = svgEl('svg', { viewBox: '0 0 20 20', class: 'l-svg ' + cls, 'aria-hidden': 'true', focusable: 'false' });
+  for (const [t, a] of parts) s.append(svgEl(t, a));
+  return s;
+};
+const helpIco = () => mkIco('l-hico', [
+  ['circle', { cx: 10, cy: 10, r: 8.2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7 }],
+  ['path', { d: 'M7.7 7.6a2.35 2.35 0 0 1 4.55.8c0 1.4-2.25 1.85-2.25 3.15', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' }],
+  ['circle', { cx: 10, cy: 14.5, r: 1.05, fill: 'currentColor' }]
+]);
+const infoIco = () => mkIco('l-iico', [
+  ['circle', { cx: 10, cy: 10, r: 8.2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7 }],
+  ['path', { d: 'M10 9.1v4.4', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }],
+  ['circle', { cx: 10, cy: 6.2, r: 1.05, fill: 'currentColor' }]
+]);
+const infoHint = (txt, cls = '') => {
+  const p = el('p', null, 'l-hint' + (cls ? ' ' + cls : ''));
+  p.append(infoIco(), el('span', txt));
+  return p;
+};
 
 const RC = 'l-hd', G2 = 'grid grid-cols-2 gap-2', TB = 'tabular whitespace-nowrap';
 const T_DRV = 'กำไรสุทธิจากการขับรถ', T_AUTO = 'ซิงก์อัตโนมัติ · อ่านอย่างเดียว', T_AMT = 'จำนวนเงิน (บาท)', T_CARD = 'รูดบัตรเป็นช่วยจำ นับเงินสดเมื่อจ่ายบิลจริง';
@@ -43,7 +65,7 @@ function fld(lbl, val = '', type = 'text', opts = []) {
 function mount(dr) {
   const root = dr.root, panel = el('div', null, 'grid gap-3'), toast = el('div', null, 'l-toast', { role: 'status', 'aria-live': 'polite' });
   root.replaceChildren(panel, toast);
-  let store, state, draft, tab = 'bills', busy = 0, timer, open = 0;
+  let store, state, draft, tab = 'bills', busy = 0, timer, open = 0, closeQG = null;
   const cur = () => bangkok().slice(0, 7);
   let month = cur();
   const defD = () => month === cur() ? bangkok() : month + '-01';
@@ -60,7 +82,7 @@ function mount(dr) {
     root.classList.toggle('hidden', !open);
     dr.tab.classList.toggle('active', !!open);
     at(dr.tab, { 'aria-current': open ? 'page' : 'false' });
-    if (!open) { draft = dr.active() && hasDraft() ? Array.from(panel.childNodes) : null; panel.replaceChildren(); clrT(); return; }
+    if (!open) { closeQG?.(0); draft = dr.active() && hasDraft() ? Array.from(panel.childNodes) : null; panel.replaceChildren(); clrT(); return; }
     dr.hideDriver(); panel.replaceChildren(); clrT();
     try {
       store = lifeStore(dr); const loaded = store.read();
@@ -70,6 +92,7 @@ function mount(dr) {
     } catch (e) { warn(e); }
   }
   function release() {
+    closeQG?.(0);
     clearTimeout(timer); const was = open; open = 0;
     document.body.classList.remove('life-open'); root.classList.add('hidden');
     dr.tab.classList.remove('active'); at(dr.tab, { 'aria-current': 'false' });
@@ -256,6 +279,7 @@ function mount(dr) {
     card.append(bx('l-hft',
       el('div', c?.reserves > 0 ? 'เงินสด ' + thb(c.available) + ' · กันไว้ ' + thb(c.reserves) : 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular'),
       ...(resParts.length ? [el('div', resParts.join(' + '), 'l-rhint tabular')] : []),
+      ...(c?.reserves > 0 ? [infoHint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', 'l-hft-hint')] : []),
       bx('inline-flex items-center gap-1.5 flex-wrap', pl('เก็บในเครื่อง', 'l-p-o'), el('span', 'ยังไม่ได้ซิงก์'))));
     return card;
   }
@@ -279,14 +303,16 @@ function mount(dr) {
       const fil = el('div', null, 'l-fil'); fil.style.width = pct + '%';
       const trk = bx('l-trk' + (p.over ? ' ov' : ''), fil);
       if (m.cash) { const mk = el('span', null, 'l-pace', { 'aria-hidden': 'true' }); mk.style.left = pace.toFixed(1) + '%'; trk.append(mk); }
-      list.append(bx('', bx(RC + ' mb-1', lb, rt), trk));
+      list.append(bx('', bx(RC + ' mb-1', lb, rt), trk, ...(k === 'saving' ? [infoHint('เก็บเงินจริงแล้ว กด + ออมเงิน', 'l-sav-hint')] : [])));
     }
     return bx('l-card', bx(RC, el('h2', 'งบชีวิตเดือนนี้'), bt('ดูแผนเดิม >', () => { setOpen(0); dr.planner(); }, 'l-lnk')), list,
       el('p', !m.budget ? 'แตะ "ดูแผนเดิม >" เพื่อตั้งงบ' : m.cash ? 'เส้นตั้ง = วันที่ ' + dayN + '/' + maxD + ' ของเดือน' : '', 'l-sub mt-2'));
   }
 
   function buildBills(m) {
-    const w = bx('l-card', bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : 'จ่ายครบแล้ว', 'l-sub tabular')), bt('+ เพิ่มบิล', () => editBill(), 'l-pri')));
+    const w = bx('l-card',
+      bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : 'จ่ายครบแล้ว', 'l-sub tabular')), bt('+ เพิ่มบิล', () => editBill(), 'l-pri')),
+      infoHint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้'));
     const all = [...m.carry, ...m.bills];
     if (!all.length) { w.append(el('p', 'ยังไม่มีบิล แตะ "+ เพิ่มบิล"', 'l-sub mt-2')); return w; }
     const list = bx('grid gap-2 mt-2.5');
@@ -318,7 +344,7 @@ function mount(dr) {
   }
 
   function buildExpenses(m) {
-    const w = bx('l-card', bx(RC, el('h2', 'จดรายจ่าย'))), c = entryCtl('expense'), chs = [], chips = bx('flex flex-wrap gap-1.5 my-2.5');
+    const w = bx('l-card', bx(RC, el('h2', 'จดรายจ่าย')), infoHint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง')), c = entryCtl('expense'), chs = [], chips = bx('flex flex-wrap gap-1.5 my-2.5');
     for (const [lbl, k, n, cat] of [['+ 🍜 อาหาร', 'expense', 'อาหาร', categories[1]], ['+ ☕ กาแฟ', 'expense', 'กาแฟ', categories[1]], ['+ 💳 บัตรเครดิต/ผ่อนของ', 'card', 'บัตรเครดิต/ผ่อนของ', ''], ['+ 🐷 ออมเงิน', 'deposit', 'ออมเงิน', '']]) {
       const b = bt(lbl, () => { c.tSel.inp.value = k; c.nm.inp.value = n; if (cat) c.cat.inp.value = cat; c.sync(); for (const x of chs) at(x, { 'aria-pressed': String(x === b) }); c.amt.inp.focus(); }, 'l-chip', { 'aria-pressed': 'false' });
       chs.push(b); chips.append(b);
@@ -421,6 +447,172 @@ function mount(dr) {
     return bx('l-card l-guide', bx(RC, el('h2', 'เริ่มใช้งานง่ายๆ 3 ขั้นตอน'), hide), list);
   }
 
+  function openQuickGuide(trigger) {
+    closeQG?.(0);
+    let idx = 0;
+    const prevFocus = trigger || document.activeElement;
+    const ttl = el('h2', '', 'l-qg-ttl', { id: 'l-qg-title' });
+    const clsBtn = bt('×', () => close(1), 'l-qg-cls', { 'aria-label': 'ปิดวิธีใช้' });
+    const dots = [];
+    const dotRow = bx('l-qg-dots');
+    at(dotRow, { role: 'group', 'aria-label': 'ความคืบหน้าวิธีใช้' });
+    for (let i = 0; i < 4; i++) {
+      const db = bt('', () => draw(i), 'l-qg-dot', { 'aria-label': 'ขั้นตอน ' + (i + 1) + ' จาก 4' });
+      db.append(el('span', null, 'l-qg-dot-in', { 'aria-hidden': 'true' }));
+      dots.push(db);
+      dotRow.append(db);
+    }
+    const body = bx('l-qg-body');
+    const backBtn = bt('ย้อนกลับ', () => idx > 0 && draw(idx - 1), 'l-gho');
+    const nextBtn = bt('ถัดไป →', () => idx < 3 ? draw(idx + 1) : close(1), 'l-pri');
+    const sheet = bx('l-qg',
+      bx('l-qg-hd', el('span', null, 'l-qg-grab', { 'aria-hidden': 'true' }), bx('l-qg-top', ttl, clsBtn), dotRow),
+      body,
+      bx('l-qg-ft', backBtn, nextBtn));
+    at(sheet, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'l-qg-title' });
+    const ov = bx('l-qg-ov', sheet);
+    ov.onclick = e => { if (e.target === ov) close(1); };
+
+    const exBadge = () => pl('ตัวอย่าง', 'l-qg-ex');
+    const tipBox = txt => bx('l-qg-tip', el('span', '💡', 'l-qg-tip-ico', { 'aria-hidden': 'true' }), el('span', txt));
+    const stepNodes = [
+      () => {
+        const row = (l, v, c = '') => bx('l-qg-row' + (c ? ' ' + c : ''), el('span', l), el('strong', v, TB));
+        const demo = bx('l-qg-demo', exBadge(),
+          bx('l-qg-calc',
+            row('เงินที่มี', '฿3,000'),
+            row('บิลที่ต้องกันไว้', '฿3,500'),
+            row('เป้าออมที่ยังขาด', '฿500'),
+            row('ยังขาดอีก', '−฿1,000', 'l-qg-res')));
+        return [
+          el('h3', 'มีเงินอยู่ ทำไมยังติดลบ?', 'l-qg-sttl'),
+          demo,
+          el('p', 'Vroomi ช่วยกันเงินไว้จ่ายบิลและเก็บออมตามเป้า ถ้ายอดติดลบ แปลว่ายังหาเงินไม่ครบตามแผนเดือนนี้', 'l-qg-desc'),
+          tipBox('เงินยังอยู่ในมือ แต่มีส่วนที่ต้องเก็บไว้ใช้แล้วนะ')
+        ];
+      },
+      () => {
+        const col = (hd, items, cls = '') => {
+          const ul = el('ul', null, 'l-qg-ul');
+          for (const it of items) ul.append(el('li', it));
+          return bx('l-qg-col' + (cls ? ' ' + cls : ''), el('div', hd, 'l-qg-col-h'), ul);
+        };
+        const demo = bx('l-qg-demo', exBadge(),
+          bx('l-qg-cols',
+            col('🚗 จดวันนี้', ['ค่าน้ำมัน', 'ค่างวดรถที่หักแล้ว', 'ค่าดูแลรถ']),
+            col('🌱 ชีวิต', ['ค่าเช่าห้อง', 'ค่ากินอยู่ส่วนตัว', 'ผ่อนประกันส่วนตัว'], 'l-qg-col-life')),
+          el('div', 'เงินก้อนเดียว จดแค่ครั้งเดียว', 'l-qg-note'));
+        return [
+          el('h3', 'จดตรงไหน เงินถึงไม่หักซ้ำ?', 'l-qg-sttl'),
+          demo,
+          el('p', 'กำไรจากการขับรถส่งมาหน้าชีวิตให้อัตโนมัติแล้ว จดเพิ่มเฉพาะค่าใช้จ่ายส่วนตัวที่ยังไม่เคยหัก', 'l-qg-desc'),
+          tipBox('ค่าข้าวระหว่างวิ่ง ถ้าจดในหน้าแรกแล้ว ไม่ต้องจดที่นี่อีก')
+        ];
+      },
+      () => {
+        const bars = bx('l-qg-bars');
+        for (const [nm, val, pct] of [
+          ['ที่พัก', '฿3,000/3,000 (100%)', 100],
+          ['ค่ากินอยู่', '฿1,500/5,000 (30%)', 30],
+          ['น้ำไฟเน็ต', '฿400/1,000 (40%)', 40],
+          ['เงินออมเป้าหมาย', '฿500/2,000 (25%)', 25]
+        ]) {
+          const fil = el('div', null, 'l-fil'); fil.style.width = pct + '%';
+          bars.append(bx('l-qg-bar', bx('l-qg-brow', el('span', nm, 'font-semibold'), el('span', val, 'l-sub ' + TB)), bx('l-trk', fil)));
+        }
+        const demo = bx('l-qg-demo', exBadge(), bars, el('div', 'ตั้งเป้าออม ≠ ออมแล้ว', 'l-qg-cap'));
+        return [
+          el('h3', 'หลอดงบขยับยังไง?', 'l-qg-sttl'),
+          demo,
+          el('p', 'งบมาจากหน้าวางแผนเป้าหมายชีวิต เมื่อจดรายจ่ายหรือจ่ายบิล หลอดหมวดนั้นจะเพิ่มขึ้น ส่วนเงินออมต้องจดเมื่อเก็บเงินจริง', 'l-qg-desc'),
+          tipBox('เก็บเงินแล้ว กด จดรายจ่าย → + 🐷 ออมเงิน เพื่อให้หลอดออมขยับ')
+        ];
+      },
+      () => {
+        const tl = el('ol', null, 'l-qg-tl');
+        for (const [k, d] of [
+          ['🚗 หลังเลิกวิ่ง', 'จดยอดหน้าแรก กำไรเข้าชีวิตอัตโนมัติ'],
+          ['☀️ ระหว่างวัน', 'กดจดรายจ่ายส่วนตัว'],
+          ['🧾 วันบิลออก', 'เพิ่มบิลจริง จ่ายแล้วกดยืนยันจ่ายแล้ว'],
+          ['💰 เงินเดือนเข้า', 'กดรายได้หลายทางแล้วบันทึกรับแล้ว'],
+          ['🌱 วันที่เก็บเงิน', 'กดออมเงินตามยอดจริง']
+        ]) {
+          const li = el('li', null, 'l-qg-tli');
+          li.append(el('span', null, 'l-qg-tldot', { 'aria-hidden': 'true' }),
+            bx('l-qg-tlt', el('strong', k), el('span', d)));
+          tl.append(li);
+        }
+        const demo = bx('l-qg-demo', exBadge(), tl);
+        return [
+          el('h3', 'ใช้ทุกวัน ง่ายแค่นี้', 'l-qg-sttl'),
+          demo,
+          el('p', 'จดตามจังหวะชีวิต แล้วเปิดดูว่าวันนี้ยังใช้เงินได้อีกเท่าไร', 'l-qg-desc'),
+          tipBox('สร้างบิลไว้แล้ว ให้กดจ่ายที่บิลเดิม ไม่ต้องจดรายจ่ายซ้ำ')
+        ];
+      }
+    ];
+
+    function draw(next) {
+      idx = Math.max(0, Math.min(3, next));
+      ttl.textContent = 'วิธีใช้สมุดชีวิต · ' + (idx + 1) + '/4';
+      dots.forEach((d, i) => {
+        d.classList.toggle('active', i === idx);
+        if (i === idx) d.setAttribute('aria-current', 'step');
+        else d.removeAttribute('aria-current');
+      });
+      backBtn.disabled = idx === 0;
+      nextBtn.textContent = idx === 3 ? 'เข้าใจแล้ว ✓' : 'ถัดไป →';
+      body.replaceChildren(bx('l-qg-slide', ...stepNodes[idx]()));
+      body.scrollTop = 0;
+    }
+
+    let sx = 0, sy = 0, swiping = 0;
+    body.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; swiping = 1;
+    }, { passive: true });
+    body.addEventListener('touchcancel', () => { swiping = 0; }, { passive: true });
+    body.addEventListener('touchend', e => {
+      if (!swiping || !e.changedTouches.length) return;
+      swiping = 0;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (dx < 0 && idx < 3) draw(idx + 1);
+        else if (dx > 0 && idx > 0) draw(idx - 1);
+      }
+    }, { passive: true });
+
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(1); return; }
+      if (e.key === 'ArrowRight' && idx < 3) { e.preventDefault(); draw(idx + 1); return; }
+      if (e.key === 'ArrowLeft' && idx > 0) { e.preventDefault(); draw(idx - 1); return; }
+      if (e.key !== 'Tab') return;
+      const fs = [...sheet.querySelectorAll('button:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+      if (!fs.length) return;
+      const first = fs[0], last = fs[fs.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !sheet.contains(document.activeElement)) { e.preventDefault(); last.focus(); }
+      } else if (document.activeElement === last || !sheet.contains(document.activeElement)) {
+        e.preventDefault(); first.focus();
+      }
+    }
+
+    function close(restore = 1) {
+      removeEventListener('keydown', onKey, true);
+      document.body.classList.remove('l-qg-lock');
+      ov.remove();
+      closeQG = null;
+      if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+    }
+
+    closeQG = close;
+    draw(0);
+    document.body.classList.add('l-qg-lock');
+    root.append(ov);
+    addEventListener('keydown', onKey, true);
+    clsBtn.focus();
+  }
+
   function render(keepScroll = 0) {
     const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
@@ -428,14 +620,19 @@ function mount(dr) {
     const next = bt('›', () => step(1), 'l-ico', { 'aria-label': 'เดือนถัดไป' });
     const mgr = bt('⚙', openFiles, 'l-ico', { 'aria-label': 'ข้อมูลบนเครื่อง' });
     prev.disabled = month === '1900-01'; next.disabled = month === cur();
-    const hd = el('h1'); hd.append(el('span', thaiM(month)), pl('Beta', 'l-beta'));
+    const hd = el('h1', null, 'l-title');
+    hd.append(el('span', '🌱 ชีวิต'), pl('Beta', 'l-beta'));
+    const helpBtn = bt('', null, 'l-help', { 'aria-label': 'วิธีใช้สมุดชีวิต', 'aria-haspopup': 'dialog' });
+    helpBtn.append(helpIco(), el('span', 'วิธีใช้'));
+    helpBtn.onclick = () => openQuickGuide(helpBtn);
     const seg = bx('l-seg'); at(seg, { role: 'tablist', 'aria-label': 'หมวดจัดการชีวิต' });
     for (const [id, lbl] of [['bills', 'บิลจริง'], ['income', 'รายได้หลายทาง'], ['expense', 'จดรายจ่าย']]) {
       seg.append(bt(lbl, () => { tab = id; render(1); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
     }
     const guide = buildGuide();
     show([
-      bx('flex items-center gap-1.5', prev, hd, next, mgr),
+      bx('l-top', hd, helpBtn),
+      bx('flex items-center gap-1.5', prev, el('div', thaiM(month), 'l-mlbl'), next, mgr),
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
       ...(guide ? [guide] : []),
       buildHero(m), buildIncomeCard(m), buildBudgetCard(m, today), seg,

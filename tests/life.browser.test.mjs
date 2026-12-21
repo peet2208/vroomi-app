@@ -333,7 +333,7 @@ test('Hero reconcile, quick chips, expense CRUD, unsafe text, backup, Life-only 
   await fill('จำนวนเงิน (บาท)', '42.35');
   await click('บันทึกรายการ');
   await balance('฿2,477.65');
-  assert.equal(await root.locator('img, svg:not(.l-donut)').count(), 0);
+  assert.equal(await root.locator('img, svg:not(.l-donut):not(.l-svg)').count(), 0);
   assert.equal(await root.locator('svg.l-donut').count(), 1);
   await click('แก้ไข');
   await fill('จำนวนเงิน (บาท)', '45');
