@@ -309,6 +309,72 @@ function mount(dr) {
     return w;
   }
 
+  function buildPlusCard(m, isPlus) {
+    const [cH, cF, cU, cC, cL, cO] = categories, bLbl = Object.fromEntries(bMeta), over = m.progress.filter(p => p.over);
+    const segs = [
+      ['เงินออม', Math.max(0, m.savings), '#8DB196', 'l-mps'],
+      ['กินอยู่/ทั่วไป', Math.max(0, m.byCategory[cF] + m.byCategory[cL] + m.byCategory[cO]), '#D8B06B', 'l-mph'],
+      ['ที่พัก/บิล/ผ่อน', Math.max(0, m.byCategory[cH] + m.byCategory[cU] + m.byCategory[cC]), '#9AA3B0', 'l-mpl']
+    ];
+    const tot = segs.reduce((a, s) => a + s[1], 0), NS = 'http://www.w3.org/2000/svg', mk = (t, a) => at(document.createElementNS(NS, t), a);
+    const svg = mk('svg', { viewBox: '0 0 140 140', class: 'l-donut', role: 'img', 'aria-label': 'สัดส่วนการใช้เงินและออมเดือนนี้' });
+    svg.append(mk('circle', { cx: 70, cy: 70, r: 52, fill: 'none', stroke: 'var(--lt)', 'stroke-width': 20 }));
+    const dSeg = !isPlus && !tot ? segs.map((s, i) => [s[0], [28, 42, 30][i], s[2], s[3]]) : segs;
+    const dTot = dSeg.reduce((a, s) => a + s[1], 0);
+    let sel = -1, a0 = -Math.PI / 2;
+    const arcs = [], pills = [], cT = el('span', tot ? 'ใช้และออมรวม' : 'ยังไม่มีรายจ่าย'), cV = el('b', thb(tot)), cP = el('span', '');
+    const select = i => {
+      sel = sel === i ? -1 : i;
+      arcs.forEach((a, k) => a && at(a, { 'stroke-width': sel === k ? 24 : 20 }));
+      pills.forEach((p, k) => at(p, { 'aria-pressed': String(sel === k) }));
+      if (sel < 0) { cT.textContent = tot ? 'ใช้และออมรวม' : 'ยังไม่มีรายจ่าย'; cV.textContent = thb(tot); cP.textContent = ''; }
+      else { const [l, v] = segs[sel]; cT.textContent = l; cV.textContent = thb(v); cP.textContent = (tot ? Math.round(v / tot * 100) : 0) + '%'; }
+    };
+    const pt = a => [(70 + 52 * Math.cos(a)).toFixed(1), (70 + 52 * Math.sin(a)).toFixed(1)];
+    dSeg.forEach(([l, v, col], i) => {
+      if (!dTot || !v) return;
+      const sp = Math.min(2 * Math.PI - .002, v / dTot * 2 * Math.PI), a1 = a0 + sp, [x1, y1] = pt(a0), [x2, y2] = pt(a1), [mx, my] = pt(a0 + sp / 2);
+      const arc = mk('path', { d: `M${x1} ${y1} A52 52 0 ${sp > Math.PI ? 1 : 0} 1 ${x2} ${y2}`, fill: 'none', stroke: col, 'stroke-width': 20, 'pointer-events': 'stroke', 'data-mid': `${mx},${my}`, class: isPlus ? 'l-darc' : '' });
+      if (isPlus) {
+        at(arc, { role: 'button', tabindex: '0', 'aria-label': l + ' ' + Math.round(v / dTot * 100) + '% ' + thb(v) });
+        arc.onclick = () => select(i);
+        arc.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } };
+      }
+      a0 = a1; arcs[i] = arc; svg.append(arc);
+    });
+    const dWrap = bx('l-dwrap', svg, bx('l-dcen', cT, cV, cP)), pRow = bx('flex flex-wrap justify-center gap-1.5');
+    segs.forEach(([l, v, col, cls], i) => {
+      const dot = el('span', null, 'l-dot'), p = bt('', () => isPlus && select(i), 'l-mp ' + cls, { 'aria-pressed': 'false' });
+      dot.style.background = col;
+      p.append(dot, el('span', l), el('span', (tot ? Math.round(v / tot * 100) : 0) + '%', TB), el('span', thb(v), TB));
+      if (!isPlus) p.tabIndex = -1;
+      pills.push(p); pRow.append(p);
+    });
+    const card = bx('l-card l-plus', bx(RC, el('span', '✦ Life Insight · Plus', 'l-pb'), el('span', isPlus ? 'สมาชิก Plus' : '฿249/ปี', 'l-sub ' + TB)));
+    if (!isPlus) {
+      const fact = over.length ? 'เดือนนี้เกินงบ ' + over.length + ' หมวด (' + over.map(p => bLbl[p.key]).join(', ') + ')'
+        : m.carry.length ? 'มีบิลเลยกำหนด ' + m.carry.length + ' รายการ รวม ' + thb(m.arrears)
+          : m.pending ? 'มีบิลรอจ่ายเดือนนี้รวม ' + thb(m.pending)
+            : m.budget?.saving ? 'ออมได้แล้ว ' + Math.round(Math.max(0, m.savings) / m.budget.saving * 100) + '% ของเป้าเดือนนี้'
+              : 'เดือนนี้จดไปแล้ว ' + m.actual.length + ' รายการ';
+      card.append(at(bx('l-blur', dWrap, pRow), { 'aria-hidden': 'true' }), el('p', fact, 'l-fact'), bt('✦ ปลดล็อก Life Insight · ฿249/ปี', () => dr.openPlus(), 'l-gold'));
+      return card;
+    }
+    const burden = m.bills.reduce((a, b) => a + (b.paid ? b.paid.amount : 0), 0) + m.outstanding;
+    const creditB = [...m.carry, ...m.bills].reduce((a, b) => a + (b.version.category === cC && (b.paid || b.version.active) ? (b.paid?.amount ?? b.version.amount) : 0), 0);
+    const totIn = m.profit + m.salary + m.income, ratio = totIn > 0 && burden ? Math.round(burden / totIn * 100) + '% ของเงินเข้า' : '', savT = m.budget?.saving ?? 0;
+    const savSub = savT ? (m.savings >= savT ? 'ถึงเป้าออม ' + thb(savT) + ' แล้ว ✓' : Math.round(Math.max(0, m.savings) / savT * 100) + '% ของเป้า ' + thb(savT) + ' · เหลือ ' + thb(savT - m.savings)) : 'ตั้งเป้าออมในแผนเดิมเพื่อติดตาม';
+    const r2 = (t, s, v) => bx('flex items-center justify-between gap-2 py-2 text-sm', bx('', el('div', t, 'font-bold'), el('div', s, 'l-sub')), el('strong', thb(v), TB));
+    card.append(dWrap, pRow, bx('l-split',
+      bx('py-2 text-sm', el('div', 'หมวดเกินงบเดือนนี้', 'font-bold'),
+        over.length ? bx('flex flex-wrap gap-1.5 mt-1', ...over.map(p => pl(bLbl[p.key] + ' +' + thb(p.actual - p.target), 'l-p-l ' + TB)))
+          : el('div', m.budget ? 'ยังไม่เกินงบทุกหมวด ✓' : 'ยังไม่ตั้งงบในแผนเดิม', 'l-sub')),
+      r2('ภาระบิลและผ่อน', [creditB ? 'บัตร/ผ่อน ' + thb(creditB) : '', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : 'จ่ายบิลครบแล้ว', ratio].filter(Boolean).join(' · '), burden),
+      r2('ความคืบหน้าเงินออมจริง', savSub, m.savings)
+    ));
+    return card;
+  }
+
   function render() {
     const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
@@ -325,6 +391,7 @@ function mount(dr) {
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
       buildHero(m), buildIncomeCard(m), buildBudgetCard(m, today), seg,
       tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m),
+      buildPlusCard(m, Boolean(snap.plus)),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     );
   }

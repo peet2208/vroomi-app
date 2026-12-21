@@ -332,7 +332,8 @@ test('Hero reconcile, quick chips, expense CRUD, unsafe text, backup, Life-only 
   await fill('จำนวนเงิน (บาท)', '42.35');
   await click('บันทึกรายการ');
   await balance('฿2,477.65');
-  assert.equal(await root.locator('svg,img').count(), 0);
+  assert.equal(await root.locator('img, svg:not(.l-donut)').count(), 0);
+  assert.equal(await root.locator('svg.l-donut').count(), 1);
   await click('แก้ไข');
   await fill('จำนวนเงิน (บาท)', '45');
   await click('บันทึก');
@@ -542,3 +543,76 @@ test('no Life JS or CSS before first open, even when preview is enabled', async 
   await lifeUI(page).balance('฿0');
   assert.deepEqual(await requests(), ['/vroomi-life.css', '/vroomi-life.js']);
 });
+
+test('Batch 04 • Free User View shows blurred Morandi preview, 1 deterministic fact and soft gold CTA (zero AI calls)', async t => {
+  const page = await launch(t, true, 390);
+  const aiCalls = [];
+  page.on('request', r => { if (r.url().includes('/api/ai')) aiCalls.push(r.url()); });
+  await page.clock.setFixedTime(fixedTime);
+  const seededCfg = { ...inputs.vroomi_cfg_v1, lifeGoal: { home: 6500, family: 3000, utilities: 1800, saving: 4000, days: 26 } };
+  await page.evaluate(data => {
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, JSON.stringify(value));
+  }, { ...inputs, vroomi_cfg_v1: seededCfg, 'vroomi_life_v1:legacy': synthetic() });
+  // Load WITHOUT ?plus=preview -> Free user view
+  await page.goto(new URL('/', page.url()).href);
+  await page.waitForFunction(() => document.querySelector('#goal-target-lbl').textContent.includes('1,350'));
+  const { root, openLife, click } = lifeUI(page);
+  await openLife();
+  const plusCard = root.locator('.l-plus');
+  await plusCard.waitFor();
+  assert.equal(await plusCard.locator('.l-blur svg.l-donut').count(), 1);
+  assert.match(await plusCard.locator('.l-fact').innerText(), /เกินงบ 2 หมวด/);
+  assert.equal(await plusCard.getByRole('button', { name: '✦ ปลดล็อก Life Insight · ฿249/ปี', exact: true }).count(), 1);
+  // Zero intrusive popups on open
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await click('✦ ปลดล็อก Life Insight · ฿249/ปี');
+  assert.deepEqual(aiCalls, []);
+  await screen(page, '07-free-390');
+});
+
+test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates center label on tap, and lists over-budget, bill burden and savings', async t => {
+  const page = await launch(t, true, 390);
+  const aiCalls = [];
+  page.on('request', r => { if (r.url().includes('/api/ai')) aiCalls.push(r.url()); });
+  const seededCfg = { ...inputs.vroomi_cfg_v1, lifeGoal: { home: 6500, family: 3000, utilities: 1800, saving: 4000, days: 26 } };
+  await seed(page, { ...inputs, vroomi_cfg_v1: seededCfg, 'vroomi_life_v1:legacy': synthetic() });
+  const { root, openLife } = lifeUI(page);
+  await openLife();
+  const plusCard = root.locator('.l-plus');
+  await plusCard.waitFor();
+  assert.equal(await plusCard.locator('.l-blur').count(), 0);
+  // Verify Morandi Pastel strokes (#8DB196 Sage, #D8B06B Honey, #9AA3B0 Slate)
+  const strokes = await plusCard.locator('svg.l-donut path.l-darc').evaluateAll(els => els.map(e => e.getAttribute('stroke')));
+  assert.deepEqual(strokes, ['#8DB196', '#D8B06B', '#9AA3B0']);
+  // Verify whitespace-nowrap on % and currency inside Pastel Pill Badges
+  const pillNowrap = await plusCard.locator('.l-mp span.whitespace-nowrap').evaluateAll(els => els.every(e => getComputedStyle(e).whiteSpace === 'nowrap'));
+  assert.equal(pillNowrap, true);
+  // Default center shows total (2000 saving + 3500 family + 2200 utilities = 7,700)
+  assert.match(await plusCard.locator('.l-dcen').innerText(), /฿7,700/);
+  // Real pointer tap on first and third SVG arc midpoints -> updates center label accurately
+  const svgEl = plusCard.locator('svg.l-donut');
+  await svgEl.scrollIntoViewIfNeeded();
+  const svgBox = await svgEl.boundingBox();
+  const [mx, my] = (await plusCard.locator('svg.l-donut path.l-darc').first().getAttribute('data-mid')).split(',').map(Number);
+  await page.mouse.click(svgBox.x + mx, svgBox.y + my);
+  assert.match(await plusCard.locator('.l-dcen').innerText(), /เงินออม[\s\S]*฿2,000[\s\S]*26%/);
+  const [sx, sy] = (await plusCard.locator('svg.l-donut path.l-darc').nth(2).getAttribute('data-mid')).split(',').map(Number);
+  await page.mouse.click(svgBox.x + sx, svgBox.y + sy);
+  assert.match(await plusCard.locator('.l-dcen').innerText(), /ที่พัก\/บิล\/ผ่อน[\s\S]*฿2,200[\s\S]*29%/);
+  // Tap Honey pill badge -> updates center label to กินอยู่/ทั่วไป ฿3,500 45%
+  await plusCard.locator('.l-mp.l-mph').click();
+  assert.match(await plusCard.locator('.l-dcen').innerText(), /กินอยู่\/ทั่วไป[\s\S]*฿3,500[\s\S]*45%/);
+  // Tap same pill again -> resets center label to total
+  await plusCard.locator('.l-mp.l-mph').click();
+  assert.match(await plusCard.locator('.l-dcen').innerText(), /ใช้และออมรวม[\s\S]*฿7,700/);
+  // Verify over-budget list, bill burden summary, and actual savings progress
+  const text = await plusCard.innerText();
+  assert.match(text, /ค่ากินอยู่ \+฿500/);
+  assert.match(text, /น้ำไฟเน็ต \+฿400/);
+  assert.match(text, /ภาระบิลและผ่อน/);
+  assert.match(text, /฿10,199/);
+  assert.match(text, /ความคืบหน้าเงินออมจริง/);
+  assert.match(text, /50% ของเป้า ฿4,000/);
+  assert.deepEqual(aiCalls, []);
+});
+

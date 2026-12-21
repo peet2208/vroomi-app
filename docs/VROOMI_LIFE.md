@@ -127,3 +127,26 @@ node --test tests/life.test.mjs tests/life.browser.test.mjs
 - ผลตรวจจริง (Local): `tests/life*.test.mjs` ผ่าน 50/50 (รวม A01–A22, 320/360/390/430/1280px, Light/Dark/Eye Shield, 0 overflow, 0 console/CSP error, touch targets ≥ 44px, WCAG contrast คู่สีใหม่ ≥ 7.61:1), CSP/SRI ผ่าน, TRUST-002 27/27, TRUST-003 58/58
 - ขนาด payload ของ Life หลัง esbuild (Batch 03): JS 31,712 B (engine 11,883 B + UI 19,829 B) + CSS 5,381 B + HTML bridge delta 2,061 B = 39,154 B ก่อนบีบอัด (14,500 B gzip level 9), 0 B เมื่อปิดหรือยังไม่เปิด
 
+## Batch 04 · 21 ธันวาคม 2569 · ฐาน bc37fc4 · Life Insight Plus (฿249/ปี) · STOP GATE
+
+ปรับเฉพาะ `scripts/life-preview-ui.js`, `public/vroomi-life.css`, `tests/life.browser.test.mjs`, ภาพ QA ใน `docs/qa/life/` และบันทึกนี้ โดยคง `public/vroomi-life.js` (Batch 01–02 engine), `public/index.html`, `src/`, `migrations/`, `tests/life.test.mjs` และ `tests/life-accounting.test.mjs` เดิม 100%
+
+- เพิ่มการ์ด `✦ Life Insight · Plus` โทน Soft Sage + Honey-Gold ไว้ด้านล่างของแท็บ `🌱 ชีวิต` โดยอ่านสิทธิ์ `PLUS_PREVIEW` สดจากระบบเดิม (รองรับทั้ง `?plus=preview` และสิทธิ์ทดลอง/สมาชิก Release B โดยไม่มีการเรียก AI หรือ popup กวนใจ)
+- Hero Visual: Inline SVG Donut Chart แบบน้ำหนักเบา (ไม่มี chart library ภายนอก, ใช้ `<path>` แยกส่วนพร้อม `pointer-events="stroke"` เพื่อแตะบนมือถือได้แม่นยำ) ใช้ชุดสี Morandi Pastel (`#8DB196` Sage เงินออม, `#D8B06B` Honey กินอยู่/ทั่วไป, `#9AA3B0` Slate ที่พัก/บิล/ผ่อน) คู่กับ Pastel Pill Badges (`whitespace-nowrap` บน `%` และสกุลเงิน) แตะชิ้นส่วน SVG หรือ pill เพื่ออัปเดตตัวเลขตรงกลางทันที
+- Free User View: แสดงภาพ Morandi Donut แบบ CSS blur อ่อน ๆ + ข้อเท็จจริงแบบ deterministic 1 บรรทัดจากข้อมูลจริง (เช่น จำนวนหมวดที่เกินงบ / บิลเลยกำหนด / บิลรอจ่าย / สัดส่วนออม) + ปุ่มสีทองอ่อน `✦ ปลดล็อก Life Insight · ฿249/ปี` เชื่อมต่อ `#trial-menu` เดิม
+- Plus User View: แสดง Interactive Morandi Donut Chart เต็มรูปแบบ + รายการหมวดที่เกินงบ + สรุปภาระบิลและผ่อนเทียบเงินเข้าเดือนนี้ + ความคืบหน้าเงินออมจริงเทียบเป้า
+- **Life Monthly Report (PDF): ขอชะลอ (Deferred)** เนื่องจากตัวช่วยพิมพ์เดิม `printPlusReport()` / `#plus-print-sheet` ใน `public/index.html` ผูกกับโครงสร้างกะคนขับของ PLUS-003 และมีผลต่อ CSP/SRI และชุดทดสอบ Driver PDF การแยกพิมพ์รายงานฝั่ง Life จะต้องเพิ่มโค้ดและแตะ `public/index.html` เกินขอบเขต <2KB จึงชะลอไว้ในรอบถัดไปตามคำสั่ง CEO เพื่อไม่กระทบ Driver PDF และคุมขนาด payload
+- **ขนาด Payload ของ Life หลัง esbuild (Batch 03 + Batch 04 รวม):**
+  - JS รวม 36,523 B (Batch 01–02 engine ที่ไม่แตะ 11,910 B + Batch 03–04 UI & Plus 24,612 B) · gzip level 9 = 13,510 B
+  - CSS 6,951 B · gzip level 9 = 2,197 B
+  - HTML bridge delta 2,061 B · gzip level 9 = 897 B
+  - รวมทั้งหมดเมื่อเปิดแท็บ Life: **45,535 B ก่อนบีบอัด** (**16,604 B gzip level 9**)
+  - บนหน้าจดวันนี้ (Today) เมื่อปิด flag หรือยังไม่เปิดแท็บ Life: **0 B** (ไม่โหลด `/vroomi-life.js` และ `/vroomi-life.css` ตรวจจาก Performance Resource Timing แล้ว)
+- **Design QA & Verification (Local):**
+  - Life suite (`tests/life.test.mjs`, `tests/life-accounting.test.mjs`, `tests/life.browser.test.mjs`): **52/52 PASS** (รวม A01–A22 เดิม 100% + Batch 03 + Batch 04 Free/Plus)
+  - 24-combo Matrix (`320 / 360 / 390 / 430px` × `100% / 110% / 118%` × Light / Dark + Eye Shield): **24/24 PASS** (0 horizontal overflow, ทุกปุ่ม/ช่องกรอก ≥ 44px)
+  - WCAG Contrast คู่สีใหม่ทุกคู่ ≥ 7.61:1 (Light & Dark), CSP/SRI PASS, Core Node + TRUST 110/110 (รวม TRUST 196/196), SQLite 51/51, EV + Plus Phase 1/Release B Browser 24/24 PASS
+  - ภาพ QA ที่ตรวจแล้วใน [docs/qa/life](qa/life): `01-driver.png`, `02-light-320.png`, `02-light-390.png`, `06-dark-320.png`, `06-dark-390.png`, `07-free-390.png`
+- **STOP GATE:** ไม่มี push, merge, deploy, การแก้ `main` / Production / Staging / D1 / Sync / OAuth หยุดรอ CEO ตรวจสอบก่อน Batch 05
+
+
