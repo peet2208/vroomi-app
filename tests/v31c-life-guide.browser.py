@@ -1,0 +1,445 @@
+import http.server
+import json
+import pathlib
+import socketserver
+import threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / 'public'
+
+SYNTHETIC_LIFE = {
+    'version': 1,
+    'scope': 'legacy',
+    'revision': '11111111-1111-4111-8111-111111111111',
+    'bills': [
+        {
+            'id': '22222222-2222-4222-8222-222222222222',
+            'created': 1765780000000,
+            'updated': 1765780000000,
+            'versions': [
+                {'name': 'ค่าเช่าห้อง', 'amount': 350000, 'day': 28, 'start': '2026-12', 'active': True, 'category': 'ที่พัก'}
+            ]
+        }
+    ],
+    'entries': [
+        {
+            'id': '33333333-3333-4333-8333-333333333333', 'created': 1765780000001, 'updated': 1765780000001,
+            'kind': 'salary', 'name': 'เงินเดือน', 'amount': 500000, 'date': '2026-12-05',
+            'note': '', 'category': '', 'bill': '', 'month': '', 'planned': 0
+        },
+        {
+            'id': '44444444-4444-4444-8444-444444444444', 'created': 1765780000002, 'updated': 1765780000002,
+            'kind': 'expense', 'name': 'ค่าข้าวส่วนตัว', 'amount': 100000, 'date': '2026-12-10',
+            'note': '', 'category': 'ค่ากินอยู่', 'bill': '', 'month': '', 'planned': 0
+        }
+    ]
+}
+
+SYNTHETIC_CFG = {
+    'dailyGoal': 1000,
+    'goalOn': True,
+    'lifeGoal': {'home': 3500, 'family': 5000, 'utilities': 1000, 'saving': 2000, 'days': 26}
+}
+
+SYNTHETIC_LOGS = [
+    {
+        'id': 1, 'isoDate': '2026-12-15', 'platform': 'Grab', 'mode': 'auto',
+        'hours': 4, 'km': 50, 'unitPrice': 15, 'effUsed': 10,
+        'payout': 1000, 'tip': 0, 'extra': 0, 'wearCost': 0,
+        'energyCost': 100, 'cashFlow': 900, 'net': 900, 'fuelId': 'g95'
+    }
+]
+
+
+def start_server():
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(PUBLIC), **kwargs)
+
+        def log_message(self, format, *args):
+            pass
+
+        def end_headers(self):
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header(
+                'Content-Security-Policy',
+                "connect-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; form-action 'none'"
+            )
+            super().end_headers()
+
+        def do_GET(self):
+            path = self.path.split('?', 1)[0]
+            if path == '/api/me':
+                body = json.dumps({'configured': False, 'loggedIn': False}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == '/api/oil-prices':
+                body = json.dumps({'ok': True, 'prices': {}, 'updatedAt': '2026-12-15T00:00:00Z'}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == '/sw.js':
+                body = b'// disabled in test'
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/javascript')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            super().do_GET()
+
+    server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    return server, f'http://127.0.0.1:{port}'
+
+
+def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference'):
+    ctx = browser.new_context(
+        viewport={'width': width, 'height': height},
+        service_workers='block',
+        reduced_motion=reduced_motion,
+        has_touch=True,
+        timezone_id='Asia/Bangkok'
+    )
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
+    page.on('dialog', lambda d: (errors.append('unexpected dialog'), d.dismiss()))
+    page.on('console', lambda m: errors.append(f'csp: {m.text}') if 'Content Security Policy' in m.text or 'integrity' in m.text.lower() else None)
+    page.add_init_script("""
+        const FIXED = Date.parse('2026-12-15T12:00:00+07:00');
+        const OrigDate = Date;
+        class MockDate extends OrigDate {
+            constructor(...args) { super(...(args.length ? args : [FIXED])); }
+            static now() { return FIXED; }
+        }
+        window.Date = MockDate;
+    """)
+    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
+    page.goto(url, wait_until='domcontentloaded')
+    page.wait_for_selector('#tab-btn-life')
+    if seed:
+        page.evaluate(
+            """([cfg, logs, life]) => {
+                localStorage.setItem('vroomi_cfg_v1', JSON.stringify(cfg));
+                localStorage.setItem('vroomi_logs_v1', JSON.stringify(logs));
+                localStorage.setItem('vroomi_life_v1:legacy', JSON.stringify(life));
+            }""",
+            [SYNTHETIC_CFG, SYNTHETIC_LOGS, SYNTHETIC_LIFE]
+        )
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_selector('#tab-btn-life')
+    page.click('#tab-btn-life')
+    page.wait_for_selector('#vroomi-life .life-amount')
+    return ctx, page, errors
+
+
+def dispatch_swipe(page, selector, dx):
+    page.evaluate(
+        """([sel, dx]) => {
+            const el = document.querySelector(sel);
+            const r = el.getBoundingClientRect();
+            const sx = r.left + r.width / 2;
+            const sy = r.top + r.height / 2;
+            const t1 = new Touch({ identifier: 1, target: el, clientX: sx, clientY: sy });
+            const t2 = new Touch({ identifier: 1, target: el, clientX: sx + dx, clientY: sy + 4 });
+            el.dispatchEvent(new TouchEvent('touchstart', { touches: [t1], targetTouches: [t1], changedTouches: [t1], bubbles: true }));
+            el.dispatchEvent(new TouchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t2], bubbles: true }));
+        }""",
+        [selector, dx]
+    )
+
+
+def main():
+    server, url = start_server()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+
+            # 1. Full functional flow: button, 4 steps, swipe, reopen reset, focus trap, Escape, zero mutation
+            ctx, page, errors = open_life_page(browser, url, width=375, height=812, seed=True)
+            root = page.locator('#vroomi-life')
+
+            # Never auto-opens
+            assert root.locator('[role="dialog"]').count() == 0, 'Quick Guide must not auto-open'
+
+            # Header button checks
+            assert root.locator('h1.l-title').inner_text().replace('\n', ' ').strip() == '🌱 ชีวิต Beta'
+            help_btn = root.locator('button.l-help')
+            assert help_btn.inner_text().strip() == 'วิธีใช้'
+            assert help_btn.locator('svg.l-hico').count() == 1
+            hb = help_btn.bounding_box()
+            assert hb['width'] >= 44 and hb['height'] >= 44, f'Touch target too small: {hb}'
+
+            # Snapshot real balance & localStorage before guide
+            before_balance = root.locator('.life-amount').inner_text()
+            before_storage = page.evaluate("() => Object.entries(localStorage).sort()")
+
+            # Open -> Step 1/4
+            help_btn.click()
+            dlg = root.locator('[role="dialog"]')
+            dlg.wait_for()
+            assert dlg.get_attribute('aria-modal') == 'true'
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 1/4'
+            assert dlg.locator('.l-qg-dot').count() == 4
+            assert dlg.locator('.l-qg-dot').nth(0).get_attribute('aria-current') == 'step'
+            assert dlg.get_by_role('button', name='ย้อนกลับ').is_disabled()
+            assert dlg.get_by_role('button', name='ถัดไป →').is_visible()
+
+            s1 = dlg.inner_text()
+            for expected in [
+                'ตัวอย่าง',
+                'มีเงินอยู่ ทำไมยังติดลบ?',
+                'เงินที่มี', '฿3,000',
+                'บิลที่ต้องกันไว้', '฿3,500',
+                'เป้าออมที่ยังขาด', '฿500',
+                'ยังขาดอีก', '−฿1,000',
+                'Vroomi ช่วยกันเงินไว้จ่ายบิลและเก็บออมตามเป้า ถ้ายอดติดลบ แปลว่ายังหาเงินไม่ครบตามแผนเดือนนี้',
+                'เงินยังอยู่ในมือ แต่มีส่วนที่ต้องเก็บไว้ใช้แล้วนะ',
+            ]:
+                assert expected in s1, f'Missing Step 1 copy: {expected}'
+            assert 'กันไว้ = บิล' not in s1, 'Must not hardcode reserve formula'
+
+            # Step 2/4 via Next button
+            dlg.get_by_role('button', name='ถัดไป →').click()
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 2/4'
+            assert not dlg.get_by_role('button', name='ย้อนกลับ').is_disabled()
+            s2 = dlg.inner_text()
+            for expected in [
+                'ตัวอย่าง',
+                'จดตรงไหน เงินถึงไม่หักซ้ำ?',
+                '🚗 จดวันนี้', 'ค่าน้ำมัน', 'ค่างวดรถที่หักแล้ว', 'ค่าดูแลรถ',
+                '🌱 ชีวิต', 'ค่าเช่าห้อง', 'ค่ากินอยู่ส่วนตัว', 'ผ่อนประกันส่วนตัว',
+                'เงินก้อนเดียว จดแค่ครั้งเดียว',
+                'กำไรจากการขับรถส่งมาหน้าชีวิตให้อัตโนมัติแล้ว จดเพิ่มเฉพาะค่าใช้จ่ายส่วนตัวที่ยังไม่เคยหัก',
+                'ค่าข้าวระหว่างวิ่ง ถ้าจดในหน้าแรกแล้ว ไม่ต้องจดที่นี่อีก',
+            ]:
+                assert expected in s2, f'Missing Step 2 copy: {expected}'
+
+            # Step 3/4 via Next button
+            dlg.get_by_role('button', name='ถัดไป →').click()
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 3/4'
+            assert dlg.locator('.l-qg-bars .l-trk').count() == 4
+            s3 = dlg.inner_text()
+            for expected in [
+                'ตัวอย่าง',
+                'หลอดงบขยับยังไง?',
+                'ที่พัก', '฿3,000/3,000 (100%)',
+                'ค่ากินอยู่', '฿1,500/5,000 (30%)',
+                'น้ำไฟเน็ต', '฿400/1,000 (40%)',
+                'เงินออมเป้าหมาย', '฿500/2,000 (25%)',
+                'ตั้งเป้าออม ≠ ออมแล้ว',
+                'งบมาจากหน้าวางแผนเป้าหมายชีวิต เมื่อจดรายจ่ายหรือจ่ายบิล หลอดหมวดนั้นจะเพิ่มขึ้น ส่วนเงินออมต้องจดเมื่อเก็บเงินจริง',
+                'เก็บเงินแล้ว กด จดรายจ่าย → + 🐷 ออมเงิน เพื่อให้หลอดออมขยับ',
+            ]:
+                assert expected in s3, f'Missing Step 3 copy: {expected}'
+
+            # Step 4/4 via touch swipe left
+            dispatch_swipe(page, '.l-qg-body', -90)
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 4/4'
+            assert dlg.get_by_role('button', name='เข้าใจแล้ว ✓').is_visible()
+            s4 = dlg.inner_text()
+            for expected in [
+                'ตัวอย่าง',
+                'ใช้ทุกวัน ง่ายแค่นี้',
+                '🚗 หลังเลิกวิ่ง', 'จดยอดหน้าแรก กำไรเข้าชีวิตอัตโนมัติ',
+                '☀️ ระหว่างวัน', 'กดจดรายจ่ายส่วนตัว',
+                '🧾 วันบิลออก', 'เพิ่มบิลจริง จ่ายแล้วกดยืนยันจ่ายแล้ว',
+                '💰 เงินเดือนเข้า', 'กดรายได้หลายทางแล้วบันทึกรับแล้ว',
+                '🌱 วันที่เก็บเงิน', 'กดออมเงินตามยอดจริง',
+                'จดตามจังหวะชีวิต แล้วเปิดดูว่าวันนี้ยังใช้เงินได้อีกเท่าไร',
+                'สร้างบิลไว้แล้ว ให้กดจ่ายที่บิลเดิม ไม่ต้องจดรายจ่ายซ้ำ',
+            ]:
+                assert expected in s4, f'Missing Step 4 copy: {expected}'
+
+            # Touch swipe right -> back to Step 3/4
+            dispatch_swipe(page, '.l-qg-body', 90)
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 3/4'
+
+            # Back button -> Step 2/4
+            dlg.get_by_role('button', name='ย้อนกลับ').click()
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 2/4'
+
+            # Jump to Step 4 and close with เข้าใจแล้ว ✓
+            dlg.locator('.l-qg-dot').nth(3).click()
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 4/4'
+            dlg.get_by_role('button', name='เข้าใจแล้ว ✓').click()
+            assert root.locator('[role="dialog"]').count() == 0
+            assert page.evaluate("() => document.activeElement?.classList.contains('l-help')") is True
+
+            # Reopen always starts at Step 1/4
+            help_btn.click()
+            dlg.wait_for()
+            assert dlg.locator('#l-qg-title').inner_text() == 'วิธีใช้สมุดชีวิต · 1/4'
+
+            # Focus trap: Tab cycles inside dialog & Shift+Tab wraps to last
+            for _ in range(12):
+                page.keyboard.press('Tab')
+                assert page.evaluate("() => Boolean(document.querySelector('.l-qg')?.contains(document.activeElement))") is True
+            page.evaluate("() => document.querySelector('.l-qg-cls').focus()")
+            page.keyboard.press('Shift+Tab')
+            assert page.evaluate("() => document.activeElement?.textContent === 'ถัดไป →'") is True
+
+            # Escape closes and restores focus to ? วิธีใช้
+            page.keyboard.press('Escape')
+            assert root.locator('[role="dialog"]').count() == 0
+            assert page.evaluate("() => document.body.classList.contains('l-qg-lock')") is False
+            assert page.evaluate("() => document.activeElement?.classList.contains('l-help')") is True
+
+            # Real balances and localStorage untouched (no new keys!)
+            assert root.locator('.life-amount').inner_text() == before_balance
+            assert page.evaluate("() => Object.entries(localStorage).sort()") == before_storage
+            assert not errors, errors
+            ctx.close()
+            print('PASS 1: Quick Guide 4 steps, swipe, focus trap, Escape, reopen reset, zero mutation')
+
+            # 2. All 4 Anti-Double-Count Micro-copy hints + typography & 2-line fit at 320px
+            ctx, page, errors = open_life_page(browser, url, width=320, height=700, seed=True)
+            root = page.locator('#vroomi-life')
+
+            def check_hint(text, expect_pb=False):
+                loc = root.locator('.l-hint', has_text=text)
+                assert loc.count() == 1, f'Expected hint: {text}'
+                assert loc.locator('svg.l-iico').count() == 1, f'Missing info icon for: {text}'
+                metrics = loc.evaluate("""el => {
+                    const cs = getComputedStyle(el);
+                    const fs = parseFloat(cs.fontSize);
+                    const lh = parseFloat(cs.lineHeight);
+                    const pb = parseFloat(cs.paddingBottom);
+                    const r = el.getBoundingClientRect();
+                    return { fs, lh, pb, h: r.height - pb, right: r.right, iw: window.innerWidth };
+                }""")
+                assert 12.0 <= metrics['fs'] <= 13.5, f'Font size out of 12-13px range: {metrics}'
+                assert metrics['h'] <= metrics['lh'] * 2.35, f'Wrapped beyond 2 lines at 320px: {text} -> {metrics}'
+                assert metrics['right'] <= metrics['iw'] + 1, f'Hint overflow at 320px: {metrics}'
+                if expect_pb:
+                    assert 6.0 <= metrics['pb'] <= 8.5, f'P3-01 spacing out of 6-8px range: {metrics}'
+                else:
+                    assert metrics['pb'] == 0, f'Non-expense hint must not have extra bottom padding: {text} -> {metrics}'
+
+            check_hint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า')
+            check_hint('เก็บเงินจริงแล้ว กด + ออมเงิน')
+            check_hint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้')
+            root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
+            check_hint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง', expect_pb=True)
+
+            # P3-02: Inline SVG pencil on ปรับยอด and sparkle on Life Insight · Plus (no ✎ or ✦)
+            p302 = root.evaluate("""node => {
+                const rec = node.querySelector('.l-rec');
+                const pb = node.querySelector('.l-pb');
+                const gold = node.querySelector('.l-gold');
+                const checkIcon = (parent, cls) => {
+                    const svg = parent?.querySelector('svg.' + cls);
+                    if (!svg) return { ok: false, reason: 'missing ' + cls };
+                    const r = svg.getBoundingClientRect();
+                    const cs = getComputedStyle(svg);
+                    const pcs = getComputedStyle(parent);
+                    const pr = parent.getBoundingClientRect();
+                    return {
+                        ok: true,
+                        ariaHidden: svg.getAttribute('aria-hidden'),
+                        w: r.width, h: r.height,
+                        shrink: cs.flexShrink,
+                        align: pcs.alignItems,
+                        display: pcs.display,
+                        centered: Math.abs((r.top + r.height / 2) - (pr.top + pr.height / 2)) <= 3,
+                        text: parent.innerText.trim()
+                    };
+                };
+                return {
+                    rec: checkIcon(rec, 'l-pico'),
+                    pb: checkIcon(pb, 'l-sico'),
+                    gold: checkIcon(gold, 'l-sico'),
+                    hasOldGlyphs: /[✎✦]/.test(node.innerText)
+                };
+            }""")
+            assert p302['hasOldGlyphs'] is False, f'Found legacy ✎/✦ glyphs: {p302}'
+            for key in ('rec', 'pb', 'gold'):
+                info = p302[key]
+                assert info['ok'] and info['ariaHidden'] == 'true', f'P3-02 {key} invalid: {info}'
+                assert 14 <= info['w'] <= 16 and 14 <= info['h'] <= 16, f'P3-02 {key} size out of 14-16px: {info}'
+                assert info['shrink'] == '0' and info['align'] == 'center' and info['centered'], f'P3-02 {key} alignment invalid: {info}'
+            assert not errors, errors
+            ctx.close()
+            print('PASS 2: All 4 micro-copy hints + P3-01 scoped spacing + P3-02 SVG pencil/sparkle verified')
+
+            # 3. Viewport matrix (320, 360, 390, 430) x Themes (Light, Dark, Eye Shield) x reduced motion
+            for width in [320, 360, 390, 430]:
+                ctx, page, errors = open_life_page(browser, url, width=width, height=740, seed=True)
+                root = page.locator('#vroomi-life')
+                for mode in ['light', 'dark', 'eye-shield']:
+                    page.evaluate(
+                        """m => {
+                            document.body.classList.toggle('dark-mode', m !== 'light');
+                            document.body.classList.toggle('eye-shield-on', m === 'eye-shield');
+                        }""",
+                        mode
+                    )
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth"), f'Main overflow {width}/{mode}'
+                    root.locator('button.l-help').click()
+                    dlg = root.locator('[role="dialog"]')
+                    dlg.wait_for()
+                    for step in range(4):
+                        box = dlg.bounding_box()
+                        assert box['height'] <= 740 * 0.85 + 2, f'Sheet exceeds 85dvh at {width}/{mode} step {step+1}: {box}'
+                        assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth"), f'Sheet overflow {width}/{mode} step {step+1}'
+                        issues = dlg.evaluate("""node => {
+                            const bad = [];
+                            for (const b of node.querySelectorAll('button')) {
+                                const r = b.getBoundingClientRect();
+                                if (r.width < 44 || r.height < 44 || r.left < -1 || r.right > window.innerWidth + 1) {
+                                    bad.push(b.textContent.trim() + ':' + Math.round(r.width) + 'x' + Math.round(r.height));
+                                }
+                            }
+                            return bad;
+                        }""")
+                        assert issues == [], f'Touch/clip issues at {width}/{mode} step {step+1}: {issues}'
+                        if mode == 'eye-shield':
+                            anim = dlg.evaluate("el => getComputedStyle(el).animationName")
+                            assert anim == 'none', f'Eye Shield must disable animation, got {anim}'
+                            shield_ok = page.evaluate("""() => {
+                                const sh = document.getElementById('vroomi-night-shield');
+                                const ov = document.querySelector('.l-qg-ov');
+                                return sh && ov && Number(getComputedStyle(sh).zIndex) > Number(getComputedStyle(ov).zIndex) && getComputedStyle(sh).pointerEvents === 'none';
+                            }""")
+                            assert shield_ok, 'Eye shield overlay must sit above sheet without blocking clicks'
+                        if step < 3:
+                            dlg.get_by_role('button', name='ถัดไป →').click()
+                    dlg.get_by_role('button', name='เข้าใจแล้ว ✓').click()
+                assert not errors, errors
+                ctx.close()
+            print('PASS 3: Zero overflow, <=85dvh, >=44px targets across 320-430px and Light/Dark/Eye Shield')
+
+            # 4. Font scale 118% (vroomi-font-lg) + prefers-reduced-motion check at 360px
+            ctx, page, errors = open_life_page(browser, url, width=360, height=740, seed=True, reduced_motion='reduce')
+            page.evaluate("() => document.documentElement.classList.add('vroomi-font-lg')")
+            root = page.locator('#vroomi-life')
+            assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
+            root.locator('button.l-help').click()
+            dlg = root.locator('[role="dialog"]')
+            dlg.wait_for()
+            assert dlg.evaluate("el => getComputedStyle(el).animationName") == 'none'
+            for step in range(4):
+                assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth"), f'118% font overflow step {step+1}'
+                if step < 3:
+                    dlg.get_by_role('button', name='ถัดไป →').click()
+            dlg.get_by_role('button', name='เข้าใจแล้ว ✓').click()
+            assert not errors, errors
+            ctx.close()
+            print('PASS 4: 118% font scale + prefers-reduced-motion verified with 0 overflow and 0 CSP errors')
+
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+if __name__ == '__main__':
+    main()
