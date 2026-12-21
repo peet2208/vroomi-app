@@ -95,35 +95,31 @@ test('salary confirmation, edit, delete, undo, bill, reload, cancel, no markup e
   await balance('18,000 บาท');
 });
 
-test('whole-month goal reuses actuals once, zero days and coverage stay advisory',async t=>{
+test('whole-month plan is read-only in Life, links to original Planner and tracks changes',async t=>{
   const page=await launch(t);
-  const {click,fill,root}=lifeUI(page);
+  const {click,fill,root,balance}=lifeUI(page);
   await click('ชีวิตส่วนตัว');
   await click('+ จดรายรับ');
   await root.locator('select').selectOption('salary');
   await fill('จำนวนเงิน (บาท)','18000');
   await click('บันทึก');
-  await click('เดือนนี้ต้องหาเงินเพิ่มอีกเท่าไร?');
-  assert.equal(await root.getByLabel('เงินเดือนสุทธิทั้งเดือน').inputValue(),'18000');
-  const before=await page.evaluate(()=>localStorage.getItem('vroomi_cfg_v1'));
-  await fill('กันจากงานขับรถแล้ว','2000');
-  await fill('บิลประจำเดือนทั้งหมด','14000');
-  await fill('ค่าใช้จ่ายอื่นทั้งเดือน','8000');
-  await fill('เป้าหมายเงินเก็บ','5000');
-  const calculate=async days=>{
-    await fill('วันที่วางแผนออกขับที่เหลือ',days);
-    await click('คำนวณ');
-  };
-  await calculate('12');
-  for (const text of ['27,000 บาท','20,000 บาท','7,000 บาท','เฉลี่ยวันละ 584 บาท'])
-    await root.getByText(text,{exact:true}).waitFor();
-  await calculate('0');
-  await root.getByText(/ไม่มีวันออกขับเหลือ/).waitFor();
-  assert.doesNotMatch(await root.innerText(),/NaN|Infinity|เฉลี่ยวันละ 0/);
-  await fill('รายได้เสริมสุทธิทั้งเดือน','7000');
-  await calculate('0');
-  await root.getByText(/ครอบคลุมเป้าหมายแล้ว/).waitFor();
-  assert.equal(await page.evaluate(()=>localStorage.getItem('vroomi_cfg_v1')),before);
+  await balance('18,000 บาท');
+  const cfg=()=>page.evaluate(()=>localStorage.getItem('vroomi_cfg_v1'));
+  const before=await cfg();
+  assert.equal(await root.locator('form').count(),0);
+  assert.doesNotMatch(await root.innerText(),/NaN|Infinity|กันเงินจากงานขับรถ|วันที่วางแผนออกขับ/);
+  await click('ยังไม่ตั้งงบ · วางแผนเป้าหมายชีวิต');
+  assert.equal(await cfg(),before);
+  await page.locator('#life-form [name=home]').fill('14000');
+  await page.locator('#life-form [name=family]').fill('8000');
+  await page.locator('#life-form [name=saving]').fill('5000');
+  await page.locator('#life-form button').click();
+  const saved=await cfg();
+  assert.deepEqual(JSON.parse(saved).lifeGoal,{home:14000,family:8000,utilities:0,saving:5000,days:26});
+  await click('ชีวิตส่วนตัว');
+  await balance('18,000 บาท');
+  await click('แก้งบในเครื่องมือ');
+  assert.equal(await cfg(),saved);
 });
 
 import { readFile, mkdir } from 'node:fs/promises';
@@ -158,12 +154,9 @@ async function driverReport(t,enabled) {
   const before=await snap();
   if (enabled) {
     await click('ชีวิตส่วนตัว');
-    await root.getByText('2,520 บาท',{exact:true}).waitFor();
-    await balance('0 บาท');
-    await click('กันเงินจากงานขับรถ');
-    await fill('จำนวนเงิน (บาท)','500');
-    await click('บันทึก');
-    await balance('500 บาท');
+    await balance('2,520 บาท');
+    assert.equal(await root.getByText('กันเงินจากงานขับรถ').count(),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('vroomi_life_v1:legacy')),null);
     await click('งานขับรถ');
     assert.deepEqual(await snap(),before);
   }
@@ -244,7 +237,7 @@ for(const width of [320,360,390,1280]) test('Life layout, focus, keyboard height
   };
   await root.getByText('ชีวิตส่วนตัว').focus();
   await page.keyboard.press('Enter');
-  await root.getByText('21,120 บาท',{exact:true}).waitFor();
+  await root.getByText('21,640 บาท',{exact:true}).waitFor();
   await inspect('02-dashboard');
   await page.keyboard.press('Tab');
   assert.ok(await root.locator(':focus-visible').count());
@@ -263,14 +256,10 @@ for(const width of [320,360,390,1280]) test('Life layout, focus, keyboard height
   await click('จัดการบิลประจำเดือน ›');
   await inspect('04-bills');
   await click('‹ กลับหน้าสรุป');
-  await click('เดือนนี้ต้องหาเงินเพิ่มอีกเท่าไร?');
-  await fill('ค่าใช้จ่ายอื่นทั้งเดือน','8000');
-  await fill('เป้าหมายเงินเก็บ','5000');
-  await fill('วันที่วางแผนออกขับที่เหลือ','12');
-  await click('คำนวณ');
+  await click('ยังไม่ตั้งงบ · วางแผนเป้าหมายชีวิต');
+  await page.locator('#life-form [name=saving]').fill('5000');
+  assert.ok(await page.locator('#life-form').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
   await inspect('05-plan');
-  await click('ยกเลิก');
-  await click('งานขับรถ');
   if (!await page.locator('body').evaluate(b=>b.classList.contains('dark-mode'))) await page.click('#btn-dark-toggle');
   await click('ชีวิตส่วนตัว');
   await page.locator('body.dark-mode.eye-shield-on').waitFor();
@@ -293,16 +282,16 @@ test('expense CRUD, unsafe text, backup, explicit Life-only erase, restore and f
   await fill('หมายเหตุ (ไม่บังคับ)','<img src=x onerror=alert(1)>');
   await fill('จำนวนเงิน (บาท)','42.35');
   await click('บันทึก');
-  await balance('-42.35 บาท');
+  await balance('2,477.65 บาท');
   assert.equal(await root.locator('svg,img').count(),0);
   await click('แก้ไข');
   await fill('จำนวนเงิน (บาท)','45');
   await click('บันทึก');
-  await balance('-45 บาท');
+  await balance('2,475 บาท');
   await click('ลบ');
-  await balance('0 บาท');
+  await balance('2,520 บาท');
   await click('ย้อนกลับ');
-  await balance('-45 บาท');
+  await balance('2,475 บาท');
   await click('สำรอง / กู้คืน / ลบข้อมูล');
   const download=page.waitForEvent('download');
   await click('สำรองเป็นไฟล์ JSON');
@@ -314,12 +303,12 @@ test('expense CRUD, unsafe text, backup, explicit Life-only erase, restore and f
   await click('ลบข้อมูลชีวิตส่วนตัว');
   await fill('พิมพ์ ลบ เพื่อยืนยัน','ลบ');
   await click('ยืนยันลบ');
-  await balance('0 บาท');
+  await balance('2,520 บาท');
   assert.equal(await page.evaluate(()=>localStorage.getItem('vroomi_logs_v1')),driver);
   await click('สำรอง / กู้คืน / ลบข้อมูล');
   await root.locator('input[type=file]').setInputFiles(path);
   await click('ยืนยันกู้คืน');
-  await balance('-45 บาท');
+  await balance('2,475 บาท');
   const raw=()=>page.evaluate(()=>localStorage.getItem('vroomi_life_v1:legacy'));
   const before=await raw();
   assert.ok(before.includes(canary));
@@ -410,7 +399,7 @@ test('read-only driver profit follows corrected history without creating persona
   await seed(page);
   const {click,root,balance}=lifeUI(page);
   await click('ชีวิตส่วนตัว');
-  await root.getByText('2,520 บาท',{exact:true}).waitFor();
+  await balance('2,520 บาท');
   await click('เดือนก่อน');
   await root.getByText('พฤศจิกายน 2569').waitFor();
   await click('กลับเดือนนี้');
@@ -425,7 +414,76 @@ test('read-only driver profit follows corrected history without creating persona
   });
   await page.reload();
   await click('ชีวิตส่วนตัว');
-  await root.getByText('2,620 บาท',{exact:true}).waitFor();
-  await balance('0 บาท');
+  await balance('2,620 บาท');
   assert.equal(await page.evaluate(()=>localStorage.getItem('vroomi_life_v1:legacy')),null);
+});
+
+test('A22 • confirmed logout hides local records, deletion erases only matching generation even with Life closed',async t=>{
+  const page=await launch(t);
+  const generation='x'.repeat(43), scope='account:A:generation:'+generation;
+  const key='vroomi_life_v1:'+scope;
+  let owner='A', confirmed=false;
+  await page.route('**/api/me',r=>r.fulfill({json:{configured:true,loggedIn:!!owner,
+    user:owner && {id:owner,sub:owner,generation}}}));
+  await page.route('**/api/sync',r=>r.fulfill({json:{owner,ok:true,accountId:owner,updatedAt:1,payload:{}}}));
+  await page.route('**/auth/logout',r=>{owner=null;return r.fulfill({json:{ok:true}})});
+  await page.route('**/api/account/delete',r=>{
+    assert.equal(r.request().headers()['x-vroomi-generation'],generation);
+    assert.equal(r.request().headers()['x-vroomi-owner'],'A');
+    if (confirmed) owner=null;
+    return r.fulfill({json:{ok:true,deleted:confirmed,owner:'A'}});
+  });
+  const value=k=>page.evaluate(k=>localStorage.getItem(k),k);
+  await page.reload();
+  await page.evaluate(k=>localStorage.setItem(k,'{'),key);
+  const {click,root}=lifeUI(page);
+  await click('ชีวิตส่วนตัว');
+  await root.getByText(/อ่านข้อมูลชีวิตส่วนตัวไม่ได้/).waitFor();
+  assert.equal(await value(key),'{');
+  await page.evaluate(k=>localStorage.removeItem(k),key);
+  await click('งานขับรถ');
+  await click('ชีวิตส่วนตัว');
+  await click('+ จดรายรับ');
+  await root.getByLabel('ชื่อรายการ').fill('A-private');
+  await root.getByLabel('จำนวนเงิน (บาท)').fill('77');
+  await click('บันทึก');
+  await lifeUI(page).balance('77 บาท');
+  const original=await value(key);
+  await click('งานขับรถ');
+  const reload=()=>page.waitForEvent('framenavigated',f=>f===page.mainFrame());
+  await Promise.all([reload(),page.locator('#btn-google-logout').evaluate(b=>b.click())]);
+  await click('ชีวิตส่วนตัว');
+  assert.doesNotMatch(await root.innerText(),/A-private/);
+  assert.equal(await value(key),original);
+  owner='A';
+  await page.reload();
+  await page.waitForFunction(s=>localStorage.getItem('vroomi_trust_active_v1')===s,scope);
+  const others=['guest','legacy','account:B','account:A','account:A:generation:'+'y'.repeat(43)].map(s=>'vroomi_life_v1:'+s);
+  await page.evaluate(keys=>{
+    for(const k of keys) localStorage.setItem(k,'untouched');
+    window.alert=msg=>sessionStorage.setItem('fixture-alert',msg);
+  },others);
+  await page.waitForFunction(()=>!document.querySelector('#btn-google-logout').classList.contains('hidden'));
+  await page.locator('#trust-delete-open').evaluate(b=>b.click());
+  await page.fill('#trust-delete-confirm','ลบบัญชี');
+  await page.click('#trust-delete-submit');
+  await page.locator('#trust-delete-modal').getByText(/ยังยืนยันผลการลบไม่ได้/).waitFor();
+  assert.equal(await value(key),original);
+  confirmed=true;
+  await page.fill('#trust-delete-confirm','ลบบัญชี');
+  await Promise.all([reload(),page.click('#trust-delete-submit')]);
+  await page.waitForFunction(()=>localStorage.getItem('vroomi_trust_active_v1')==='guest');
+  assert.equal(await value(key),null);
+  for (const k of others) assert.equal(await value(k),'untouched');
+});
+
+test('no Life JS or CSS before first open, even when preview is enabled',async t=>{
+  const page=await launch(t);
+  const requests=()=>page.evaluate(()=>performance.getEntriesByType('resource')
+    .map(r=>new URL(r.name).pathname).filter(p=>p.startsWith('/vroomi-life.')).sort());
+  assert.deepEqual(await requests(),[]);
+  assert.equal(await page.evaluate(async()=>(await fetch('/ev-charge-calc.js')).status),200);
+  await lifeUI(page).click('ชีวิตส่วนตัว');
+  await lifeUI(page).balance('0 บาท');
+  assert.deepEqual(await requests(),['/vroomi-life.css','/vroomi-life.js']);
 });

@@ -2,7 +2,19 @@
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { build, transform } from 'esbuild';
+
+// Use the existing locked Wrangler toolchain. One immutable in-memory build per preview process.
+let compiled;
+function bundle() {
+  return compiled ??= (async()=>{
+    const result=await build({entryPoints:[fileURLToPath(new URL('./life-preview-ui.js', import.meta.url))],
+      bundle:true,format:'esm',write:false,minify:true,charset:'utf8'});
+    const css=await transform(await asset('vroomi-life.css'),{loader:'css',minify:true});
+    return {js:result.outputFiles[0].contents,css:css.code};
+  })();
+}
 
 const asset = name => readFile(new URL('../public/' + name, import.meta.url));
 const digest = bytes => 'sha256-' + createHash('sha256').update(bytes).digest('base64');
@@ -11,20 +23,40 @@ export async function previewHTML(enabled = false) {
   const html = (await asset('index.html')).toString();
   if (!enabled) return html;
   // Expose only live read functions after the driver's private workspace has booted.
+  const {js} = await bundle();
   const bridge = `
       if (location.hostname === '127.0.0.1' && workspaceActive() && bootIdentity &&
           (ownerMatches(bootIdentity, scope) || (!bootIdentity.loggedIn && ['guest','legacy'].includes(scope)))) {
-        const module = document.createElement('script');
-        module.type = 'module';
-        module.src = '/vroomi-life.js';
-        module.integrity = '${digest(await asset('vroomi-life.js'))}';
-        module.onload = () => window.dispatchEvent(new CustomEvent('vroomi-life-preview', { detail: {
-          scope, active: workspaceActive,
-          profit: month => Object.values(aggregateByDay(logs))
-            .filter(day => day.isoDate.startsWith(month + '-'))
-            .reduce((sum, day) => sum + day.netProfit, 0)
-        }}));
-        document.head.append(module);
+        const root=document.createElement('section'), open=document.createElement('button');
+        root.id='vroomi-life';
+        open.className='pill-tab';
+        open.textContent='ชีวิตส่วนตัว';
+        root.append(open);
+        document.querySelector('body > div').before(root);
+        open.onclick=()=>{
+          if (!workspaceActive() || open.disabled) return;
+          open.disabled=true;
+          const module=document.createElement('script'), style=document.createElement('link');
+          style.rel='stylesheet';
+          style.href='/vroomi-life.css';
+          module.type='module';
+          module.src='/vroomi-life.js';
+          module.integrity = '${digest(js)}';
+          module.onerror=()=>{open.disabled=false};
+          module.onload=()=>{
+            if (!workspaceActive()) return;
+            window.dispatchEvent(new CustomEvent('vroomi-life-preview',{detail:{
+              root, scope, active:workspaceActive,
+              read:()=>{
+                if (!workspaceActive()) throw Error();
+                return {lifeGoal:{...config.lifeGoal},
+                  days:Object.values(aggregateByDay(logs)).map(({isoDate,netProfit})=>({isoDate,netProfit}))};
+              },
+              planner:()=>{if (workspaceActive()) {switchTab('tools');well('life-goal').open=true;well('life-goal').scrollIntoView()}}
+            }}));
+          };
+          document.head.append(style,module);
+        };
       }`;
   const body = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   const end = '\n    })();\n  ';
@@ -32,8 +64,7 @@ export async function previewHTML(enabled = false) {
   const next = body.slice(0, -end.length) + bridge + end;
   return html.replace(/<!-- Cloudflare Web Analytics -->[^\n]*/, '')
     .replace(body, () => next)
-    .replace("'" + digest(body) + "'", "'" + digest(next) + "' '" + digest(await asset('vroomi-life.js')) + "'")
-    .replace('</head>', '<link rel="stylesheet" href="/vroomi-life.css"></head>');
+    .replace("'" + digest(body) + "'", "'" + digest(next) + "' '" + digest(js) + "'");
 }
 
 const mime = { css:'text/css', js:'text/javascript', webp:'image/webp', png:'image/png',
@@ -51,7 +82,9 @@ export function previewServer(enabled = false) {
       if (path === '/' || path === '/index.html') return send(200, await previewHTML(enabled), 'text/html; charset=utf-8');
       if (path === '/api/me') return send(200, '{"configured":false,"loggedIn":false}', mime.json);
       if (path === '/sw.js') return send(200, '// No offline cache in local preview', mime.js);
-      if (path === '/vroomi-life.js' && enabled) return send(200, await asset('vroomi-life.js'), mime.js);
+      if (path === '/ev-charge-calc.js') return send(200, await asset('ev-charge-calc.js'), mime.js);
+      if (path === '/vroomi-life.js' && enabled) return send(200, (await bundle()).js, mime.js);
+      if (path === '/vroomi-life.css') return enabled ? send(200,(await bundle()).css,mime.css) : send(404,'');
       const type = mime[path.split('.').pop()];
       if (!type || type === mime.js || !/^\/[\w./-]+$/.test(path) || path.includes('..')) return send(404, '');
       return send(200, await asset(path.slice(1)), type);

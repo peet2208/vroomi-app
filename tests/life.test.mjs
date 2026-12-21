@@ -114,9 +114,10 @@ test('cash only, salary confirmation replaces forecast, never add driver profit 
       {...make('expense',201000),category:'อื่น ๆ'}];
     return saveBill(d,bill);
   });
-  assert.equal(monthly(data,'2024-02').balance,-900);
+  assert.equal(monthly(data,'2024-02').balance,-200900);
+  assert.equal(data.entries.find(r=>r.kind==='transfer').amount,200000);
   const next=await s.write(data.revision,d=>{d.entries[0].kind='salary';return d;});
-  assert.equal(monthly(next,'2024-02').balance,1799100);
+  assert.equal(monthly(next,'2024-02').balance,1599100);
   assert.equal(monthly(next,'2024-02').expected,0);
   for(const change of [r=>r.amount=-1,r=>r.date='2023-02-29',r=>r.extra=1,r=>r.kind='__proto__']) {
     await assert.rejects(s.write(next.revision,d=>{change(d.entries[0]);return d;}));
@@ -125,17 +126,35 @@ test('cash only, salary confirmation replaces forecast, never add driver profit 
   assert.equal(satang('1.05'),105);
 });
 
-import { goal } from '../public/vroomi-life.js';
-const golden = {salary:1800000,income:0,transfer:200000,bills:1400000,living:800000,savings:500000,days:12};
-test('golden whole-month plan, satang ceiling, zero days and covered',()=>{
-  assert.deepEqual(goal(golden),{need:2700000,covered:2000000,gap:700000,daily:584});
-  assert.equal(goal({...golden,days:0}).daily,null);
-  assert.equal(goal({...golden,income:699999}).daily,1);
-  assert.equal(goal({...golden,income:700000,days:0}).daily,0);
-  assert.equal(goal({...golden,income:800000}).gap,0);
+import {statement,setOpening,reconcile,driverNet,budgets} from '../public/vroomi-life.js';
+test('whole-month golden amounts use cash received, ignore legacy transfer and divide by actual calendar days',()=>{
+  const today='2024-02-18', data={entries:[],bills:[]};
+  const args={today,lifeGoal:{home:14000,family:8000,saving:5000},days:[{isoDate:today,netProfit:2000}]};
+  const add=(kind,amount)=>data.entries.push(entry({kind,name:'Test',date:today,amount}));
+  add('salary',1800000);
+  add('transfer',200000);
+  const report=()=>statement(data,args).cash;
+  assert.equal(report().available,2000000);
+  assert.equal(report().reserves,1900000);
+  assert.equal(report().remaining,12);
+  assert.equal(report().daily,83);
+  add('expense',800000);
+  assert.equal(report().shortfall,700000);
+  add('income',699999);
+  assert.equal(report().shortfall,1);
+  add('income',1);
+  assert.equal(report().shortfall,0);
+  assert.equal(report().daily,0);
+  assert.equal(statement(data,{...args,month:'2024-01'}).cash,null);
 });
-test('reject malformed money, unsafe sums, negative values and impossible day counts',()=>{
+test('reject malformed money, unsafe sums, negative budgets and impossible day counts',()=>{
   for (const value of [-1,NaN,Infinity,'','1e5','12,34','1.234','0x10','1000000000']) assert.throws(()=>satang(value));
-  for (const value of [-1,NaN,Infinity,1.5,32]) assert.throws(()=>goal({...golden,days:value}));
-  for (const value of [-1,NaN,Infinity,1.5,Number.MAX_SAFE_INTEGER]) assert.throws(()=>goal({...golden,salary:value}));
+  for (const value of [-1,NaN,Infinity,1.5,32]) assert.throws(()=>dueDate('2024-02',value));
+  for (const value of [-1,NaN,Infinity,Number.MAX_SAFE_INTEGER]) assert.throws(()=>budgets({home:value}));
+  const data={entries:[],bills:[]};
+  assert.throws(()=>setOpening(data,'2024-02-01',1.5));
+  setOpening(data,'2024-02-01',Number.MAX_SAFE_INTEGER);
+  assert.throws(()=>statement(data,{days:[{isoDate:'2024-02-01',netProfit:1}]}));
+  assert.throws(()=>driverNet([{isoDate:'2024-02-01',netProfit:NaN}]));
+  assert.throws(()=>reconcile(data,{},Infinity));
 });
