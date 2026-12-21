@@ -1,12 +1,13 @@
-const RELEASE = 'v3.0.4';
+const RELEASE = 'v3.1.0';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v3.0.3';
+const PREVIOUS_RELEASE = 'v3.0.4';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
 const MODULE_PATH = '/ev-charge-calc.js';
+const LAZY_LIFE_PATHS = new Set(['/vroomi-life-app.js', '/vroomi-life-app.css']);
 const STATIC_PATHS = new Set([
   '/styles.css', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
   '/og-image.png', '/donate-qr.png', '/mascot-idle.jpg', '/mascot-goal.jpg', '/mascot-tough.jpg',
@@ -223,7 +224,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   if (request.mode === 'navigate' && (path === '/' || path === '/index.html')) {
     event.respondWith(getShell(request, event).catch(() => offline()));
-  } else if (STATIC_PATHS.has(path) || path === MODULE_PATH || path === OIL_PATH) {
+  } else if (STATIC_PATHS.has(path) || LAZY_LIFE_PATHS.has(path) || path === MODULE_PATH || path === OIL_PATH) {
     event.respondWith(getPublicResource(request, path, event).catch(() => offline()));
   }
 });

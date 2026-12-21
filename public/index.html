@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.0.4">
+  <meta name="vroomi-release" content="v3.1.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-59Ges1anGniRadwRQ3Fqqg1AIvxoASMKSWk38EVe+Ys=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-wkp3shHLOutTX97ayieV+DHNIK0LTDoI3zrDjVZ03jw=' 'sha256-/XsNElD0wDJVB83tNoi/4Dz62gf2J768xEKaLGvNsHI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-x6241l6KLmulllIKPAfUOZggxO5aEZybMdAeHXiauVk=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <meta name="theme-color" content="#faf7f2">
@@ -16198,7 +16198,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           workspaceInvalid=true;syncReady=false;cloudUser=null;
           try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
           try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
-          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
+          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS).concat('vroomi_life_v1:'+ownerScope)){
             try{localStorage.removeItem(key);localStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
             try{sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
           }
@@ -21709,6 +21709,35 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
         window.addEventListener('online', () => refresh());
         refresh();
+      }
+      // Vroomi Life V3.1a (Beta) — lazy-loaded on first tap (0 bytes loaded on Today)
+      if (!window.__VROOMI_LIFE_OFF__ && !document.getElementById('tab-btn-life') && workspaceActive() && bootIdentity && (ownerMatches(bootIdentity, scope) || (!bootIdentity.loggedIn && ['guest', 'legacy'].includes(scope)))) {
+        const D = document, G = id => D.getElementById(id), E = t => D.createElement(t), nav = D.querySelector('header nav'), root = E('section'), tab = E('button'), ts = ['today', 'history', 'tools'];
+        root.id = 'vroomi-life'; root.className = 'life hidden flex-1 flex flex-col gap-3'; root.setAttribute('aria-label', 'ชีวิตส่วนตัว');
+        tab.id = 'tab-btn-life'; tab.type = 'button'; tab.className = 'pill-tab px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer'; tab.textContent = '🌱 ชีวิต';
+        if (nav && G('view-tools')) { nav.append(tab); nav.style.flexBasis = '100%'; for (const b of nav.children) Object.assign(b.style, { flex: '1 1 0', paddingInline: '.25rem', minWidth: '0', whiteSpace: 'nowrap' }); G('view-tools').after(root); }
+        let ld, lv; for (const k of ts) G('tab-btn-' + k)?.addEventListener('click', () => lv?.());
+        tab.onclick = () => {
+          if (!workspaceActive() || tab.disabled) return;
+          if (ld) return dispatchEvent(new CustomEvent('vroomi-life-open'));
+          tab.disabled = 1; const module = E('script'), s = E('link');
+          s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
+          module.type = 'module'; module.src = '/vroomi-life-app.js';
+          module.integrity = 'sha256-x6241l6KLmulllIKPAfUOZggxO5aEZybMdAeHXiauVk=';
+          module.onerror = () => { tab.disabled = 0; };
+          module.onload = () => {
+            tab.disabled = 0; if (!workspaceActive()) return; ld = 1;
+            dispatchEvent(new CustomEvent('vroomi-life-preview', { detail: {
+              root, tab, scope, active: workspaceActive, onLeave: f => { lv = f; },
+              read: () => { if (!workspaceActive()) throw Error(); return { lifeGoal: { ...config.lifeGoal }, plus: Boolean(PLUS_PREVIEW || D.body.classList.contains('vroomi-plus-active')), days: Object.values(aggregateByDay(logs)).map(({ isoDate, netProfit }) => ({ isoDate, netProfit })) }; },
+              hideDriver: () => { for (const k of ts) { G('tab-btn-' + k)?.classList.remove('active'); G('view-' + k)?.classList.add('hidden'); } },
+              leave: () => { workspaceActive() && switchTab('today'); },
+              openPlus: () => { if (!workspaceActive()) return; const m = G('trial-menu'); m && !m.hidden ? m.click() : showToast('Vroomi Plus ฿249/ปี · ติดต่อ LINE OA Vroomi'); },
+              planner: () => { if (workspaceActive()) { switchTab('tools'); well('life-goal').open = 1; well('life-goal').scrollIntoView(); } }
+            } }));
+          };
+          D.head.append(s, module);
+        };
       }
 
     })();
