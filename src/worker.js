@@ -979,7 +979,9 @@ const THAI_MONTH_MAP = {
 };
 
 function bangkokDateISO(offsetDays = 0, nowMs = Date.now()) {
-  return new Date(nowMs + 7 * 3600000 + offsetDays * 86400000).toISOString().slice(0, 10);
+  const ms = nowMs instanceof Date ? nowMs.getTime() : Number(nowMs);
+  const d = new Date((Number.isFinite(ms) ? ms : Date.now()) + 7 * 3600000 + offsetDays * 86400000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 }
 
 function formatIsoYMD(year, month, day) {
@@ -1441,7 +1443,7 @@ function trialEnabled(env) {
 }
 
 function bangkokDateKey(nowMs = Date.now()) {
-  return new Date(nowMs + 7 * 3600000).toISOString().slice(0, 10);
+  return bangkokDateISO(0, nowMs);
 }
 
 function parseEntitlementTime(raw) {
@@ -1507,8 +1509,9 @@ function evaluatePlusEntitlement(row, session, env, nowMs) {
   const usedToday = row?.ai_daily_date === today ? Math.max(0, Number(row.ai_daily_count) || 0) : 0;
   const total = Math.max(0, Number(row?.ai_total_count) || 0);
   const remaining = Math.max(0, limit - usedToday);
+  const plan_status = isPaid ? 'plus' : (isTrialActive ? 'trial' : (row?.plan_status || 'free'));
 
-  return { tier, now: nowMs, end, total, remaining, limit };
+  return { tier, plan_status, ai_total_count: total, now: nowMs, end, total, remaining, limit };
 }
 
 // D1-backed 168-hour opt-in trial & Supporter Plus entitlement reader/starter.
