@@ -60,6 +60,7 @@ body.dark-mode .l-pri,body.dark-mode .l-chk[aria-pressed="true"]{color:#0b1f16}
 .l-acts button{font-size:.8rem;padding:.4rem .65rem}
 .l-file-hide{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 .l-frm label{display:block;font-size:.82rem;font-weight:600}
+.l-frm label[hidden],.life [hidden]{display:none!important}
 .l-frm input,.l-frm select{display:block;width:100%;margin-top:.2rem;padding:.45rem .65rem;background:var(--lf);border:1.5px solid var(--border-warm);font-size:max(16px,1rem)}
 .l-frm input:focus,.l-frm select:focus{outline:0;background:var(--card-bg);border-color:var(--lg)}
 .l-frm small{display:block;margin-top:.15rem;font-weight:400;color:var(--ls)}

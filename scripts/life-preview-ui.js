@@ -141,10 +141,15 @@ function mount(dr) {
     const hp = el('p', '', 'l-sub');
     const sync = () => {
       const k = cfm ? 'salary' : tSel.v;
-      cat.wrap.hidden = !(k === 'expense' || k === 'refund');
-      hp.textContent = k === 'card' ? T_CARD : k === 'deposit' ? 'กันออมไม่นับเป็นรายจ่าย' : '';
+      const showCat = k === 'expense' || k === 'refund';
+      cat.wrap.hidden = !showCat;
+      cat.wrap.style.display = showCat ? '' : 'none';
+      cat.inp.disabled = !showCat;
+      hp.textContent = k === 'card' ? T_CARD : k === 'deposit' ? 'เก็บออมไม่นับเป็นรายจ่าย' : '';
     };
-    tSel.inp.onchange = sync; sync();
+    tSel.inp.onchange = sync;
+    tSel.inp.oninput = sync;
+    sync();
     const submit = tg => {
       const k = cfm ? 'salary' : tSel.v, val = satang(amt.v);
       requireValue(val > 0, 'กรอกมากกว่า 0 บาท');

@@ -29,7 +29,11 @@ export const types = {freelance:'ฟรีแลนซ์',other:'อื่น�
 const validAmount = n => Number.isSafeInteger(n) && n > 0 && n <= 99999999999;
 const validName = s => typeof s === 'string' && s.trim().length > 0 && s.length <= 80;
 export const validMonth = m => typeof m === 'string' && /^(19|20)\d\d-(0[1-9]|1[0-2])$/.test(m);
-export const bangkok = (now = Date.now()) => new Date(Number(now) + 7*3600000).toISOString().slice(0,10);
+export const bangkok = (now = Date.now()) => {
+  const ms = now instanceof Date ? now.getTime() : Number(now);
+  const d = new Date((Number.isFinite(ms) ? ms : Date.now()) + 7 * 3600000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+};
 export function dueDate(month, day) {
   requireValue(validMonth(month) && Number.isInteger(day) && day >= 1 && day <= 31);
   const last = new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
