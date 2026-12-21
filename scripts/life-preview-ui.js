@@ -1,5 +1,6 @@
 // Existing loopback-only test controls. No app shell or production navigation changes.
-import {requireValue, validate, validMonth, types, categories, lifeStore, bangkok, entry, monthly,
+export * from '../public/vroomi-life.js';
+import {requireValue, validate, validMonth, types, categories, lifeStore, bangkok, post, removeEntry, unpayBill, monthly,
   saveBill, payBill, satang, statement} from '../public/vroomi-life.js';
 const baht = amount => (amount/100).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const thai = date => new Date(date+'T00:00:00Z').toLocaleDateString('th-TH',{
@@ -157,17 +158,20 @@ function mount(driver) {
     return box;
   }
   function remove(r, back) {
-    save(data=>{
-      data.entries=data.entries.filter(x=>x.id!==r.id);
-      return data;
-    },r.kind==='payment'?'ยกเลิกการจ่ายแล้ว':'ลบรายการแล้ว',true,back);
+    if (r.kind==='payment') {
+      form('ยกเลิกการจ่าย '+r.name,[],'ยืนยันยกเลิกการจ่าย',
+        ()=>save(d=>unpayBill(d,r.bill,r.month,true),'ยกเลิกการจ่ายแล้ว',true,back),back,baht(r.amount));
+    } else save(d=>removeEntry(d,r.id),'ลบรายการแล้ว',true,back);
   }
   function edit(kind,prior,confirm=false) {
-    const isExpense=kind==='expense';
-    const isIncome=['salary','income','expected'].includes(kind);
-    const type=field('ประเภทรายรับ',kind,'text',['income','expected','salary'].map(k=>[k,k==='salary'?'เงินเดือนที่ได้รับแล้ว':types[k]]));
+    const isExpense=kind==='expense' || kind==='refund';
+    const incomes=['income','salary','freelance','other','expected'];
+    const isIncome=incomes.includes(kind);
+    const type=field('ประเภทรายรับ',kind,'text',incomes.map(k=>[k,k==='salary'?'เงินเดือนที่ได้รับแล้ว':types[k]]));
     const name=field('ชื่อรายการ',prior?.name ?? (isExpense || kind==='income'?'':types[kind]));
-    const category=field('หมวดรายจ่าย',prior?.category || categories[0],'text',categories.map(c=>[c,c]));
+    const options=categories.filter(c=>c!==categories[3]);
+    if (prior?.category && !options.includes(prior.category)) options.push(prior.category);
+    const category=field('หมวดรายจ่าย',prior?.category || categories[1],'text',options.map(c=>[c,c]));
     const amount=field('จำนวนเงิน (บาท)',prior?prior.amount/100:'','money');
     const date=field('วันที่',confirm ? bangkok() : (prior?.date || dateDefault()),'date');
     const note=field('หมายเหตุ (ไม่บังคับ)',prior?.note || '','note');
@@ -179,12 +183,9 @@ function mount(driver) {
       const value=satang(amount.value);
       requireValue(value>0,'กรอกจำนวนมากกว่า 0 บาท');
       requireValue(date.value && date.value.slice(0,7)<=current(),'กรุณาตรวจเดือนและวันที่');
-      const record=entry({kind:k,name:name.value || (['expected','salary'].includes(k)?'เงินเดือน':''),
-        amount:value,date:date.value,note:note.value,category:isExpense?category.value:''},prior);
-      save(data=>{
-        data.entries=data.entries.filter(r=>r.id!==record.id).concat(record);
-        return data;
-      },'บันทึกแล้ว',false,()=>{ month=record.date.slice(0,7); render(); });
+      const fields={kind:k,name:name.value || (['expected','salary'].includes(k)?'เงินเดือน':''),
+        amount:value,date:date.value,note:note.value,category:isExpense?category.value:''};
+      save(d=>post(d,fields,prior?.id),'บันทึกแล้ว',false,()=>{month=fields.date.slice(0,7);render()});
     },render,help);
   }
   function editBill(bill) {
@@ -192,14 +193,15 @@ function mount(driver) {
     const name=field('ชื่อบิล',v?.name);
     const amount=field('ยอดตามแผน (บาท)',v?v.amount/100:'','money');
     const day=field('ครบกำหนดวันที่ (1–31)',v?.day,'days');
-    const start=field('เริ่มเดือน',month,'month');
+    const start=field('เริ่มเดือน',bill?.month??month,'month');
+    const category=field('หมวดบิล',v?.category??categories[5],'text',categories.map(c=>[c,c]));
     start.input.max=current();
     const active=field('สถานะ',v?.active===false?'off':'on','text',[['on','ใช้งาน'],['off','หยุดใช้']]);
-    form(v?'แก้ไขบิล':'เพิ่มบิลประจำ',[name,amount,day,...(v?[]:[start]),active],'บันทึกบิล',()=>{
-      const from=v?month:start.value;
+    form(v?'แก้ไขบิล':'เพิ่มบิลประจำ',[name,category,amount,day,...(v?[]:[start]),active],'บันทึกบิล',()=>{
+      const from=bill?.month??start.value;
       requireValue(validMonth(from) && from<=current(),'เลือกเดือนเริ่มต้นไม่เกินเดือนนี้');
       requireValue(/^\d{1,2}$/.test(day.value) && +day.value>=1 && +day.value<=31,'กรอกวันที่ 1 ถึง 31');
-      const version={name:name.value,amount:satang(amount.value),day:+day.value,start:from,active:active.value==='on'};
+      const version={...v,category:category.value,name:name.value,amount:satang(amount.value),day:+day.value,start:from,active:active.value==='on'};
       save(d=>saveBill(d,version,bill?.template),'บันทึกบิลแล้ว',false,()=>{month=from; billsView();});
     },billsView,'ใช้ตั้งแต่ '+thaiMonth(month)+' จนกว่าจะมีการเปลี่ยนแผน ยอดที่จ่ายแล้วจะคงเดิม วันเกินสิ้นเดือนจะใช้วันสุดท้าย');
   }
@@ -209,17 +211,17 @@ function mount(driver) {
     date.input.max=bangkok();
     form('จ่าย '+b.version.name,[amount,date],'ยืนยันจ่ายแล้ว',()=>{
       const value=satang(amount.value);
-      save(data=>payBill(data,b.template.id,month,date.value,value),'บันทึกการจ่ายแล้ว',false,billsView);
-    },billsView,'บิล '+thaiMonth(month)+' จ่ายเต็มบิลครั้งเดียว รายจ่ายนับตามวันที่จ่ายจริง');
+      save(data=>payBill(data,b.template.id,b.month,date.value,value),'บันทึกการจ่ายแล้ว',false,billsView);
+    },billsView,'บิล '+thaiMonth(b.month)+' จ่ายเต็มบิลครั้งเดียว รายจ่ายนับตามวันที่จ่ายจริง');
   }
   function billsView() {
-    const {bills,pending}=monthly(state,month);
+    const {bills,carry,outstanding}=monthly(state,month);
     show(button('‹ กลับหน้าสรุป',render),el('h1','บิลประจำเดือน'),muted(thaiMonth(month)),
-      line('ยังรอจ่าย',pending),button('+ เพิ่มบิลประจำ',()=>editBill(),'life-primary'),muted(cashHelp));
-    for (const b of bills) {
+      line('ยังรอจ่าย',outstanding),button('+ เพิ่มบิลประจำ',()=>editBill(),'life-primary'),muted(cashHelp));
+    for (const b of [...carry,...bills]) {
       const {paid,version:v}=b;
       const item=card(line(paid?.name || v.name,paid?.amount || v.amount),
-        muted(paid?'จ่ายแล้ว '+thai(paid.date):v.active?'ครบกำหนด '+thai(b.due):'หยุดใช้แล้ว'));
+        muted(paid?'จ่ายแล้ว '+thai(paid.date):v.active?b.status+' '+thai(b.due):'หยุดใช้แล้ว'));
       const controls=group('life-actions',button('แก้ไขบิล',()=>editBill(b)));
       if (paid) controls.append(button('ยกเลิกการจ่าย',()=>remove(paid,billsView),'life-danger'));
       else if (v.active) controls.append(button('จ่ายบิล',()=>pay(b),'life-primary'));
@@ -282,7 +284,7 @@ function mount(driver) {
     hero.classList.add('life-hero');
     show(group('life-calendar',prev,el('h1',thaiMonth(month)),next),hero,
       group('life-actions',button('+ จดรายรับ',()=>edit('income'),'life-primary'),button('− จดรายจ่าย',()=>edit('expense'),'life-secondary')),
-      card(line('บิลที่ยังรอจ่าย',m.pending),line('เงินเดือนที่รอรับ',m.expected),
+      card(line('บิลที่ยังรอจ่าย',m.outstanding),line('เงินเดือนที่รอรับ',m.expected),
         button('จัดการบิลประจำเดือน ›',billsView,'life-secondary')),
       card(line('กำไรสุทธิขับรถ',m.profit),
         button(m.budget?'แก้งบในเครื่องมือ':'ยังไม่ตั้งงบ · วางแผนเป้าหมายชีวิต',()=>{switchBook(false); driver.planner()})));
@@ -293,7 +295,7 @@ function mount(driver) {
     for (const r of m.actual.sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated)) {
       const item=card(line(r.name,r.amount),muted([types[r.kind],r.category,thai(r.date),r.note].filter(Boolean).join(' · ')));
       if (r.kind==='payment') item.append(muted('บิล '+thaiMonth(r.month)),button('ยกเลิกการจ่าย',()=>remove(r,render)));
-      else if (!['adjust','opening'].includes(r.kind)) {
+      else if (!['adjust','opening','card','deposit','withdraw'].includes(r.kind)) {
         if (r.kind==='expected') item.append(button('ยืนยันรับเงิน',()=>edit('salary',r,true),'life-primary'));
         item.append(group('life-actions',button('แก้ไข',()=>edit(r.kind,r)),button('ลบ',()=>remove(r,render),'life-danger')));
       }

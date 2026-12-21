@@ -91,6 +91,7 @@ test('salary confirmation, edit, delete, undo, bill, reload, cancel, no markup e
   await click('จัดการบิลประจำเดือน ›');
   assert.equal(await root.getByRole('button',{name:'จ่ายบิล',exact:true}).count(),0);
   await click('ยกเลิกการจ่าย');
+  await click('ยืนยันยกเลิกการจ่าย');
   await click('‹ กลับหน้าสรุป');
   await balance('18,000 บาท');
 });

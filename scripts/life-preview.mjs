@@ -61,7 +61,7 @@ export async function previewHTML(enabled = false) {
   const body = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   const end = '\n    })();\n  ';
   if (!body?.endsWith(end) || !html.includes("'" + digest(body) + "'")) throw Error('Check driver bootstrap and CSP');
-  const next = body.slice(0, -end.length) + bridge + end;
+  const next = body.slice(0, -end.length) + bridge.replace(/^ +/gm,'') + end;
   return html.replace(/<!-- Cloudflare Web Analytics -->[^\n]*/, '')
     .replace(body, () => next)
     .replace("'" + digest(body) + "'", "'" + digest(next) + "' '" + digest(js) + "'");

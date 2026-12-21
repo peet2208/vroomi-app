@@ -87,7 +87,9 @@ test('payments unique per bill month, cash on actual date, edits and cancellatio
   const id=data.bills[0].id;
   const pay=d=>payBill(d,id,'2023-12','2024-01-02',1250000);
   data=await s.write(data.revision,pay);
-  await assert.rejects(s.write(data.revision,pay));
+  const payment=data.entries[0];
+  data=await s.write(data.revision,pay);
+  assert.deepEqual(data.entries,[payment]);
   await assert.rejects(s.write(data.revision,d=>{d.entries.push({...d.entries[0],id:crypto.randomUUID()});return d;}));
   data=await s.write(data.revision,d=>saveBill(d,{...bill,start:'2024-01',amount:1500000},d.bills[0]));
   assert.equal(monthly(data,'2023-12').expenses,0);
