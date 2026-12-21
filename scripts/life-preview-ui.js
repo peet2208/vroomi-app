@@ -1,308 +1,333 @@
-// Existing loopback-only test controls. No app shell or production navigation changes.
-export * from '../public/vroomi-life.js';
-import {requireValue, validate, validMonth, types, categories, lifeStore, bangkok, post, removeEntry, unpayBill, monthly,
-  saveBill, payBill, satang, statement} from '../public/vroomi-life.js';
-const baht = amount => (amount/100).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
-const thai = date => new Date(date+'T00:00:00Z').toLocaleDateString('th-TH',{
-  timeZone:'Asia/Bangkok', day:'numeric',month:'short',year:'numeric'
-});
-const thaiMonth = month => new Date(month+'-01T00:00:00Z').toLocaleDateString('th-TH',{
-  timeZone:'Asia/Bangkok',month:'long',year:'numeric'
-});
-function group(cls,...nodes) {
-  const box=el('div',null,cls);
-  box.append(...nodes);
-  return box;
-}
-function field(label, value='', type='text', options=[]) {
-  const wrap=el('label',label);
-  const input=el(options.length?'select':'input');
-  if (options.length) {
-    for (const [key,name] of options) input.add(new Option(name,key));
-  } else if (type==='money' || type==='days') {
-    input.inputMode=type==='money'?'decimal':'numeric';
-  } else input.type=type==='note'?'text':type;
-  input.value=value;
-  input.autocomplete='off';
-  input.maxLength=type==='text'?80:200;
-  wrap.append(input);
-  if (type==='date' || type==='month') {
-    input.setAttribute('aria-label',label);
-    const hint=el('small',null,'life-muted');
-    const update=()=>{ hint.textContent=input.value ? (type==='date' ? thai(input.value) : thaiMonth(input.value)) : ''; };
-    input.addEventListener('input',update);
-    update();
-    wrap.append(hint);
-  }
-  return {wrap,input,get value(){return input.value.trim();}};
-}
-const row = (label,value) => group('life-row',el('span',label),el('strong',value));
-const card = (...nodes) => group('life-card',...nodes);
-const muted = value => el('p',value,'life-muted');
-const line = (label,amount) => row(label,baht(amount));
-const cashHelp = 'บัตรเครดิตจดเมื่อจ่ายบิลจริงเท่านั้น ไม่จดซ้ำตอนรูด และไม่รวมต้นทุนที่หักในสมุดขับรถแล้ว';
+// Vroomi Life V3.1a — Batch 03 Cozy Minimal UI (pure consumer of Batch 01–02 engine)
+import {
+  requireValue, validate, validMonth, types, categories, lifeStore, bangkok, dueDate,
+  post, removeEntry, unpayBill, deleteBill, saveBill, payBill, satang, statement,
+  reconcile, setOpening
+} from '../public/vroomi-life.js';
 
-function el(tag, text, cls) {
-  const node = document.createElement(tag);
-  if (text != null) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
-}
-function button(label, action, cls) {
-  const btn = el('button', label, cls);
-  btn.type = 'button';
-  btn.onclick = action;
-  return btn;
-}
-function mount(driver) {
-  const root=driver.root;
-  root.className='life';
-  const toggle = el('div', null, 'life-switch');
-  const panel = el('div');
-  const notice = el('div');
-  notice.setAttribute('role', 'status');
-  const home = button('งานขับรถ', () => switchBook(false));
-  const personal = button('ชีวิตส่วนตัว', () => switchBook(true));
-  toggle.append(home, personal);
-  root.replaceChildren(toggle, notice, panel);
-  let store, state, draft;
-  function warn(error) {
-    notice.className = 'life-warning';
-    notice.textContent = error.name === 'Error' ? error.message : 'ทำรายการไม่ได้ กรุณาตรวจไฟล์หรือพื้นที่จัดเก็บ';
+const thb = n => (n < 0 ? '-฿' : '฿') + (Math.abs(n) / 100).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+const fmt = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...o });
+const thai = d => fmt(d, { day: 'numeric', month: 'short', year: 'numeric' });
+const thaiM = m => fmt(m + '-01', { month: 'long', year: 'numeric' });
+const at = (n, o) => { for (const [k, v] of Object.entries(o)) n.setAttribute(k, v); return n; };
+const el = (t, txt, c, a) => { const n = document.createElement(t); if (txt != null) n.textContent = txt; if (c) n.className = c; return a ? at(n, a) : n; };
+const bx = (c, ...ch) => { const d = el('div', null, c); d.append(...ch); return d; };
+const bt = (lbl, fn, c, a) => { const b = el('button', lbl, c, a); b.type = 'button'; b.onclick = fn; return b; };
+const pl = (t, c) => el('span', t, 'l-pill ' + c);
+
+const RC = 'l-hd', G2 = 'grid grid-cols-2 gap-2', TB = 'tabular whitespace-nowrap';
+const T_DRV = 'กำไรสุทธิจากการขับรถ', T_AUTO = 'ซิงก์อัตโนมัติ · อ่านอย่างเดียว', T_AMT = 'จำนวนเงิน (บาท)', T_CARD = 'รูดบัตรเป็นช่วยจำ นับเงินสดเมื่อจ่ายบิลจริง';
+const bMeta = [['home', 'ที่พัก'], ['family', 'ค่ากินอยู่'], ['utilities', 'น้ำไฟเน็ต'], ['saving', 'เงินออมเป้าหมาย']];
+const stCls = { 'จ่ายแล้ว': 'l-p-ok', 'รอจ่าย': 'l-p-w', 'เลยกำหนด': 'l-p-l', 'หยุดใช้แล้ว': 'l-p-o' };
+const incK = ['salary', 'expected', 'freelance', 'income', 'other'];
+const expK = [['expense', 'รายจ่าย'], ['deposit', 'ออมเงิน'], ['withdraw', 'ถอนออม'], ['refund', 'คืนเงิน'], ['card', 'รูดบัตร (ช่วยจำ)']];
+
+function fld(lbl, val = '', type = 'text', opts = []) {
+  const wrap = el('label', lbl), inp = el(opts.length ? 'select' : 'input');
+  if (opts.length) for (const [k, nm] of opts) inp.add(new Option(nm, k));
+  else if (type === 'money' || type === 'days') inp.inputMode = type === 'money' ? 'decimal' : 'numeric';
+  else inp.type = type === 'note' ? 'text' : type;
+  inp.value = val; inp.autocomplete = 'off'; inp.maxLength = type === 'text' ? 80 : 200;
+  wrap.append(inp);
+  if (type === 'date' || type === 'month') {
+    at(inp, { 'aria-label': lbl });
+    const h = el('small'), u = () => { h.textContent = inp.value ? (type === 'date' ? thai(inp.value) : thaiM(inp.value)) : ''; };
+    inp.oninput = u; u(); wrap.append(h);
   }
-  function switchBook(open) {
-    document.body.classList.toggle('life-open', open);
-    home.setAttribute('aria-pressed', String(!open));
-    personal.setAttribute('aria-pressed', String(open));
-    if (!open) {
-      draft=driver.active() && panel.querySelector('form') ? Array.from(panel.childNodes) : null;
-    }
-    panel.replaceChildren();
-    notice.replaceChildren();
-    notice.className = '';
-    if (open) {
-      try {
-        store = lifeStore(driver);
-        const loaded = store.read();
-        if (draft && loaded.revision === state?.revision) panel.append(...draft);
-        else {
-          state = loaded;
-          render();
-        }
-        draft=null;
-      } catch (error) { warn(error); }
-    }
+  return { wrap, inp, get v() { return inp.value.trim(); } };
+}
+
+function mount(dr) {
+  const root = dr.root, panel = el('div', null, 'grid gap-3'), toast = el('div', null, 'l-toast', { role: 'status', 'aria-live': 'polite' });
+  root.replaceChildren(panel, toast);
+  let store, state, draft, tab = 'bills', busy = 0, timer, open = 0;
+  const cur = () => bangkok().slice(0, 7);
+  let month = cur();
+  const defD = () => month === cur() ? bangkok() : month + '-01';
+  const clrT = () => { clearTimeout(timer); toast.replaceChildren(); toast.className = 'l-toast'; };
+  const warn = e => { clearTimeout(timer); toast.className = 'l-warn'; toast.textContent = e.name === 'Error' ? e.message : 'ทำรายการไม่ได้ กรุณาตรวจข้อมูลหรือพื้นที่'; };
+  const hasDraft = () => {
+    const f = panel.querySelector('form');
+    return Boolean(f && (f.dataset.m || [...f.querySelectorAll('input')].some(i => i.type !== 'date' && i.type !== 'month' && i.value.trim())));
+  };
+  function setOpen(next) {
+    if (open === next) return;
+    open = next;
+    document.body.classList.toggle('life-open', !!open);
+    root.classList.toggle('hidden', !open);
+    dr.tab.classList.toggle('active', !!open);
+    at(dr.tab, { 'aria-current': open ? 'page' : 'false' });
+    if (!open) { draft = dr.active() && hasDraft() ? Array.from(panel.childNodes) : null; panel.replaceChildren(); clrT(); return; }
+    dr.hideDriver(); panel.replaceChildren(); clrT();
+    try {
+      store = lifeStore(dr); const loaded = store.read();
+      if (draft && loaded.revision === state?.revision) panel.append(...draft);
+      else { state = loaded; render(); }
+      draft = null;
+    } catch (e) { warn(e); }
   }
   function release() {
-    clearTimeout(undoTimer);
-    switchBook(false);
-    state=store=draft=null;
+    clearTimeout(timer); const was = open; open = 0;
+    document.body.classList.remove('life-open'); root.classList.add('hidden');
+    dr.tab.classList.remove('active'); at(dr.tab, { 'aria-current': 'false' });
+    panel.replaceChildren(); clrT(); state = store = draft = null;
+    if (was) dr.leave();
   }
-  window.addEventListener('pagehide',release);
-  window.addEventListener('storage', event => {
-    if (!driver.active() || event.key === store?.key || event.key === null) {
-      release();
-    }
-  });
-  const current = () => bangkok().slice(0,7);
-  let month = current(), busy = false, undoTimer;
-  const localNote = 'ข้อมูลชีวิตส่วนตัวเก็บอยู่ในอุปกรณ์นี้ ยังไม่ได้ซิงก์ข้ามเครื่อง';
-  const dateDefault = () => month===current() ? bangkok() : month+'-01';
+  dr.onLeave(() => open && setOpen(0));
+  addEventListener('vroomi-life-open', () => setOpen(1));
+  addEventListener('pagehide', release);
+  addEventListener('storage', e => { if (!dr.active() || e.key === store?.key || e.key === null) release(); });
 
-  function show(...nodes) {
-    panel.replaceChildren(...nodes);
-    window.scrollTo({top:0,behavior:'instant'});
-    const heading=panel.querySelector('h1');
-    if (heading) {
-      heading.tabIndex=-1;
-      heading.focus({preventScroll:true});
-    }
+  function show(...ns) {
+    panel.replaceChildren(...ns);
+    scrollTo({ top: 0, behavior: 'instant' });
+    const h = panel.querySelector('h1');
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
-  async function save(change, message='บันทึกแล้ว', undo=false, next=render) {
+  async function save(chg, msg = 'บันทึกแล้ว', undo = 0, next = render) {
     if (busy) return;
-    busy=true;
-    root.inert=true;
-    const previous=state;
+    busy = 1; root.inert = true; const prev = state;
     try {
-      const saved=await store.write(state.revision,change);
-      if (!driver.active() || !document.body.classList.contains('life-open')) return;
-      state=saved;
-      clearTimeout(undoTimer);
-      notice.className='life-status';
-      notice.replaceChildren(el('span',message));
+      const saved = await store.write(state.revision, chg);
+      if (!dr.active() || !open) return;
+      state = saved; clearTimeout(timer);
+      toast.className = 'l-toast';
+      toast.replaceChildren(el('span', msg));
       if (undo) {
-        const until=Date.now()+5000;
-        const revert=button('ย้อนกลับ',()=>{
-          if (Date.now()<until && state===saved) save(()=>structuredClone(previous),'คืนรายการแล้ว',false,next);
-        });
-        notice.append(revert);
-        undoTimer=setTimeout(()=>revert.remove(),5000);
+        const exp = Date.now() + 5000;
+        const rev = bt('ย้อนกลับ', () => { if (Date.now() < exp && state === saved) save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next); });
+        toast.append(rev); timer = setTimeout(() => rev.remove(), 5000);
       }
-      root.inert=false;
-      next();
-    } catch (error) { warn(error); notice.scrollIntoView({block:'center'}); }
-    finally { busy=false; root.inert=false; }
+      root.inert = false; next();
+    } catch (e) { warn(e); } finally { busy = 0; root.inert = false; }
   }
-  function form(title, fields, submit, action, back=render, help='') {
-    notice.replaceChildren();
-    const box = el('form',null,'life-card');
-    box.autocomplete='off';
-    const ok=el('button',submit,'life-primary');
-    ok.type='submit';
-    box.append(...fields.map(f=>f.wrap),muted(help),ok,button('ยกเลิก',back));
-    box.onsubmit=event=>{
-      event.preventDefault();
-      try { action(); } catch (error) { warn(error); notice.scrollIntoView({block:'center'}); }
+  function mForm(title, flds, okLbl, fn, back = render, help = '', ex = []) {
+    clrT();
+    const f = el('form', null, 'l-card l-frm grid gap-2'); f.dataset.m = '1'; f.autocomplete = 'off';
+    const ok = el('button', okLbl, 'l-pri'); ok.type = 'submit';
+    f.append(...flds.map(x => x.wrap), ...(help ? [el('p', help, 'l-sub')] : []), bx(G2, bt('ยกเลิก', back, 'l-gho'), ok), ...ex);
+    f.onsubmit = e => { e.preventDefault(); try { fn(); } catch (err) { warn(err); } };
+    show(bx('flex items-center gap-2', bt('‹ กลับ', back, 'l-gho'), el('h1', title)), f);
+  }
+  const unpayAsk = r => mForm('ยกเลิกการจ่าย ' + r.name, [], 'ยืนยันยกเลิกการจ่าย',
+    () => save(d => unpayBill(d, r.bill, r.month, true), 'ยกเลิกการจ่ายแล้ว', 1), render, 'ยอด ' + thb(r.amount) + ' จะกลับเป็นรอจ่าย');
+
+  const itemRow = (t, m, a, b, bc, acts, l) => bx('l-it',
+    bx('flex items-start gap-2', ...(l ? [l] : []), bx('flex-1', el('div', t, 'font-bold text-sm'), el('div', m, 'l-sub')),
+      bx('shrink-0 text-right flex flex-col items-end gap-1', el('strong', thb(a), TB), pl(b, bc))),
+    ...(acts.length ? [bx('l-acts flex flex-wrap gap-1.5 mt-2', ...acts)] : []));
+
+  function entryCtl(kind, prior, cfm = 0) {
+    const isInc = incK.includes(kind);
+    const tSel = fld(isInc ? 'ประเภทรายได้' : 'ประเภท', kind, 'text', isInc ? incK.map(k => [k, k === 'salary' ? 'เงินเดือนที่ได้รับแล้ว' : types[k]]) : expK);
+    const nm = fld('ชื่อรายการ', prior?.name ?? (kind === 'salary' || kind === 'expected' ? 'เงินเดือน' : ''));
+    const cats = categories.filter(c => c !== categories[3]);
+    if (prior?.category && !cats.includes(prior.category)) cats.push(prior.category);
+    const cat = fld('หมวดรายจ่าย', prior?.category || categories[1], 'text', cats.map(c => [c, c]));
+    const amt = fld(T_AMT, prior ? prior.amount / 100 : '', 'money');
+    const dt = fld('วันที่', cfm ? bangkok() : (prior?.date || defD()), 'date');
+    const nt = fld('หมายเหตุ (ไม่บังคับ)', prior?.note || '', 'note');
+    const hp = el('p', '', 'l-sub');
+    const sync = () => {
+      const k = cfm ? 'salary' : tSel.v;
+      cat.wrap.hidden = !(k === 'expense' || k === 'refund');
+      hp.textContent = k === 'card' ? T_CARD : k === 'deposit' ? 'กันออมไม่นับเป็นรายจ่าย' : '';
     };
-    show(el('h1',title),box);
-    return box;
+    tSel.inp.onchange = sync; sync();
+    const submit = tg => {
+      const k = cfm ? 'salary' : tSel.v, val = satang(amt.v);
+      requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
+      requireValue(dt.v && dt.v.slice(0, 7) <= cur(), 'ตรวจวันที่');
+      const it = { kind: k, name: nm.v || (k === 'expected' || k === 'salary' ? 'เงินเดือน' : types[k]), amount: val, date: dt.v, note: nt.v, category: k === 'expense' || k === 'refund' ? cat.v : '' };
+      save(d => post(d, it, prior?.id), 'บันทึก ' + it.name + ' ' + thb(val) + ' แล้ว', !prior, () => { month = it.date.slice(0, 7); if (tg) tab = tg; render(); });
+    };
+    return { tSel, nm, cat, amt, dt, nt, hp, sync, submit };
   }
-  function remove(r, back) {
-    if (r.kind==='payment') {
-      form('ยกเลิกการจ่าย '+r.name,[],'ยืนยันยกเลิกการจ่าย',
-        ()=>save(d=>unpayBill(d,r.bill,r.month,true),'ยกเลิกการจ่ายแล้ว',true,back),back,baht(r.amount));
-    } else save(d=>removeEntry(d,r.id),'ลบรายการแล้ว',true,back);
+
+  function editEntry(kind, prior, cfm = 0) {
+    const c = entryCtl(kind, prior, cfm), isInc = incK.includes(kind);
+    mForm(cfm ? 'ยืนยันเงินเดือนที่ได้รับ' : prior ? 'แก้ไขรายการ' : 'เพิ่มรายได้อื่น',
+      [...(cfm ? [] : [c.tSel]), c.nm, ...(isInc ? [] : [c.cat]), c.amt, c.dt, c.nt], cfm ? 'ยืนยันรับเงิน' : 'บันทึก', () => c.submit(), render,
+      isInc ? 'รอรับเงินเดือนยังไม่นับเป็นเงินสด' : T_CARD);
   }
-  function edit(kind,prior,confirm=false) {
-    const isExpense=kind==='expense' || kind==='refund';
-    const incomes=['income','salary','freelance','other','expected'];
-    const isIncome=incomes.includes(kind);
-    const type=field('ประเภทรายรับ',kind,'text',incomes.map(k=>[k,k==='salary'?'เงินเดือนที่ได้รับแล้ว':types[k]]));
-    const name=field('ชื่อรายการ',prior?.name ?? (isExpense || kind==='income'?'':types[kind]));
-    const options=categories.filter(c=>c!==categories[3]);
-    if (prior?.category && !options.includes(prior.category)) options.push(prior.category);
-    const category=field('หมวดรายจ่าย',prior?.category || categories[1],'text',options.map(c=>[c,c]));
-    const amount=field('จำนวนเงิน (บาท)',prior?prior.amount/100:'','money');
-    const date=field('วันที่',confirm ? bangkok() : (prior?.date || dateDefault()),'date');
-    const note=field('หมายเหตุ (ไม่บังคับ)',prior?.note || '','note');
-    const fields=[...(isIncome && !confirm?[type]:[]),name,...(isExpense?[category]:[]),amount,date,note];
-    const title=confirm?'ยืนยันเงินเดือนที่ได้รับ':prior?'แก้ไขรายการ':isIncome?'จดรายรับ':isExpense?'จดรายจ่าย':'กันเงินจากงานขับรถ';
-    const help=isExpense?cashHelp:isIncome?'เลือก “รอรับเงินเดือน” สำหรับยอดคาดไว้ เมื่อตรวจยอดจริงแล้วจึงยืนยันรับเงิน':'จดเฉพาะเงินที่นำมาใช้ส่วนตัวแล้ว ยอดนี้ไม่ลดกำไรงานขับรถ';
-    form(title,fields,confirm?'ยืนยันรับเงิน':'บันทึก',()=>{
-      const k=isIncome ? type.value : kind;
-      const value=satang(amount.value);
-      requireValue(value>0,'กรอกจำนวนมากกว่า 0 บาท');
-      requireValue(date.value && date.value.slice(0,7)<=current(),'กรุณาตรวจเดือนและวันที่');
-      const fields={kind:k,name:name.value || (['expected','salary'].includes(k)?'เงินเดือน':''),
-        amount:value,date:date.value,note:note.value,category:isExpense?category.value:''};
-      save(d=>post(d,fields,prior?.id),'บันทึกแล้ว',false,()=>{month=fields.date.slice(0,7);render()});
-    },render,help);
+
+  function openRec(m) {
+    const act = fld('เงินสดที่มีอยู่จริงตอนนี้ (บาท)', Math.max(0, m.cash.available) / 100, 'money');
+    const det = el('details'), od = fld('วันที่เริ่มยอดยกมา', bangkok(), 'date'), oa = fld('ยอดยกมา 00:00 น. (บาท)', '0', 'money');
+    od.inp.max = bangkok();
+    const sum = el('summary', 'ตั้งยอดยกมาต้นวัน (ไม่บังคับ)', 'l-sub'); sum.style.cursor = 'pointer';
+    det.append(sum, bx('l-frm grid gap-2 mt-2', od.wrap, oa.wrap, bt('บันทึกยอดยกมา', () => {
+      try { const v = satang(oa.v); requireValue(od.v && od.v <= bangkok(), 'เลือกวันที่ไม่เกินวันนี้'); save(d => setOpening(d, od.v, v, bangkok()), 'บันทึกยอดยกมาแล้ว', 1); } catch (e) { warn(e); }
+    }, 'l-sec w-full')));
+    mForm('ปรับยอดให้ตรงเงินจริง', [act], 'ยืนยันยอดจริง',
+      () => save(d => reconcile(d, dr.read().days, satang(act.v), bangkok()), 'ปรับยอดตรงเงินจริงแล้ว', 1),
+      render, 'ระบบคำนวณ ' + thb(m.cash.available) + ' · ปรับเฉพาะผลต่างวันนี้', [det]);
   }
-  function editBill(bill) {
-    const v=bill?.version;
-    const name=field('ชื่อบิล',v?.name);
-    const amount=field('ยอดตามแผน (บาท)',v?v.amount/100:'','money');
-    const day=field('ครบกำหนดวันที่ (1–31)',v?.day,'days');
-    const start=field('เริ่มเดือน',bill?.month??month,'month');
-    const category=field('หมวดบิล',v?.category??categories[5],'text',categories.map(c=>[c,c]));
-    start.input.max=current();
-    const active=field('สถานะ',v?.active===false?'off':'on','text',[['on','ใช้งาน'],['off','หยุดใช้']]);
-    form(v?'แก้ไขบิล':'เพิ่มบิลประจำ',[name,category,amount,day,...(v?[]:[start]),active],'บันทึกบิล',()=>{
-      const from=bill?.month??start.value;
-      requireValue(validMonth(from) && from<=current(),'เลือกเดือนเริ่มต้นไม่เกินเดือนนี้');
-      requireValue(/^\d{1,2}$/.test(day.value) && +day.value>=1 && +day.value<=31,'กรอกวันที่ 1 ถึง 31');
-      const version={...v,category:category.value,name:name.value,amount:satang(amount.value),day:+day.value,start:from,active:active.value==='on'};
-      save(d=>saveBill(d,version,bill?.template),'บันทึกบิลแล้ว',false,()=>{month=from; billsView();});
-    },billsView,'ใช้ตั้งแต่ '+thaiMonth(month)+' จนกว่าจะมีการเปลี่ยนแผน ยอดที่จ่ายแล้วจะคงเดิม วันเกินสิ้นเดือนจะใช้วันสุดท้าย');
+
+  function editBill(b) {
+    const v = b?.version, nm = fld('ชื่อบิล', v?.name || ''), cat = fld('หมวดบิล', v?.category ?? categories[0], 'text', categories.map(c => [c, c]));
+    const amt = fld('ยอดตามแผน (บาท)', v ? v.amount / 100 : '', 'money'), dy = fld('ครบกำหนดวันที่ (1–31)', v?.day ?? 25, 'days');
+    const fr = fld('ความถี่', v?.once ? 'once' : 'rep', 'text', [['rep', 'ประจำทุกเดือน'], ['once', 'ครั้งเดียว']]);
+    const st = fld('เริ่มเดือน', b?.month ?? month, 'month'), ac = fld('สถานะ', v?.active === false ? 'off' : 'on', 'text', [['on', 'ใช้งาน'], ['off', 'หยุดใช้']]);
+    st.inp.max = cur();
+    const ex = b ? [bt('ลบบิลนี้', () => mForm('ลบบิล ' + v.name, [], 'ยืนยันลบบิล', () => save(d => deleteBill(d, b.template.id, true), 'ลบบิลแล้ว', 1), render), 'l-dng w-full')] : [];
+    mForm(v ? 'แก้ไขบิล' : 'เพิ่มบิล', [nm, cat, amt, dy, fr, ...(v ? [] : [st]), ac], 'บันทึกบิล', () => {
+      const from = b?.month ?? st.v;
+      requireValue(validMonth(from) && from <= cur(), 'เลือกเดือนไม่เกินเดือนนี้');
+      requireValue(/^\d{1,2}$/.test(dy.v) && +dy.v >= 1 && +dy.v <= 31, 'วันที่ 1–31');
+      save(d => saveBill(d, { category: cat.v, name: nm.v, amount: satang(amt.v), day: +dy.v, start: from, active: ac.v === 'on', ...(fr.v === 'once' ? { once: true } : {}) }, b?.template),
+        'บันทึกบิลแล้ว', 0, () => { month = from; tab = 'bills'; render(); });
+    }, render, 'มีผลตั้งแต่ ' + thaiM(b?.month ?? month), ex);
   }
-  function pay(b) {
-    const amount=field('ยอดจ่ายจริง (บาท)',b.version.amount/100,'money');
-    const date=field('วันที่จ่ายจริง',bangkok(),'date');
-    date.input.max=bangkok();
-    form('จ่าย '+b.version.name,[amount,date],'ยืนยันจ่ายแล้ว',()=>{
-      const value=satang(amount.value);
-      save(data=>payBill(data,b.template.id,b.month,date.value,value),'บันทึกการจ่ายแล้ว',false,billsView);
-    },billsView,'บิล '+thaiMonth(b.month)+' จ่ายเต็มบิลครั้งเดียว รายจ่ายนับตามวันที่จ่ายจริง');
+
+  function payForm(b, ed = 0) {
+    const amt = fld('ยอดจ่ายจริง (บาท)', (ed ? b.paid.amount : b.version.amount) / 100, 'money'), dt = fld('วันที่จ่ายจริง', ed ? b.paid.date : bangkok(), 'date');
+    dt.inp.max = bangkok();
+    mForm((ed ? 'แก้ยอดจ่าย ' : 'จ่าย ') + b.version.name, [amt, dt], ed ? 'บันทึกยอดจ่าย' : 'ยืนยันจ่ายแล้ว',
+      () => save(d => payBill(d, b.template.id, b.month, dt.v, satang(amt.v), !!ed), ed ? 'แก้ยอดจ่ายแล้ว' : 'บันทึกการจ่ายแล้ว'),
+      render, 'บิล ' + thaiM(b.month));
   }
-  function billsView() {
-    const {bills,carry,outstanding}=monthly(state,month);
-    show(button('‹ กลับหน้าสรุป',render),el('h1','บิลประจำเดือน'),muted(thaiMonth(month)),
-      line('ยังรอจ่าย',outstanding),button('+ เพิ่มบิลประจำ',()=>editBill(),'life-primary'),muted(cashHelp));
-    for (const b of [...carry,...bills]) {
-      const {paid,version:v}=b;
-      const item=card(line(paid?.name || v.name,paid?.amount || v.amount),
-        muted(paid?'จ่ายแล้ว '+thai(paid.date):v.active?b.status+' '+thai(b.due):'หยุดใช้แล้ว'));
-      const controls=group('life-actions',button('แก้ไขบิล',()=>editBill(b)));
-      if (paid) controls.append(button('ยกเลิกการจ่าย',()=>remove(paid,billsView),'life-danger'));
-      else if (v.active) controls.append(button('จ่ายบิล',()=>pay(b),'life-primary'));
-      item.append(controls);
-      panel.append(item);
+
+  function openFiles() {
+    clrT();
+    const dl = bt('สำรองเป็นไฟล์ JSON', () => {
+      try {
+        const u = URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), a = el('a');
+        a.href = u; a.download = 'vroomi-life-' + bangkok() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+      } catch (e) { warn(e); }
+    }, 'l-sec');
+    const f = fld('กู้คืนในสมุดว่างเท่านั้น', '', 'file'); f.inp.accept = '.json'; f.inp.disabled = !!state.revision;
+    f.inp.onchange = async () => {
+      const s = f.inp.files[0]; if (!s) return;
+      try {
+        requireValue(s.size <= 16 * 1024 * 1024, 'ไฟล์ใหญ่เกินไป');
+        const res = validate(JSON.parse(await s.text()), dr.scope);
+        if (!dr.active() || !f.inp.isConnected || state.revision !== null) return;
+        mForm('กู้คืนข้อมูลชีวิตส่วนตัว', [], 'ยืนยันกู้คืน', () => save(d => { requireValue(d.revision === null, 'กู้คืนได้เฉพาะสมุดว่าง'); return res; }, 'กู้คืนแล้ว'),
+          openFiles, res.entries.length + ' รายการ · ' + res.bills.length + ' บิล');
+      } catch (e) { warn(e); }
+    };
+    const clr = bt('ลบข้อมูลชีวิตส่วนตัว', () => {
+      const w = fld('พิมพ์ ลบ เพื่อยืนยัน');
+      mForm('ลบเฉพาะสมุดชีวิตส่วนตัว', [w], 'ยืนยันลบ', () => { requireValue(w.v === 'ลบ', 'พิมพ์ ลบ เพื่อยืนยัน'); save(() => null, 'ลบแล้ว'); },
+        openFiles, 'ลบทุกเดือน ไม่กระทบงานขับรถ');
+    }, 'l-dng');
+    show(bx('flex items-center gap-2', bt('‹ กลับ', render, 'l-gho'), el('h1', 'ข้อมูลบนเครื่อง')),
+      bx('l-card l-frm grid gap-2', el('p', 'ไฟล์สำรองไม่เข้ารหัส กู้คืนได้เฉพาะโปรไฟล์เดิม', 'l-sub'), dl, f.wrap, clr));
+  }
+
+  function buildHero(m) {
+    const c = m.cash, neg = c ? c.raw < 0 : m.balance < 0;
+    const lbl = bx('inline-flex items-center gap-1.5 flex-wrap text-sm font-semibold l-sub', el('span', c ? c.label : 'ยอดสุทธิของเดือน'));
+    if (c?.verified) lbl.append(pl('✓ ตรงเงินจริง', 'l-p-ok'));
+    const card = bx('l-card l-hero',
+      bx(RC, lbl, ...(c ? [bt('ปรับยอดให้ตรงเงินจริง', () => openRec(m), 'l-rec')] : [])),
+      el('strong', thb(c ? c.raw : m.balance), 'life-amount tabular' + (neg ? ' neg' : '')));
+    if (c) {
+      card.append(bx(RC, el('span', 'ใช้ได้วันละ ' + thb(c.daily * 100), 'l-dpill tabular'), el('span', 'เหลือ ' + c.remaining + ' วัน', 'l-sub tabular')));
+      if (c.raw < 0) card.append(bx('l-sf mt-2', el('strong', (c.reserves > 0 ? 'ขาดเงินสำรองอีก ' : 'รายจ่ายเกินเงินสด ') + thb(c.shortfall), 'block'), el('span', 'ใช้ได้วันละ ฿0 จนกว่าจะมีรายรับเพิ่ม')));
     }
+    card.append(bx('l-hft ' + RC,
+      el('span', c?.reserves > 0 ? 'เงินสด ' + thb(c.available) + ' · กันไว้ ' + thb(c.reserves) : 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular'),
+      el('span', 'เก็บในเครื่อง ยังไม่ได้ซิงก์')));
+    return card;
   }
-  function files() {
-    const download=button('สำรองเป็นไฟล์ JSON',()=>{
-      try {
-        const url=URL.createObjectURL(new Blob([store.backup()],{type:'application/json'}));
-        const a=el('a');
-        a.href=url;
-        a.download='vroomi-life-'+bangkok()+'.json';
-        a.click();
-        setTimeout(()=>URL.revokeObjectURL(url),1000);
-      } catch (error) { warn(error); }
-    });
-    const file=field('กู้คืนในสมุดว่างเท่านั้น','','file');
-    file.input.accept='.json';
-    file.input.disabled=Boolean(state.revision);
-    file.input.onchange=async()=>{
-      const selected=file.input.files[0];
-      if (!selected) return;
-      try {
-        requireValue(selected.size<=16*1024*1024,'ไฟล์ใหญ่เกินไป');
-        const restored=validate(JSON.parse(await selected.text()),driver.scope);
-        if (!driver.active() || !file.input.isConnected || state.revision!==null) return;
-        form('กู้คืนข้อมูลชีวิตส่วนตัว',[],'ยืนยันกู้คืน',()=>save(data=>{
-          requireValue(data.revision===null,'กู้คืนได้เฉพาะสมุดว่าง');
-          return restored;
-        },'กู้คืนแล้ว'),files,
-          restored.entries.length+' รายการ และ '+restored.bills.length+' บิลประจำ');
-      } catch(error) { warn(error); }
-    };
-    const clear=button('ลบข้อมูลชีวิตส่วนตัว',()=>{
-      const word=field('พิมพ์ ลบ เพื่อยืนยัน');
-      form('ลบเฉพาะสมุดชีวิตส่วนตัว',[word],'ยืนยันลบ',()=>{
-        requireValue(word.value==='ลบ','พิมพ์ ลบ เพื่อยืนยัน');
-        save(()=>null,'ลบข้อมูลชีวิตส่วนตัวแล้ว');
-      },files,'ลบทุกเดือนในโปรไฟล์นี้ ย้อนกลับไม่ได้ กรุณาสำรองข้อมูลก่อน');
-    },'life-danger');
-    show(button('‹ กลับหน้าสรุป',render),el('h1','ข้อมูลบนเครื่อง'),muted(localNote),
-      card(muted('ใช้ข้อมูลทดสอบเท่านั้น ไฟล์ไม่มีการเข้ารหัส เก็บไว้ในที่ปลอดภัยและกู้คืนในโปรไฟล์เดิม'),download,file.wrap,clear));
+
+  function buildIncomeCard(m) {
+    const per = m.salary + m.income;
+    const r = (t, s, v) => bx('flex items-center justify-between gap-2 py-2 text-sm', bx('', el('div', t), el('div', s, 'l-sub')), el('strong', thb(v), TB));
+    return bx('l-card', bx(RC, el('h2', 'เงินเข้าเดือนนี้'), el('strong', thb(m.profit + per), TB)),
+      bx('l-split', r(T_DRV, T_AUTO, m.profit), r('รายได้ส่วนตัวอื่นๆ', m.expected ? 'รอรับ ' + thb(m.expected) : 'เงินเดือน ฟรีแลนซ์ อื่นๆ', per)));
   }
-  function turn(delta) {
-    const date=new Date(month+'-01T00:00:00Z');
-    date.setUTCMonth(date.getUTCMonth()+delta);
-    month=date.toISOString().slice(0,7);
-    render();
+
+  function buildBudgetCard(m, today) {
+    const list = bx('grid gap-2.5 mt-2.5'), dayN = +today.slice(8), maxD = +dueDate(month, 31).slice(8);
+    const pace = Math.min(98, Math.max(2, dayN / maxD * 100));
+    for (const [k, lbl] of bMeta) {
+      const p = m.progress.find(x => x.key === k), lb = bx('inline-flex items-center gap-1.5 flex-wrap font-semibold text-sm', el('span', lbl));
+      if (p.over) lb.append(pl('เกินงบ ' + thb(p.actual - p.target), 'l-p-l'));
+      else if (k === 'saving' && p.target > 0 && p.actual >= p.target) lb.append(pl('ถึงเป้า', 'l-p-ok'));
+      const rt = el('span', p.target !== null ? thb(p.actual) + ' / ' + thb(p.target) : thb(p.actual) + ' · ยังไม่ตั้งงบ', 'l-sub tabular');
+      const pct = p.target > 0 ? Math.min(100, Math.max(0, Math.round(p.actual / p.target * 100))) : (p.over ? 100 : 0);
+      const fil = el('div', null, 'l-fil'); fil.style.width = pct + '%';
+      const trk = bx('l-trk' + (p.over ? ' ov' : ''), fil);
+      if (m.cash) { const mk = el('span', null, 'l-pace', { 'aria-hidden': 'true' }); mk.style.left = pace.toFixed(1) + '%'; trk.append(mk); }
+      list.append(bx('', bx(RC + ' mb-1', lb, rt), trk));
+    }
+    return bx('l-card', bx(RC, el('h2', 'งบชีวิตเดือนนี้'), bt('ดูแผนเดิม >', () => { setOpen(0); dr.planner(); }, 'l-lnk')), list,
+      el('p', !m.budget ? 'แตะ "ดูแผนเดิม >" เพื่อตั้งงบ' : m.cash ? 'เส้นตั้ง = วันที่ ' + dayN + '/' + maxD + ' ของเดือน' : '', 'l-sub mt-2'));
   }
+
+  function buildBills(m) {
+    const w = bx('l-card', bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : 'จ่ายครบแล้ว', 'l-sub tabular')), bt('+ เพิ่มบิล', () => editBill(), 'l-pri')));
+    const all = [...m.carry, ...m.bills];
+    if (!all.length) { w.append(el('p', 'ยังไม่มีบิล แตะ "+ เพิ่มบิล"', 'l-sub mt-2')); return w; }
+    const list = bx('grid gap-2 mt-2.5');
+    for (const b of all) {
+      const { paid, version: v } = b; let chk;
+      if (paid || v.active) {
+        chk = bt(paid ? '✓' : '', () => paid ? unpayAsk(paid) : save(d => payBill(d, b.template.id, b.month, bangkok(), v.amount), 'จ่ายบิล ' + v.name + ' แล้ว'), 'l-chk',
+          { 'aria-pressed': String(!!paid), 'aria-label': (paid ? 'ยกเลิกการจ่าย ' : 'จ่ายบิล ') + (paid?.name || v.name) });
+      }
+      const meta = [v.category, paid ? 'จ่าย ' + thai(paid.date) : v.active ? 'ครบ ' + thai(b.due) : 'หยุดใช้', b.month !== month ? 'ค้าง ' + thaiM(b.month) : ''].filter(Boolean).join(' · ');
+      const acts = [...(paid ? [bt('แก้ยอดจ่าย', () => payForm(b, 1), 'l-gho'), bt('ยกเลิกการจ่าย', () => unpayAsk(paid), 'l-dng')] : v.active ? [bt('จ่ายระบุยอด', () => payForm(b), 'l-sec')] : []), bt('แก้ไขบิล', () => editBill(b), 'l-gho')];
+      list.append(itemRow(paid?.name || v.name, meta, paid?.amount ?? v.amount, b.status, stCls[b.status] || 'l-p-o', acts, chk));
+    }
+    w.append(list); return w;
+  }
+
+  function buildIncomes(m) {
+    const w = bx('l-card', bx(RC, el('h2', 'รายได้หลายทาง'), bt('+ เพิ่มรายได้อื่น', () => editEntry('income'), 'l-pri')));
+    const list = bx('grid gap-2 mt-2.5', bx('l-it', bx(RC, bx('', el('div', T_DRV, 'font-bold text-sm'), el('div', T_AUTO, 'l-sub')), el('strong', thb(m.profit), TB))));
+    for (const r of m.actual.filter(r => incK.includes(r.kind)).sort((a, b) => b.date.localeCompare(a.date) || b.updated - a.updated)) {
+      list.append(itemRow(r.name, [thai(r.date), r.note].filter(Boolean).join(' · '), r.amount, types[r.kind], r.kind === 'expected' ? 'l-p-w' : 'l-p-ok',
+        [...(r.kind === 'expected' ? [bt('ยืนยันรับเงิน', () => editEntry('salary', r, 1), 'l-pri')] : []), bt('แก้ไข', () => editEntry(r.kind, r), 'l-gho'), bt('ลบ', () => save(d => removeEntry(d, r.id), 'ลบแล้ว', 1), 'l-dng')]));
+    }
+    w.append(list); return w;
+  }
+
+  function buildExpenses(m) {
+    const w = bx('l-card', bx(RC, el('h2', 'จดรายจ่าย'))), c = entryCtl('expense'), chs = [], chips = bx('flex flex-wrap gap-1.5 my-2.5');
+    for (const [lbl, k, n, cat] of [['+ 🍜 อาหาร', 'expense', 'อาหาร', categories[1]], ['+ ☕ กาแฟ', 'expense', 'กาแฟ', categories[1]], ['+ 💳 บัตรเครดิต/ผ่อนของ', 'card', 'บัตรเครดิต/ผ่อนของ', ''], ['+ 🐷 ออมเงิน', 'deposit', 'ออมเงิน', '']]) {
+      const b = bt(lbl, () => { c.tSel.inp.value = k; c.nm.inp.value = n; if (cat) c.cat.inp.value = cat; c.sync(); for (const x of chs) at(x, { 'aria-pressed': String(x === b) }); c.amt.inp.focus(); }, 'l-chip', { 'aria-pressed': 'false' });
+      chs.push(b); chips.append(b);
+    }
+    const f = el('form', null, 'l-frm grid gap-2'), sub = el('button', 'บันทึกรายการ', 'l-pri'); f.autocomplete = 'off'; sub.type = 'submit';
+    f.append(bx(G2, c.tSel.wrap, c.amt.wrap), c.nm.wrap, c.cat.wrap, bx(G2, c.dt.wrap, c.nt.wrap), c.hp, sub);
+    f.onsubmit = e => { e.preventDefault(); try { c.submit('expense'); } catch (err) { warn(err); } };
+    w.append(chips, f);
+    const rows = m.actual.filter(r => !incK.includes(r.kind) && !['adjust', 'opening'].includes(r.kind)).sort((a, b) => b.date.localeCompare(a.date) || b.updated - a.updated);
+    if (rows.length) {
+      const list = bx('grid gap-2 mt-3', el('div', 'รายการเดือนนี้ (' + rows.length + ')', 'l-sub'));
+      for (const r of rows) {
+        const acts = r.kind === 'payment' ? [bt('ยกเลิกการจ่าย', () => unpayAsk(r), 'l-dng')] : [bt('แก้ไข', () => editEntry(r.kind, r), 'l-gho'), bt('ลบ', () => save(d => removeEntry(d, r.id), 'ลบแล้ว', 1), 'l-dng')];
+        list.append(itemRow(r.name, [r.category, thai(r.date), r.note].filter(Boolean).join(' · '), r.amount, types[r.kind],
+          r.kind === 'deposit' || r.kind === 'refund' ? 'l-p-ok' : r.kind === 'card' ? 'l-p-o' : 'l-p-w', acts));
+      }
+      w.append(list);
+    }
+    return w;
+  }
+
   function render() {
-    const m=statement(state,{...driver.read(),month});
-    const prev=button('‹',()=>turn(-1)), next=button('›',()=>turn(1));
-    prev.ariaLabel='เดือนก่อน'; next.ariaLabel='เดือนถัดไป';
-    prev.disabled=month==='1900-01'; next.disabled=month===current();
-    const hero=card(el('p',m.cash?.label??'ยอดสุทธิของเดือน'),el('strong',baht(m.cash?.available??m.balance),'life-amount'),
-      line('รายรับที่ได้รับแล้ว',m.income+m.salary),
-      line('รายจ่ายที่จ่ายแล้ว',m.expenses));
-    hero.classList.add('life-hero');
-    show(group('life-calendar',prev,el('h1',thaiMonth(month)),next),hero,
-      group('life-actions',button('+ จดรายรับ',()=>edit('income'),'life-primary'),button('− จดรายจ่าย',()=>edit('expense'),'life-secondary')),
-      card(line('บิลที่ยังรอจ่าย',m.outstanding),line('เงินเดือนที่รอรับ',m.expected),
-        button('จัดการบิลประจำเดือน ›',billsView,'life-secondary')),
-      card(line('กำไรสุทธิขับรถ',m.profit),
-        button(m.budget?'แก้งบในเครื่องมือ':'ยังไม่ตั้งงบ · วางแผนเป้าหมายชีวิต',()=>{switchBook(false); driver.planner()})));
-    hero.after(muted(localNote));
-    if (month!==current()) hero.before(button('กลับเดือนนี้',()=>{month=current();render();}));
-    panel.append(el('h2','รายการในเดือนนี้'));
-    if (!m.actual.length) panel.append(muted('ยังไม่มีรายการ ลองเริ่มจากรายรับหรือรายจ่ายวันนี้'));
-    for (const r of m.actual.sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated)) {
-      const item=card(line(r.name,r.amount),muted([types[r.kind],r.category,thai(r.date),r.note].filter(Boolean).join(' · ')));
-      if (r.kind==='payment') item.append(muted('บิล '+thaiMonth(r.month)),button('ยกเลิกการจ่าย',()=>remove(r,render)));
-      else if (!['adjust','opening','card','deposit','withdraw'].includes(r.kind)) {
-        if (r.kind==='expected') item.append(button('ยืนยันรับเงิน',()=>edit('salary',r,true),'life-primary'));
-        item.append(group('life-actions',button('แก้ไข',()=>edit(r.kind,r)),button('ลบ',()=>remove(r,render),'life-danger')));
-      }
-      panel.append(item);
+    const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
+    const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
+    const prev = bt('‹', () => step(-1), 'l-ico', { 'aria-label': 'เดือนก่อน' });
+    const next = bt('›', () => step(1), 'l-ico', { 'aria-label': 'เดือนถัดไป' });
+    const mgr = bt('⚙', openFiles, 'l-ico', { 'aria-label': 'ข้อมูลบนเครื่อง' });
+    prev.disabled = month === '1900-01'; next.disabled = month === cur();
+    const seg = bx('l-seg'); at(seg, { role: 'tablist', 'aria-label': 'หมวดจัดการชีวิต' });
+    for (const [id, lbl] of [['bills', 'บิลจริง'], ['income', 'รายได้หลายทาง'], ['expense', 'จดรายจ่าย']]) {
+      seg.append(bt(lbl, () => { tab = id; render(); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
     }
-    panel.append(button('สำรอง / กู้คืน / ลบข้อมูล',files,'life-secondary'));
+    show(
+      bx('flex items-center gap-1.5', prev, el('h1', thaiM(month)), next, mgr),
+      ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
+      buildHero(m), buildIncomeCard(m), buildBudgetCard(m, today), seg,
+      tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m),
+      bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
+    );
   }
-  switchBook(true);
+  setOpen(1);
 }
-window.addEventListener('vroomi-life-preview', e=>mount(e.detail),{once:true});
+addEventListener('vroomi-life-preview', e => mount(e.detail), { once: true });

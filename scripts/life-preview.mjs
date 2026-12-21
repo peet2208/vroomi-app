@@ -25,43 +25,31 @@ export async function previewHTML(enabled = false) {
   // Expose only live read functions after the driver's private workspace has booted.
   const {js} = await bundle();
   const bridge = `
-      if (location.hostname === '127.0.0.1' && workspaceActive() && bootIdentity &&
-          (ownerMatches(bootIdentity, scope) || (!bootIdentity.loggedIn && ['guest','legacy'].includes(scope)))) {
-        const root=document.createElement('section'), open=document.createElement('button');
-        root.id='vroomi-life';
-        open.className='pill-tab';
-        open.textContent='ชีวิตส่วนตัว';
-        root.append(open);
-        document.querySelector('body > div').before(root);
-        open.onclick=()=>{
-          if (!workspaceActive() || open.disabled) return;
-          open.disabled=true;
-          const module=document.createElement('script'), style=document.createElement('link');
-          style.rel='stylesheet';
-          style.href='/vroomi-life.css';
-          module.type='module';
-          module.src='/vroomi-life.js';
-          module.integrity = '${digest(js)}';
-          module.onerror=()=>{open.disabled=false};
-          module.onload=()=>{
-            if (!workspaceActive()) return;
-            window.dispatchEvent(new CustomEvent('vroomi-life-preview',{detail:{
-              root, scope, active:workspaceActive,
-              read:()=>{
-                if (!workspaceActive()) throw Error();
-                return {lifeGoal:{...config.lifeGoal},
-                  days:Object.values(aggregateByDay(logs)).map(({isoDate,netProfit})=>({isoDate,netProfit}))};
-              },
-              planner:()=>{if (workspaceActive()) {switchTab('tools');well('life-goal').open=true;well('life-goal').scrollIntoView()}}
-            }}));
-          };
-          document.head.append(style,module);
-        };
-      }`;
+if(location.hostname==='127.0.0.1'&&workspaceActive()&&bootIdentity&&(ownerMatches(bootIdentity,scope)||(!bootIdentity.loggedIn&&['guest','legacy'].includes(scope)))){
+const D=document,G=id=>D.getElementById(id),E=t=>D.createElement(t),nav=D.querySelector('header nav'),root=E('section'),tab=E('button'),ts=['today','history','tools'];
+root.id='vroomi-life';root.className='life hidden flex-1 flex flex-col gap-3';root.setAttribute('aria-label','ชีวิตส่วนตัว');
+tab.id='tab-btn-life';tab.type='button';tab.className='pill-tab px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer';tab.textContent='🌱 ชีวิต';
+if(nav&&G('view-tools')){nav.append(tab);nav.style.flexBasis='100%';for(const b of nav.children)Object.assign(b.style,{flex:'1 1 0',paddingInline:'.25rem',minWidth:'0',whiteSpace:'nowrap'});G('view-tools').after(root)}
+let ld,lv;for(const k of ts)G('tab-btn-'+k)?.addEventListener('click',()=>lv?.());
+tab.onclick=()=>{
+if(!workspaceActive()||tab.disabled)return;
+if(ld)return dispatchEvent(new CustomEvent('vroomi-life-open'));
+tab.disabled=1;const module=E('script'),s=E('link');s.rel='stylesheet';s.href='/vroomi-life.css';module.type='module';module.src='/vroomi-life.js';
+module.integrity = '${digest(js)}';
+module.onerror=()=>{tab.disabled=0};
+module.onload=()=>{tab.disabled=0;if(!workspaceActive())return;ld=1;dispatchEvent(new CustomEvent('vroomi-life-preview',{detail:{
+root,tab,scope,active:workspaceActive,onLeave:f=>{lv=f},
+read:()=>{if(!workspaceActive())throw Error();return{lifeGoal:{...config.lifeGoal},plus:!!PLUS_PREVIEW,days:Object.values(aggregateByDay(logs)).map(({isoDate,netProfit})=>({isoDate,netProfit}))}},
+hideDriver:()=>{for(const k of ts){G('tab-btn-'+k)?.classList.remove('active');G('view-'+k)?.classList.add('hidden')}},
+leave:()=>{workspaceActive()&&switchTab('today')},
+openPlus:()=>{if(!workspaceActive())return;const m=G('trial-menu');m&&!m.hidden?m.click():showToast('Vroomi Plus ฿249/ปี · ติดต่อ LINE OA Vroomi')},
+planner:()=>{if(workspaceActive()){switchTab('tools');well('life-goal').open=1;well('life-goal').scrollIntoView()}}
+}}))};D.head.append(s,module);
+}}`;
   const body = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   const end = '\n    })();\n  ';
   if (!body?.endsWith(end) || !html.includes("'" + digest(body) + "'")) throw Error('Check driver bootstrap and CSP');
-  const next = body.slice(0, -end.length) + bridge.replace(/^ +/gm,'') + end;
+  const next = body.slice(0, -end.length) + bridge + end;
   return html.replace(/<!-- Cloudflare Web Analytics -->[^\n]*/, '')
     .replace(body, () => next)
     .replace("'" + digest(body) + "'", "'" + digest(next) + "' '" + digest(js) + "'");
