@@ -15,6 +15,7 @@ async function launch(t, enabled = true, width = 360) {
   const url = 'http://127.0.0.1:' + server.address().port;
   const context = await browser.newContext({ viewport: { width, height: 810 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
   t.after(async () => { await context.close(); server.close(); });
+  if (!enabled) await context.addInitScript(() => { window.__VROOMI_LIFE_OFF__ = 1; });
   await context.route('**/*', route => new URL(route.request().url()).origin === url ? route.continue() : route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
@@ -363,6 +364,7 @@ test('Hero reconcile, quick chips, expense CRUD, unsafe text, backup, Life-only 
   const before = await raw();
   assert.ok(before.includes(canary));
   await page.route('**/?*', route => route.fulfill({ path: 'public/index.html', contentType: 'text/html; charset=utf-8' }));
+  await page.addInitScript(() => { window.__VROOMI_LIFE_OFF__ = 1; });
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#goal-target-lbl').textContent.includes('1,350'));
   assert.equal(await root.count(), 0);
@@ -536,12 +538,12 @@ test('A22 • confirmed logout hides local records, deletion erases only matchin
 test('no Life JS or CSS before first open, even when preview is enabled', async t => {
   const page = await launch(t);
   const requests = () => page.evaluate(() => performance.getEntriesByType('resource')
-    .map(r => new URL(r.name).pathname).filter(p => p.startsWith('/vroomi-life.')).sort());
+    .map(r => new URL(r.name).pathname).filter(p => p.startsWith('/vroomi-life')).sort());
   assert.deepEqual(await requests(), []);
   assert.equal(await page.evaluate(async () => (await fetch('/ev-charge-calc.js')).status), 200);
   await lifeUI(page).openLife();
   await lifeUI(page).balance('฿0');
-  assert.deepEqual(await requests(), ['/vroomi-life.css', '/vroomi-life.js']);
+  assert.deepEqual(await requests(), ['/vroomi-life-app.css', '/vroomi-life-app.js']);
 });
 
 test('Batch 04 • Free User View shows blurred Morandi preview, 1 deterministic fact and soft gold CTA (zero AI calls)', async t => {
@@ -632,6 +634,7 @@ test('UAT Polish • ปรับยอด ✎, strict .70 decimals, max 2 paid 
   await fill('ชื่อรายการ', 'ทศนิยม');
   await fill('จำนวนเงิน (บาท)', '10.7');
   await click('บันทึกรายการ');
+  await root.locator('.l-toast').getByText('บันทึก ทศนิยม ฿10.70 แล้ว').waitFor();
   assert.match(await root.locator('.life-amount').innerText(), /\.30$/);
   assert.doesNotMatch(await root.innerText(), /฿[\d,]+\.\d(?!\d)/);
   // 5. Compact pill toast (border-radius >= 999px, not edge-to-edge)
@@ -678,4 +681,44 @@ test('UAT Polish • ปรับยอด ✎, strict .70 decimals, max 2 paid 
   assert.equal(chkColor, 'rgb(11, 31, 22)');
   const addPad = await root.getByRole('button', { name: '+ เพิ่มบิล', exact: true }).evaluate(e => parseFloat(getComputedStyle(e).paddingLeft));
   assert.ok(addPad >= 15, `Expected + เพิ่มบิล paddingLeft >= 15px, got ${addPad}`);
+});
+
+test('Release V3.1a • 3-step onboarding card shows for first-time users, auto-hides on add or dismiss, and Beta pill sits in header only', async t => {
+  const page = await launch(t, true, 320);
+  const { root, openLife, click, subtab, fill } = lifeUI(page);
+  // Top nav tab stays cleanly 🌱 ชีวิต (no Beta text in nav)
+  assert.equal(await page.locator('#tab-btn-life').textContent(), '🌱 ชีวิต');
+  await openLife();
+  // Subtle Beta pill next to header title
+  assert.equal(await root.locator('h1 .l-beta').innerText(), 'Beta');
+  // 3-step onboarding card visible for first-time user with exact 3 steps
+  const guide = root.locator('.l-guide');
+  await guide.waitFor();
+  const gText = await guide.innerText();
+  assert.match(gText, /เริ่มใช้งานง่ายๆ 3 ขั้นตอน/);
+  assert.match(gText, /1\) เช็กงบ 4 หมวดในหน้าแผนเดิม/);
+  assert.match(gText, /2\) เพิ่มบิลส่วนตัว \(ไม่รวมค่างวดรถ\)/);
+  assert.match(gText, /3\) จดรายจ่ายนอกงาน/);
+  // Zero horizontal overflow at 320px in Light and Dark Mode
+  for (const dark of [false, true]) {
+    await page.evaluate(d => document.body.classList.toggle('dark-mode', d), dark);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  }
+  // Dismiss persists across reload
+  await root.getByRole('button', { name: 'ปิดคำแนะนำเริ่มต้น', exact: true }).click();
+  assert.equal(await guide.count(), 0);
+  await page.reload();
+  await openLife();
+  assert.equal(await guide.count(), 0);
+  // Fresh context: auto-hides automatically once user adds any bill/income/expense
+  const page2 = await launch(t, true, 390);
+  const ui2 = lifeUI(page2);
+  await ui2.openLife();
+  await ui2.root.locator('.l-guide').waitFor();
+  await ui2.subtab('จดรายจ่าย');
+  await ui2.fill('ชื่อรายการ', 'กาแฟ');
+  await ui2.fill('จำนวนเงิน (บาท)', '50');
+  await ui2.click('บันทึกรายการ');
+  await ui2.root.locator('.l-toast').getByText('บันทึก กาแฟ ฿50 แล้ว').waitFor();
+  assert.equal(await ui2.root.locator('.l-guide').count(), 0);
 });

@@ -25,5 +25,7 @@ export const LIFE_JS = ${JSON.stringify(jsText)};
 export const LIFE_CSS = ${JSON.stringify(cssMin)};
 `;
 
+await writeFile(new URL('../public/vroomi-life-app.js', import.meta.url), jsBytes);
+await writeFile(new URL('../public/vroomi-life-app.css', import.meta.url), cssMin, 'utf8');
 await writeFile(new URL('../src/staging-life-bundle.js', import.meta.url), out, 'utf8');
-console.log('Built src/staging-life-bundle.js', { jsBytes: jsBytes.length, cssBytes: Buffer.byteLength(cssMin), jsSri });
+console.log('Built public/vroomi-life-app.{js,css} and src/staging-life-bundle.js', { jsBytes: jsBytes.length, cssBytes: Buffer.byteLength(cssMin), jsSri });

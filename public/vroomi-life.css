@@ -7,7 +7,11 @@ body.dark-mode .life{--ls:#cfc5b7;--lf:#27231f;--lg:#94e2bc;--lgl:#2f5b46;--lhi:
 .life button:disabled{opacity:.45;cursor:default}
 .life :focus-visible{outline:3px solid var(--lg);outline-offset:2px}
 .life h1:focus{outline:0}
-.life h1{font-size:1.05rem;font-weight:700;text-align:center;flex:1}
+.life h1{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;flex-wrap:wrap;font-size:1.05rem;font-weight:700;text-align:center;flex:1}
+.l-beta{padding:.06rem .42rem;font-size:.66rem;font-weight:700;background:var(--sage-soft);color:var(--lg);border-color:var(--lgl);letter-spacing:.02em}
+.l-guide{background:var(--lf);border-color:var(--lgl);padding:.75rem .9rem}
+.l-gcls{min-width:44px;min-height:44px;padding:.25rem;color:var(--ls);font-size:.95rem;line-height:1}
+.l-glist{list-style:none;margin:.35rem 0 0;padding:0;display:grid;gap:.2rem;font-size:.8rem;color:var(--ls)}
 .life h2{font-size:.94rem;font-weight:700}
 .l-sub{color:var(--ls);font-size:.8rem}
 .l-hd{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}

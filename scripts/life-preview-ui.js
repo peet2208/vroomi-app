@@ -401,6 +401,21 @@ function mount(dr) {
     return card;
   }
 
+  const guideKey = () => 'vroomi_life_guide_v1:' + dr.scope;
+  let guideOff = 0;
+  try { guideOff = localStorage.getItem(guideKey()) === '1' ? 1 : 0; } catch { /* optional */ }
+  function buildGuide() {
+    if (guideOff || state.bills.length || state.entries.length || state.opening) return null;
+    const hide = bt('✕', () => {
+      guideOff = 1;
+      try { localStorage.setItem(guideKey(), '1'); } catch { /* optional */ }
+      render(1);
+    }, 'l-gcls', { 'aria-label': 'ปิดคำแนะนำเริ่มต้น' });
+    const list = el('ol', null, 'l-glist');
+    for (const step of ['1) เช็กงบ 4 หมวดในหน้าแผนเดิม', '2) เพิ่มบิลส่วนตัว (ไม่รวมค่างวดรถ)', '3) จดรายจ่ายนอกงาน']) list.append(el('li', step));
+    return bx('l-card l-guide', bx(RC, el('h2', 'เริ่มใช้งานง่ายๆ 3 ขั้นตอน'), hide), list);
+  }
+
   function render(keepScroll = 0) {
     const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
@@ -408,13 +423,16 @@ function mount(dr) {
     const next = bt('›', () => step(1), 'l-ico', { 'aria-label': 'เดือนถัดไป' });
     const mgr = bt('⚙', openFiles, 'l-ico', { 'aria-label': 'ข้อมูลบนเครื่อง' });
     prev.disabled = month === '1900-01'; next.disabled = month === cur();
+    const hd = el('h1'); hd.append(el('span', thaiM(month)), pl('Beta', 'l-beta'));
     const seg = bx('l-seg'); at(seg, { role: 'tablist', 'aria-label': 'หมวดจัดการชีวิต' });
     for (const [id, lbl] of [['bills', 'บิลจริง'], ['income', 'รายได้หลายทาง'], ['expense', 'จดรายจ่าย']]) {
       seg.append(bt(lbl, () => { tab = id; render(1); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
     }
+    const guide = buildGuide();
     show([
-      bx('flex items-center gap-1.5', prev, el('h1', thaiM(month)), next, mgr),
+      bx('flex items-center gap-1.5', prev, hd, next, mgr),
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
+      ...(guide ? [guide] : []),
       buildHero(m), buildIncomeCard(m), buildBudgetCard(m, today), seg,
       tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m),
       buildPlusCard(m, Boolean(snap.plus)),
