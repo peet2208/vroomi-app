@@ -591,12 +591,13 @@ test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates
   const arcs = svg.locator('path.l-darc');
   const before = await page.evaluate(() => localStorage.getItem('vroomi_life_v1:legacy'));
   assert.deepEqual(await arcs.evaluateAll(els => els.map(e => {
-    const stroke = e.getAttribute('stroke');
-    const [, id, color] = stroke.match(/^url\(#(life-slice-\d+)\) (.+)$/);
+    if (getComputedStyle(e).stroke !== 'none' || !e.getAttribute('d').includes('Q')) return null;
+    const fill = e.getAttribute('fill');
+    const [, id, color] = fill.match(/^url\(#(life-slice-\d+)\) (.+)$/);
     const stops = document.getElementById(id).querySelectorAll('stop');
     if (stops.length !== 3 || stops[1].getAttribute('stop-color') !== color) return null;
     return color;
-  })), ['var(--sage)', 'var(--lh)']);
+  })), ['#30B087', '#DEB668']);
   assert.equal(await plusCard.locator('.l-mp span.whitespace-nowrap').count(), 4);
   assert.equal(await mode('จ่ายไปกับอะไร').getAttribute('aria-pressed'), 'true');
   assert.equal(await center.locator('b').innerText(), '฿5,700');
@@ -607,6 +608,7 @@ test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates
     const [x, y] = (await arcs.nth(index).getAttribute('data-mid')).split(',').map(Number);
     await page.mouse.click(box.x + x, box.y + y);
   };
+  const normal = await arcs.first().getAttribute('d');
   await tap(0);
   assert.match(await center.innerText(), /ค่ากินอยู่[\s\S]*฿3,500[\s\S]*61%/);
   assert.match(await plusCard.locator('.l-top-payments').innerText(), /ข้าวกลางวัน/);
@@ -614,7 +616,8 @@ test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates
   assert.match(await center.innerText(), /บิล\/ค่าบ้าน[\s\S]*฿2,200[\s\S]*39%/);
   assert.match(await plusCard.locator('.l-top-payments').innerText(), /ค่าไฟเดือนนี้/);
   await legend.first().click();
-  assert.equal(await arcs.first().getAttribute('stroke-width'), '24');
+  assert.notEqual(await arcs.first().getAttribute('d'), normal);
+  assert.equal(await arcs.first().getAttribute('aria-pressed'), 'true');
   await legend.first().click();
   assert.equal(await center.locator('b').innerText(), '฿5,700');
   assert.equal(await plusCard.locator('.l-top-line').count(), 0);

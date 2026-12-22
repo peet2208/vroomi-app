@@ -147,24 +147,8 @@ function mount(dr) {
   const cur = () => bangkok().slice(0, 7);
   let month = cur();
   const defD = () => month === cur() ? bangkok() : month + '-01';
-  // A toast can outlive a tab change. Keep ledger amounts clear while it is visible.
-  function placeToast() {
-    if (!toast.matches('.l-toast:not(:empty)') || closeQL) return;
-    const { left, right, height } = toast.getBoundingClientRect();
-    const bottom = innerHeight - parseFloat(getComputedStyle(toast).bottom);
-    let edge = bottom;
-    for (const node of [...panel.querySelectorAll('.l-st-amt,.l-value strong,.l-st-dsum')].reverse()) {
-      const r = node.getBoundingClientRect();
-      if (r.bottom < edge - height - 4) break;
-      if (r.right > left && r.left < right && r.top < edge + 4) edge = r.top - 4;
-    }
-    toast.style.transform = 'translateY(' + Math.min(0, Math.max(height + 8, edge) - bottom) + 'px)';
-  }
   function clrT() {
     clearTimeout(timer);
-    removeEventListener('scroll', placeToast);
-    removeEventListener('resize', placeToast);
-    toast.style.transform = '';
     toast.replaceChildren();
     toast.className = 'l-toast';
   }
@@ -192,13 +176,14 @@ function mount(dr) {
     const counter = panel.querySelector('.life-amount');
     const delta = amount - from.amount;
     const saved = cash ? from.pockets[3] - pockets[3] : 0;
-    if (batchFrom && (delta || saved)) {
+    function showDelta() {
+      if (!batchFrom || !(delta || saved)) return;
       const diff = delta || saved;
       const badge = el('span', (delta ? '' : 'ออม ') + (diff > 0 ? '+' : '') + thb(diff), 'l-delta tabular');
       counter.after(badge);
       deltaTimer = setTimeout(() => badge.remove(), 1800);
     }
-    if (still()) return;
+    if (still()) { showDelta(); return; }
     const changed = bars.filter(b => b.pct !== b.start);
     const fields = batchFrom ? [...panel.querySelectorAll('.l-dpill,.l-glass b')] : [];
     if (!delta && !changed.length && !fields.some((_, i) => pockets[i] !== from.pockets[i])) return;
@@ -214,15 +199,29 @@ function mount(dr) {
       });
       for (const { fil, pct, start } of changed) fil.style.width = (start + (pct - start) * t) + '%';
     };
-    const begin = performance.now(), duration = batchFrom ? 480 : 240;
+    // Hold the original balances through the sheet dismissal and any smooth scroll.
+    let y = window.scrollY, begin = performance.now(), waiting = !!batchFrom;
     function tick(now) {
-      const t = Math.max(0, (now - begin) / duration);
-      if (still() || t >= 1) { finish(); frame = finish = null; return; }
-      paint(1 - (1 - t) ** 3);
+      if (still()) { stopMotion(); return; }
+      if (waiting) {
+        if (window.scrollY !== y) { y = window.scrollY; begin = now; }
+        if (now - begin < 260) { frame = requestAnimationFrame(tick); return; }
+        waiting = false;
+        begin = now;
+        showDelta();
+        if (delta) counter.classList.add('l-pulse');
+        fields.forEach((node, i) => {
+          if (i && from.pockets[i] !== pockets[i]) node.classList.add('l-pulse');
+        });
+      }
+      const t = Math.max(0, (now - begin) / (batchFrom ? 850 : 240));
+      if (t >= 1) { finish(); frame = finish = null; return; }
+      paint(batchFrom ? 1 - 2 ** (-10 * t) : 1 - (1 - t) ** 3);
       frame = requestAnimationFrame(tick);
     }
     finish = () => paint(1);
-    tick(begin);
+    paint(0);
+    frame = requestAnimationFrame(tick);
   }
   const fonts = document.getElementById('life-fonts');
   function setOpen(next) {
@@ -286,9 +285,8 @@ function mount(dr) {
       if (!dr.active() || !open) return false;
       state = saved; clrT();
       toast.replaceChildren(el('span', msg));
-      let undoFn = null;
+      let undoFn = null, exp;
       if (undo) {
-        const exp = Date.now() + 5000;
         undoFn = () => {
           if (Date.now() < exp && state === saved) {
             return save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next, onSaved);
@@ -298,11 +296,10 @@ function mount(dr) {
         const rev = bt('ย้อนกลับ', undoFn);
         toast.append(rev);
       }
-      timer = setTimeout(clrT, 5000);
-      addEventListener('scroll', placeToast, { passive: true });
-      addEventListener('resize', placeToast);
       root.inert = false; next();
       onSaved?.({ msg, undoFn, saved, prev });
+      exp = Date.now() + 5000;
+      timer = setTimeout(clrT, 5000);
       return true;
     } catch (e) { warn(e); return false; } finally { busy = 0; root.inert = false; }
   }
@@ -331,12 +328,15 @@ function mount(dr) {
     const nm = fld('ชื่อรายการ', prior?.name ?? (kind === 'salary' || kind === 'expected' ? 'เงินเดือน' : ''));
     const cats = categories.filter(c => c !== categories[3]);
     if (prior?.category && !cats.includes(prior.category)) cats.push(prior.category);
-    const cat = fld('หมวดรายจ่าย', prior?.category || categories[1], 'text', cats.map(c => [c, c]));
+    const group = prior && ['expense', 'refund'].includes(kind) ? classifyLifeSubCategory(prior, loadLearned(dr.scope)) : '';
+    const cat = fld('หมวดรายจ่าย', group || prior?.category || categories[1], 'text',
+      (group ? SUB_CATEGORIES : cats).map(c => [c, c]));
+    const budget = group ? fld('หมวดงบ', prior.category, 'text', cats.map(c => [c, c])) : null;
     const amt = fld(T_AMT, prior ? prior.amount / 100 : '', 'money');
     const dt = fld('วันที่', cfm ? bangkok() : (prior?.date || defD()), 'date');
     const note = isInc ? { text: prior?.note || '' } : splitLifeNote(prior?.note);
     const nt = fld('หมายเหตุ (ไม่บังคับ)', note.text, 'note');
-    nt.inp.maxLength = 200 - subCategoryNote(note.group).length;
+
     const hp = el('p', '', 'l-sub');
     const sync = () => {
       const k = cfm ? 'salary' : tSel.v;
@@ -344,7 +344,13 @@ function mount(dr) {
       cat.wrap.hidden = !showCat;
       cat.wrap.style.display = showCat ? '' : 'none';
       cat.inp.disabled = !showCat;
+      if (budget) budget.wrap.hidden = !showCat;
+      nt.inp.maxLength = 200 - (showCat && group && (note.group || cat.v !== group) ? subCategoryNote(cat.v).length : 0);
       hp.textContent = k === 'card' ? T_CARD : k === 'deposit' ? 'เก็บออมไม่นับเป็นรายจ่าย' : '';
+    };
+    if (budget) cat.inp.onchange = () => {
+      budget.inp.value = cat.v === group ? prior.category : ledgerCategory(cat.v, prior.category);
+      sync();
     };
     tSel.inp.onchange = sync;
     tSel.inp.oninput = sync;
@@ -354,12 +360,16 @@ function mount(dr) {
       requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
       requireValue(dt.v && dt.v.slice(0, 7) <= cur(), 'ตรวจวันที่');
       const it = { kind: k, name: nm.v || (k === 'expected' || k === 'salary' ? 'เงินเดือน' : types[k]), amount: val, date: dt.v, note: nt.v, category: k === 'expense' || k === 'refund' ? cat.v : '' };
-      if (note.group && it.kind === prior.kind && it.category === prior.category && it.name === prior.name) {
-        it.note = subCategoryNote(note.group) + it.note;
+      if (budget && it.category) {
+        it.category = budget.v;
+        if (note.group || cat.v !== group || it.name !== prior.name || it.category !== prior.category) {
+          it.note = subCategoryNote(cat.v) + it.note;
+          requireValue(it.note.length <= 200, 'หมายเหตุยาวเกินไป กรุณาย่อข้อความ');
+        }
       }
       save(d => post(d, it, prior?.id), 'บันทึก ' + it.name + ' ' + thb(val) + ' แล้ว', !prior, () => { month = it.date.slice(0, 7); if (tg) tab = tg; render(); });
     };
-    return { tSel, nm, cat, amt, dt, nt, hp, sync, submit };
+    return { tSel, nm, cat, budget, amt, dt, nt, hp, sync, submit };
   }
 
   function editEntry(kind, prior, cfm = 0) {
@@ -367,7 +377,7 @@ function mount(dr) {
     const back = () => { render(1); window.scrollTo({ top: y, behavior: 'instant' }); };
     const c = entryCtl(kind, prior, cfm), isInc = incK.includes(kind);
     mForm(cfm ? 'ยืนยันเงินเดือนที่ได้รับ' : prior ? 'แก้ไขรายการ' : 'เพิ่มรายได้อื่น',
-      [...(cfm ? [] : [c.tSel]), c.nm, ...(isInc ? [] : [c.cat]), c.amt, c.dt, c.nt], cfm ? 'ยืนยันรับเงิน' : 'บันทึก', () => c.submit(), back,
+      [...(cfm ? [] : [c.tSel]), c.nm, ...(isInc ? [] : [c.cat]), ...(c.budget ? [c.budget] : []), c.amt, c.dt, c.nt], cfm ? 'ยืนยันรับเงิน' : 'บันทึก', () => c.submit(), back,
       isInc ? 'รอรับเงินเดือนยังไม่นับเป็นเงินสด' : c.hp);
   }
 
@@ -474,12 +484,15 @@ function mount(dr) {
       ...(c.saving > 0 ? ['เป้าออมที่ยังขาด ' + thb(c.saving)] : [])
     ] : [];
     // The three chips show the parts visually. Describe the total as one sum for assistive tech.
+    const showSaving = m.savings || m.actual.some(r => r.kind === 'deposit');
     const status = bx('l-hft',
       ...(resParts.length ? [
         at(el('strong', 'กันไว้ ' + thb(c.reserves), 'tabular'), { 'aria-describedby': 'l-reserves' }),
         el('div', resParts.join(' + '), 'l-rhint sr-only', { id: 'l-reserves' }),
         infoHint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', 'l-hft-hint')
-      ] : [el('div', 'รับ ' + thb(m.profit + m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular')]),
+      ] : []),
+      ...(!resParts.length || showSaving ? [el('div', 'รับ ' + thb(m.profit + m.income + m.salary)
+        + ' · จ่าย ' + thb(m.expenses) + (showSaving ? ' · ออม ' + thb(m.savings) : ''), 'l-flow tabular')] : []),
       el('span', 'เก็บในเครื่อง · ยังไม่ได้ซิงก์', 'l-local'));
     return [card, status];
   }
@@ -499,6 +512,13 @@ function mount(dr) {
     const prev = bt('‹', () => move(-1), 'l-ico', { 'aria-label': 'สัปดาห์ก่อน' });
     const next = bt('›', () => move(1), 'l-ico', { 'aria-label': 'สัปดาห์ถัดไป' });
     const nav = bx('l-week', prev, range, next);
+    const total = el('strong', '', 'l-period-total tabular', { 'aria-live': 'polite' });
+    const signed = n => (n > 0 ? '+' : '') + thb(n);
+    function monthDay(i) {
+      const d = new Date(month + '-01');
+      d.setUTCMonth(d.getUTCMonth() + 6 * offset + i - 5, 1);
+      return d.toISOString().slice(0, 10);
+    }
     const net = driverNet(days), totals = new Map();
     for (const [date, profit] of net) {
       if (date > today) continue;
@@ -524,6 +544,7 @@ function mount(dr) {
       button.append(track, label);
       return { button, fill, label };
     });
+    const plot = bx('bar-chart', ...bars.map(b => b.button));
     function select() {
       bars.forEach(({ button }, i) => button.setAttribute('aria-pressed', i === selected));
       const bar = bars[selected];
@@ -532,22 +553,29 @@ function mount(dr) {
     }
     function draw() {
       modes.forEach((b, i) => b.setAttribute('aria-pressed', !!i === byMonth));
-      nav.hidden = byMonth;
-      if (!byMonth) {
+      const count = byMonth ? 6 : 7;
+      plot.classList.toggle('l-months', byMonth);
+      if (byMonth) bars[6].button.remove();
+      else if (plot.childElementCount === 6) plot.append(bars[6].button);
+      prev.setAttribute('aria-label', byMonth ? '6 เดือนก่อน' : 'สัปดาห์ก่อน');
+      next.setAttribute('aria-label', byMonth ? '6 เดือนถัดไป' : 'สัปดาห์ถัดไป');
+      next.disabled = offset === 0;
+      if (byMonth) {
+        const short = { month: 'short', year: '2-digit' };
+        range.textContent = fmt(monthDay(0), short) + ' – ' + fmt(monthDay(5), short);
+        prev.disabled = monthDay(0) <= '1900-01-01';
+      } else {
         week = calendarWeek(anchor, today, offset);
         const first = week[0].day, last = week[6].day;
         const short = { day: 'numeric', month: 'short' };
         range.textContent = fmt(first, first.slice(0, 7) === last.slice(0, 7) ? { day: 'numeric' } : short) + '–' + fmt(last, short);
         prev.disabled = first <= '1900-01-01';
-        next.disabled = offset === 0;
       }
-      selected = picked ?? (byMonth || offset ? 6 : week.findIndex(d => d.day === anchor));
-      let max = 1;
-      bars.forEach((bar, i) => {
-        // Anchor months on day one to avoid rolling over on the 29th–31st.
-        const date = new Date(month + '-01');
-        if (byMonth) date.setUTCMonth(date.getUTCMonth() + i - 6, 1);
-        const day = byMonth ? date.toISOString().slice(0, 10) : week[i].day;
+      selected = picked ?? (byMonth || offset ? count - 1 : week.findIndex(d => d.day === anchor));
+      let max = 1, sum = 0;
+      const visible = bars.slice(0, count);
+      visible.forEach((bar, i) => {
+        const day = byMonth ? monthDay(i) : week[i].day;
         const key = day.slice(0, 7), future = !byMonth && week[i].future;
         const n = future ? 0 : (byMonth ? totals.get(key) : net.get(day)) || 0;
         bar.button.disabled = future;
@@ -556,20 +584,21 @@ function mount(dr) {
         bar.label.textContent = byMonth ? fmt(day, { month: 'short' }) : week[i].label;
         bar.title = byMonth ? thaiM(key) : day === today
           ? 'วันนี้ (' + bar.label.textContent + ' ' + fmt(day, { day: 'numeric', month: 'short' }) + ')' : thai(day);
-        bar.money = future ? 'ยังไม่ถึงวัน' : (n > 0 ? '+' : '') + thb(n);
+        sum += n;
+        bar.money = future ? 'ยังไม่ถึงวัน' : signed(n);
         bar.button.setAttribute('aria-label', bar.title + ' ' + bar.money);
         bar.button.classList.toggle('neg', n < 0);
         bar.size = Math.abs(n);
         max = Math.max(max, bar.size);
       });
-      for (const bar of bars) bar.fill.style.height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
+      total.textContent = (byMonth ? 'รวม 6 เดือน: ' : 'รวม 7 วัน: ') + signed(sum);
+      for (const bar of visible) bar.fill.style.height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
       select();
     }
     draw();
     return bx('l-card l-profit',
       bx(RC, bx('', el('h2', 'กำไรขับรถสุทธิ'), el('div', 'แตะแท่งกราฟเพื่อดูยอดจริง', 'l-sub')), bx('seg-mini', ...modes)),
-      nav, at(bx('chart-tooltip', tip, value), { role: 'status' }),
-      bx('bar-chart', ...bars.map(b => b.button)));
+      nav, total, at(bx('chart-tooltip', tip, value), { role: 'status' }), plot);
   }
 
   function buildIncomeCard(m) {
@@ -774,7 +803,7 @@ function mount(dr) {
     const pb = el('span', null, 'l-pb');
     pb.append(sparkleIco(), el('span', 'Life Insight · Plus'));
     const card = bx('l-card l-plus', bx(RC, pb, el('span', isPlus ? 'สมาชิก Plus' : '฿249/ปี', 'l-sub ' + TB)));
-    const colors = ['var(--sage)', 'var(--slate)', 'var(--danger)', 'var(--lh)', 'var(--primary-bright)', 'var(--ink-soft)'];
+    const colors = ['#30B087', '#829FCC', '#F18474', '#DEB668', '#75CFBF', '#ADA0D4'];
     if (!isPlus) {
       const preview = ['ค่ากินอยู่', 'บิล/ค่าบ้าน', 'อื่นๆ'].map((label, i) => ({ label, value: [420000, 300000, 280000][i] }));
       const cta = bt('', () => dr.openPlus(), 'l-gold');
@@ -793,7 +822,7 @@ function mount(dr) {
       modes.forEach((button, i) => at(button, { 'aria-pressed': String(Boolean(i) === allocationMode) }));
       const summary = el('p', allocationMode ? splitFact : fact, 'l-fact', { role: 'status' });
       const parts = allocationMode ? insight.allocation : insight.groups;
-      const palette = allocationMode ? ['var(--slate)', 'var(--lh)', 'var(--sage)'] : colors;
+      const palette = allocationMode ? [colors[1], colors[3], colors[0]] : colors;
       body.replaceChildren(donut(parts, palette, !allocationMode), summary);
     }
     card.append(switches, body);
@@ -804,7 +833,8 @@ function mount(dr) {
       const svg = svgEl('svg', { viewBox: '0 0 140 140', class: 'l-donut', role: 'group',
         'aria-label': drill ? 'รายจ่ายแยกตามหมวด' : 'สัดส่วนการแบ่งเงิน' });
       const defs = svgEl('defs', {});
-      svg.append(defs, svgEl('circle', { cx: 70, cy: 70, r: 52, fill: 'none', stroke: 'var(--lf)', 'stroke-width': 20 }));
+      svg.append(defs);
+      if (!total) svg.append(svgEl('circle', { cx: 70, cy: 70, r: 52, fill: 'none', stroke: 'var(--lf)', 'stroke-width': 17 }));
       const title = el('span'), amount = el('b', null, TB), pct = el('span');
       const center = at(bx('l-dcen', title, amount, pct), { 'aria-live': 'polite' });
       const legend = bx('l-legend'), detail = bx('l-top-payments');
@@ -813,10 +843,10 @@ function mount(dr) {
       let selected = null;
       function select(part) {
         selected = part === selected ? null : part;
-        for (const { item, arc, pill } of controls) {
+        for (const { item, arc, pill, shape } of controls) {
           const active = item === selected;
           at(pill, { 'aria-pressed': String(active) });
-          if (arc) at(arc, { 'stroke-width': active ? 24 : 20, 'aria-pressed': String(active) });
+          if (arc) at(arc, { d: shape(active ? 11 : 8.5), 'aria-pressed': String(active) });
         }
         title.textContent = selected?.label || (drill ? (refunds ? 'ก่อนหักคืน' : 'จ่ายรวม') : 'รวม');
         amount.textContent = thb(selected?.value ?? total);
@@ -830,27 +860,43 @@ function mount(dr) {
             el('b', thb(item.amount), TB)));
         }
       }
-      const pt = a => [(70 + 52 * Math.cos(a)).toFixed(2), (70 + 52 * Math.sin(a)).toFixed(2)];
+      // Filled sectors with rounded corners leave true gaps, even over a gradient card.
+      const pt = (a, r = 52) => [(70 + r * Math.cos(a)).toFixed(3), (70 + r * Math.sin(a)).toFixed(3)];
+      function sector(start, span, half) {
+        const outer = 52 + half, inner = 52 - half;
+        const full = span === 2 * Math.PI;
+        const gap = full ? 0 : Math.min(.028, span * .12);
+        const a = start + gap, b = start + span - gap;
+        const corner = full ? 0 : Math.min(4, (b - a) * inner * .28);
+        const u = corner / outer, v = corner / inner;
+        const arc = (r, trim, sweep, end) => 'A' + r + ' ' + r + ' 0 ' +
+          (b - a - 2 * trim > Math.PI ? 1 : 0) + ' ' + sweep + ' ' + pt(end, r);
+        if (full) return [outer, inner].map(r => 'M70 ' + (70 - r) + 'a' + r + ' ' + r + ' 0 1 1 0 ' +
+          2 * r + 'a' + r + ' ' + r + ' 0 1 1 0 ' + (-2 * r) + 'Z').join('');
+        return 'M' + pt(a + u, outer) + arc(outer, u, 1, b - u)
+          + 'Q' + pt(b, outer) + ' ' + pt(b, outer - corner)
+          + 'L' + pt(b, inner + corner) + 'Q' + pt(b, inner) + ' ' + pt(b - v, inner)
+          + arc(inner, v, 0, a + v) + 'Q' + pt(a, inner) + ' ' + pt(a, inner + corner)
+          + 'L' + pt(a, outer - corner) + 'Q' + pt(a, outer) + ' ' + pt(a + u, outer) + 'Z';
+      }
       let a0 = -Math.PI / 2;
       parts.forEach((item, i) => {
         const { label, value } = item;
         if (drill && !value) return;
         const color = palette[i], ratio = percent(value, total);
-        let arc;
+        let arc, shape;
         if (value) {
-          const span = Math.min(2 * Math.PI - .001, value / total * 2 * Math.PI);
-          // Cap the gap at a fraction of the slice so even 1% stays tappable.
-          const gap = value === total ? 0 : Math.min(.018, span * .12);
-          const a1 = a0 + span, [x, y] = pt(a0 + gap), [x2, y2] = pt(a1 - gap), [mx, my] = pt(a0 + span / 2);
+          const span = value / total * 2 * Math.PI, start = a0;
+          const [mx, my] = pt(start + span / 2);
+          shape = half => sector(start, span, half);
           const id = 'life-slice-' + i;
           const gradient = svgEl('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 40, y1: 8, x2: 90, y2: 132 });
-          for (const [offset, tone] of [[0, 'white'], [.42, ''], [1, 'black']]) {
+          for (const [offset, tone] of [[0, 'white'], [.52, ''], [1, '#586DA0']]) {
             gradient.append(svgEl('stop', { offset, 'stop-color': tone ? 'color-mix(in srgb,' + color + ' 78%,' + tone + ')' : color }));
           }
           defs.append(gradient);
           arc = svgEl('path', {
-            d: 'M' + x + ' ' + y + ' A52 52 0 ' + (span - gap * 2 > Math.PI ? 1 : 0) + ' 1 ' + x2 + ' ' + y2,
-            fill: 'none', stroke: 'url(#' + id + ') ' + color, 'stroke-width': 20, 'pointer-events': 'stroke',
+            fill: 'url(#' + id + ') ' + color, color, stroke: 'none', 'fill-rule': 'evenodd',
             'data-mid': [mx * 120 / 140, my * 120 / 140], class: isPlus ? 'l-darc' : ''
           });
           if (isPlus) {
@@ -858,18 +904,15 @@ function mount(dr) {
             arc.onclick = () => select(item);
             arc.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(item); } };
           }
-          a0 = a1;
-          svg.append(arc, svgEl('path', {
-            d: arc.getAttribute('d'), transform: 'translate(70 70) scale(1.11) translate(-70 -70)',
-            stroke: 'white', 'stroke-opacity': .32, 'stroke-width': 1.4, fill: 'none', 'pointer-events': 'none'
-          }));
+          a0 += span;
+          svg.append(arc);
         }
         const dot = el('span', null, 'l-dot');
         dot.style.background = color;
         const pill = bt('', () => select(item), 'l-mp leg-row');
         pill.append(dot, el('span', label), el('span', ratio, TB), el('span', thb(value), TB));
         if (!isPlus) { pill.disabled = true; pill.tabIndex = -1; }
-        controls.push({ item, arc, pill });
+        controls.push({ item, arc, pill, shape });
         legend.append(pill);
       });
       if (drill && !total) legend.append(el('strong', 'เริ่มจากจดไว'), el('span', 'เช่น กาแฟ 60', 'l-sub'));
@@ -1064,7 +1107,6 @@ function mount(dr) {
       ov.remove();
       closeQG = null;
       syncFab();
-      placeToast();
       if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
     }
 
@@ -1311,8 +1353,10 @@ function mount(dr) {
         render(1, undoFn ? before : previous);
         const hero = panel.querySelector('.l-hero');
         const rect = hero.getBoundingClientRect();
-        if (rect.top < (document.querySelector('header')?.offsetHeight || 0) || rect.bottom > innerHeight) {
-          hero.scrollIntoView({ block: 'center', behavior: still() ? 'instant' : 'smooth' });
+        const space = toast.getBoundingClientRect().top - 12;
+        if (rect.top < 8 || rect.bottom > space) {
+          const top = window.scrollY + rect.top - Math.max(8, (space - rect.height) / 2);
+          window.scrollTo({ top, behavior: still() ? 'instant' : 'smooth' });
         }
         (toast.querySelector('button') || fab).focus({ preventScroll: true });
       });
@@ -1721,7 +1765,6 @@ function mount(dr) {
       closeQL = null;
       abortQLMic = null;
       syncFab();
-      placeToast();
       if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
     }
 
@@ -1765,7 +1808,6 @@ function mount(dr) {
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     ], keepScroll);
     updateVisuals(amount, m.cash, bars, batchFrom);
-    placeToast();
   }
   setOpen(1);
 }

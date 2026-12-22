@@ -296,11 +296,13 @@ def emerald_motion(browser, url):
     assert not root.locator('.l-blur').count()
     assert arc.get_attribute('tabindex') == '0'
     assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0.24s'
+    normal = arc.get_attribute('d')
+    assert arc.get_attribute('stroke') == 'none'
     arc.press('Enter')
-    assert arc.get_attribute('stroke-width') == '24'
+    assert arc.get_attribute('d') != normal
     assert '100%' in root.locator('.l-dcen').inner_text()
     arc.press('Space')
-    assert arc.get_attribute('stroke-width') == '20'
+    assert arc.get_attribute('d') == normal
     root.get_by_role('tab', name='จดรายจ่าย').click()
 
     # Freeze only the frame queue after startup. Real form submission still uses Web Locks.
@@ -415,10 +417,9 @@ def compact_rows(browser, url):
                 document.body.classList.toggle('eye-shield-on', mode === 'shield');
                 const donut = q('.l-donut'), legend = q('.l-legend');
                 const dots = Array.from(root.querySelectorAll('.leg-row .l-dot'), e => getComputedStyle(e).backgroundColor);
-                const expected = mode === 'light' ? ['rgb(133, 173, 144)','rgb(213, 168, 85)','rgb(147, 160, 176)']
-                    : ['rgb(110, 174, 135)','rgb(224, 185, 109)','rgb(130, 144, 163)'];
+                const expected = ['rgb(48, 176, 135)','rgb(222, 182, 104)'];
                 const arcs = Array.from(root.querySelectorAll('.l-darc'), e => {
-                    const stops = document.getElementById(e.getAttribute('stroke').split('#')[1].split(')')[0]).children;
+                    const stops = document.getElementById(e.getAttribute('fill').split('#')[1].split(')')[0]).children;
                     return getComputedStyle(stops[1]).stopColor;
                 });
                 if (dots.join() !== expected.slice(0,2).join() || arcs.join() !== dots.join()) bad.push('donut palette');
@@ -468,6 +469,7 @@ def profit_chart(browser, url):
         assert tooltip.locator('strong').inner_text() == amount, tooltip.inner_text()
 
     check(6, 'วันนี้', '+฿699.95')
+    assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
     assert bars.nth(1).locator('.bar-fill').evaluate("e => e.style.height") == '12%'
     for i, date, value in [(0, '28 ธ.ค. 2569', '+฿150.01'), (1, '29 ธ.ค.', '฿0'),
                            (2, '30 ธ.ค.', '-฿50.05'), (4, '1 ม.ค. 2570', '+฿200')]:
@@ -481,19 +483,32 @@ def profit_chart(browser, url):
         });
     }""")
     month.tap()
-    check(6, 'มกราคม 2570', '+฿899.95')
+    check(5, 'มกราคม 2570', '+฿899.95')
     page.wait_for_function('chartHeights.length > 0')
     assert page.evaluate("getComputedStyle(chartHeights[0]).transitionDuration") == '0.24s'
     assert chart.locator('.bar-col > span:last-child').all_inner_texts() == [
-        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
-    bars.nth(5).press('Enter')
-    check(5, 'ธันวาคม 2569', '+฿1,095.56')
-    bars.nth(2).press('Space')
-    check(2, 'กันยายน 2569', '-฿58.07')
-    bars.nth(1).tap()
-    check(1, 'สิงหาคม 2569', '฿0')
-    bars.first.tap()
-    check(0, 'กรกฎาคม 2569', '+฿1,234,567.89')
+        'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
+    total = chart.locator('.l-period-total')
+    assert total.inner_text() == 'รวม 6 เดือน: +฿1,937.44'
+    bars.nth(4).press('Enter')
+    check(4, 'ธันวาคม 2569', '+฿1,095.56')
+    bars.nth(1).press('Space')
+    check(1, 'กันยายน 2569', '-฿58.07')
+    bars.nth(2).tap()
+    check(2, 'ตุลาคม 2569', '฿0')
+    assert bars.nth(2).evaluate('''b => [b.firstChild, b.lastChild].every(e => getComputedStyle(e).boxShadow !== 'none')''')
+    older = chart.get_by_role('button', name='6 เดือนก่อน', exact=True)
+    newer = chart.get_by_role('button', name='6 เดือนถัดไป', exact=True)
+    assert newer.is_disabled()
+    older.tap()
+    check(5, 'กรกฎาคม 2569', '+฿1,234,567.89')
+    assert total.inner_text() == 'รวม 6 เดือน: +฿1,235,566.89'
+    older.tap()
+    assert total.inner_text() == 'รวม 6 เดือน: ฿0'
+    newer.tap()
+    newer.tap()
+    assert newer.is_disabled() and bars.count() == 6
+    check(5, 'มกราคม 2570', '+฿899.95')
     for width in (320, 360, 390, 430):
         page.set_viewport_size({'width': width, 'height': 840})
         page.evaluate("document.documentElement.classList.add('vroomi-font-lg')")
@@ -514,18 +529,19 @@ def profit_chart(browser, url):
             assert result[1] == ('0s' if mode == 'shield' else '0.24s')
     week.tap()
     check(6, 'วันนี้', '+฿699.95')
+    assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
     page.evaluate("document.body.classList.remove('eye-shield-on')")
     page.emulate_media(reduced_motion='reduce')
     month.press('Enter')
-    check(6, 'มกราคม 2570', '+฿899.95')
+    check(5, 'มกราคม 2570', '+฿899.95')
     assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     root.get_by_role('button', name='เดือนก่อน', exact=True).tap()
-    check(6, 'ธันวาคม 2569', '+฿1,095.56')
-    assert not chart.locator('.l-week').is_visible()
+    check(5, 'ธันวาคม 2569', '+฿1,095.56')
+    assert chart.locator('.l-week').is_visible() and newer.is_disabled()
     assert chart.locator('.bar-col > span:last-child').all_inner_texts()[-1] == 'ธ.ค.'
     bars.first.tap()
     root.get_by_role('button', name='กลับเดือนนี้').tap()
-    check(6, 'มกราคม 2570', '+฿899.95')
+    check(5, 'มกราคม 2570', '+฿899.95')
     assert root.locator('.life-amount').inner_text() == hero
     assert page.evaluate('Object.entries(localStorage).sort()') == initial
     assert not errors, errors
@@ -578,7 +594,7 @@ def profit_chart(browser, url):
     page.locator('.seg-mini button').last.tap()
     assert page.locator('.bar-col > span:last-child').all_inner_texts()[-3:] == ['ม.ค.', 'ก.พ.', 'มี.ค.']
     assert page.locator('.chart-tooltip strong').inner_text() == '฿0'
-    assert page.locator('.bar-fill').evaluate_all("els => els.length === 7 && els.every(e => e.style.height === '12%')")
+    assert page.locator('.bar-fill').evaluate_all("els => els.length === 6 && els.every(e => e.style.height === '12%')")
     assert not errors, errors
     ctx.close()
     ctx, page, errors = open_life_page(browser, url, seed=False, plus=True, width=320)
