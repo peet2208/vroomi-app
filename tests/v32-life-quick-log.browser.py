@@ -378,17 +378,19 @@ def test_voice_preview_gating_abort_plus_and_fallback(browser, url):
     finally:
         ctx.close()
 
-    # 2. Plus user: unlimited voice (>5 times)
+    # 2. Plus user: unlimited voice (>5 times) with Inline SVG Sparkle (zero emoji)
     ctx_p, page_p, errors_p = open_life_page(browser, url, width=375, plus=True, speech_mode='mock')
     try:
         root = page_p.locator('#vroomi-life')
         root.locator('button.l-fab').click()
         dlg = root.locator('.l-ql')
-        assert '✨ Plus · ไม่จำกัด' in dlg.inner_text()
+        assert 'Plus · ไม่จำกัด' in dlg.inner_text()
+        assert '✨' not in dlg.locator('.l-ql-vbadge').inner_text(), 'Must use SVG sparkle instead of ✨ emoji'
+        assert dlg.locator('.l-ql-vbadge svg.l-sico').count() == 1
         for i in range(6):
             dlg.locator('button.l-vbtn').click()
             page_p.evaluate("(n) => window.__speechLog.last.emitFinal('กาแฟ ' + n + '0 บาท')", i + 1)
-        assert '✨ Plus · ไม่จำกัด' in dlg.inner_text()
+        assert 'Plus · ไม่จำกัด' in dlg.inner_text()
         assert page_p.evaluate("() => localStorage.getItem('vroomi_life_voice_v1:legacy')") is None
         assert errors_p == [], f'Unexpected errors: {errors_p}'
     finally:
@@ -411,6 +413,115 @@ def test_voice_preview_gating_abort_plus_and_fallback(browser, url):
         ctx_f.close()
 
 
+def test_visual_polish_bank_statement_and_toast_clearance(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=375, speech_mode='mock')
+    try:
+        root = page.locator('#vroomi-life')
+
+        # 1. Verify Emerald-Gold tokens on Voice Bar, Mic Button, Plus Badge, Active Preset & Chips
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        dlg.wait_for(state='visible')
+        style_check = page.evaluate("""() => {
+            const dlg = document.querySelector('.l-ql');
+            const vbar = getComputedStyle(dlg.querySelector('.l-ql-vbar'));
+            const vbtn = getComputedStyle(dlg.querySelector('.l-vbtn'));
+            const mico = getComputedStyle(dlg.querySelector('.l-vbtn .l-mico'));
+            const vpill = getComputedStyle(dlg.querySelector('.l-ql-vpill'));
+            const actP = getComputedStyle(dlg.querySelector('.l-ql-pbtn[aria-pressed="true"]'));
+            const actIco = getComputedStyle(dlg.querySelector('.l-ql-pbtn[aria-pressed="true"] .l-ql-ico'));
+            const chip = getComputedStyle(dlg.querySelector('.l-ql-amt'));
+            return {
+                vbarRadius: parseFloat(vbar.borderRadius),
+                vbtnBg: vbtn.backgroundImage,
+                micoColor: mico.color,
+                vpillColor: vpill.color,
+                actBg: actP.backgroundImage,
+                actIcoColor: actIco.color,
+                chipRadius: parseFloat(chip.borderRadius),
+                sparkleCount: dlg.querySelectorAll('.l-ql-vbadge svg.l-sico').length
+            };
+        }""")
+        assert style_check['vbarRadius'] == 16
+        assert 'linear-gradient' in style_check['vbtnBg']
+        assert style_check['micoColor'] == 'rgb(243, 209, 128)'  # #F3D180
+        assert style_check['vpillColor'] == 'rgb(243, 209, 128)'
+        assert 'linear-gradient' in style_check['actBg']
+        assert style_check['actIcoColor'] == 'rgb(243, 209, 128)'
+        assert style_check['chipRadius'] == 12
+        assert style_check['sparkleCount'] == 1
+
+        # Add 1 expense + 1 saving via Quick-Log
+        dlg.get_by_role('button', name='฿80', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกจ่าย', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('฿80').wait_for()
+        dlg.get_by_role('button', name='ออมเงิน', exact=True).click()
+        dlg.get_by_role('button', name='฿500', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกออม', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('฿500').wait_for()
+        page.keyboard.press('Escape')
+        dlg.wait_for(state='detached')
+
+        # Pay a bill so Bank Statement has all 3 types: expense, payment, deposit
+        root.get_by_role('button', name='จ่ายบิล ค่าเช่าห้อง', exact=True).click()
+        root.locator('.l-toast').get_by_text('จ่ายบิล ค่าเช่าห้อง แล้ว').wait_for()
+
+        # 2. Toast sits cleanly above FAB (no overlap!)
+        overlap = page.evaluate("""() => {
+            const toast = document.querySelector('#vroomi-life .l-toast');
+            const fab = document.querySelector('#vroomi-life .l-fab');
+            const tr = toast.getBoundingClientRect(), fr = fab.getBoundingClientRect();
+            return { toastBottom: parseFloat(getComputedStyle(toast).bottom), trBottom: tr.bottom, frTop: fr.top };
+        }""")
+        assert overlap['toastBottom'] >= 70, f'Toast bottom must be >=70px to clear FAB: {overlap}'
+
+        # 3. Switch to จดรายจ่าย -> Bank Statement layout, filter pills, date groups, compact rows
+        root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
+        assert [b.inner_text().strip() for b in root.locator('.l-st-fpill').all()] == ['ทั้งหมด', 'รายจ่าย', 'จ่ายบิล', 'ฝากออม']
+        assert root.locator('.l-st-row').count() == 4
+        assert root.locator('.l-st-ico.is-exp').count() == 2
+        assert root.locator('.l-st-ico.is-bill').count() == 1
+        assert root.locator('.l-st-ico.is-sav').count() == 1
+        assert 'วันนี้ · 15 ธันวาคม 2569' in root.locator('.l-st-wrap').inner_text()
+        assert '10 ธันวาคม 2569' in root.locator('.l-st-wrap').inner_text()
+        assert '+฿500' in root.locator('.l-st-amt.is-pos').first.inner_text()
+        assert '-฿80' in root.locator('.l-st-wrap').inner_text()
+
+        # Filter pills work cleanly
+        root.locator('.l-st-fpill', has_text='จ่ายบิล').click()
+        assert root.locator('.l-st-row').count() == 1
+        assert root.locator('.l-st-row').get_by_role('button', name='ยกเลิกการจ่าย', exact=True).count() == 1
+
+        root.locator('.l-st-fpill', has_text='ฝากออม').click()
+        assert root.locator('.l-st-row').count() == 1
+        assert root.locator('.l-st-row').get_by_role('button', name='แก้ไข', exact=True).count() == 1
+        assert root.locator('.l-st-row').get_by_role('button', name='ลบ', exact=True).count() == 1
+
+        root.locator('.l-st-fpill', has_text='ทั้งหมด').click()
+        assert root.locator('.l-st-row').count() == 4
+
+        # Check compact row icons & 44px touch targets at 320px + Dark + Eye Shield + 118%
+        page.set_viewport_size({'width': 320, 'height': 812})
+        page.evaluate("""() => {
+            document.body.classList.add('dark-mode', 'eye-shield-on');
+            document.documentElement.classList.add('vroomi-font-lg');
+        }""")
+        st_qa = page.evaluate("""() => {
+            const bad = [];
+            if (document.documentElement.scrollWidth > window.innerWidth) bad.push('st-doc-overflow');
+            for (const b of document.querySelectorAll('.l-st-wrap button')) {
+                const r = b.getBoundingClientRect();
+                if (r.width < 44 || r.height < 44) bad.push('small:' + b.textContent.trim() + ':' + Math.round(r.width) + 'x' + Math.round(r.height));
+                if (r.left < -1 || r.right > window.innerWidth + 1) bad.push('oob:' + b.textContent.trim());
+            }
+            return bad;
+        }""")
+        assert st_qa == [], f'Bank Statement 320px/118% QA failed: {st_qa}'
+        assert errors == [], f'Unexpected errors: {errors}'
+    finally:
+        ctx.close()
+
+
 def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
     for width in (320, 360, 390):
         for reduced in ('no-preference', 'reduce'):
@@ -427,7 +538,6 @@ def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
                             document.documentElement.classList.remove('vroomi-font-md', 'vroomi-font-lg');
                             if (c) document.documentElement.classList.add(c);
                         }""", scale_cls)
-                        # Check FAB + page overflow
                         ov_page = page.evaluate("""() => {
                             const bad = [];
                             if (document.documentElement.scrollWidth > window.innerWidth) bad.push('doc-overflow');
@@ -438,7 +548,6 @@ def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
                         }""")
                         assert ov_page == [], f'{width}px {mode} {scale_cls}: {ov_page}'
 
-                # Open Quick-Log Sheet at 320/360/390 in dark + eyeshield + 118% scale and verify all buttons >= 44px & zero overflow
                 page.evaluate("""() => {
                     document.body.classList.add('dark-mode', 'eye-shield-on');
                     document.documentElement.classList.add('vroomi-font-lg');
@@ -464,7 +573,6 @@ def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
                 }""")
                 assert check == [], f'Sheet QA failed at {width}px reduced={reduced}: {check}'
 
-                # Also verify reduced-motion disables mic pulse even in Light mode
                 if reduced == 'reduce':
                     page.evaluate("() => document.body.classList.remove('dark-mode', 'eye-shield-on')")
                     anim = page.evaluate("() => getComputedStyle(document.querySelector('.l-ql .l-vbtn')).animationName")
@@ -477,7 +585,6 @@ def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
 
 
 def main():
-    # Static check: TRUST-002 cleanup includes new V3.2 keys
     html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
     assert "'vroomi_life_presets_v1:'+ownerScope" in html, 'Missing presets key in TRUST-002 cleanup'
     assert "'vroomi_life_voice_v1:'+ownerScope" in html, 'Missing voice key in TRUST-002 cleanup'
@@ -488,18 +595,20 @@ def main():
             browser = p.chromium.launch()
             try:
                 test_fab_quick_log_rapid_undo_and_existing_tab(browser, url)
-                print('PASS 1/4: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
+                print('PASS 1/5: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
                 test_custom_presets_edit_persist_xss_and_reset(browser, url)
-                print('PASS 2/4: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
+                print('PASS 2/5: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
                 test_voice_preview_gating_abort_plus_and_fallback(browser, url)
-                print('PASS 3/4: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus unlimited, abort, iOS fallback')
+                print('PASS 3/5: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
+                test_visual_polish_bank_statement_and_toast_clearance(browser, url)
+                print('PASS 4/5: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
                 test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url)
-                print('PASS 4/4: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
+                print('PASS 5/5: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
             finally:
                 browser.close()
     finally:
         server.shutdown()
-    print('ALL V3.2 PLAYWRIGHT TESTS PASSED (4/4 groups)')
+    print('ALL V3.2 PLAYWRIGHT TESTS PASSED (5/5 groups)')
 
 
 if __name__ == '__main__':

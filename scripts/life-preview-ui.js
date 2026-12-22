@@ -69,6 +69,22 @@ const gearIco = () => mkThin('l-gico', [
   ['circle', { cx: 12, cy: 12, r: 3 }],
   ['path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z' }]
 ]);
+const receiptIco = () => mkThin('l-ql-ico', [
+  ['path', { d: 'M5 3h14v18l-2.5-1.6L14 21l-2-1.6L10 21l-2.5-1.6L5 21V3Z' }],
+  ['path', { d: 'M8.5 8.5h7' }],
+  ['path', { d: 'M8.5 12.5h5' }]
+]);
+const trashIco = () => mkThin('l-tico', [
+  ['path', { d: 'M4 7h16' }],
+  ['path', { d: 'M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7' }],
+  ['path', { d: 'M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7' }],
+  ['path', { d: 'M10 11v6' }],
+  ['path', { d: 'M14 11v6' }]
+]);
+const undoIco = () => mkThin('l-tico', [
+  ['path', { d: 'M9 14L4 9l5-5' }],
+  ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11' }]
+]);
 const PRESET_SVG = {
   food: [['path', { d: 'M4 12h16' }], ['path', { d: 'M6 12a6 6 0 0 0 12 0' }], ['path', { d: 'M9 18h6' }], ['path', { d: 'M8 8V6' }], ['path', { d: 'M12 8V5' }], ['path', { d: 'M16 8V6' }]],
   coffee: [['path', { d: 'M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V8Z' }], ['path', { d: 'M16 9h2a2 2 0 0 1 0 4h-2' }], ['path', { d: 'M8 4v2' }], ['path', { d: 'M12 4v2' }]],
@@ -121,7 +137,7 @@ function mount(dr) {
   const fab = bt('', () => openQuickLog(fab), 'l-fab', { 'aria-label': 'จดไว', 'aria-haspopup': 'dialog' });
   fab.append(plusIco(), el('span', 'จดไว'));
   root.replaceChildren(panel, toast, fab);
-  let store, state, draft, tab = 'bills', busy = 0, timer, open = 0, closeQG = null, closeQL = null, abortQLMic = null;
+  let store, state, draft, tab = 'bills', expFilter = 'all', busy = 0, timer, open = 0, closeQG = null, closeQL = null, abortQLMic = null;
   const syncFab = () => {
     fab.hidden = !open || Boolean(closeQG || closeQL || panel.querySelector('form[data-m="1"]') || panel.querySelector('.l-file-hide'));
   };
@@ -576,13 +592,84 @@ function mount(dr) {
     w.append(chips, f);
     const rows = m.actual.filter(r => !incK.includes(r.kind) && !['adjust', 'opening'].includes(r.kind)).sort((a, b) => b.date.localeCompare(a.date) || b.updated - a.updated);
     if (rows.length) {
-      const list = bx('grid gap-2 mt-3', el('div', 'รายการเดือนนี้ (' + rows.length + ')', 'l-sub'));
-      for (const r of rows) {
-        const acts = r.kind === 'payment' ? [bt('ยกเลิกการจ่าย', () => unpayAsk(r), 'l-dng')] : [bt('แก้ไข', () => editEntry(r.kind, r), 'l-gho'), bt('ลบ', () => save(d => removeEntry(d, r.id), 'ลบแล้ว', 1), 'l-dng')];
-        list.append(itemRow(r.name, [r.category, thai(r.date), r.note].filter(Boolean).join(' · '), r.amount, types[r.kind],
-          r.kind === 'deposit' || r.kind === 'refund' ? 'l-p-ok' : r.kind === 'card' ? 'l-p-o' : 'l-p-w', acts));
+      const today = bangkok();
+      const thaiFull = d => fmt(d, { day: 'numeric', month: 'long', year: 'numeric' });
+      const filters = [
+        ['all', 'ทั้งหมด'],
+        ['expense', 'รายจ่าย'],
+        ['payment', 'จ่ายบิล'],
+        ['deposit', 'ฝากออม']
+      ];
+      const fRow = bx('l-st-filters');
+      at(fRow, { role: 'group', 'aria-label': 'กรองรายการเดือนนี้' });
+      for (const [fid, flbl] of filters) {
+        fRow.append(bt(flbl, () => { expFilter = fid; render(1); }, 'l-st-fpill', { 'aria-pressed': String(expFilter === fid) }));
       }
-      w.append(list);
+      const matchFilter = r => expFilter === 'all'
+        || (expFilter === 'expense' && ['expense', 'card', 'refund'].includes(r.kind))
+        || (expFilter === 'payment' && r.kind === 'payment')
+        || (expFilter === 'deposit' && ['deposit', 'withdraw'].includes(r.kind));
+      const filtered = rows.filter(matchFilter);
+      const wrap = bx('l-st-wrap mt-3', bx('l-st-hd', el('div', 'รายการเดือนนี้ (' + rows.length + ')', 'l-st-ttl'), fRow));
+
+      if (!filtered.length) {
+        wrap.append(el('p', 'ไม่มีรายการในหมวดนี้', 'l-sub l-st-empty'));
+      } else {
+        const byDay = new Map();
+        for (const r of filtered) {
+          if (!byDay.has(r.date)) byDay.set(r.date, []);
+          byDay.get(r.date).push(r);
+        }
+        const rowIcon = r => {
+          if (r.kind === 'payment') return ['is-bill', receiptIco()];
+          if (r.kind === 'deposit' || r.kind === 'withdraw') return ['is-sav', presetIco('saving')];
+          if (r.kind === 'card') return ['is-exp', presetIco('card')];
+          const map = { [categories[0]]: 'home', [categories[1]]: 'food', [categories[2]]: 'bolt', [categories[4]]: 'bag' };
+          return ['is-exp', presetIco(map[r.category] || 'other')];
+        };
+        const mkAct = (lbl, ico, cls, fn, name) => {
+          const b = bt('', fn, 'l-st-btn ' + cls, { 'aria-label': lbl, title: lbl + ' · ' + name });
+          b.append(ico, el('span', lbl, 'sr-only'));
+          return b;
+        };
+
+        for (const [date, dayRows] of byDay) {
+          let cashSum = 0, memoSum = 0, hasCash = false;
+          for (const r of dayRows) {
+            if (r.kind === 'card') memoSum += r.amount;
+            else if (r.kind === 'deposit' || r.kind === 'refund') { cashSum += r.amount; hasCash = true; }
+            else { cashSum -= r.amount; hasCash = true; }
+          }
+          const sumTxt = hasCash
+            ? (cashSum > 0 ? '+' : '') + thb(cashSum)
+            : 'ช่วยจำ ' + thb(memoSum);
+          const dayLbl = date === today ? 'วันนี้ · ' + thaiFull(date) : thaiFull(date);
+          const grp = bx('l-st-grp',
+            bx('l-st-day', el('span', dayLbl, 'l-st-dlbl'), el('span', dayRows.length + ' รายการ · ' + sumTxt, 'l-st-dsum tabular')));
+          for (const r of dayRows) {
+            const [icoCls, icoSvg] = rowIcon(r);
+            const icoBox = bx('l-st-ico ' + icoCls, icoSvg);
+            at(icoBox, { 'aria-hidden': 'true' });
+            const isPos = r.kind === 'deposit' || r.kind === 'refund';
+            const isMemo = r.kind === 'card';
+            const tagCls = isPos ? 'l-p-ok' : r.kind === 'payment' ? 'l-p-w' : 'l-p-o';
+            const subInfo = [r.category, r.note].filter(Boolean).join(' · ');
+            const meta = bx('l-st-meta', pl(types[r.kind], 'l-st-tag ' + tagCls), ...(subInfo ? [el('span', subInfo, 'l-st-sub')] : []));
+            const amtStr = isPos ? '+' + thb(r.amount) : isMemo ? thb(r.amount) : '-' + thb(r.amount);
+            const amtEl = el('strong', amtStr, 'l-st-amt ' + TB + (isPos ? ' is-pos' : isMemo ? ' is-memo' : ''));
+            if (amtStr.length > 10) amtEl.classList.add('l-wide');
+            const acts = r.kind === 'payment'
+              ? [mkAct('ยกเลิกการจ่าย', undoIco(), 'l-st-del', () => unpayAsk(r), r.name)]
+              : [
+                mkAct('แก้ไข', pencilIco(), 'l-st-ed', () => editEntry(r.kind, r), r.name),
+                mkAct('ลบ', trashIco(), 'l-st-del', () => save(d => removeEntry(d, r.id), 'ลบแล้ว', 1, () => render(1)), r.name)
+              ];
+            grp.append(bx('l-st-row', icoBox, bx('l-st-mid', el('strong', r.name, 'l-st-name'), meta), bx('l-st-right', amtEl, bx('l-st-acts', ...acts))));
+          }
+          wrap.append(grp);
+        }
+      }
+      w.append(wrap);
     }
     return w;
   }
@@ -938,13 +1025,18 @@ function mount(dr) {
       if (vBadgeWrapRef) {
         vBadgeWrapRef.replaceChildren();
         if (isPlusNow()) {
-          vBadgeWrapRef.append(pl('✨ Plus · ไม่จำกัด', 'l-p-ok'));
+          const pill = el('span', null, 'l-pill l-ql-vpill');
+          pill.append(sparkleIco(), el('span', 'Plus · ไม่จำกัด'));
+          vBadgeWrapRef.append(pill);
         } else {
           const q = readVoiceQuota(dr.scope, cur());
           if (q.remaining > 0) {
-            vBadgeWrapRef.append(pl('ฟรีเหลือ ' + q.remaining + '/' + VOICE_FREE_LIMIT + ' เดือนนี้', 'l-p-o'));
+            const pill = el('span', null, 'l-pill l-ql-vpill');
+            pill.append(sparkleIco(), el('span', 'ฟรีเหลือ ' + q.remaining + '/' + VOICE_FREE_LIMIT + ' เดือนนี้'));
+            vBadgeWrapRef.append(pill);
           } else {
-            const up = bt('ครบ ' + VOICE_FREE_LIMIT + '/' + VOICE_FREE_LIMIT + ' · ปลดล็อก Plus', openPlusFromSheet, 'l-gold l-ql-vup');
+            const up = bt('', openPlusFromSheet, 'l-ql-vup');
+            up.append(sparkleIco(), el('span', 'ครบ ' + VOICE_FREE_LIMIT + '/' + VOICE_FREE_LIMIT + ' · ปลดล็อก Plus'));
             vBadgeWrapRef.append(up);
           }
         }
