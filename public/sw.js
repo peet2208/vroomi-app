@@ -1,8 +1,8 @@
-const RELEASE = 'v3.1.2';
+const RELEASE = 'v3.1.3';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v3.1.1';
+const PREVIOUS_RELEASE = 'v3.1.2';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
@@ -151,9 +151,9 @@ async function getShell(request, event) {
 
 async function getPublicResource(request, path, event) {
   const cache = await caches.open(STATIC_CACHE);
-  // Installed shortcuts can change without changing the shell release.
-  const manifest = path === '/manifest.json';
-  if (path !== OIL_PATH && !manifest) {
+  // Installed shortcuts and SRI-pinned lazy Life assets must track the live shell when online.
+  const networkFirst = path === '/manifest.json' || LAZY_LIFE_PATHS.has(path);
+  if (path !== OIL_PATH && !networkFirst) {
     const cached = await cache.match(request);
     if (cached) return cached;
   }
@@ -177,7 +177,7 @@ async function getPublicResource(request, path, event) {
       return new Response(cached.body, { status: cached.status, headers });
     }
   } else {
-    if (manifest) {
+    if (networkFirst) {
       const saved = await cache.match(request);
       if (saved) return saved;
     }
