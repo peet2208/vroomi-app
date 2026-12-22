@@ -647,10 +647,11 @@ test('UAT Polish • ปรับยอด SVG pencil, strict .70 decimals, max 
   assert.ok(toastInfo.width < 360);
   // 3 & 4. Scroll down to bills, toggle paid -> scrollY preserved & paid card has max 2 buttons
   await subtab('บิลจริง');
-  await page.evaluate(() => window.scrollTo(0, 620));
+  const rentToggle = root.getByRole('button', { name: 'จ่ายบิล ค่าห้อง', exact: true });
+  await rentToggle.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const beforeY = await page.evaluate(() => window.scrollY);
   assert.ok(beforeY >= 500);
-  await root.getByRole('button', { name: 'จ่ายบิล ค่าห้อง', exact: true }).click();
+  await rentToggle.click();
   await root.locator('.l-it .l-p-ok').first().waitFor();
   const afterY = await page.evaluate(() => window.scrollY);
   assert.ok(Math.abs(afterY - beforeY) <= 40, `Expected scroll preserved near ${beforeY}, got ${afterY}`);

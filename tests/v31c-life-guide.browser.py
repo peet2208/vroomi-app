@@ -1,5 +1,6 @@
 import http.server
 import json
+import os
 import pathlib
 import socketserver
 import threading
@@ -101,7 +102,8 @@ def start_server():
     return server, f'http://127.0.0.1:{port}'
 
 
-def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference'):
+def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference', plus=False,
+                   today='2026-12-15', logs=None):
     ctx = browser.new_context(
         viewport={'width': width, 'height': height},
         service_workers='block',
@@ -122,9 +124,9 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
             static now() { return FIXED; }
         }
         window.Date = MockDate;
-    """)
-    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
-    page.goto(url, wait_until='domcontentloaded')
+    """.replace('2026-12-15', today))
+    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url + '/') else r.abort())
+    page.goto(url + ('/?plus=preview' if plus else '/'), wait_until='domcontentloaded')
     page.wait_for_selector('#tab-btn-life')
     if seed:
         page.evaluate(
@@ -133,12 +135,22 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
                 localStorage.setItem('vroomi_logs_v1', JSON.stringify(logs));
                 localStorage.setItem('vroomi_life_v1:legacy', JSON.stringify(life));
             }""",
-            [SYNTHETIC_CFG, SYNTHETIC_LOGS, SYNTHETIC_LIFE]
+            [SYNTHETIC_CFG, SYNTHETIC_LOGS if logs is None else logs, SYNTHETIC_LIFE]
         )
         page.reload(wait_until='domcontentloaded')
         page.wait_for_selector('#tab-btn-life')
+    assert page.evaluate('''() => document.querySelector('#life-fonts').disabled &&
+        !performance.getEntriesByType('resource').some(r => r.name.includes('fonts.googleapis.com'))''')
     page.click('#tab-btn-life')
     page.wait_for_selector('#vroomi-life .life-amount')
+    assert page.evaluate('''() => {
+        const link = document.querySelector('#life-fonts'), url = new URL(link.href);
+        return !link.disabled && url.origin === 'https://fonts.googleapis.com'
+            && url.searchParams.get('display') === 'swap'
+            && url.searchParams.getAll('family').join('|') ===
+                'IBM Plex Sans Thai:wght@400;500;600;700|Plus Jakarta Sans:wght@600;700;800';
+    }''')
+    page.evaluate('document.fonts.ready')
     return ctx, page, errors
 
 
@@ -158,11 +170,422 @@ def dispatch_swipe(page, selector, dx):
     )
 
 
+def emerald_matrix(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, reduced_motion='reduce')
+    root = page.locator('#vroomi-life')
+    hero = root.locator('.l-hero')
+    amount = hero.locator('.life-amount')
+    assert 'เงินเหลือใช้โดยประมาณ' in hero.inner_text()
+    assert 'ตรงเงินจริง' not in hero.inner_text()
+    assert hero.locator('.l-sf').is_visible()
+    assert hero.locator('.life-amount.neg').is_visible()
+    assert hero.locator('.l-rec > svg:first-child').count() == 1
+    assert root.locator('.l-hero + .l-hft .l-local').inner_text() == 'เก็บในเครื่อง · ยังไม่ได้ซิงก์'
+    assert hero.locator('.l-sf').evaluate("e => getComputedStyle(e).backgroundColor") == 'rgba(255, 156, 141, 0.15)'
+    assert hero.locator('.l-dpill').inner_text() == 'ใช้ได้วันละ ฿0'
+    assert hero.locator('.l-glass b').all_inner_texts() == ['฿4,900', '฿4,500', '฿2,000']
+    assert root.locator('.l-fil').count() == 4
+    assert root.locator('.l-blur').evaluate("""e => e.getAttribute('aria-hidden') === 'true'
+        && getComputedStyle(e).filter.includes('blur(') && getComputedStyle(e).pointerEvents === 'none'
+        && !e.querySelector('path[tabindex],button:not([tabindex="-1"])')""")
+
+    # The fixture reserves ฿6,500. Exercise the real reconciliation form in satang.
+    for cash, expected in [(None, '-฿1,600'), ('6500', '฿0'), ('156500.92', '฿150,000.92'),
+                           ('1241067.89', '฿1,234,567.89')]:
+        if cash:
+            hero.locator('.l-rec').click()
+            root.get_by_label('เงินสดที่มีอยู่จริงตอนนี้ (บาท)', exact=True).fill(cash)
+            root.get_by_role('button', name='ยืนยันยอดจริง').click()
+            amount.wait_for()
+            assert '✓ ตรงเงินจริง' in hero.inner_text() and 'โดยประมาณ' not in hero.inner_text()
+            assert not hero.locator('.l-sf').count()
+        assert amount.inner_text() == expected
+        assert amount.locator('small').inner_text() == (expected[-3:] if '.' in expected else '')
+        for width in (320, 360, 375, 382, 390, 430):
+            page.set_viewport_size({'width': width, 'height': 810})
+            issues = root.evaluate("""root => {
+                const html = document.documentElement, body = document.body, bad = [];
+                const hero = root.querySelector('.l-hero'), value = hero.querySelector('.life-amount');
+                const small = value.querySelector('small');
+                for (const size of ['sm','md','lg']) for (const theme of ['light','dark','shield']) {
+                    html.classList.toggle('vroomi-font-md', size === 'md');
+                    html.classList.toggle('vroomi-font-lg', size === 'lg');
+                    body.classList.toggle('dark-mode', theme !== 'light');
+                    body.classList.toggle('eye-shield-on', theme === 'shield');
+                    const fail = msg => bad.push([size, theme, msg]);
+                    const css = el => getComputedStyle(el), dark = theme !== 'light';
+                    const card = root.querySelector('.l-hft + .l-card'), negative = value.classList.contains('neg');
+                    const pill = hero.querySelector('.l-dpill'), dot = hero.querySelector('.status-dot');
+                    if (css(body).backgroundColor !== (dark ? 'rgb(13, 20, 17)' : 'rgb(248, 246, 240)')) fail('page theme');
+                    if (css(card).backgroundColor !== (dark ? 'rgb(21, 31, 26)' : 'rgb(255, 255, 255)')
+                        || css(card).padding !== '18px' || css(card).borderRadius !== '22px') fail('card');
+                    if (!css(hero).backgroundImage.includes(dark ? 'rgb(27, 66, 48)' : 'rgb(28, 85, 58)')
+                        || css(hero).borderRadius !== '28px' || css(hero).padding !== '20px'
+                        || getComputedStyle(hero, '::before').width !== '190px') fail('gradient or glow');
+                    if (css(dot).width !== '7px' || css(dot).backgroundColor !==
+                        (negative ? 'rgb(255, 156, 141)' : 'rgb(108, 229, 164)')) fail('status');
+                    if (css(pill).backgroundColor !== (negative ? 'rgba(255, 156, 141, 0.22)' :
+                        dark ? 'rgb(236, 201, 127)' : 'rgb(230, 193, 116)')) fail('daily pill');
+                    if (!css(value).fontFamily.includes('Plus Jakarta Sans') || !css(value).fontFamily.includes('IBM Plex Sans Thai')
+                        || css(value).fontWeight !== '800' || css(value).fontVariantNumeric !== 'tabular-nums'
+                        || css(small).opacity !== '0.66') fail('type');
+                    if (css(root.querySelector('.l-trk')).height !== '10px') fail('budget bar');
+                    const chip = css(hero.querySelector('.l-glass > div'));
+                    if (chip.borderRadius !== '14px' || chip.textAlign !== 'left' ||
+                        chip.backgroundColor !== (dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(255, 255, 255, 0.1)') ||
+                        chip.borderTopColor !== (dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.16)'))
+                        fail('glass tokens');
+                    const plus = css(root.querySelector('.l-plus'));
+                    if (!plus.backgroundImage.includes('160deg') || !plus.backgroundImage.includes(
+                        dark ? 'rgba(224, 185, 109, 0.12)' : 'rgb(252, 245, 230)') ||
+                        plus.borderColor !== (dark ? 'rgba(224, 185, 109, 0.28)' : 'rgb(238, 217, 172)'))
+                        fail('Plus palette');
+                    if (css(root.querySelector('.item-row')).borderRadius !== '16px' ||
+                        !root.querySelector('.l-card > .l-seg')) fail('action card');
+                    if (html.scrollWidth > innerWidth || root.scrollWidth > root.clientWidth) fail('page overflow');
+                    if ([hero, ...hero.querySelectorAll('.l-glass > div')].some(
+                        e => getComputedStyle(e).backdropFilter !== 'none')) fail('glass blur');
+                    const ratio = parseFloat(getComputedStyle(small).fontSize) / parseFloat(getComputedStyle(value).fontSize);
+                    if (Math.abs(ratio - .56) > .001 || getComputedStyle(small).verticalAlign !== 'baseline') fail('decimal');
+                    if (value.offsetHeight > parseFloat(getComputedStyle(value).lineHeight)+1) fail('wrapped amount');
+                    for (const el of root.querySelectorAll('button, .life-amount, .l-glass b, .l-dpill, .l-mlbl')) {
+                        const r = el.getBoundingClientRect();
+                        if (!r.width) continue;
+                        if (el.matches('button') && (r.width < 44 || r.height < 44)) fail('target '+el.textContent);
+                        if (r.left < 0 || r.right > innerWidth || el.scrollWidth > el.clientWidth+1
+                            || getComputedStyle(el).textOverflow === 'ellipsis') fail('clip '+el.textContent);
+                    }
+                }
+                return bad;
+            }""")
+            assert not issues, (width, expected, issues)
+    page.emulate_media(contrast='more')
+    assert amount.locator('small').evaluate("e => getComputedStyle(e).opacity") == '1'
+    assert root.locator('.l-hft').evaluate("e => getComputedStyle(e).color") == 'rgb(242, 246, 243)'
+    page.emulate_media(contrast='no-preference')
+    prev = root.get_by_role('button', name='เดือนก่อน')
+    nxt = root.get_by_role('button', name='เดือนถัดไป')
+    assert nxt.is_disabled()
+    prev.press('Enter')
+    assert 'พฤศจิกายน 2569' in root.locator('.l-mlbl').inner_text()
+    assert 'ยอดสุทธิของเดือน' in hero.inner_text()
+    assert not hero.locator('.l-rec,.l-dpill,.l-glass').count()
+    nxt.click()
+    assert amount.inner_text() == expected and nxt.is_disabled()
+    prev.click()
+    root.get_by_role('button', name='กลับเดือนนี้').click()
+    assert amount.inner_text() == expected
+    root.get_by_role('button', name='ข้อมูลบนเครื่อง').press('Enter')
+    assert root.get_by_role('button', name='สำรองเป็นไฟล์ JSON').is_visible()
+    assert root.get_by_role('button', name='เลือกไฟล์สำรอง (.json)').is_disabled()
+    root.get_by_role('button', name='‹ กลับ').click()
+    assert amount.inner_text() == expected
+    page.click('#tab-btn-today')
+    assert page.evaluate('''() => document.querySelector('#life-fonts').disabled &&
+        !document.body.classList.contains('life-open') &&
+        getComputedStyle(document.body).backgroundColor === 'rgb(13, 20, 17)' ''')
+    assert not errors, errors
+    ctx.close()
+    print('PASS 5: 216 currency/viewport/font/theme cases, Free blur, history, settings and reconciliation')
+
+
+def emerald_motion(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=360, plus=True)
+    root = page.locator('#vroomi-life')
+    arc = root.locator('.l-darc').first
+    assert not root.locator('.l-blur').count()
+    assert arc.get_attribute('tabindex') == '0'
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0.24s'
+    arc.press('Enter')
+    assert arc.get_attribute('stroke-width') == '24'
+    assert '100%' in root.locator('.l-dcen').inner_text()
+    arc.press('Space')
+    assert arc.get_attribute('stroke-width') == '20'
+    root.get_by_role('tab', name='จดรายจ่าย').click()
+
+    # Freeze only the frame queue after startup. Real form submission still uses Web Locks.
+    page.evaluate("""() => {
+        const q = new Map(), root = document.querySelector('#vroomi-life');
+        let id = 0, cancelled = 0;
+        performance.now = () => 1000;
+        window.requestAnimationFrame = cb => { q.set(++id, cb); return id; };
+        window.cancelAnimationFrame = key => { if (q.delete(key)) cancelled++; };
+        window.readFrame = ms => {
+            if (ms != null) {
+                const callbacks = Array.from(q.values());
+                q.clear();
+                for (const cb of callbacks) cb(1000 + ms);
+            }
+            return [root.querySelector('.life-amount')?.textContent,
+                    root.querySelectorAll('.l-fil')[1]?.style.width, q.size, cancelled];
+        };
+        window.spend = () => new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(Error('Expense form did not save')), 5000);
+            const form = root.querySelector('form');
+            form.querySelector('input[inputmode="decimal"]').value = '500';
+            const observer = new MutationObserver(() => {
+                if (!form.isConnected) { clearTimeout(timeout); observer.disconnect(); resolve(readFrame()); }
+            });
+            observer.observe(root, {childList:true, subtree:true});
+            form.requestSubmit();
+        });
+    }""")
+    assert page.evaluate('spend()')[:3] == ['-฿1,600', '20%', 1]
+    assert page.evaluate('readFrame(120)')[:3] == ['-฿2,037.50', '28.75%', 1]
+    assert page.evaluate('readFrame(240)')[:3] == ['-฿2,100', '30%', 0]
+    assert page.evaluate('spend()')[:3] == ['-฿2,100', '30%', 1]
+    rerender = """() => { document.querySelector('.l-seg [aria-selected=true]').click(); return readFrame(); }"""
+    assert page.evaluate(rerender) == ['-฿2,600', '40%', 0, 1]
+    assert page.evaluate(rerender) == ['-฿2,600', '40%', 0, 1]
+    assert page.evaluate('spend()')[:3] == ['-฿2,600', '40%', 1]
+    assert page.evaluate("() => { document.querySelector('#tab-btn-today').click(); return readFrame(0); }")[2:] == [0, 2]
+    assert page.evaluate("() => { document.querySelector('#tab-btn-life').click(); return readFrame(0); }")[:3] == ['-฿3,100', '50%', 0]
+    assert page.evaluate('spend()')[2] == 1
+    page.evaluate("document.body.classList.add('dark-mode','eye-shield-on')")
+    assert page.evaluate('readFrame(60)')[:3] == ['-฿3,600', '60%', 0]
+    assert page.evaluate('spend()')[:3] == ['-฿4,100', '70%', 0]
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate('spend()')[:3] == ['-฿4,600', '80%', 0]
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    assert not errors, errors
+    ctx.close()
+    print('PASS 6: Plus donut keyboard, 240ms easing, prior bars, cancellation, Eye Shield and reduced motion')
+
+
+def compact_rows(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, plus=True, reduced_motion='reduce')
+    root = page.locator('#vroomi-life')
+    row = root.locator('.item-row')
+    check = row.locator('.l-chk')
+    edit = row.locator('.l-edit')
+    assert edit.locator('svg').count() == 1
+    assert row.locator('.l-pill').inner_text() == 'รอจ่าย'
+    edit.press('Enter')
+    assert root.get_by_role('heading', name='แก้ไขบิล').is_visible()
+    root.get_by_role('button', name='ยกเลิก', exact=True).click()
+    check.tap()
+    row.locator('[aria-pressed=true]').wait_for()
+    assert row.locator('.l-pill').inner_text() == 'จ่ายแล้ว'
+    edit.tap()
+    assert root.get_by_role('button', name='แก้ไขรายละเอียดบิลประจำ').is_visible()
+    root.get_by_role('button', name='ยกเลิก', exact=True).click()
+    check.press('Space')
+    root.get_by_role('button', name='ยืนยันยกเลิกการจ่าย').click()
+    row.locator('[aria-pressed=false]').wait_for()
+    row.get_by_role('button', name='จ่ายระบุยอด').tap()
+    root.get_by_label('ยอดจ่ายจริง (บาท)').fill('3500.92')
+    root.get_by_role('button', name='ยืนยันจ่ายแล้ว').click()
+    assert row.locator('.l-value strong').inner_text() == '฿3,500.92'
+    root.get_by_role('tab', name='รายได้หลายทาง').click()
+    assert row.locator('.l-desc strong').inner_text() == 'เงินเดือน'
+    edit.tap()
+    assert root.get_by_role('heading', name='แก้ไขรายการ').is_visible()
+    root.get_by_role('button', name='ยกเลิก', exact=True).click()
+    assert row.get_by_role('button', name='ลบ', exact=True).is_visible()
+
+    # Stress the actual chart, not just the cash counter. Values are integer satang.
+    page.evaluate("""() => {
+        const key = 'vroomi_life_v1:legacy', data = JSON.parse(localStorage.getItem(key));
+        data.entries.find(e => e.kind === 'expense').amount = 123456789;
+        data.entries.find(e => e.kind === 'payment').amount = 123456789;
+        localStorage.setItem(key, JSON.stringify(data));
+    }""")
+    page.reload()
+    page.click('#tab-btn-life')
+    root.locator('.l-donut').wait_for()
+    assert row.locator('.l-value strong').inner_text() == '฿1,234,567.89'
+    assert root.locator('.l-dcen b').inner_text() == '฿2,469,135.78'
+    assert root.locator('.l-plus .l-split').is_visible()
+    legend = root.locator('.leg-row')
+    assert legend.count() == 3
+    legend.nth(1).tap()
+    assert root.locator('.l-dcen b').inner_text() == '฿1,234,567.89'
+    assert legend.nth(1).get_attribute('aria-pressed') == 'true'
+    legend.nth(1).press('Enter')
+    assert root.locator('.l-dcen b').inner_text() == '฿2,469,135.78'
+    for width in (320, 360, 390, 430):
+        page.set_viewport_size({'width': width, 'height': 800})
+        issues = root.evaluate("""root => {
+            const bad = [], q = s => root.querySelector(s).getBoundingClientRect();
+            for (const large of [true, false]) for (const mode of ['light','dark','shield']) {
+                document.documentElement.classList.toggle('vroomi-font-lg', large);
+                document.body.classList.toggle('dark-mode', mode !== 'light');
+                document.body.classList.toggle('eye-shield-on', mode === 'shield');
+                const donut = q('.l-donut'), legend = q('.l-legend');
+                const dots = Array.from(root.querySelectorAll('.leg-row .l-dot'), e => getComputedStyle(e).backgroundColor);
+                const expected = mode === 'light' ? ['rgb(133, 173, 144)','rgb(213, 168, 85)','rgb(147, 160, 176)']
+                    : ['rgb(110, 174, 135)','rgb(224, 185, 109)','rgb(130, 144, 163)'];
+                const arcs = Array.from(root.querySelectorAll('.l-darc'), e => getComputedStyle(e).stroke);
+                if (dots.join() !== expected.join() || arcs.join() !== expected.slice(1).join()) bad.push('donut palette');
+                if (donut.width !== 120 || donut.right > legend.left || donut.top > legend.bottom || donut.bottom < legend.top)
+                    bad.push('donut beside legend');
+                if (document.documentElement.scrollWidth > innerWidth) bad.push('overflow');
+                for (const e of root.querySelectorAll('.item-row button,.item-row strong,.leg-row,.leg-row span,.l-dcen b')) {
+                    const r = e.getBoundingClientRect();
+                    if (r.left < 0 || r.right > innerWidth || e.scrollWidth > e.clientWidth + 1 ||
+                        (e.matches('button') && (r.height < 44 || r.width < 44)))
+                        bad.push([mode,large,e.textContent,r.width,e.scrollWidth]);
+                }
+            }
+            return bad;
+        }""")
+        assert not issues, (width, issues)
+    assert not errors, errors
+    ctx.close()
+    print('PASS 7: Compact rows, pay/undo/edit, custom payment and horizontal Plus chart with million-baht amounts')
+
+
+def profit_chart(browser, url):
+    # A cross-year week, two shifts on one day, a loss, gaps, and a future record.
+    rows = [('2026-06-30', 999), ('2026-07-01', 1234567.89), ('2026-09-30', -58.07),
+            ('2026-12-27', 4.70), ('2026-12-28', 120.54), ('2026-12-28', 29.47),
+            ('2026-12-30', -50.05), ('2026-12-31', 990.90), ('2027-01-01', 200),
+            ('2027-01-03', 699.95), ('2027-01-04', 270)]
+    logs = [dict(SYNTHETIC_LOGS[0], id=i, isoDate=d, cashFlow=n+10, wearCost=10,
+                 payout=n+110, net=n) for i, (d, n) in enumerate(rows, 1)]
+    ctx, page, errors = open_life_page(browser, url, width=320, today='2027-01-03', logs=logs)
+    root = page.locator('#vroomi-life')
+    chart = root.locator('.l-hero + .l-hft + .l-profit')
+    bars = chart.locator('.bar-chart .bar-col')
+    tooltip = chart.locator('.chart-tooltip')
+    week, month = [chart.get_by_role('button', name=t, exact=True) for t in ('สัปดาห์', 'เดือน')]
+    initial = page.evaluate('Object.entries(localStorage).sort()')
+    hero = root.locator('.life-amount').inner_text()
+    assert chart.locator('h2').inner_text() == 'กำไรขับรถสุทธิ'
+    assert chart.locator('.l-sub').inner_text() == 'แตะแท่งกราฟเพื่อดูยอดจริง'
+    assert bars.count() == 7 and root.locator('.l-blur').count() == 1
+    assert week.get_attribute('aria-pressed') == 'true'
+
+    def check(index, date, amount):
+        assert bars.nth(index).get_attribute('aria-pressed') == 'true'
+        assert chart.locator('.bar-col[aria-pressed=true]').count() == 1
+        assert date in tooltip.locator('span').inner_text(), tooltip.inner_text()
+        assert tooltip.locator('strong').inner_text() == amount, tooltip.inner_text()
+
+    check(6, 'วันนี้', '+฿699.95')
+    assert bars.nth(1).locator('.bar-fill').evaluate("e => e.style.height") == '12%'
+    for i, date, value in [(0, '28 ธ.ค. 2569', '+฿150.01'), (1, '29 ธ.ค.', '฿0'),
+                           (2, '30 ธ.ค.', '-฿50.05'), (4, '1 ม.ค. 2570', '+฿200')]:
+        bars.nth(i).tap()
+        check(i, date, value)
+    page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
+    page.evaluate("""() => {
+        window.chartHeights = [];
+        document.querySelector('.bar-chart').addEventListener('transitionrun', e => {
+            if (e.propertyName === 'height') chartHeights.push(e.target);
+        });
+    }""")
+    month.tap()
+    check(6, 'มกราคม 2570', '+฿899.95')
+    page.wait_for_function('chartHeights.length > 0')
+    assert page.evaluate("getComputedStyle(chartHeights[0]).transitionDuration") == '0.24s'
+    assert chart.locator('.bar-col > span:last-child').all_inner_texts() == [
+        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
+    bars.nth(5).press('Enter')
+    check(5, 'ธันวาคม 2569', '+฿1,095.56')
+    bars.nth(2).press('Space')
+    check(2, 'กันยายน 2569', '-฿58.07')
+    bars.nth(1).tap()
+    check(1, 'สิงหาคม 2569', '฿0')
+    bars.first.tap()
+    check(0, 'กรกฎาคม 2569', '+฿1,234,567.89')
+    for width in (320, 360, 390, 430):
+        page.set_viewport_size({'width': width, 'height': 840})
+        page.evaluate("document.documentElement.classList.add('vroomi-font-lg')")
+        for mode in ('light', 'dark', 'shield'):
+            result = chart.evaluate("""(el, mode) => {
+                document.body.classList.toggle('dark-mode', mode !== 'light');
+                document.body.classList.toggle('eye-shield-on', mode === 'shield');
+                const active = el.querySelector('[aria-pressed=true] .bar-fill');
+                const rects = [...el.querySelectorAll('.bar-col')].map(e => e.getBoundingClientRect());
+                return [getComputedStyle(active).backgroundImage, getComputedStyle(active).transitionDuration,
+                    rects.every((r,i) => r.width >= 44 && r.left >= 0 && r.right <= innerWidth &&
+                        (!i || r.left >= rects[i-1].right)),
+                    el.querySelector('.chart-tooltip').scrollWidth <= el.querySelector('.chart-tooltip').clientWidth,
+                    document.documentElement.scrollWidth <= innerWidth];
+            }""", mode)
+            assert all(result[2:]), (width, mode, result)
+            assert ('rgb(36, 120, 81)' if mode == 'light' else 'rgb(114, 209, 162)') in result[0]
+            assert result[1] == ('0s' if mode == 'shield' else '0.24s')
+    week.tap()
+    check(6, 'วันนี้', '+฿699.95')
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
+    page.emulate_media(reduced_motion='reduce')
+    month.press('Enter')
+    check(6, 'มกราคม 2570', '+฿899.95')
+    assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    assert root.locator('.life-amount').inner_text() == hero
+    assert page.evaluate('Object.entries(localStorage).sort()') == initial
+    assert not errors, errors
+    ctx.close()
+
+    # Day 31 must not cause February to roll into March.
+    ctx, page, errors = open_life_page(browser, url, today='2027-03-31', logs=[], plus=True)
+    page.locator('.seg-mini button').last.tap()
+    assert page.locator('.bar-col > span:last-child').all_inner_texts()[-3:] == ['ม.ค.', 'ก.พ.', 'มี.ค.']
+    assert page.locator('.chart-tooltip strong').inner_text() == '฿0'
+    assert page.locator('.bar-fill').evaluate_all("els => els.length === 7 && els.every(e => e.style.height === '12%')")
+    assert not errors, errors
+    ctx.close()
+    print('PASS 9: Rolling driver profit, signed satang, cross-year/month-end, touch, keyboard, motion and no writes')
+
+
+def app_palette(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, reduced_motion='reduce')
+    ratios = []
+    for mode in ('light', 'dark', 'shield'):
+        page.evaluate("""mode => {
+            document.body.classList.toggle('dark-mode', mode !== 'light');
+            document.body.classList.toggle('eye-shield-on', mode === 'shield');
+        }""", mode)
+        for tab in ('today', 'history', 'tools', 'life'):
+            page.click('#tab-btn-' + tab)
+            page.wait_for_selector('#tab-btn-' + tab + '.active')
+            page.wait_for_function("""() => [...document.querySelectorAll('header nav button,#btn-open-vehicle')]
+                .every(e => !e.getAnimations().length)""")
+            report = page.evaluate("""mode => {
+                const css = s => getComputedStyle(document.querySelector(s)), body = css('body');
+                const colors = [body.backgroundColor,css('#btn-open-vehicle').backgroundColor,
+                    body.getPropertyValue('--bg-soft').trim(),css('header nav').backgroundColor,
+                    body.color,css('#pill-eff-line').color];
+                const expected = mode === 'light' ? 'rgb(248, 246, 240)' : 'rgb(13, 20, 17)';
+                for (const el of [document.documentElement,document.body,document.querySelector('body > .max-w-md'),
+                        document.querySelector('#vroomi-life')]) {
+                    const style = getComputedStyle(el);
+                    if (style.backgroundColor !== expected || style.backgroundImage !== 'none')
+                        throw Error(el.tagName + ' ' + el.id + ' background: ' + style.background);
+                }
+                const active = css('header nav .liquid-indicator').backgroundColor;
+                if (active !== colors[1]) throw Error('active tab surface: ' + active);
+                const channel = v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+                const lum = rgb => rgb.match(/[0-9]+/g).slice(0,3).reduce((sum,c,i) => {
+                    const v = mode === 'shield' ? c*.84 + [48,28,10][i]*.16 : +c;
+                    return sum + [.2126,.7152,.0722][i]*channel(v/255);
+                }, .05);
+                const ratio = (a,b) => Math.max(lum(a),lum(b))/Math.min(lum(a),lum(b));
+                const ratios = [ratio(colors[0],colors[4]),ratio(colors[1],colors[5]),
+                    ratio(colors[0],colors[5]),ratio(colors[3],css('header nav button:not(.active)').color),
+                    ratio(active,css('header nav .active').color)];
+                return {colors, min:Math.min(...ratios), overflow:document.documentElement.scrollWidth > innerWidth};
+            }""", mode)
+            expected = (['rgb(248, 246, 240)', 'rgb(255, 255, 255)', '#F1EEE6', 'rgb(232, 228, 217)',
+                         'rgb(21, 36, 28)', 'rgb(94, 110, 100)'] if mode == 'light' else
+                        ['rgb(13, 20, 17)', 'rgb(21, 31, 26)', '#1C2923', 'rgb(34, 49, 42)',
+                         'rgb(242, 246, 243)', 'rgb(159, 178, 167)'])
+            ratios.append(report['min'])
+            assert report['colors'] == expected and report['min'] >= 4.5 and not report['overflow'], (mode, tab, report)
+    assert not errors, errors
+    ctx.close()
+    print(f'PASS 8: All four tabs, shared palette, minimum text/navigation contrast {min(ratios):.2f}:1 across three modes')
+
+
 def main():
     server, url = start_server()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(executable_path=os.getenv('VROOMI_CHROME'))
 
             # 1. Full functional flow: button, 4 steps, swipe, reopen reset, focus trap, Escape, zero mutation
             ctx, page, errors = open_life_page(browser, url, width=375, height=812, seed=True)
@@ -305,7 +728,7 @@ def main():
             ctx, page, errors = open_life_page(browser, url, width=320, height=700, seed=True)
             root = page.locator('#vroomi-life')
 
-            def check_hint(text, expect_pb=False):
+            def check_hint(text, expect_pb=False, hero_footer=False):
                 loc = root.locator('.l-hint', has_text=text)
                 assert loc.count() == 1, f'Expected hint: {text}'
                 assert loc.locator('svg.l-iico').count() == 1, f'Missing info icon for: {text}'
@@ -317,7 +740,10 @@ def main():
                     const r = el.getBoundingClientRect();
                     return { fs, lh, pb, h: r.height - pb, right: r.right, iw: window.innerWidth };
                 }""")
-                assert 12.0 <= metrics['fs'] <= 13.5, f'Font size out of 12-13px range: {metrics}'
+                if hero_footer:
+                    assert metrics['fs'] == 11, metrics
+                else:
+                    assert 12.0 <= metrics['fs'] <= 13.5, f'Font size out of 12-13px range: {metrics}'
                 assert metrics['h'] <= metrics['lh'] * 2.35, f'Wrapped beyond 2 lines at 320px: {text} -> {metrics}'
                 assert metrics['right'] <= metrics['iw'] + 1, f'Hint overflow at 320px: {metrics}'
                 if expect_pb:
@@ -325,7 +751,7 @@ def main():
                 else:
                     assert metrics['pb'] == 0, f'Non-expense hint must not have extra bottom padding: {text} -> {metrics}'
 
-            check_hint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า')
+            check_hint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', hero_footer=True)
             check_hint('เก็บเงินจริงแล้ว กด + ออมเงิน')
             check_hint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้')
             root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
@@ -387,6 +813,8 @@ def main():
                     root.locator('button.l-help').click()
                     dlg = root.locator('[role="dialog"]')
                     dlg.wait_for()
+                    # Measure after the sheet settles; fractional translateY can distort a 44px DOMRect.
+                    dlg.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished)).then(() => true)")
                     for step in range(4):
                         box = dlg.bounding_box()
                         assert box['height'] <= 740 * 0.85 + 2, f'Sheet exceeds 85dvh at {width}/{mode} step {step+1}: {box}'
@@ -396,7 +824,7 @@ def main():
                             for (const b of node.querySelectorAll('button')) {
                                 const r = b.getBoundingClientRect();
                                 if (r.width < 44 || r.height < 44 || r.left < -1 || r.right > window.innerWidth + 1) {
-                                    bad.push(b.textContent.trim() + ':' + Math.round(r.width) + 'x' + Math.round(r.height));
+                                    bad.push(b.textContent.trim() + ':' + r.width + 'x' + r.height);
                                 }
                             }
                             return bad;
@@ -436,6 +864,11 @@ def main():
             ctx.close()
             print('PASS 4: 118% font scale + prefers-reduced-motion verified with 0 overflow and 0 CSP errors')
 
+            emerald_matrix(browser, url)
+            emerald_motion(browser, url)
+            compact_rows(browser, url)
+            app_palette(browser, url)
+            profit_chart(browser, url)
             browser.close()
     finally:
         server.shutdown()
