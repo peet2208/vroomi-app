@@ -1,0 +1,629 @@
+import http.server
+import json
+import pathlib
+import socketserver
+import threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / 'public'
+
+SYNTHETIC_LIFE = {
+    'version': 1,
+    'scope': 'legacy',
+    'revision': '11111111-1111-4111-8111-111111111111',
+    'bills': [
+        {
+            'id': '22222222-2222-4222-8222-222222222222',
+            'created': 1765780000000,
+            'updated': 1765780000000,
+            'versions': [
+                {'name': 'ค่าเช่าห้อง', 'amount': 350000, 'day': 28, 'start': '2026-12', 'active': True, 'category': 'ที่พัก'}
+            ]
+        }
+    ],
+    'entries': [
+        {
+            'id': '33333333-3333-4333-8333-333333333333', 'created': 1765780000001, 'updated': 1765780000001,
+            'kind': 'salary', 'name': 'เงินเดือน', 'amount': 1000000, 'date': '2026-12-05',
+            'note': '', 'category': '', 'bill': '', 'month': '', 'planned': 0
+        },
+        {
+            'id': '44444444-4444-4444-8444-444444444444', 'created': 1765780000002, 'updated': 1765780000002,
+            'kind': 'expense', 'name': 'ค่าข้าวเดิม', 'amount': 100000, 'date': '2026-12-10',
+            'note': '', 'category': 'ค่ากินอยู่', 'bill': '', 'month': '', 'planned': 0
+        }
+    ]
+}
+
+SYNTHETIC_CFG = {
+    'dailyGoal': 1000,
+    'goalOn': True,
+    'lifeGoal': {'home': 3500, 'family': 5000, 'utilities': 1000, 'saving': 2000, 'days': 26}
+}
+
+SYNTHETIC_LOGS = [
+    {
+        'id': 1, 'isoDate': '2026-12-15', 'platform': 'Grab', 'mode': 'auto',
+        'hours': 4, 'km': 50, 'unitPrice': 15, 'effUsed': 10,
+        'payout': 1000, 'tip': 0, 'extra': 0, 'wearCost': 0,
+        'energyCost': 100, 'cashFlow': 900, 'net': 900, 'fuelId': 'g95'
+    }
+]
+
+
+def start_server():
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(PUBLIC), **kwargs)
+
+        def log_message(self, format, *args):
+            pass
+
+        def end_headers(self):
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header(
+                'Content-Security-Policy',
+                "connect-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; form-action 'none'"
+            )
+            super().end_headers()
+
+        def do_GET(self):
+            path = self.path.split('?', 1)[0]
+            if path == '/api/me':
+                body = json.dumps({'configured': False, 'loggedIn': False, 'trial': {'qr': '', 'line': 'https://lin.ee/759yQP1'}}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == '/api/oil-prices':
+                body = json.dumps({'ok': True, 'prices': {}, 'updatedAt': '2026-12-15T00:00:00Z'}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == '/sw.js':
+                body = b'// disabled in test'
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/javascript')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            super().do_GET()
+
+    server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    return server, f'http://127.0.0.1:{port}'
+
+
+def open_life_page(browser, url, width=375, height=812, reduced_motion='no-preference', plus=False, speech_mode='mock'):
+    ctx = browser.new_context(
+        viewport={'width': width, 'height': height},
+        service_workers='block',
+        reduced_motion=reduced_motion,
+        has_touch=True,
+        timezone_id='Asia/Bangkok'
+    )
+    ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
+    page.on('dialog', lambda d: (errors.append('unexpected dialog'), d.dismiss()))
+    page.on('console', lambda m: errors.append(f'csp: {m.text}') if 'Content Security Policy' in m.text or 'integrity' in m.text.lower() else None)
+
+    page.add_init_script("""
+        const FIXED = Date.parse('2026-12-15T12:00:00+07:00');
+        const RealDate = Date;
+        class MockDate extends RealDate {
+            constructor(...a) { super(...(a.length ? a : [FIXED])); }
+            static now() { return FIXED; }
+        }
+        window.Date = MockDate;
+    """)
+
+    if speech_mode == 'mock':
+        page.add_init_script("""
+            window.__speechLog = { starts: 0, aborts: 0, last: null };
+            class MockSpeechRecognition {
+                constructor() {
+                    this.lang = '';
+                    this.continuous = false;
+                    this.interimResults = false;
+                    this.onstart = null;
+                    this.onresult = null;
+                    this.onerror = null;
+                    this.onend = null;
+                }
+                start() {
+                    window.__speechLog.starts++;
+                    window.__speechLog.last = this;
+                    this.onstart?.();
+                }
+                abort() {
+                    window.__speechLog.aborts++;
+                }
+                emitFinal(transcript) {
+                    const ev = {
+                        resultIndex: 0,
+                        results: Object.assign([Object.assign([{ transcript }], { isFinal: true })], { length: 1 })
+                    };
+                    this.onresult?.(ev);
+                }
+                emitError(code) {
+                    this.onerror?.({ error: code });
+                }
+            }
+            window.SpeechRecognition = MockSpeechRecognition;
+            window.webkitSpeechRecognition = MockSpeechRecognition;
+        """)
+    elif speech_mode == 'none':
+        page.add_init_script("""
+            delete window.SpeechRecognition;
+            delete window.webkitSpeechRecognition;
+        """)
+
+    page.goto(url + ('/?plus=preview' if plus else '/'), wait_until='domcontentloaded')
+    page.wait_for_function("() => Boolean(localStorage.getItem('vroomi_trust_active_v1'))")
+    page.evaluate("""([life, cfg, logs]) => {
+        localStorage.setItem('vroomi_cfg_v1', JSON.stringify(cfg));
+        localStorage.setItem('vroomi_logs_v1', JSON.stringify(logs));
+        localStorage.setItem('vroomi_life_v1:legacy', JSON.stringify(life));
+    }""", [SYNTHETIC_LIFE, SYNTHETIC_CFG, SYNTHETIC_LOGS])
+    page.reload(wait_until='domcontentloaded')
+    page.wait_for_selector('#tab-btn-life')
+    if plus:
+        page.evaluate("() => document.body.classList.add('vroomi-plus-active')")
+    page.click('#tab-btn-life')
+    page.wait_for_selector('#vroomi-life .life-amount')
+    return ctx, page, errors
+
+
+def test_fab_quick_log_rapid_undo_and_existing_tab(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=375)
+    try:
+        root = page.locator('#vroomi-life')
+        fab = root.locator('button.l-fab')
+        assert fab.is_visible(), 'FAB must be visible on Life tab'
+        assert fab.locator('svg.l-fab-ico').count() == 1, 'FAB must use inline SVG +'
+        assert 'จดไว' in fab.inner_text()
+
+        # FAB hides when leaving Life tab
+        page.click('#tab-btn-today')
+        assert not fab.is_visible(), 'FAB must hide outside Life tab'
+        page.click('#tab-btn-life')
+        page.wait_for_selector('#vroomi-life .life-amount')
+        assert fab.is_visible()
+
+        # Scroll down, then open FAB -> rapid 3 saves without scroll jump
+        page.evaluate("() => window.scrollTo(0, 420)")
+        y_before = page.evaluate("() => window.scrollY")
+        assert y_before > 200
+        before_hero = root.locator('.life-amount').inner_text()
+
+        fab.click()
+        dlg = root.locator('.l-ql[role="dialog"][aria-modal="true"]')
+        dlg.wait_for(state='visible')
+        assert not fab.is_visible(), 'FAB should hide while Quick-Log sheet is open'
+
+        # 6 default presets with thin-stroke inline SVG icons
+        presets = dlg.locator('.l-ql-pbtn')
+        assert presets.count() == 6
+        assert dlg.locator('.l-ql-pbtn svg.l-ql-ico').count() == 6
+        assert [p.inner_text().strip() for p in presets.all()] == ['อาหาร', 'กาแฟ/น้ำ', 'ของใช้บ้าน', 'บัตร/ผ่อน', 'ออมเงิน', 'อื่นๆ']
+
+        # Default expense chips
+        assert [c.inner_text().strip() for c in dlg.locator('.l-ql-amt').all()] == ['฿40', '฿50', '฿80', '฿150']
+
+        # Save #1: อาหาร ฿50 (2-tap)
+        dlg.get_by_role('button', name='฿50', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกจ่าย', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('บันทึก อาหาร ฿50 แล้ว').wait_for()
+        assert dlg.is_visible(), 'Sheet must remain open for rapid multi-entry'
+
+        # Save #2: ออมเงิน -> chips switch to ฿100/฿500/฿1,000/฿2,000
+        dlg.get_by_role('button', name='ออมเงิน', exact=True).click()
+        assert [c.inner_text().strip() for c in dlg.locator('.l-ql-amt').all()] == ['฿100', '฿500', '฿1,000', '฿2,000']
+        dlg.get_by_role('button', name='฿500', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกออม', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('บันทึก ออมเงิน ฿500 แล้ว').wait_for()
+
+        # Save #3: บัตร/ผ่อน (memo only -> micro-copy visible)
+        dlg.get_by_role('button', name='บัตร/ผ่อน', exact=True).click()
+        assert 'รูดบัตรเป็นช่วยจำ' in dlg.inner_text()
+        dlg.get_by_role('button', name='฿150', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกรูดบัตร', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('บันทึก บัตร/ผ่อน ฿150 แล้ว').wait_for()
+
+        # Scroll position preserved!
+        y_after = page.evaluate("() => window.scrollY")
+        assert abs(y_after - y_before) <= 2, f'Scroll jumped: {y_before} -> {y_after}'
+
+        # Hero updated live (-฿50 expense; saving ฿500 reduces saving reserve by 500 and cash by 500 -> spendable unchanged for saving within target, total -฿50!)
+        after_hero = root.locator('.life-amount').inner_text()
+        assert after_hero != before_hero, f'Hero should update live: {before_hero} vs {after_hero}'
+
+        # Undo 3rd save (card memo) via Undo Toast inside Sheet
+        dlg.locator('.l-ql-toast').get_by_role('button', name='ย้อนกลับ', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('คืนรายการแล้ว').wait_for()
+
+        # Focus trap check (Tab & Shift+Tab stay inside dialog)
+        for _ in range(12):
+            page.keyboard.press('Tab')
+            assert page.evaluate("() => document.querySelector('.l-ql')?.contains(document.activeElement)")
+        page.keyboard.press('Shift+Tab')
+        assert page.evaluate("() => document.querySelector('.l-ql')?.contains(document.activeElement)")
+
+        # Escape closes dialog and restores focus to FAB
+        page.keyboard.press('Escape')
+        dlg.wait_for(state='detached')
+        assert fab.is_visible()
+        assert page.evaluate("() => document.activeElement?.classList.contains('l-fab')")
+
+        # Backdrop click also closes dialog
+        fab.click()
+        dlg.wait_for(state='visible')
+        page.mouse.click(5, 5)
+        dlg.wait_for(state='detached')
+
+        # Existing จดรายจ่าย tab still works alongside Quick-Log
+        root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
+        root.locator('form input[inputmode="decimal"]').fill('35')
+        root.get_by_role('button', name='บันทึกรายการ', exact=True).click()
+        root.locator('.l-toast').get_by_text('฿35').wait_for()
+
+        assert errors == [], f'Unexpected errors: {errors}'
+    finally:
+        ctx.close()
+
+
+def test_custom_presets_edit_persist_xss_and_reset(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=375)
+    try:
+        root = page.locator('#vroomi-life')
+        # Zero writes before editing presets
+        assert page.evaluate("() => localStorage.getItem('vroomi_life_presets_v1:legacy')") is None
+
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        dlg.wait_for(state='visible')
+        dlg.get_by_role('button', name='ปรับปุ่มลัด', exact=True).click()
+
+        # Edit slot 1: XSS string + emoji; slot 2: SVG bolt + น้ำไฟเน็ต
+        dlg.get_by_label('ชื่อปุ่มที่ 1').fill('<img src=x onerror=alert(1)>')
+        dlg.get_by_label('อิโมจิ ปุ่มที่ 1').fill('🍜')
+        dlg.get_by_label('ชื่อปุ่มที่ 2').fill('ค่าเน็ตบ้าน')
+        dlg.get_by_label('ประเภทและหมวด ปุ่มที่ 2').select_option('expense|น้ำไฟเน็ต')
+        dlg.locator('.l-ql-edcard').nth(1).get_by_role('button', name='ไอคอน น้ำไฟเน็ต', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกปุ่มลัด', exact=True).click()
+
+        assert dlg.locator('img').count() == 0, 'XSS markup must never execute'
+        assert dlg.locator('.l-ql-pbtn').nth(0).inner_text().strip().startswith('🍜')
+        assert dlg.locator('.l-ql-pbtn').nth(1).inner_text().strip() == 'ค่าเน็ตบ้าน'
+
+        # Reload preserves custom presets
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_selector('#tab-btn-life')
+        page.click('#tab-btn-life')
+        page.wait_for_selector('#vroomi-life .life-amount')
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        assert dlg.locator('.l-ql-pbtn').nth(1).inner_text().strip() == 'ค่าเน็ตบ้าน'
+
+        # Reset restores defaults and cleans localStorage key
+        dlg.get_by_role('button', name='ปรับปุ่มลัด', exact=True).click()
+        dlg.get_by_role('button', name='คืนค่าเริ่มต้น', exact=True).click()
+        assert dlg.locator('.l-ql-pbtn').nth(0).inner_text().strip() == 'อาหาร'
+        assert dlg.locator('.l-ql-pbtn').nth(1).inner_text().strip() == 'กาแฟ/น้ำ'
+        assert page.evaluate("() => localStorage.getItem('vroomi_life_presets_v1:legacy')") is None
+        assert errors == [], f'Unexpected errors: {errors}'
+    finally:
+        ctx.close()
+
+
+def test_voice_preview_gating_abort_plus_and_fallback(browser, url):
+    # 1. Free user: preview (no blind-save), errors don't deduct quota, 5/mo limit opens #trial-sheet, abort on leave
+    ctx, page, errors = open_life_page(browser, url, width=375, plus=False, speech_mode='mock')
+    try:
+        root = page.locator('#vroomi-life')
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        assert 'ฟรีเหลือ 5/5 เดือนนี้' in dlg.inner_text()
+
+        # Start listening -> coral live state -> no-speech error must NOT deduct quota
+        mic = dlg.locator('button.l-vbtn')
+        mic.click()
+        assert 'l-vbtn-live' in (mic.get_attribute('class') or '')
+        page.evaluate("() => window.__speechLog.last.emitError('no-speech')")
+        assert 'ฟรีเหลือ 5/5 เดือนนี้' in dlg.inner_text(), 'Speech error must not consume free quota'
+
+        # Start listening -> leave Life tab -> must abort mic cleanly
+        mic.click()
+        aborts_before = page.evaluate("() => window.__speechLog.aborts")
+        page.keyboard.press('Escape')
+        aborts_after = page.evaluate("() => window.__speechLog.aborts")
+        assert aborts_after > aborts_before, 'Closing sheet while listening must abort SpeechRecognition'
+
+        # Reopen -> speak Thai -> fills preview WITHOUT blind-saving
+        root.locator('button.l-fab').click()
+        entries_before = page.evaluate("() => JSON.parse(localStorage.getItem('vroomi_life_v1:legacy')).entries.length")
+        dlg.locator('button.l-vbtn').click()
+        page.evaluate("() => window.__speechLog.last.emitFinal('ซื้อกาแฟเย็น ร้อยยี่สิบ บาท')")
+        assert 'ฟรีเหลือ 4/5 เดือนนี้' in dlg.inner_text()
+        assert 'ได้ยินว่า: "ซื้อกาแฟเย็น ร้อยยี่สิบ บาท"' in dlg.inner_text()
+        assert dlg.get_by_label('ชื่อรายการ').input_value() == 'กาแฟเย็น'
+        assert dlg.get_by_label('จำนวนเงิน (บาท)').input_value() == '120'
+        entries_mid = page.evaluate("() => JSON.parse(localStorage.getItem('vroomi_life_v1:legacy')).entries.length")
+        assert entries_mid == entries_before, 'Voice must NEVER blind-save before user confirmation'
+
+        # Confirm 1 tap -> saves entry
+        dlg.get_by_role('button', name='บันทึกจ่าย', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('บันทึก กาแฟเย็น ฿120 แล้ว').wait_for()
+
+        # Use remaining 4 free voice quota -> hits 5/5
+        for text in ['ออมเงิน ห้าร้อย', 'ค่าไฟ 850', 'รูดบัตรซื้อเสื้อ 990', 'ข้าวเที่ยง 65 บาท']:
+            dlg.locator('button.l-vbtn').click()
+            page.evaluate("(t) => window.__speechLog.last.emitFinal(t)", text)
+
+        assert 'ครบ 5/5 · ปลดล็อก Plus' in dlg.inner_text()
+        # Tapping mic at 0 remaining closes Quick-Log Sheet first and opens #trial-sheet!
+        dlg.locator('button.l-vbtn').click()
+        dlg.wait_for(state='detached')
+        page.wait_for_function("() => document.getElementById('trial-sheet')?.open === true")
+        assert errors == [], f'Unexpected errors: {errors}'
+    finally:
+        ctx.close()
+
+    # 2. Plus user: unlimited voice (>5 times) with Inline SVG Sparkle (zero emoji)
+    ctx_p, page_p, errors_p = open_life_page(browser, url, width=375, plus=True, speech_mode='mock')
+    try:
+        root = page_p.locator('#vroomi-life')
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        assert 'Plus · ไม่จำกัด' in dlg.inner_text()
+        assert '✨' not in dlg.locator('.l-ql-vbadge').inner_text(), 'Must use SVG sparkle instead of ✨ emoji'
+        assert dlg.locator('.l-ql-vbadge svg.l-sico').count() == 1
+        for i in range(6):
+            dlg.locator('button.l-vbtn').click()
+            page_p.evaluate("(n) => window.__speechLog.last.emitFinal('กาแฟ ' + n + '0 บาท')", i + 1)
+        assert 'Plus · ไม่จำกัด' in dlg.inner_text()
+        assert page_p.evaluate("() => localStorage.getItem('vroomi_life_voice_v1:legacy')") is None
+        assert errors_p == [], f'Unexpected errors: {errors_p}'
+    finally:
+        ctx_p.close()
+
+    # 3. Unsupported browser fallback (iOS Standalone PWA / no SpeechRecognition)
+    ctx_f, page_f, errors_f = open_life_page(browser, url, width=375, plus=False, speech_mode='none')
+    try:
+        root = page_f.locator('#vroomi-life')
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        dlg.locator('button.l-vbtn').click()
+        assert 'ไมค์บนคีย์บอร์ดมือถือ' in dlg.inner_text()
+        assert 'ฟรีเหลือ 5/5 เดือนนี้' in dlg.inner_text(), 'Fallback must not consume quota'
+        dlg.get_by_label('พิมพ์หรือใช้ไมค์คีย์บอร์ด').fill('ออมเงิน ห้าร้อย')
+        dlg.get_by_role('button', name='แกะข้อความ', exact=True).click()
+        assert dlg.get_by_label('จำนวนเงิน (บาท)').input_value() == '500'
+        assert errors_f == [], f'Unexpected errors: {errors_f}'
+    finally:
+        ctx_f.close()
+
+
+def test_visual_polish_bank_statement_and_toast_clearance(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=375, speech_mode='mock')
+    try:
+        root = page.locator('#vroomi-life')
+
+        # 1. Verify Emerald-Gold tokens on Voice Bar, Mic Button, Plus Badge, Active Preset & Chips
+        root.locator('button.l-fab').click()
+        dlg = root.locator('.l-ql')
+        dlg.wait_for(state='visible')
+        style_check = page.evaluate("""() => {
+            const dlg = document.querySelector('.l-ql');
+            const vbar = getComputedStyle(dlg.querySelector('.l-ql-vbar'));
+            const vbtn = getComputedStyle(dlg.querySelector('.l-vbtn'));
+            const mico = getComputedStyle(dlg.querySelector('.l-vbtn .l-mico'));
+            const vpill = getComputedStyle(dlg.querySelector('.l-ql-vpill'));
+            const actP = getComputedStyle(dlg.querySelector('.l-ql-pbtn[aria-pressed="true"]'));
+            const actIco = getComputedStyle(dlg.querySelector('.l-ql-pbtn[aria-pressed="true"] .l-ql-ico'));
+            const chip = getComputedStyle(dlg.querySelector('.l-ql-amt'));
+            return {
+                vbarRadius: parseFloat(vbar.borderRadius),
+                vbtnBg: vbtn.backgroundImage,
+                micoColor: mico.color,
+                vpillColor: vpill.color,
+                actBg: actP.backgroundImage,
+                actIcoColor: actIco.color,
+                chipRadius: parseFloat(chip.borderRadius),
+                sparkleCount: dlg.querySelectorAll('.l-ql-vbadge svg.l-sico').length
+            };
+        }""")
+        assert style_check['vbarRadius'] == 16
+        assert 'linear-gradient' in style_check['vbtnBg']
+        assert style_check['micoColor'] == 'rgb(243, 209, 128)'  # #F3D180
+        assert style_check['vpillColor'] == 'rgb(243, 209, 128)'
+        assert 'linear-gradient' in style_check['actBg']
+        assert style_check['actIcoColor'] == 'rgb(243, 209, 128)'
+        assert style_check['chipRadius'] == 12
+        assert style_check['sparkleCount'] == 1
+
+        # Add 1 expense + 1 saving via Quick-Log
+        dlg.get_by_role('button', name='฿80', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกจ่าย', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('฿80').wait_for()
+        dlg.get_by_role('button', name='ออมเงิน', exact=True).click()
+        dlg.get_by_role('button', name='฿500', exact=True).click()
+        dlg.get_by_role('button', name='บันทึกออม', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('฿500').wait_for()
+        page.keyboard.press('Escape')
+        dlg.wait_for(state='detached')
+
+        # Pay a bill so Bank Statement has all 3 types: expense, payment, deposit
+        root.get_by_role('button', name='จ่ายบิล ค่าเช่าห้อง', exact=True).click()
+        root.locator('.l-toast').get_by_text('จ่ายบิล ค่าเช่าห้อง แล้ว').wait_for()
+
+        # 2. Toast sits cleanly above FAB (no overlap!) and .life bottom padding >= 92px
+        overlap = page.evaluate("""() => {
+            const life = document.querySelector('#vroomi-life');
+            const toast = life.querySelector('.l-toast');
+            const fab = life.querySelector('.l-fab');
+            return {
+                toastBottom: parseFloat(getComputedStyle(toast).bottom),
+                lifePadBottom: parseFloat(getComputedStyle(life).paddingBottom),
+                fabHeight: fab.getBoundingClientRect().height
+            };
+        }""")
+        assert overlap['toastBottom'] >= 70, f'Toast bottom must be >=70px to clear FAB: {overlap}'
+        assert overlap['lifePadBottom'] >= 92, f'.life padding-bottom must be >=92px: {overlap}'
+
+        # 3. Switch to จดรายจ่าย -> Bank Statement layout, filter pills, separated จ่าย/ออม day headers
+        root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
+        assert [b.inner_text().strip() for b in root.locator('.l-st-fpill').all()] == ['ทั้งหมด', 'รายจ่าย', 'จ่ายบิล', 'ฝากออม']
+        assert root.locator('.l-st-row').count() == 4
+        assert root.locator('.l-st-ico.is-exp').count() == 2
+        assert root.locator('.l-st-ico.is-bill').count() == 1
+        assert root.locator('.l-st-ico.is-sav').count() == 1
+        st_text = root.locator('.l-st-wrap').inner_text()
+        assert 'วันนี้ · 15 ธันวาคม 2569' in st_text
+        assert '3 รายการ · จ่าย ฿3,580 · ออม ฿500' in st_text, f'Expected separated จ่าย/ออม summary, got: {st_text}'
+        assert '10 ธันวาคม 2569' in st_text
+        assert '1 รายการ · จ่าย ฿1,000' in st_text
+        assert '+฿500' in root.locator('.l-st-amt.is-pos').first.inner_text()
+        assert '-฿80' in st_text
+
+        # Filter pills work cleanly
+        root.locator('.l-st-fpill', has_text='จ่ายบิล').click()
+        assert root.locator('.l-st-row').count() == 1
+        assert '1 รายการ · จ่าย ฿3,500' in root.locator('.l-st-wrap').inner_text()
+        assert root.locator('.l-st-row').get_by_role('button', name='ยกเลิกการจ่าย', exact=True).count() == 1
+
+        root.locator('.l-st-fpill', has_text='ฝากออม').click()
+        assert root.locator('.l-st-row').count() == 1
+        assert '1 รายการ · ออม ฿500' in root.locator('.l-st-wrap').inner_text()
+        assert root.locator('.l-st-row').get_by_role('button', name='แก้ไข', exact=True).count() == 1
+        assert root.locator('.l-st-row').get_by_role('button', name='ลบ', exact=True).count() == 1
+
+        root.locator('.l-st-fpill', has_text='ทั้งหมด').click()
+        assert root.locator('.l-st-row').count() == 4
+
+        # 4. Toast auto-hides cleanly within 5s (never stays stuck on screen)
+        page.wait_for_function("() => document.querySelector('#vroomi-life .l-toast')?.textContent === ''", timeout=6500)
+        assert not root.locator('.l-toast').is_visible(), '.l-toast must auto-hide after 5 seconds'
+
+        # Check compact row icons & 44px touch targets at 320px + Dark + Eye Shield + 118%
+        page.set_viewport_size({'width': 320, 'height': 812})
+        page.evaluate("""() => {
+            document.body.classList.add('dark-mode', 'eye-shield-on');
+            document.documentElement.classList.add('vroomi-font-lg');
+        }""")
+        st_qa = page.evaluate("""() => {
+            const bad = [];
+            if (document.documentElement.scrollWidth > window.innerWidth) bad.push('st-doc-overflow');
+            for (const b of document.querySelectorAll('.l-st-wrap button')) {
+                const r = b.getBoundingClientRect();
+                if (r.width < 44 || r.height < 44) bad.push('small:' + b.textContent.trim() + ':' + Math.round(r.width) + 'x' + Math.round(r.height));
+                if (r.left < -1 || r.right > window.innerWidth + 1) bad.push('oob:' + b.textContent.trim());
+            }
+            return bad;
+        }""")
+        assert st_qa == [], f'Bank Statement 320px/118% QA failed: {st_qa}'
+        assert errors == [], f'Unexpected errors: {errors}'
+    finally:
+        ctx.close()
+
+
+def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
+    for width in (320, 360, 390):
+        for reduced in ('no-preference', 'reduce'):
+            ctx, page, errors = open_life_page(browser, url, width=width, reduced_motion=reduced, speech_mode='mock')
+            try:
+                root = page.locator('#vroomi-life')
+                for mode in ('light', 'dark', 'eyeshield'):
+                    page.evaluate("""(m) => {
+                        document.body.classList.toggle('dark-mode', m !== 'light');
+                        document.body.classList.toggle('eye-shield-on', m === 'eyeshield');
+                    }""", mode)
+                    for scale_cls in ('', 'vroomi-font-md', 'vroomi-font-lg'):
+                        page.evaluate("""(c) => {
+                            document.documentElement.classList.remove('vroomi-font-md', 'vroomi-font-lg');
+                            if (c) document.documentElement.classList.add(c);
+                        }""", scale_cls)
+                        ov_page = page.evaluate("""() => {
+                            const bad = [];
+                            if (document.documentElement.scrollWidth > window.innerWidth) bad.push('doc-overflow');
+                            const fab = document.querySelector('#vroomi-life .l-fab');
+                            const r = fab.getBoundingClientRect();
+                            if (r.width < 44 || r.height < 44 || r.left < 0 || r.right > window.innerWidth) bad.push('fab-box');
+                            return bad;
+                        }""")
+                        assert ov_page == [], f'{width}px {mode} {scale_cls}: {ov_page}'
+
+                page.evaluate("""() => {
+                    document.body.classList.add('dark-mode', 'eye-shield-on');
+                    document.documentElement.classList.add('vroomi-font-lg');
+                }""")
+                root.locator('button.l-fab').click()
+                dlg = root.locator('.l-ql')
+                dlg.wait_for(state='visible')
+                dlg.locator('button.l-vbtn').click()
+                check = page.evaluate("""() => {
+                    const bad = [];
+                    const dlg = document.querySelector('.l-ql');
+                    if (document.documentElement.scrollWidth > window.innerWidth) bad.push('sheet-doc-overflow');
+                    if (dlg.scrollWidth > dlg.clientWidth + 1) bad.push('sheet-inner-overflow');
+                    for (const b of dlg.querySelectorAll('button')) {
+                        if (b.offsetParent === null) continue;
+                        const r = b.getBoundingClientRect();
+                        if (r.width < 44 || r.height < 44) bad.push('small:' + b.textContent.trim() + ':' + Math.round(r.width) + 'x' + Math.round(r.height));
+                        if (r.left < -1 || r.right > window.innerWidth + 1) bad.push('oob:' + b.textContent.trim());
+                    }
+                    const micAnim = getComputedStyle(dlg.querySelector('.l-vbtn')).animationName;
+                    if (micAnim !== 'none') bad.push('anim-not-disabled:' + micAnim);
+                    return bad;
+                }""")
+                assert check == [], f'Sheet QA failed at {width}px reduced={reduced}: {check}'
+
+                if reduced == 'reduce':
+                    page.evaluate("() => document.body.classList.remove('dark-mode', 'eye-shield-on')")
+                    anim = page.evaluate("() => getComputedStyle(document.querySelector('.l-ql .l-vbtn')).animationName")
+                    assert anim == 'none', f'Reduced motion must disable mic pulse, got {anim}'
+
+                page.keyboard.press('Escape')
+                assert errors == [], f'Unexpected errors: {errors}'
+            finally:
+                ctx.close()
+
+
+def main():
+    html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
+    assert "'vroomi_life_presets_v1:'+ownerScope" in html, 'Missing presets key in TRUST-002 cleanup'
+    assert "'vroomi_life_voice_v1:'+ownerScope" in html, 'Missing voice key in TRUST-002 cleanup'
+
+    server, url = start_server()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                test_fab_quick_log_rapid_undo_and_existing_tab(browser, url)
+                print('PASS 1/5: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
+                test_custom_presets_edit_persist_xss_and_reset(browser, url)
+                print('PASS 2/5: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
+                test_voice_preview_gating_abort_plus_and_fallback(browser, url)
+                print('PASS 3/5: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
+                test_visual_polish_bank_statement_and_toast_clearance(browser, url)
+                print('PASS 4/5: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
+                test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url)
+                print('PASS 5/5: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+    print('ALL V3.2 PLAYWRIGHT TESTS PASSED (5/5 groups)')
+
+
+if __name__ == '__main__':
+    main()

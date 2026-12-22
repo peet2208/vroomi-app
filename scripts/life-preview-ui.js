@@ -1,9 +1,14 @@
-// Vroomi Life V3.1a — Batch 03 Cozy Minimal UI (pure consumer of Batch 01–02 engine)
+// Vroomi Life V3.2 — Cozy Minimal UI + Quick-Log (2-Tap + Custom Presets) & Voice Quick-Log
 import {
   requireValue, validate, validMonth, types, categories, lifeStore, bangkok, dueDate,
   post, removeEntry, unpayBill, deleteBill, saveBill, payBill, satang, statement,
   reconcile, setOpening, driverNet
 } from '../public/vroomi-life.js';
+import {
+  EXPENSE_CATEGORIES, VOICE_FREE_LIMIT, PRESET_ICON_IDS,
+  quickAmountsFor, loadPresets, savePresets, resetPresets,
+  readVoiceQuota, consumeVoiceQuota, parseLifeVoice
+} from './life-voice-parser.js';
 
 const thb = n => {
   const frac = Math.abs(n) % 100 === 0 ? 0 : 2;
@@ -19,8 +24,17 @@ const bt = (lbl, fn, c, a) => { const b = el('button', lbl, c, a); b.type = 'but
 const pl = (t, c) => el('span', t, 'l-pill ' + c);
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (t, a) => at(document.createElementNS(NS, t), a);
-const mkIco = (cls, parts) => {
-  const s = svgEl('svg', { viewBox: '0 0 20 20', class: 'l-svg ' + cls, 'aria-hidden': 'true', focusable: 'false' });
+const mkIco = (cls, parts, vb = '0 0 20 20') => {
+  const s = svgEl('svg', { viewBox: vb, class: 'l-svg ' + cls, 'aria-hidden': 'true', focusable: 'false' });
+  for (const [t, a] of parts) s.append(svgEl(t, a));
+  return s;
+};
+const mkThin = (cls, parts) => {
+  const s = svgEl('svg', {
+    viewBox: '0 0 24 24', class: 'l-svg ' + cls, fill: 'none', stroke: 'currentColor',
+    'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    'aria-hidden': 'true', focusable: 'false'
+  });
   for (const [t, a] of parts) s.append(svgEl(t, a));
   return s;
 };
@@ -41,6 +55,55 @@ const pencilIco = () => mkIco('l-pico', [
 const sparkleIco = () => mkIco('l-sico', [
   ['path', { d: 'M10 2.5 11.9 8.1 17.5 10 11.9 11.9 10 17.5 8.1 11.9 2.5 10 8.1 8.1Z', fill: 'currentColor' }]
 ]);
+const plusIco = () => mkThin('l-fab-ico', [
+  ['path', { d: 'M12 5v14' }],
+  ['path', { d: 'M5 12h14' }]
+]);
+const micIco = () => mkThin('l-mico', [
+  ['rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }],
+  ['path', { d: 'M5 11a7 7 0 0 0 14 0' }],
+  ['path', { d: 'M12 18v3' }],
+  ['path', { d: 'M9 21h6' }]
+]);
+const gearIco = () => mkThin('l-gico', [
+  ['circle', { cx: 12, cy: 12, r: 3 }],
+  ['path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z' }]
+]);
+const receiptIco = () => mkThin('l-ql-ico', [
+  ['path', { d: 'M5 3h14v18l-2.5-1.6L14 21l-2-1.6L10 21l-2.5-1.6L5 21V3Z' }],
+  ['path', { d: 'M8.5 8.5h7' }],
+  ['path', { d: 'M8.5 12.5h5' }]
+]);
+const trashIco = () => mkThin('l-tico', [
+  ['path', { d: 'M4 7h16' }],
+  ['path', { d: 'M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7' }],
+  ['path', { d: 'M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7' }],
+  ['path', { d: 'M10 11v6' }],
+  ['path', { d: 'M14 11v6' }]
+]);
+const undoIco = () => mkThin('l-tico', [
+  ['path', { d: 'M9 14L4 9l5-5' }],
+  ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11' }]
+]);
+const PRESET_SVG = {
+  food: [['path', { d: 'M4 12h16' }], ['path', { d: 'M6 12a6 6 0 0 0 12 0' }], ['path', { d: 'M9 18h6' }], ['path', { d: 'M8 8V6' }], ['path', { d: 'M12 8V5' }], ['path', { d: 'M16 8V6' }]],
+  coffee: [['path', { d: 'M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V8Z' }], ['path', { d: 'M16 9h2a2 2 0 0 1 0 4h-2' }], ['path', { d: 'M8 4v2' }], ['path', { d: 'M12 4v2' }]],
+  home: [['path', { d: 'M4 11l8-6 8 6' }], ['path', { d: 'M6 10v9h12v-9' }], ['path', { d: 'M10 19v-5h4v5' }]],
+  card: [['rect', { x: 3, y: 6, width: 18, height: 12, rx: 2.5 }], ['path', { d: 'M3 10h18' }], ['path', { d: 'M7 14.5h3.5' }]],
+  saving: [['path', { d: 'M7 9h10l1 9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2l1-9Z' }], ['path', { d: 'M9 6h6' }], ['circle', { cx: 12, cy: 14.5, r: 2.2 }]],
+  other: [['path', { d: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z' }]],
+  bolt: [['path', { d: 'M13 3L5 14h6l-1 7 9-11h-6Z' }]],
+  bag: [['path', { d: 'M6 8h12l1 12H5L6 8Z' }], ['path', { d: 'M9 8V6a3 3 0 0 1 6 0v2' }]],
+  heart: [['path', { d: 'M12 20s-7-4.5-8.5-9A4.6 4.6 0 0 1 12 6.8 4.6 4.6 0 0 1 20.5 11C19 15.5 12 20 12 20Z' }]],
+  bus: [['rect', { x: 5, y: 4, width: 14, height: 13, rx: 2.5 }], ['path', { d: 'M5 11h14' }], ['path', { d: 'M8 17v2' }], ['path', { d: 'M16 17v2' }], ['circle', { cx: 8.5, cy: 14, r: 0.8 }], ['circle', { cx: 15.5, cy: 14, r: 0.8 }]]
+};
+const PRESET_ICON_LABELS = {
+  food: 'อาหาร', coffee: 'กาแฟ', home: 'บ้าน', card: 'บัตร', saving: 'ออมเงิน',
+  other: 'อื่นๆ', bolt: 'น้ำไฟเน็ต', bag: 'ซื้อของ', heart: 'สุขภาพ', bus: 'เดินทาง'
+};
+const presetIco = icon => PRESET_SVG[icon]
+  ? mkThin('l-ql-ico', PRESET_SVG[icon])
+  : el('span', icon, 'l-ql-emo', { 'aria-hidden': 'true' });
 const infoHint = (txt, cls = '') => {
   const p = el('p', null, 'l-hint' + (cls ? ' ' + cls : ''));
   p.append(infoIco(), el('span', txt));
@@ -71,8 +134,13 @@ function fld(lbl, val = '', type = 'text', opts = []) {
 
 function mount(dr) {
   const root = dr.root, panel = el('div', null, 'grid gap-3'), toast = el('div', null, 'l-toast', { role: 'status', 'aria-live': 'polite' });
-  root.replaceChildren(panel, toast);
-  let store, state, draft, tab = 'bills', busy = 0, timer, open = 0, closeQG = null;
+  const fab = bt('', () => openQuickLog(fab), 'l-fab', { 'aria-label': 'จดไว', 'aria-haspopup': 'dialog' });
+  fab.append(plusIco(), el('span', 'จดไว'));
+  root.replaceChildren(panel, toast, fab);
+  let store, state, draft, tab = 'bills', expFilter = 'all', busy = 0, timer, open = 0, closeQG = null, closeQL = null, abortQLMic = null;
+  const syncFab = () => {
+    fab.hidden = !open || Boolean(closeQG || closeQL || panel.querySelector('form[data-m="1"]') || panel.querySelector('.l-file-hide'));
+  };
   const cur = () => bangkok().slice(0, 7);
   let month = cur();
   const defD = () => month === cur() ? bangkok() : month + '-01';
@@ -129,36 +197,40 @@ function mount(dr) {
     if (!open) {
       stopMotion(); previous = null;
       closeQG?.(0);
+      closeQL?.(0);
       draft = dr.active() && hasDraft() ? Array.from(panel.childNodes) : null;
-      panel.replaceChildren(); clrT(); return;
+      panel.replaceChildren(); clrT(); syncFab(); return;
     }
     dr.hideDriver(); panel.replaceChildren(); clrT();
     try {
       store = lifeStore(dr); const loaded = store.read();
-      if (draft && loaded.revision === state?.revision) panel.append(...draft);
+      if (draft && loaded.revision === state?.revision) { panel.append(...draft); syncFab(); }
       else { state = loaded; render(); }
       draft = null;
-    } catch (e) { warn(e); }
+    } catch (e) { warn(e); syncFab(); }
   }
   function release() {
     if (fonts) fonts.disabled = true;
     stopMotion(); previous = null;
     closeQG?.(0);
+    closeQL?.(0);
     clearTimeout(timer); const was = open; open = 0;
     document.body.classList.remove('life-open'); root.classList.add('hidden');
     dr.tab.classList.remove('active'); at(dr.tab, { 'aria-current': 'false' });
-    panel.replaceChildren(); clrT(); state = store = draft = null;
+    panel.replaceChildren(); clrT(); syncFab(); state = store = draft = null;
     if (was) dr.leave();
   }
   dr.onLeave(() => open && setOpen(0));
   addEventListener('vroomi-life-open', () => setOpen(1));
   addEventListener('pagehide', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) abortQLMic?.(); });
   addEventListener('storage', e => { if (!dr.active() || e.key === store?.key || e.key === null) release(); });
 
   function show(ns, keepScroll = 0) {
     stopMotion();
     const y = keepScroll ? window.scrollY : 0;
     panel.replaceChildren(...ns);
+    syncFab();
     if (keepScroll) {
       window.scrollTo({ top: y, behavior: 'instant' });
     } else {
@@ -167,22 +239,32 @@ function mount(dr) {
       if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
     }
   }
-  async function save(chg, msg = 'บันทึกแล้ว', undo = 0, next = render) {
-    if (busy) return;
+  async function save(chg, msg = 'บันทึกแล้ว', undo = 0, next = render, onSaved = null) {
+    if (busy) return false;
     busy = 1; root.inert = true; const prev = state;
     try {
       const saved = await store.write(state.revision, chg);
-      if (!dr.active() || !open) return;
+      if (!dr.active() || !open) return false;
       state = saved; clearTimeout(timer);
       toast.className = 'l-toast';
       toast.replaceChildren(el('span', msg));
+      let undoFn = null;
       if (undo) {
         const exp = Date.now() + 5000;
-        const rev = bt('ย้อนกลับ', () => { if (Date.now() < exp && state === saved) save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next); });
-        toast.append(rev); timer = setTimeout(() => rev.remove(), 5000);
+        undoFn = () => {
+          if (Date.now() < exp && state === saved) {
+            return save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next, onSaved);
+          }
+          return false;
+        };
+        const rev = bt('ย้อนกลับ', undoFn);
+        toast.append(rev);
       }
+      timer = setTimeout(clrT, 5000);
       root.inert = false; next();
-    } catch (e) { warn(e); } finally { busy = 0; root.inert = false; }
+      onSaved?.({ msg, undoFn, saved, prev });
+      return true;
+    } catch (e) { warn(e); return false; } finally { busy = 0; root.inert = false; }
   }
   function mForm(title, flds, okLbl, fn, back = render, help = '', ex = []) {
     clrT();
@@ -511,13 +593,90 @@ function mount(dr) {
     w.append(chips, f);
     const rows = m.actual.filter(r => !incK.includes(r.kind) && !['adjust', 'opening'].includes(r.kind)).sort((a, b) => b.date.localeCompare(a.date) || b.updated - a.updated);
     if (rows.length) {
-      const list = bx('grid gap-2 mt-3', el('div', 'รายการเดือนนี้ (' + rows.length + ')', 'l-sub'));
-      for (const r of rows) {
-        const acts = r.kind === 'payment' ? [bt('ยกเลิกการจ่าย', () => unpayAsk(r), 'l-dng')] : [bt('แก้ไข', () => editEntry(r.kind, r), 'l-gho'), bt('ลบ', () => save(d => removeEntry(d, r.id), 'ลบแล้ว', 1), 'l-dng')];
-        list.append(itemRow(r.name, [r.category, thai(r.date), r.note].filter(Boolean).join(' · '), r.amount, types[r.kind],
-          r.kind === 'deposit' || r.kind === 'refund' ? 'l-p-ok' : r.kind === 'card' ? 'l-p-o' : 'l-p-w', acts));
+      const today = bangkok();
+      const thaiFull = d => fmt(d, { day: 'numeric', month: 'long', year: 'numeric' });
+      const filters = [
+        ['all', 'ทั้งหมด'],
+        ['expense', 'รายจ่าย'],
+        ['payment', 'จ่ายบิล'],
+        ['deposit', 'ฝากออม']
+      ];
+      const fRow = bx('l-st-filters');
+      at(fRow, { role: 'group', 'aria-label': 'กรองรายการเดือนนี้' });
+      for (const [fid, flbl] of filters) {
+        fRow.append(bt(flbl, () => { expFilter = fid; render(1); }, 'l-st-fpill', { 'aria-pressed': String(expFilter === fid) }));
       }
-      w.append(list);
+      const matchFilter = r => expFilter === 'all'
+        || (expFilter === 'expense' && ['expense', 'card', 'refund'].includes(r.kind))
+        || (expFilter === 'payment' && r.kind === 'payment')
+        || (expFilter === 'deposit' && ['deposit', 'withdraw'].includes(r.kind));
+      const filtered = rows.filter(matchFilter);
+      const wrap = bx('l-st-wrap mt-3', bx('l-st-hd', el('div', 'รายการเดือนนี้ (' + rows.length + ')', 'l-st-ttl'), fRow));
+
+      if (!filtered.length) {
+        wrap.append(el('p', 'ไม่มีรายการในหมวดนี้', 'l-sub l-st-empty'));
+      } else {
+        const byDay = new Map();
+        for (const r of filtered) {
+          if (!byDay.has(r.date)) byDay.set(r.date, []);
+          byDay.get(r.date).push(r);
+        }
+        const rowIcon = r => {
+          if (r.kind === 'payment') return ['is-bill', receiptIco()];
+          if (r.kind === 'deposit' || r.kind === 'withdraw') return ['is-sav', presetIco('saving')];
+          if (r.kind === 'card') return ['is-exp', presetIco('card')];
+          const map = { [categories[0]]: 'home', [categories[1]]: 'food', [categories[2]]: 'bolt', [categories[4]]: 'bag' };
+          return ['is-exp', presetIco(map[r.category] || 'other')];
+        };
+        const mkAct = (lbl, ico, cls, fn, name) => {
+          const b = bt('', fn, 'l-st-btn ' + cls, { 'aria-label': lbl, title: lbl + ' · ' + name });
+          b.append(ico, el('span', lbl, 'sr-only'));
+          return b;
+        };
+
+        for (const [date, dayRows] of byDay) {
+          let spent = 0, saved = 0, refund = 0, withdrawn = 0, card = 0;
+          for (const r of dayRows) {
+            if (r.kind === 'expense' || r.kind === 'payment') spent += r.amount;
+            else if (r.kind === 'deposit') saved += r.amount;
+            else if (r.kind === 'refund') refund += r.amount;
+            else if (r.kind === 'withdraw') withdrawn += r.amount;
+            else if (r.kind === 'card') card += r.amount;
+          }
+          const parts = [
+            ...(spent > 0 ? ['จ่าย ' + thb(spent)] : []),
+            ...(saved > 0 ? ['ออม ' + thb(saved)] : []),
+            ...(refund > 0 ? ['คืน ' + thb(refund)] : []),
+            ...(withdrawn > 0 ? ['ถอนออม ' + thb(withdrawn)] : []),
+            ...(card > 0 ? ['รูดบัตร ' + thb(card)] : [])
+          ];
+          const dayLbl = date === today ? 'วันนี้ · ' + thaiFull(date) : thaiFull(date);
+          const grp = bx('l-st-grp',
+            bx('l-st-day', el('span', dayLbl, 'l-st-dlbl'), el('span', [dayRows.length + ' รายการ', ...parts].join(' · '), 'l-st-dsum tabular')));
+          for (const r of dayRows) {
+            const [icoCls, icoSvg] = rowIcon(r);
+            const icoBox = bx('l-st-ico ' + icoCls, icoSvg);
+            at(icoBox, { 'aria-hidden': 'true' });
+            const isPos = r.kind === 'deposit' || r.kind === 'refund';
+            const isMemo = r.kind === 'card';
+            const tagCls = isPos ? 'l-p-ok' : r.kind === 'payment' ? 'l-p-w' : 'l-p-o';
+            const subInfo = [r.category, r.note].filter(Boolean).join(' · ');
+            const meta = bx('l-st-meta', pl(types[r.kind], 'l-st-tag ' + tagCls), ...(subInfo ? [el('span', subInfo, 'l-st-sub')] : []));
+            const amtStr = isPos ? '+' + thb(r.amount) : isMemo ? thb(r.amount) : '-' + thb(r.amount);
+            const amtEl = el('strong', amtStr, 'l-st-amt ' + TB + (isPos ? ' is-pos' : isMemo ? ' is-memo' : ''));
+            if (amtStr.length > 10) amtEl.classList.add('l-wide');
+            const acts = r.kind === 'payment'
+              ? [mkAct('ยกเลิกการจ่าย', undoIco(), 'l-st-del', () => unpayAsk(r), r.name)]
+              : [
+                mkAct('แก้ไข', pencilIco(), 'l-st-ed', () => editEntry(r.kind, r), r.name),
+                mkAct('ลบ', trashIco(), 'l-st-del', () => save(d => removeEntry(d, r.id), 'ลบแล้ว', 1, () => render(1)), r.name)
+              ];
+            grp.append(bx('l-st-row', icoBox, bx('l-st-mid', el('strong', r.name, 'l-st-name'), meta), bx('l-st-right', amtEl, bx('l-st-acts', ...acts))));
+          }
+          wrap.append(grp);
+        }
+      }
+      w.append(wrap);
     }
     return w;
   }
@@ -616,6 +775,7 @@ function mount(dr) {
 
   function openQuickGuide(trigger) {
     closeQG?.(0);
+    closeQL?.(0);
     let idx = 0;
     const prevFocus = trigger || document.activeElement;
     const ttl = el('h2', '', 'l-qg-ttl', { id: 'l-qg-title' });
@@ -769,6 +929,7 @@ function mount(dr) {
       document.body.classList.remove('l-qg-lock');
       ov.remove();
       closeQG = null;
+      syncFab();
       if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
     }
 
@@ -776,6 +937,574 @@ function mount(dr) {
     draw(0);
     document.body.classList.add('l-qg-lock');
     root.append(ov);
+    syncFab();
+    addEventListener('keydown', onKey, true);
+    clsBtn.focus();
+  }
+
+  function openQuickLog(trigger) {
+    closeQG?.(0);
+    closeQL?.(0);
+    const prevFocus = trigger || document.activeElement;
+    let presets = loadPresets(dr.scope);
+    let selectedIdx = 0;
+    let editing = false;
+    let voiceOverride = null;
+    let showFallback = false;
+    let voiceStatusText = '';
+    let voiceStatusErr = false;
+    let voiceSid = 0;
+    let rec = null;
+    let listening = false;
+    let voiceConsumed = false;
+    let sheetToastTimer = null;
+    let sheetErrText = '';
+    let activeChipVal = null;
+
+    const isPlusNow = () => {
+      try { return Boolean(dr.read().plus); } catch { return false; }
+    };
+
+    const ttl = el('h2', 'จดไว', 'l-qg-ttl', { id: 'l-ql-title' });
+    const dateChip = pl(month === cur() ? 'วันนี้' : thai(defD()), 'l-ql-date');
+    const cfgBtn = bt('', () => {
+      stopVoice(false);
+      editing = !editing;
+      setErr('');
+      renderBody();
+    }, 'l-ql-cfg', { 'aria-pressed': 'false', 'aria-label': 'ปรับปุ่มลัด' });
+    cfgBtn.append(gearIco(), el('span', 'ปรับปุ่มลัด'));
+    const clsBtn = bt('×', () => close(1), 'l-qg-cls', { 'aria-label': 'ปิดหน้าต่างจดไว' });
+
+    const sheetToast = el('div', null, 'l-ql-toast', { role: 'status', 'aria-live': 'polite' });
+    const sheetErr = el('div', null, 'l-ql-err', { role: 'alert' });
+    const body = bx('l-qg-body l-ql-body');
+    const sheet = bx('l-qg l-ql',
+      bx('l-qg-hd l-ql-hd',
+        el('span', null, 'l-qg-grab', { 'aria-hidden': 'true' }),
+        bx('l-qg-top', bx('inline-flex items-center gap-1.5 flex-wrap', ttl, dateChip), bx('inline-flex items-center gap-1.5 shrink-0', cfgBtn, clsBtn))),
+      sheetToast,
+      sheetErr,
+      body);
+    at(sheet, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'l-ql-title' });
+    const ov = bx('l-qg-ov l-ql-ov', sheet);
+    ov.onclick = e => { if (e.target === ov) close(1); };
+
+    function setErr(msg) {
+      sheetErrText = msg || '';
+      sheetErr.textContent = sheetErrText;
+    }
+
+    function showSheetToast(msg, undoFn = null) {
+      clearTimeout(sheetToastTimer);
+      sheetToast.replaceChildren();
+      if (!msg) return;
+      sheetToast.append(el('span', msg));
+      if (undoFn) {
+        const rev = bt('ย้อนกลับ', () => { undoFn(); }, 'l-ql-undo');
+        sheetToast.append(rev);
+        sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 5000);
+      } else {
+        sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 3200);
+      }
+    }
+
+    function openPlusFromSheet() {
+      close(0);
+      dr.openPlus();
+    }
+
+    let micBtnRef = null, vStatRef = null, vBadgeWrapRef = null, amtInpRef = null, subBtnRef = null;
+
+    function syncVoiceUI() {
+      if (micBtnRef) {
+        micBtnRef.classList.toggle('l-vbtn-live', listening);
+        at(micBtnRef, { 'aria-pressed': String(listening) });
+        micBtnRef.replaceChildren(micIco(), el('span', listening ? 'กำลังฟัง... แตะหยุด' : 'พูดจด'));
+      }
+      if (vStatRef) {
+        vStatRef.textContent = voiceStatusText;
+        vStatRef.className = 'l-ql-vstat' + (voiceStatusErr ? ' is-err' : '');
+      }
+      if (vBadgeWrapRef) {
+        vBadgeWrapRef.replaceChildren();
+        if (isPlusNow()) {
+          const pill = el('span', null, 'l-pill l-ql-vpill');
+          pill.append(sparkleIco(), el('span', 'Plus · ไม่จำกัด'));
+          vBadgeWrapRef.append(pill);
+        } else {
+          const q = readVoiceQuota(dr.scope, cur());
+          if (q.remaining > 0) {
+            const pill = el('span', null, 'l-pill l-ql-vpill');
+            pill.append(sparkleIco(), el('span', 'ฟรีเหลือ ' + q.remaining + '/' + VOICE_FREE_LIMIT + ' เดือนนี้'));
+            vBadgeWrapRef.append(pill);
+          } else {
+            const up = bt('', openPlusFromSheet, 'l-ql-vup');
+            up.append(sparkleIco(), el('span', 'ครบ ' + VOICE_FREE_LIMIT + '/' + VOICE_FREE_LIMIT + ' · ปลดล็อก Plus'));
+            vBadgeWrapRef.append(up);
+          }
+        }
+      }
+    }
+
+    function stopVoice(keepStatus = true) {
+      voiceSid++;
+      listening = false;
+      if (rec) {
+        try { rec.abort(); } catch { /* ignore */ }
+        rec = null;
+      }
+      if (!keepStatus) {
+        voiceStatusText = '';
+        voiceStatusErr = false;
+      }
+      syncVoiceUI();
+    }
+
+    function applyTranscript(rawText) {
+      const parsed = parseLifeVoice(rawText);
+      if (!parsed.transcript) {
+        voiceStatusText = 'ยังไม่มีข้อความให้แกะ กรุณาลองพูดหรือพิมพ์อีกครั้ง';
+        voiceStatusErr = true;
+        syncVoiceUI();
+        return;
+      }
+      let nextIdx = selectedIdx;
+      if (parsed.kind === 'deposit') {
+        const i = presets.findIndex(p => p.kind === 'deposit');
+        if (i >= 0) nextIdx = i;
+      } else if (parsed.kind === 'card') {
+        const i = presets.findIndex(p => p.kind === 'card');
+        if (i >= 0) nextIdx = i;
+      } else {
+        const byLbl = presets.findIndex(p => p.kind === 'expense' && !p.custom && parsed.name.includes(p.label));
+        const byOther = presets.findIndex(p => p.custom);
+        const byCat = presets.findIndex(p => p.kind === 'expense' && p.category === parsed.category);
+        nextIdx = byLbl >= 0 ? byLbl : byOther >= 0 ? byOther : byCat >= 0 ? byCat : 0;
+      }
+      selectedIdx = nextIdx;
+      activeChipVal = null;
+      voiceOverride = parsed;
+      voiceStatusText = parsed.ok
+        ? 'เติมพรีวิวแล้ว ตรวจสอบและกดปุ่มบันทึกด้านล่าง'
+        : 'ยังไม่พบจำนวนเงิน กรุณากดชิปหรือพิมพ์ยอดด้านล่าง';
+      voiceStatusErr = !parsed.ok;
+      setErr('');
+      renderBody();
+      if (parsed.ok && subBtnRef) subBtnRef.focus({ preventScroll: true });
+      else if (amtInpRef) amtInpRef.focus({ preventScroll: true });
+    }
+
+    function startVoice() {
+      setErr('');
+      if (listening) {
+        stopVoice(false);
+        return;
+      }
+      if (!isPlusNow()) {
+        const q = readVoiceQuota(dr.scope, cur());
+        if (q.remaining <= 0) {
+          openPlusFromSheet();
+          return;
+        }
+      }
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showFallback = true;
+        voiceStatusText = '';
+        voiceStatusErr = false;
+        renderBody();
+        return;
+      }
+      if (!navigator.onLine) {
+        voiceStatusText = 'ขณะนี้ออฟไลน์ การแปลงเสียงอาจไม่ทำงาน กรุณากรอกยอดเองได้ทันที';
+        voiceStatusErr = true;
+        syncVoiceUI();
+        return;
+      }
+      stopVoice(false);
+      const sid = ++voiceSid;
+      voiceConsumed = false;
+      try {
+        const r = new SpeechRec();
+        r.lang = 'th-TH';
+        r.continuous = false;
+        r.interimResults = true;
+        let finalBuf = '', lastInterim = '';
+        r.onstart = () => {
+          if (sid !== voiceSid) return;
+          listening = true;
+          voiceStatusText = 'กำลังฟังภาษาไทย... พูดรายการและยอดเงินได้เลยครับ';
+          voiceStatusErr = false;
+          syncVoiceUI();
+        };
+        r.onresult = ev => {
+          if (sid !== voiceSid) return;
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const seg = String(ev.results[i][0]?.transcript || '').trim();
+            if (!seg) continue;
+            if (ev.results[i].isFinal) {
+              if (!finalBuf) finalBuf = seg;
+              else if (finalBuf !== seg && !finalBuf.endsWith(seg)) {
+                finalBuf = seg.startsWith(finalBuf) ? seg : finalBuf + ' ' + seg;
+              }
+            } else {
+              interim = seg;
+            }
+          }
+          if (interim) lastInterim = interim;
+          if (interim && !finalBuf) {
+            voiceStatusText = 'ได้ยิน: ' + interim;
+            voiceStatusErr = false;
+            syncVoiceUI();
+          }
+          if (finalBuf) {
+            if (!voiceConsumed && !isPlusNow()) {
+              consumeVoiceQuota(dr.scope, cur());
+              voiceConsumed = true;
+            }
+            const txt = finalBuf;
+            stopVoice(true);
+            applyTranscript(txt);
+          }
+        };
+        r.onerror = ev => {
+          if (sid !== voiceSid) return;
+          const code = ev?.error || 'unknown';
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            voiceStatusText = 'ไม่ได้รับอนุญาตใช้ไมโครโฟน กรุณาเปิดสิทธิ์ไมค์หรือกรอกเอง';
+          } else if (code === 'no-speech') {
+            voiceStatusText = 'ไม่ได้ยินเสียงพูด กรุณาลองใหม่อีกครั้งหรือกรอกเอง';
+          } else if (code === 'audio-capture') {
+            voiceStatusText = 'ไม่พบไมโครโฟน กรุณากรอกยอดในฟอร์มเอง';
+          } else if (code !== 'aborted') {
+            voiceStatusText = 'แปลงเสียงไม่สำเร็จ กรุณาลองใหม่หรือกรอกเอง';
+          }
+          voiceStatusErr = code !== 'aborted';
+          stopVoice(true);
+        };
+        r.onend = () => {
+          if (sid !== voiceSid) return;
+          const spoken = finalBuf || lastInterim;
+          if (spoken) {
+            if (!voiceConsumed && !isPlusNow()) {
+              consumeVoiceQuota(dr.scope, cur());
+              voiceConsumed = true;
+            }
+            stopVoice(true);
+            applyTranscript(spoken);
+          } else {
+            stopVoice(true);
+          }
+        };
+        rec = r;
+        r.start();
+      } catch {
+        if (sid === voiceSid) {
+          voiceStatusText = 'ไม่สามารถเริ่มฟังเสียงได้ กรุณากรอกยอดเอง';
+          voiceStatusErr = true;
+          stopVoice(true);
+        }
+      }
+    }
+
+    const kindOptPairs = [
+      ...EXPENSE_CATEGORIES.map(c => ['expense|' + c, 'รายจ่าย · ' + c]),
+      ['card|', 'รูดบัตร (ช่วยจำ)'],
+      ['deposit|', 'ออมเงิน']
+    ];
+
+    function renderEditor() {
+      at(cfgBtn, { 'aria-pressed': 'true' });
+      const drafts = presets.map(p => ({ ...p }));
+      const list = bx('l-ql-edlist');
+      drafts.forEach((item, idx) => {
+        const lblInp = el('input', null, 'l-ql-edinp', {
+          type: 'text', maxLength: 24, placeholder: 'ชื่อปุ่มลัด',
+          'aria-label': 'ชื่อปุ่มที่ ' + (idx + 1)
+        });
+        lblInp.value = item.label;
+        lblInp.oninput = () => { item.label = lblInp.value; };
+
+        const emoInp = el('input', null, 'l-ql-emo-inp', {
+          type: 'text', maxLength: 8, placeholder: 'อิโมจิ',
+          'aria-label': 'อิโมจิ ปุ่มที่ ' + (idx + 1)
+        });
+        emoInp.value = PRESET_ICON_IDS.includes(item.icon) ? '' : item.icon;
+
+        const ipick = bx('l-ql-ipick');
+        const iconBtns = [];
+        const syncIcons = () => {
+          iconBtns.forEach(({ btn, id }) => at(btn, { 'aria-pressed': String(item.icon === id) }));
+        };
+        for (const id of PRESET_ICON_IDS) {
+          const ib = bt('', () => {
+            item.icon = id;
+            emoInp.value = '';
+            syncIcons();
+          }, 'l-ql-ibtn', { 'aria-label': 'ไอคอน ' + PRESET_ICON_LABELS[id], 'aria-pressed': String(item.icon === id) });
+          ib.append(presetIco(id));
+          iconBtns.push({ btn: ib, id });
+          ipick.append(ib);
+        }
+        emoInp.oninput = () => {
+          const v = emoInp.value.trim();
+          if (v) { item.icon = v; syncIcons(); }
+        };
+
+        const kSel = el('select', null, 'l-ql-eds', { 'aria-label': 'ประเภทและหมวด ปุ่มที่ ' + (idx + 1) });
+        for (const [val, text] of kindOptPairs) kSel.add(new Option(text, val));
+        kSel.value = item.kind + '|' + (item.kind === 'expense' ? item.category : '');
+        kSel.onchange = () => {
+          const [k, c] = kSel.value.split('|');
+          item.kind = k;
+          item.category = k === 'expense' ? c : '';
+        };
+
+        list.append(bx('l-ql-edcard',
+          bx('l-ql-edtop', el('strong', 'ปุ่มที่ ' + (idx + 1), 'text-xs'), lblInp),
+          kSel,
+          bx('l-ql-irow', ipick, emoInp)));
+      });
+
+      const resetBtn = bt('คืนค่าเริ่มต้น', () => {
+        presets = resetPresets(dr.scope);
+        selectedIdx = 0;
+        editing = false;
+        setErr('');
+        showSheetToast('คืนค่าปุ่มลัดเริ่มต้นแล้ว');
+        renderBody();
+      }, 'l-dng');
+      const cancelBtn = bt('ยกเลิก', () => {
+        editing = false;
+        setErr('');
+        renderBody();
+      }, 'l-gho');
+      const saveBtn = bt('บันทึกปุ่มลัด', () => {
+        const res = savePresets(dr.scope, drafts);
+        presets = res.presets;
+        if (!res.ok) { setErr(res.error); return; }
+        editing = false;
+        setErr('');
+        showSheetToast('บันทึกปุ่มลัดแล้ว');
+        renderBody();
+      }, 'l-pri');
+
+      body.replaceChildren(
+        el('p', 'แก้ชื่อ เลือกไอคอนหรือพิมพ์อิโมจิ และตั้งหมวดสำหรับปุ่มลัดทั้ง 6 ปุ่มได้เอง', 'l-sub'),
+        list,
+        bx('l-ql-edft', resetBtn, cancelBtn, saveBtn)
+      );
+      body.scrollTop = 0;
+    }
+
+    function renderQuickForm() {
+      at(cfgBtn, { 'aria-pressed': 'false' });
+      const activePreset = presets[selectedIdx] || presets[0];
+      const activeKind = voiceOverride ? voiceOverride.kind : activePreset.kind;
+      const activeCatInit = voiceOverride
+        ? (voiceOverride.kind === 'expense' ? voiceOverride.category : '')
+        : (activePreset.kind === 'expense' ? activePreset.category : '');
+      const showNameBox = Boolean(activePreset.custom || voiceOverride);
+
+      const micBtn = bt('', startVoice, 'l-vbtn', { 'aria-pressed': String(listening) });
+      micBtn.append(micIco(), el('span', listening ? 'กำลังฟัง... แตะหยุด' : 'พูดจด'));
+      micBtnRef = micBtn;
+      const vBadgeWrap = bx('l-ql-vbadge');
+      vBadgeWrapRef = vBadgeWrap;
+      const vStat = el('div', voiceStatusText, 'l-ql-vstat' + (voiceStatusErr ? ' is-err' : ''), { role: 'status', 'aria-live': 'polite' });
+      vStatRef = vStat;
+      const voiceSection = bx('l-ql-vbox', bx('l-ql-vbar', micBtn, vBadgeWrap), vStat);
+
+      if (showFallback) {
+        const fbInp = el('input', null, 'l-ql-fbinp', {
+          type: 'text', maxLength: 120,
+          placeholder: 'เช่น กาแฟ 55 บาท หรือ ออมเงิน ห้าร้อย',
+          'aria-label': 'พิมพ์หรือใช้ไมค์คีย์บอร์ด'
+        });
+        const fbBtn = bt('แกะข้อความ', () => applyTranscript(fbInp.value), 'l-sec');
+        voiceSection.append(bx('l-ql-fb',
+          el('p', 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในแอป แตะช่องด้านล่างแล้วกดรูปไมค์บนคีย์บอร์ดมือถือพูดแทนได้เลยครับ', 'l-sub'),
+          bx('l-ql-fbrow', fbInp, fbBtn)));
+      }
+
+      if (voiceOverride) {
+        const badgeText = voiceOverride.kind === 'deposit' ? 'ออมเงิน'
+          : voiceOverride.kind === 'card' ? 'รูดบัตร (ช่วยจำ)'
+            : 'รายจ่าย · ' + voiceOverride.category;
+        const clrV = bt('ล้าง', () => {
+          voiceOverride = null;
+          voiceStatusText = '';
+          voiceStatusErr = false;
+          renderBody();
+        }, 'l-gho l-ql-vclr', { 'aria-label': 'ล้างข้อความเสียง' });
+        voiceSection.append(bx('l-ql-vprev',
+          bx('l-hd',
+            bx('inline-flex items-center gap-1.5 flex-wrap',
+              pl(badgeText, voiceOverride.kind === 'deposit' ? 'l-p-ok' : voiceOverride.kind === 'card' ? 'l-p-o' : 'l-p-w'),
+              el('span', 'ได้ยินว่า: "' + voiceOverride.transcript + '"', 'l-sub')),
+            clrV)));
+      }
+
+      const grid = bx('l-ql-grid');
+      presets.forEach((p, idx) => {
+        const b = bt('', () => {
+          selectedIdx = idx;
+          voiceOverride = null;
+          activeChipVal = null;
+          setErr('');
+          renderBody();
+        }, 'l-ql-pbtn', { 'aria-pressed': String(idx === selectedIdx) });
+        b.append(presetIco(p.icon), el('span', p.label, 'l-ql-plbl'));
+        grid.append(b);
+      });
+
+      const nameInp = el('input', null, '', {
+        type: 'text', maxLength: 80, autocomplete: 'off',
+        placeholder: activeKind === 'deposit'
+          ? 'ชื่อรายการออม เช่น ออมฉุกเฉิน'
+          : activePreset.label === 'อื่นๆ'
+            ? 'ระบุรายการ เช่น ค่าของใช้, ค่าตัดผม'
+            : 'ระบุเพิ่มเติม (เว้นว่างใช้ "' + activePreset.label + '")',
+        'aria-label': 'ชื่อรายการ'
+      });
+      nameInp.value = voiceOverride ? voiceOverride.name : '';
+
+      const catSel = el('select', null, '', { 'aria-label': 'หมวดรายจ่าย' });
+      for (const c of EXPENSE_CATEGORIES) catSel.add(new Option(c, c));
+      catSel.value = EXPENSE_CATEGORIES.includes(activeCatInit) ? activeCatInit : EXPENSE_CATEGORIES[0];
+
+      const extraWrap = bx('l-ql-extra grid gap-2');
+      if (showNameBox) {
+        extraWrap.append(nameInp);
+        if (activeKind === 'expense') extraWrap.append(catSel);
+      }
+
+      const chipVals = quickAmountsFor(activeKind);
+      const amtInp = el('input', null, 'tabular', {
+        inputMode: 'decimal', autocomplete: 'off', maxLength: 14,
+        placeholder: activeKind === 'deposit' ? 'ยอดออม เช่น 500' : 'จำนวนเงิน (บาท)',
+        'aria-label': T_AMT
+      });
+      if (voiceOverride?.ok) amtInp.value = voiceOverride.amountText;
+      else if (activeChipVal != null) amtInp.value = String(activeChipVal);
+      amtInpRef = amtInp;
+
+      const chipRow = bx('l-ql-amts');
+      const chipBtns = [];
+      const syncChips = () => {
+        const curNum = amtInp.value.trim();
+        chipBtns.forEach(({ btn, val }) => at(btn, { 'aria-pressed': String(curNum === String(val)) }));
+      };
+      for (const val of chipVals) {
+        const cb = bt('฿' + val.toLocaleString('th-TH'), () => {
+          activeChipVal = val;
+          amtInp.value = String(val);
+          setErr('');
+          syncChips();
+        }, 'l-ql-amt tabular', { 'aria-pressed': 'false' });
+        chipBtns.push({ btn: cb, val });
+        chipRow.append(cb);
+      }
+      amtInp.oninput = () => { activeChipVal = null; setErr(''); syncChips(); };
+      syncChips();
+
+      const subLabel = activeKind === 'deposit' ? 'บันทึกออม' : activeKind === 'card' ? 'บันทึกรูดบัตร' : 'บันทึกจ่าย';
+      const subBtn = el('button', subLabel, 'l-pri l-ql-sub');
+      subBtn.type = 'submit';
+      subBtnRef = subBtn;
+
+      const hintTxt = activeKind === 'card'
+        ? T_CARD
+        : activeKind === 'deposit'
+          ? 'เก็บออมจริงไม่นับเป็นรายจ่าย · หลอดเป้าออมจะขยับทันที'
+          : 'จดเฉพาะยอดที่ยังไม่ได้หักในหน้าจดวันนี้หรือบิลจริง';
+
+      const form = el('form', null, 'l-frm grid gap-2.5');
+      form.autocomplete = 'off';
+      form.append(
+        grid,
+        ...(showNameBox ? [extraWrap] : []),
+        chipRow,
+        bx('l-ql-act', amtInp, subBtn),
+        infoHint(hintTxt, 'l-ql-hint')
+      );
+
+      form.onsubmit = async e => {
+        e.preventDefault();
+        setErr('');
+        try {
+          const rawAmt = amtInp.value.trim();
+          const val = satang(rawAmt);
+          requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
+          const dStr = defD();
+          requireValue(dStr && dStr.slice(0, 7) <= cur(), 'ตรวจวันที่');
+          const fallbackName = activeKind === 'deposit' ? 'ออมเงิน' : activeKind === 'card' ? 'บัตรเครดิต/ผ่อนของ' : activePreset.label;
+          const finalName = (showNameBox ? nameInp.value.trim() : activePreset.label) || fallbackName;
+          const finalCat = activeKind === 'expense' ? (showNameBox ? catSel.value : activePreset.category) : '';
+          const item = { kind: activeKind, name: finalName, amount: val, date: dStr, note: '', category: finalCat };
+          const ok = await save(
+            d => post(d, item),
+            'บันทึก ' + item.name + ' ' + thb(val) + ' แล้ว',
+            1,
+            () => render(1),
+            ({ msg, undoFn }) => showSheetToast(msg, undoFn)
+          );
+          if (ok && ov.isConnected) {
+            voiceOverride = null;
+            activeChipVal = null;
+            voiceStatusText = '';
+            voiceStatusErr = false;
+            renderBody();
+            amtInpRef?.focus({ preventScroll: true });
+          }
+        } catch (err) {
+          setErr(err?.name === 'Error' ? err.message : 'ทำรายการไม่ได้ กรุณาตรวจข้อมูล');
+        }
+      };
+
+      body.replaceChildren(voiceSection, form);
+      syncVoiceUI();
+    }
+
+    function renderBody() {
+      if (editing) renderEditor();
+      else renderQuickForm();
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(1); return; }
+      if (e.key !== 'Tab') return;
+      const fs = [...sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])')]
+        .filter(n => n.offsetParent !== null);
+      if (!fs.length) return;
+      const first = fs[0], last = fs[fs.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !sheet.contains(document.activeElement)) { e.preventDefault(); last.focus(); }
+      } else if (document.activeElement === last || !sheet.contains(document.activeElement)) {
+        e.preventDefault(); first.focus();
+      }
+    }
+
+    function close(restore = 1) {
+      stopVoice(false);
+      clearTimeout(sheetToastTimer);
+      removeEventListener('keydown', onKey, true);
+      document.body.classList.remove('l-qg-lock');
+      ov.remove();
+      closeQL = null;
+      abortQLMic = null;
+      syncFab();
+      if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+    }
+
+    closeQL = close;
+    abortQLMic = () => stopVoice(false);
+    renderBody();
+    document.body.classList.add('l-qg-lock');
+    root.append(ov);
+    syncFab();
     addEventListener('keydown', onKey, true);
     clsBtn.focus();
   }
