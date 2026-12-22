@@ -179,7 +179,7 @@ def emerald_matrix(browser, url):
     assert hero.locator('.l-sf').is_visible()
     assert hero.locator('.life-amount.neg').is_visible()
     assert hero.locator('.l-rec > svg:first-child').count() == 1
-    assert hero.locator('.l-local').inner_text() == 'เก็บในเครื่อง · ยังไม่ได้ซิงก์'
+    assert root.locator('.l-hero + .l-hft .l-local').inner_text() == 'เก็บในเครื่อง · ยังไม่ได้ซิงก์'
     assert hero.locator('.l-sf').evaluate("e => getComputedStyle(e).backgroundColor") == 'rgba(255, 156, 141, 0.15)'
     assert hero.locator('.l-dpill').inner_text() == 'ใช้ได้วันละ ฿0'
     assert hero.locator('.l-glass b').all_inner_texts() == ['฿4,900', '฿4,500', '฿2,000']
@@ -213,7 +213,7 @@ def emerald_matrix(browser, url):
                     body.classList.toggle('eye-shield-on', theme === 'shield');
                     const fail = msg => bad.push([size, theme, msg]);
                     const css = el => getComputedStyle(el), dark = theme !== 'light';
-                    const card = root.querySelector('.l-hero + .l-card'), negative = value.classList.contains('neg');
+                    const card = root.querySelector('.l-hft + .l-card'), negative = value.classList.contains('neg');
                     const pill = hero.querySelector('.l-dpill'), dot = hero.querySelector('.status-dot');
                     if (css(body).backgroundColor !== (dark ? 'rgb(13, 20, 17)' : 'rgb(248, 246, 240)')) fail('page theme');
                     if (css(card).backgroundColor !== (dark ? 'rgb(21, 31, 26)' : 'rgb(255, 255, 255)')
@@ -229,6 +229,18 @@ def emerald_matrix(browser, url):
                         || css(value).fontWeight !== '800' || css(value).fontVariantNumeric !== 'tabular-nums'
                         || css(small).opacity !== '0.66') fail('type');
                     if (css(root.querySelector('.l-trk')).height !== '10px') fail('budget bar');
+                    const chip = css(hero.querySelector('.l-glass > div'));
+                    if (chip.borderRadius !== '14px' || chip.textAlign !== 'left' ||
+                        chip.backgroundColor !== (dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(255, 255, 255, 0.1)') ||
+                        chip.borderTopColor !== (dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.16)'))
+                        fail('glass tokens');
+                    const plus = css(root.querySelector('.l-plus'));
+                    if (!plus.backgroundImage.includes('160deg') || !plus.backgroundImage.includes(
+                        dark ? 'rgba(224, 185, 109, 0.12)' : 'rgb(252, 245, 230)') ||
+                        plus.borderColor !== (dark ? 'rgba(224, 185, 109, 0.28)' : 'rgb(238, 217, 172)'))
+                        fail('Plus palette');
+                    if (css(root.querySelector('.item-row')).borderRadius !== '16px' ||
+                        !root.querySelector('.l-card > .l-seg')) fail('action card');
                     if (html.scrollWidth > innerWidth || root.scrollWidth > root.clientWidth) fail('page overflow');
                     if ([hero, ...hero.querySelectorAll('.l-glass > div')].some(
                         e => getComputedStyle(e).backdropFilter !== 'none')) fail('glass blur');
@@ -248,7 +260,7 @@ def emerald_matrix(browser, url):
             assert not issues, (width, expected, issues)
     page.emulate_media(contrast='more')
     assert amount.locator('small').evaluate("e => getComputedStyle(e).opacity") == '1'
-    assert hero.locator('.l-hft').evaluate("e => getComputedStyle(e).color") == 'rgb(255, 255, 255)'
+    assert root.locator('.l-hft').evaluate("e => getComputedStyle(e).color") == 'rgb(242, 246, 243)'
     page.emulate_media(contrast='no-preference')
     prev = root.get_by_role('button', name='เดือนก่อน')
     nxt = root.get_by_role('button', name='เดือนถัดไป')
@@ -270,7 +282,7 @@ def emerald_matrix(browser, url):
     page.click('#tab-btn-today')
     assert page.evaluate('''() => document.querySelector('#life-fonts').disabled &&
         !document.body.classList.contains('life-open') &&
-        getComputedStyle(document.body).backgroundColor === 'rgb(20, 18, 16)' ''')
+        getComputedStyle(document.body).backgroundColor === 'rgb(13, 20, 17)' ''')
     assert not errors, errors
     ctx.close()
     print('PASS 5: 216 currency/viewport/font/theme cases, Free blur, history, settings and reconciliation')
@@ -339,6 +351,131 @@ def emerald_motion(browser, url):
     assert not errors, errors
     ctx.close()
     print('PASS 6: Plus donut keyboard, 240ms easing, prior bars, cancellation, Eye Shield and reduced motion')
+
+
+def compact_rows(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, plus=True, reduced_motion='reduce')
+    root = page.locator('#vroomi-life')
+    row = root.locator('.item-row')
+    check = row.locator('.l-chk')
+    edit = row.locator('.l-edit')
+    assert edit.locator('svg').count() == 1
+    assert row.locator('.l-pill').inner_text() == 'รอจ่าย'
+    edit.press('Enter')
+    assert root.get_by_role('heading', name='แก้ไขบิล').is_visible()
+    root.get_by_role('button', name='ยกเลิก', exact=True).click()
+    check.tap()
+    row.locator('[aria-pressed=true]').wait_for()
+    assert row.locator('.l-pill').inner_text() == 'จ่ายแล้ว'
+    edit.tap()
+    assert root.get_by_role('button', name='แก้ไขรายละเอียดบิลประจำ').is_visible()
+    root.get_by_role('button', name='ยกเลิก', exact=True).click()
+    check.press('Space')
+    root.get_by_role('button', name='ยืนยันยกเลิกการจ่าย').click()
+    row.locator('[aria-pressed=false]').wait_for()
+    row.get_by_role('button', name='จ่ายระบุยอด').tap()
+    root.get_by_label('ยอดจ่ายจริง (บาท)').fill('3500.92')
+    root.get_by_role('button', name='ยืนยันจ่ายแล้ว').click()
+    assert row.locator('.l-value strong').inner_text() == '฿3,500.92'
+    root.get_by_role('tab', name='รายได้หลายทาง').click()
+    assert row.locator('.l-desc strong').inner_text() == 'เงินเดือน'
+    edit.tap()
+    assert root.get_by_role('heading', name='แก้ไขรายการ').is_visible()
+    root.get_by_role('button', name='ยกเลิก', exact=True).click()
+    assert row.get_by_role('button', name='ลบ', exact=True).is_visible()
+
+    # Stress the actual chart, not just the cash counter. Values are integer satang.
+    page.evaluate("""() => {
+        const key = 'vroomi_life_v1:legacy', data = JSON.parse(localStorage.getItem(key));
+        data.entries.find(e => e.kind === 'expense').amount = 123456789;
+        data.entries.find(e => e.kind === 'payment').amount = 123456789;
+        localStorage.setItem(key, JSON.stringify(data));
+    }""")
+    page.reload()
+    page.click('#tab-btn-life')
+    root.locator('.l-donut').wait_for()
+    assert row.locator('.l-value strong').inner_text() == '฿1,234,567.89'
+    assert root.locator('.l-dcen b').inner_text() == '฿2,469,135.78'
+    assert root.locator('.l-plus .l-split').is_visible()
+    legend = root.locator('.leg-row')
+    assert legend.count() == 3
+    legend.nth(1).tap()
+    assert root.locator('.l-dcen b').inner_text() == '฿1,234,567.89'
+    assert legend.nth(1).get_attribute('aria-pressed') == 'true'
+    legend.nth(1).press('Enter')
+    assert root.locator('.l-dcen b').inner_text() == '฿2,469,135.78'
+    for width in (320, 360, 390, 430):
+        page.set_viewport_size({'width': width, 'height': 800})
+        issues = root.evaluate("""root => {
+            const bad = [], q = s => root.querySelector(s).getBoundingClientRect();
+            for (const large of [true, false]) for (const mode of ['light','dark','shield']) {
+                document.documentElement.classList.toggle('vroomi-font-lg', large);
+                document.body.classList.toggle('dark-mode', mode !== 'light');
+                document.body.classList.toggle('eye-shield-on', mode === 'shield');
+                const donut = q('.l-donut'), legend = q('.l-legend');
+                const dots = Array.from(root.querySelectorAll('.leg-row .l-dot'), e => getComputedStyle(e).backgroundColor);
+                const expected = mode === 'light' ? ['rgb(133, 173, 144)','rgb(213, 168, 85)','rgb(147, 160, 176)']
+                    : ['rgb(110, 174, 135)','rgb(224, 185, 109)','rgb(130, 144, 163)'];
+                const arcs = Array.from(root.querySelectorAll('.l-darc'), e => getComputedStyle(e).stroke);
+                if (dots.join() !== expected.join() || arcs.join() !== expected.slice(1).join()) bad.push('donut palette');
+                if (donut.width !== 120 || donut.right > legend.left || donut.top > legend.bottom || donut.bottom < legend.top)
+                    bad.push('donut beside legend');
+                if (document.documentElement.scrollWidth > innerWidth) bad.push('overflow');
+                for (const e of root.querySelectorAll('.item-row button,.item-row strong,.leg-row,.leg-row span,.l-dcen b')) {
+                    const r = e.getBoundingClientRect();
+                    if (r.left < 0 || r.right > innerWidth || e.scrollWidth > e.clientWidth + 1 ||
+                        (e.matches('button') && (r.height < 44 || r.width < 44)))
+                        bad.push([mode,large,e.textContent,r.width,e.scrollWidth]);
+                }
+            }
+            return bad;
+        }""")
+        assert not issues, (width, issues)
+    assert not errors, errors
+    ctx.close()
+    print('PASS 7: Compact rows, pay/undo/edit, custom payment and horizontal Plus chart with million-baht amounts')
+
+
+def app_palette(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, reduced_motion='reduce')
+    ratios = []
+    for mode in ('light', 'dark', 'shield'):
+        page.evaluate("""mode => {
+            document.body.classList.toggle('dark-mode', mode !== 'light');
+            document.body.classList.toggle('eye-shield-on', mode === 'shield');
+        }""", mode)
+        for tab in ('today', 'history', 'tools', 'life'):
+            page.click('#tab-btn-' + tab)
+            page.wait_for_selector('#tab-btn-' + tab + '.active')
+            page.wait_for_function("""() => [...document.querySelectorAll('header nav button,#btn-open-vehicle')]
+                .every(e => !e.getAnimations().length)""")
+            report = page.evaluate("""mode => {
+                const css = s => getComputedStyle(document.querySelector(s)), body = css('body');
+                const colors = [body.backgroundColor,css('#btn-open-vehicle').backgroundColor,
+                    body.getPropertyValue('--bg-soft').trim(),css('header nav').backgroundColor,
+                    body.color,css('#pill-eff-line').color];
+                const active = css('header nav .liquid-indicator').backgroundColor;
+                if (active !== colors[1]) throw Error('active tab surface: ' + active);
+                const channel = v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+                const lum = rgb => rgb.match(/[0-9]+/g).slice(0,3).reduce((sum,c,i) => {
+                    const v = mode === 'shield' ? c*.84 + [48,28,10][i]*.16 : +c;
+                    return sum + [.2126,.7152,.0722][i]*channel(v/255);
+                }, .05);
+                const ratio = (a,b) => Math.max(lum(a),lum(b))/Math.min(lum(a),lum(b));
+                const ratios = [ratio(colors[0],colors[4]),ratio(colors[1],colors[5]),
+                    ratio(colors[0],colors[5]),ratio(colors[3],css('header nav button:not(.active)').color),
+                    ratio(active,css('header nav .active').color)];
+                return {colors, min:Math.min(...ratios), overflow:document.documentElement.scrollWidth > innerWidth};
+            }""", mode)
+            expected = (['rgb(248, 246, 240)', 'rgb(255, 255, 255)', '#F1EEE6', 'rgb(232, 228, 217)',
+                         'rgb(21, 36, 28)', 'rgb(94, 110, 100)'] if mode == 'light' else
+                        ['rgb(13, 20, 17)', 'rgb(21, 31, 26)', '#1C2923', 'rgb(34, 49, 42)',
+                         'rgb(242, 246, 243)', 'rgb(159, 178, 167)'])
+            ratios.append(report['min'])
+            assert report['colors'] == expected and report['min'] >= 4.5 and not report['overflow'], (mode, tab, report)
+    assert not errors, errors
+    ctx.close()
+    print(f'PASS 8: All four tabs, shared palette, minimum text/navigation contrast {min(ratios):.2f}:1 across three modes')
 
 
 def main():
@@ -626,6 +763,8 @@ def main():
 
             emerald_matrix(browser, url)
             emerald_motion(browser, url)
+            compact_rows(browser, url)
+            app_palette(browser, url)
             browser.close()
     finally:
         server.shutdown()
