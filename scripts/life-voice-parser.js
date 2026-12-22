@@ -302,7 +302,7 @@ function classifyKindAndCategory(text) {
 function cleanName(raw, kind) {
   let s = String(raw ?? '').replace(/\s+/g, ' ').trim();
   // Remove leading action/filler phrases repeatedly (keep "ค่า..." intact for natural Thai names)
-  const lead = /^(?:ช่วย|ขอ|จด|บันทึก|ลงบัญชี|แวะซื้อ|แวะกิน|แวะ|ซื้อ|จ่าย|เสีย|หมดไปกับ|หมดไป|หมด|กิน|เติม|รูดบัตรซื้อ|รูดบัตรจ่าย|รูดบัตร|วันนี้|เมื่อกี้|เมื่อเช้า|เมื่อเย็น)\s*/;
+  const lead = /^(?:ช่วย|ขอ(?!ง)|จด|บันทึก|ลงบัญชี|แวะซื้อ|แวะกิน|แวะ|ซื้อ|จ่าย|เสีย|หมดไปกับ|หมดไป|หมด|กิน|เติม|รูดบัตรซื้อ|รูดบัตรจ่าย|รูดบัตร|วันนี้|เมื่อกี้|เมื่อเช้า|เมื่อเย็น)\s*/;
   let prev = '';
   while (s && s !== prev) {
     prev = s;
@@ -398,9 +398,76 @@ export function parseLifeVoice(text) {
   };
 }
 
-// Batch suggestions use only the four Quick-Log expense options. post() owns
-// conversion to the ledger's credit category when a card memo is confirmed.
-export const BATCH_CATEGORIES = [CAT_FAMILY, CAT_HOME, CAT_UTIL, CAT_OTHER];
+// UI labels are independent of the ledger's closed category list.
+export const SUB_CATEGORIES = ['ค่ากินอยู่', 'รถ/เดินทาง', 'ช้อปปิ้ง', 'บิล/ค่าบ้าน', 'ครอบครัว/สุขภาพ', 'อื่นๆ'];
+const [FOOD, TRAVEL, SHOP, BILLS, FAMILY, OTHER] = SUB_CATEGORIES;
+const words = [
+  [TRAVEL, 'น้ำมัน เติมน้ำมัน แก๊ส ชาร์จไฟ ชาร์จรถ ทางด่วน ทางพิเศษ โทลล์เวย์ ที่จอดรถ จอดรถ ล้างรถ ปะยาง ซ่อมรถ น้ำมันเครื่อง เปลี่ยนน้ำมันเครื่อง พรบ พ.ร.บ ประกันรถ ภาษีรถ ยางรถ เปลี่ยนยาง แบตเตอรี่ รถไฟฟ้า รถไฟ รถเมล์ รถตู้ แท็กซี่ วินมอเตอร์ไซค์ ค่าโดยสาร ค่ารถ ค่าเดินทาง bts mrt lpg ev'],
+  [BILLS, 'ค่าไฟ ค่าน้ำ ค่าเน็ต ค่าห้อง ค่าเช่า ค่าเช่าห้อง ค่างวด ผ่อน บิล ค่าหอ หอพัก ค่าบ้าน ค่าส่วนกลาง อินเทอร์เน็ต อินเตอร์เน็ต ค่าโทร ค่าโทรศัพท์ เติมเน็ต ไวไฟ wifi คอนโด ค่าขยะ'],
+  [FAMILY, 'ให้แม่ ให้พ่อ ลูก ที่บ้าน ค่ายา ร้านยา ยา หาหมอ รพ โรงพยาบาล คลินิก หมอฟัน ทำฟัน ตรวจสุขภาพ ประกันชีวิต ประกันสุขภาพ ค่าเทอม โรงเรียน ครอบครัว ส่งให้บ้าน พ่อ แม่ วิตามิน'],
+  [FOOD, 'ข้าว ก๋วยเตี๋ยว ไก่ทอด kfc กาแฟ ชา ชานม ชาเย็น ขนม น้ำดื่ม เซเว่น 7-11 หมูกระทะ ส้มตำ มื้อเย็น มื้อเช้า มื้อกลางวัน อาหาร กินข้าว กะเพรา ตามสั่ง หมูสามชั้น น้ำแข็ง น้ำปั่น นมสด สุกี้ ชาบู บุฟเฟ่ต์ ผลไม้ เบเกอรี่ ก๋วยจั๊บ บะหมี่ กาแฟสด โกโก้ มื้อเที่ยง แซนด์วิช ลูกชิ้น'],
+  [SHOP, 'ซื้อ เบาะ เบาะรองนั่ง เสื้อ เสื้อผ้า รองเท้า ของใช้ ช้อปปี้ ช้อปปิ้ง ชอปปิง shopee ลาซาด้า lazada อุปกรณ์ ห้าง กระเป๋า กางเกง เครื่องสำอาง สบู่ ยาสีฟัน ทิชชู่ น้ำยา ผงซักฟอก เคสมือถือ หูฟัง ของขวัญ พัสดุ']
+].flatMap(([group, list]) => list.split(' ').map(word => [word, group]))
+  .sort(([a], [b]) => b.length - a.length);
+
+function dictionary(text) {
+  if (!text) return '';
+  const s = normalizeTranscript(text).toLowerCase().replace(/7\s*[-/]\s*11/g, '7-11');
+  for (const [word, group] of words) {
+    // Generic verbs and short words must not outrank the purchase itself.
+    if (word === 'ซื้อ') continue;
+    if (word === 'ยา' && !/(?:^|\s)ยา(?!ง|สี)/.test(s)) continue;
+    if (word === 'ชา' && /ชาร์จ/.test(s)) continue;
+    if (word === 'ev' && !/\bev\b/.test(s)) continue;
+    if (s.includes(word)) return group;
+  }
+  return s.includes('ซื้อ') ? SHOP : '';
+}
+
+function fallbackGroup(category) {
+  if ([CAT_HOME, CAT_UTIL, CAT_CREDIT, 'บ้านและที่พัก'].includes(category)) return BILLS;
+  if (['ครอบครัว', 'สุขภาพ'].includes(category)) return FAMILY;
+  if ([CAT_FAMILY, 'อาหารและเครื่องดื่ม'].includes(category)) return FOOD;
+  if (category === 'ซื้อของ / ใช้จ่ายทั่วไป') return SHOP;
+  return OTHER;
+}
+
+export function ledgerCategory(group, previous) {
+  if (group === FOOD || group === FAMILY) return CAT_FAMILY;
+  if (group === BILLS && [CAT_UTIL, CAT_HOME].includes(previous)) return previous;
+  if (group === SHOP) return CAT_LIFE;
+  return CAT_OTHER;
+}
+
+// Only new Quick-Log rows receive this prefix. Never rewrite historical notes.
+export function subCategoryNote(group) {
+  return SUB_CATEGORIES.includes(group) ? '[vroomi:sub=' + group + '] ' : '';
+}
+
+export function splitLifeNote(note = '') {
+  const match = /^\[vroomi:sub=([^\]]+)\] /.exec(note);
+  return match && SUB_CATEGORIES.includes(match[1])
+    ? { group: match[1], text: note.slice(match[0].length) } : { group: '', text: note };
+}
+
+function learnedFor(title, map) {
+  const key = keyword(title);
+  return key && map && Object.hasOwn(map, key) ? suggestion(map[key]) : null;
+}
+
+export function classifyLifeSubCategory(tx, learnedMap) {
+  if (tx.kind === 'deposit') return 'ฝากออม';
+  if (tx.kind === 'card') return 'บัตร/ผ่อน';
+  const { group, text } = splitLifeNote(tx.note);
+  if (group) return group;
+  if (tx.kind === 'payment') return BILLS;
+  if (SUB_CATEGORIES.includes(tx.subCategory)) return tx.subCategory;
+  const title = tx.title || tx.name || '';
+  const learned = learnedFor(title, learnedMap);
+  if (learned?.kind === 'expense') return learned.subCategory || fallbackGroup(learned.category);
+  return dictionary(title) || dictionary(text) || fallbackGroup(tx.category);
+}
+
 export const learnedKey = scope => 'vroomi_life_cat_learn_v1:' + scope;
 
 function keyword(title) {
@@ -414,9 +481,11 @@ function keyword(title) {
 
 function suggestion(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
-  const { kind, category } = value;
-  if (kind === 'expense' ? BATCH_CATEGORIES.includes(category)
-    : (kind === 'deposit' || kind === 'card') && category === '') return { kind, category };
+  const { kind, category, subCategory } = value;
+  if ((kind === 'deposit' || kind === 'card') && category === '') return { kind, category };
+  if (kind !== 'expense' || !EXPENSE_CATEGORIES.includes(category)) return;
+  if (subCategory === undefined) return { kind, category }; // V3.2.1 legacy preference
+  if (SUB_CATEGORIES.includes(subCategory) && category === ledgerCategory(subCategory, category)) return { kind, category, subCategory };
 }
 
 export function loadLearned(scope, storage = localStorage) {
@@ -470,13 +539,17 @@ export function parseLifeVoiceBatch(text, learnedMap = {}) {
     if (amounts.length === 1) label += ' ' + transcript.slice(end);
     start = end;
     label = label.replace(/^[\s,;.+]+|[฿\s]+$/g, '').replace(/^(?:แล้วก็|แล้ว|และ|กับ(?!ข้าว)|อีก)\s*/, '');
-    const inferred = classifyKindAndCategory(label);
-    if (inferred.category === CAT_LIFE) inferred.category = CAT_OTHER;
+    // Explicit credit purchases are memos. A paid installment is a bill.
+    const inferred = /^(?:ผ่อน$|ค่าผ่อน|จ่ายค่าผ่อน)/.test(label)
+      ? { kind: 'expense', category: CAT_OTHER } : classifyKindAndCategory(label);
     const title = cleanName(label, inferred.kind);
-    const key = keyword(title);
-    const learned = key && learnedMap && Object.hasOwn(learnedMap, key)
-      ? suggestion(learnedMap[key]) : null;
-    rows.push({ title, amount: hit.baht, ...(learned || inferred) });
+    const learned = learnedFor(title, learnedMap);
+    const row = { title, amount: hit.baht, ...(learned || inferred) };
+    if (row.kind === 'expense') {
+      row.subCategory = classifyLifeSubCategory({ ...row, note: label }, learnedMap);
+      row.category = learned?.category || ledgerCategory(row.subCategory, inferred.category);
+    }
+    rows.push(row);
   }
   return rows;
 }

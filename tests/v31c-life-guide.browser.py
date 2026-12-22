@@ -399,7 +399,7 @@ def compact_rows(browser, url):
     assert root.locator('.l-dcen b').inner_text() == '฿2,469,135.78'
     assert root.locator('.l-plus .l-split').is_visible()
     legend = root.locator('.leg-row')
-    assert legend.count() == 3
+    assert legend.count() == 2  # Only categories with actual spending.
     legend.nth(1).tap()
     assert root.locator('.l-dcen b').inner_text() == '฿1,234,567.89'
     assert legend.nth(1).get_attribute('aria-pressed') == 'true'
@@ -418,7 +418,7 @@ def compact_rows(browser, url):
                 const expected = mode === 'light' ? ['rgb(133, 173, 144)','rgb(213, 168, 85)','rgb(147, 160, 176)']
                     : ['rgb(110, 174, 135)','rgb(224, 185, 109)','rgb(130, 144, 163)'];
                 const arcs = Array.from(root.querySelectorAll('.l-darc'), e => getComputedStyle(e).stroke);
-                if (dots.join() !== expected.join() || arcs.join() !== expected.slice(1).join()) bad.push('donut palette');
+                if (dots.join() !== expected.slice(0,2).join() || arcs.join() !== dots.join()) bad.push('donut palette');
                 if (donut.width !== 120 || donut.right > legend.left || donut.top > legend.bottom || donut.bottom < legend.top)
                     bad.push('donut beside legend');
                 if (document.documentElement.scrollWidth > innerWidth) bad.push('overflow');
@@ -521,6 +521,29 @@ def profit_chart(browser, url):
     assert not errors, errors
     ctx.close()
 
+    # Tuesday in Bangkok: even a future record must remain an empty placeholder.
+    future = dict(SYNTHETIC_LOGS[0], isoDate='2026-12-23')
+    ctx, page, errors = open_life_page(browser, url, today='2026-12-22', logs=[future])
+    chart = page.locator('.l-profit')
+    bars = chart.locator('.bar-col')
+    assert chart.locator('.bar-col > span:last-child').all_inner_texts() == ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.']
+    assert chart.locator('.chart-tooltip span').inner_text() == 'วันนี้ (อ. 22 ธ.ค.)'
+    assert bars.nth(1).get_attribute('aria-current') == 'date'
+    assert bars.nth(1).get_attribute('aria-pressed') == 'true'
+    assert bars.first.is_enabled() and bars.nth(1).is_enabled()
+    for i in range(2, 7):
+        future_bar = bars.nth(i)
+        assert future_bar.is_disabled() and '฿' not in future_bar.get_attribute('aria-label')
+        assert future_bar.locator('.bar-fill').evaluate('e => e.style.height') == '0%'
+    bars.first.tap()
+    assert chart.locator('.chart-tooltip span').inner_text() == '21 ธ.ค. 2569'
+    chart.locator('.seg-mini button').last.tap()
+    assert chart.locator('.bar-col:disabled').count() == 0
+    chart.locator('.seg-mini button').first.tap()
+    assert bars.nth(1).get_attribute('aria-pressed') == 'true'
+    assert not errors, errors
+    ctx.close()
+
     # Day 31 must not cause February to roll into March.
     ctx, page, errors = open_life_page(browser, url, today='2027-03-31', logs=[], plus=True)
     page.locator('.seg-mini button').last.tap()
@@ -529,7 +552,17 @@ def profit_chart(browser, url):
     assert page.locator('.bar-fill').evaluate_all("els => els.length === 7 && els.every(e => e.style.height === '12%')")
     assert not errors, errors
     ctx.close()
-    print('PASS 9: Rolling driver profit, signed satang, cross-year/month-end, touch, keyboard, motion and no writes')
+    ctx, page, errors = open_life_page(browser, url, seed=False, plus=True, width=320)
+    card = page.locator('.l-plus')
+    assert 'ยังไม่มีรายจ่าย' in card.locator('.l-fact').inner_text()
+    assert card.locator('.l-darc').count() == 0
+    card.locator('.l-switch button').last.tap()
+    assert 'ยังไม่มีเงินเข้า' in card.locator('.l-fact').inner_text()
+    assert card.locator('.leg-row span:last-child').all_inner_texts() == ['฿0', '฿0', '฿0']
+    assert 'NaN' not in card.inner_text() and 'Infinity' not in card.inner_text()
+    assert not errors, errors
+    ctx.close()
+    print('PASS 9: Bangkok calendar week, future placeholders, monthly driver profit, signed satang, cross-year/month-end, touch, keyboard, motion and no writes')
 
 
 def app_palette(browser, url):

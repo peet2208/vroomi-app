@@ -126,8 +126,8 @@ async function runTrust002Tests(worker, html, serviceWorker, platform) {
   const ui=new Function(helpers+';return {accountScope,workspaceKey,selectWorkspace,ownerMatches,deletionConfirmed,accountDeletionKeys,TRUST_PERSONAL_KEYS}')();
   await test('typed confirmation exact, blank or similar text denied',()=>ui.deletionConfirmed('ลบบัญชี')&&!ui.deletionConfirmed('')&&!ui.deletionConfirmed('ลบบัญชี '));
   await test('fresh generation has distinct storage, old scope rejected',()=>{const a={loggedIn:true,user:{sub:'A',generation:guard.generation}},scope=ui.accountScope('A',guard.generation);return ui.selectWorkspace(a,'account:A',true)===scope&&scope!=='account:A'&&!ui.ownerMatches(a,'account:A')&&ui.workspaceKey(scope,'vroomi_logs_v1')!==ui.workspaceKey('account:A','vroomi_logs_v1')});
-  await test('selective cleanup covers every personal key and never targets another workspace or shared caches',()=>{const keys=ui.accountDeletionKeys('account:A',ui.TRUST_PERSONAL_KEYS);return keys.length===ui.TRUST_PERSONAL_KEYS.size+8&&
-    ['vroomi_life_v1:', 'vroomi_life_presets_v1:', 'vroomi_life_voice_v1:', 'vroomi_life_cat_learn_v1:']
+  await test('selective cleanup covers every personal key and never targets another workspace or shared caches',()=>{const keys=ui.accountDeletionKeys('account:A',ui.TRUST_PERSONAL_KEYS);return keys.length===ui.TRUST_PERSONAL_KEYS.size+9&&
+    ['vroomi_life_v1:', 'vroomi_life_presets_v1:', 'vroomi_life_guide_v1:', 'vroomi_life_voice_v1:', 'vroomi_life_cat_learn_v1:']
       .every(prefix=>keys.includes(prefix+'account:A')&&!keys.includes(prefix+'account:B')&&!keys.includes(prefix+'guest')&&!keys.includes(prefix+'legacy'))&&
     [...ui.TRUST_PERSONAL_KEYS].every(k=>keys.includes(ui.workspaceKey('account:A',k))&&!keys.includes(ui.workspaceKey('account:B',k))&&!keys.includes(ui.workspaceKey('guest',k))&&!keys.includes(k))&&!keys.includes('vroomi_oil_cache_v2')});
   await test('cleanup rejects non-account scopes',()=>{try{ui.accountDeletionKeys('guest',ui.TRUST_PERSONAL_KEYS);return false}catch{return true}});

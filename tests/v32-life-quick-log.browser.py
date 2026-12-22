@@ -645,7 +645,8 @@ def test_batch_learning_and_undo(browser, url):
         assert 'พบ 4 รายการ · ตรวจแล้วกดบันทึกทีเดียว' in dlg.inner_text()
         assert total.inner_text() == 'จ่าย ฿225 · ออม ฿500'
         assert save.inner_text() == '✓ บันทึกทั้งหมด (4 รายการ)'
-        rows.nth(1).locator('select').select_option('expense|น้ำไฟเน็ต')
+        rows.nth(1).locator('select').select_option('expense|บิล/ค่าบ้าน')
+        rows.nth(1).locator('.l-batch-budget').select_option('น้ำไฟเน็ต')
         rows.nth(2).locator('select').select_option('card|')
         assert total.inner_text() == 'จ่าย ฿145 · ออม ฿500 · บัตร (ช่วยจำ) ฿80'
         assert entries() == before and learned() is None
@@ -676,7 +677,7 @@ def test_batch_learning_and_undo(browser, url):
         # Check automatic suggestions on the next round without saving the second draft.
         bar.fill('กาแฟ 40 ค่าที่จอดรถ 30')
         dlg.get_by_role('button', name='แยกดู').click()
-        assert [s.input_value() for s in rows.locator('select').all()] == ['expense|น้ำไฟเน็ต', 'card|']
+        assert [s.input_value() for s in rows.locator('select').all()] == ['expense|บิล/ค่าบ้าน', 'น้ำไฟเน็ต', 'card|']
         dlg.locator('.l-batch .l-gho').click()
         undo.click()
         dlg.locator('.l-ql-toast').get_by_text('คืนรายการแล้ว').wait_for()
@@ -743,6 +744,95 @@ def test_batch_layout(browser, url):
         ctx.close()
 
 
+def test_subcategories_and_insights(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=390, reduced_motion='reduce', plus=True)
+    try:
+        page.set_default_timeout(5000)
+        root = page.locator('#vroomi-life')
+        card = root.locator('.l-plus')
+        dlg = root.locator('.l-ql')
+        bar = dlg.locator('.l-ql-fbinp')
+        choices = dlg.locator('.l-batch-line select')
+        root.locator('.l-fab').click()
+        bar.fill('น้ำมัน 200 ออมเงิน 1000 ข้าวไก่ KFC 199 เบาะรองนั่ง 169')
+        bar.press('Enter')
+        assert choices.evaluate_all('els => els.map(e => e.value)') == [
+            'expense|รถ/เดินทาง', 'deposit|', 'expense|ค่ากินอยู่', 'expense|ช้อปปิ้ง']
+        assert dlg.locator('.l-batch-total').inner_text() == 'จ่าย ฿568 · ออม ฿1,000'
+        dlg.locator('.l-batch-save').click()
+        dlg.locator('.l-ql-undo').wait_for()
+        bar.fill('กาแฟ 60 กาแฟ 60 กาแฟ 60 ชา 50 ให้แม่ 500 ค่าไฟ 250 ตั๋ว 75 ของพิเศษ 25')
+        bar.press('Enter')
+        choices.last.select_option('expense|ครอบครัว/สุขภาพ')
+        dlg.locator('.l-batch-save').click()
+        dlg.locator('.l-batch').wait_for(state='detached')
+        bar.fill('ของพิเศษ 35')
+        bar.press('Enter')
+        assert choices.first.input_value() == 'expense|ครอบครัว/สุขภาพ'
+        page.keyboard.press('Escape')
+        root.get_by_role('tab', name='จดรายจ่าย').click()
+        listing = root.locator('.l-st-wrap')
+        for name, label in [('น้ำมัน', 'รถ/เดินทาง'), ('ข้าวไก่ KFC', 'ค่ากินอยู่'), ('เบาะรองนั่ง', 'ช้อปปิ้ง'),
+                            ('ของพิเศษ', 'ครอบครัว/สุขภาพ'), ('ค่าไฟ', 'บิล/ค่าบ้าน'), ('ตั๋ว', 'อื่นๆ')]:
+            assert label in listing.locator('.l-st-row', has_text=name).inner_text(), name
+        assert 'vroomi:sub' not in listing.inner_text()
+        assert card.locator('.leg-row').count() == card.locator('.l-darc').count() == 6
+        assert card.locator('.l-dcen b').inner_text() == '฿2,648'
+        food = card.locator('.leg-row', has_text='ค่ากินอยู่')
+        food.tap()
+        assert card.locator('.l-dcen b').inner_text() == '฿1,429'
+        assert '54%' in card.locator('.l-dcen').inner_text()
+        lines = card.locator('.l-top-line')
+        assert lines.evaluate_all("els => els.map(e => [...e.children].map(c => c.textContent))") == [
+            ['ค่าข้าวเดิม', '1 ครั้ง', '฿1,000'], ['ข้าวไก่ KFC', '1 ครั้ง', '฿199'], ['กาแฟ', '3 ครั้ง', '฿180']]
+        before = page.evaluate('Object.entries(localStorage).sort()')
+        for label in ('จ่ายไปกับอะไร', 'แบ่งเงินเดือนนี้'):
+            if label == 'แบ่งเงินเดือนนี้':
+                card.locator('.l-switch button').last.tap()
+                assert lines.count() == 0
+                assert card.locator('.leg-row span:last-child').all_inner_texts() == ['฿2,398', '฿250', '฿8,252']
+                card.locator('.leg-row').last.tap()
+            for width in (320, 360, 375, 382, 390, 430):
+                page.set_viewport_size({'width': width, 'height': 810})
+                for mode in ('light', 'dark', 'shield'):
+                    for scale in ('', 'vroomi-font-md', 'vroomi-font-lg'):
+                        problems = card.evaluate("""(card, [mode, scale]) => {
+                            const html = document.documentElement;
+                            html.classList.remove('vroomi-font-md','vroomi-font-lg');
+                            if (scale) html.classList.add(scale);
+                            document.body.classList.toggle('dark-mode', mode !== 'light');
+                            document.body.classList.toggle('eye-shield-on', mode === 'shield');
+                            const bad = [];
+                            if (html.scrollWidth > innerWidth) bad.push('page');
+                            const donut = card.querySelector('.l-donut').getBoundingClientRect();
+                            if (donut.width !== 120 || donut.right > card.querySelector('.l-legend').getBoundingClientRect().left)
+                                bad.push('horizontal chart');
+                            for (const e of card.querySelectorAll('button,div,span,p,b')) {
+                                const r = e.getBoundingClientRect();
+                                if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 1 ||
+                                    (e.matches('button') && (r.height < 44 || r.width < 44)))
+                                    bad.push([e.className, e.textContent, r.width, e.scrollWidth]);
+                            }
+                            return bad;
+                        }""", [mode, scale])
+                        assert not problems, (label, width, mode, scale, problems)
+        assert page.evaluate('Object.entries(localStorage).sort()') == before
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+    free, page, errors = open_life_page(browser, url, width=320, plus=False)
+    try:
+        card = page.locator('.l-plus')
+        assert 'หนักสุดที่ ค่ากินอยู่' in card.locator('.l-fact').inner_text()
+        assert not card.locator('.l-switch,.l-darc,.l-top-line').count()
+        card.locator('.l-gold').click()
+        page.wait_for_function("document.getElementById('trial-sheet').open")
+        assert not errors, errors
+    finally:
+        free.close()
+
+
 def main():
     html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
     assert "'vroomi_life_presets_v1:'+ownerScope" in html, 'Missing presets key in TRUST-002 cleanup'
@@ -755,24 +845,26 @@ def main():
             browser = p.chromium.launch(executable_path=os.getenv('VROOMI_CHROME'))
             try:
                 test_fab_quick_log_rapid_undo_and_existing_tab(browser, url)
-                print('PASS 1/7: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
+                print('PASS 1/8: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
                 test_custom_presets_edit_persist_xss_and_reset(browser, url)
-                print('PASS 2/7: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
+                print('PASS 2/8: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
                 test_voice_preview_gating_abort_plus_and_fallback(browser, url)
-                print('PASS 3/7: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
+                print('PASS 3/8: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
                 test_visual_polish_bank_statement_and_toast_clearance(browser, url)
-                print('PASS 4/7: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
+                print('PASS 4/8: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
                 test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url)
-                print('PASS 5/7: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
+                print('PASS 5/8: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
                 test_batch_learning_and_undo(browser, url)
-                print('PASS 6/7: Batch preview, corrections, atomic save, rollback, quota and Undo')
+                print('PASS 6/8: Batch preview, corrections, atomic save, rollback, quota and Undo')
                 test_batch_layout(browser, url)
-                print('PASS 7/7: 54 batch layouts, 320–430px, touch targets and tabular amounts')
+                print('PASS 7/8: 54 batch layouts, 320–430px, touch targets and tabular amounts')
+                test_subcategories_and_insights(browser, url)
+                print('PASS 8/8: Driver UAT, statement, two modes, Top 3, 108 layouts, Free gating')
             finally:
                 browser.close()
     finally:
         server.shutdown()
-    print('ALL V3.2.1 PLAYWRIGHT TESTS PASSED (7/7 groups)')
+    print('ALL V3.2.1 PLAYWRIGHT TESTS PASSED (8/8 groups)')
 
 
 if __name__ == '__main__':
