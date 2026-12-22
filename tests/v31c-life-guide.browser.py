@@ -417,7 +417,10 @@ def compact_rows(browser, url):
                 const dots = Array.from(root.querySelectorAll('.leg-row .l-dot'), e => getComputedStyle(e).backgroundColor);
                 const expected = mode === 'light' ? ['rgb(133, 173, 144)','rgb(213, 168, 85)','rgb(147, 160, 176)']
                     : ['rgb(110, 174, 135)','rgb(224, 185, 109)','rgb(130, 144, 163)'];
-                const arcs = Array.from(root.querySelectorAll('.l-darc'), e => getComputedStyle(e).stroke);
+                const arcs = Array.from(root.querySelectorAll('.l-darc'), e => {
+                    const stops = document.getElementById(e.getAttribute('stroke').split('#')[1].split(')')[0]).children;
+                    return getComputedStyle(stops[1]).stopColor;
+                });
                 if (dots.join() !== expected.slice(0,2).join() || arcs.join() !== dots.join()) bad.push('donut palette');
                 if (donut.width !== 120 || donut.right > legend.left || donut.top > legend.bottom || donut.bottom < legend.top)
                     bad.push('donut beside legend');
@@ -516,6 +519,13 @@ def profit_chart(browser, url):
     month.press('Enter')
     check(6, 'มกราคม 2570', '+฿899.95')
     assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    root.get_by_role('button', name='เดือนก่อน', exact=True).tap()
+    check(6, 'ธันวาคม 2569', '+฿1,095.56')
+    assert not chart.locator('.l-week').is_visible()
+    assert chart.locator('.bar-col > span:last-child').all_inner_texts()[-1] == 'ธ.ค.'
+    bars.first.tap()
+    root.get_by_role('button', name='กลับเดือนนี้').tap()
+    check(6, 'มกราคม 2570', '+฿899.95')
     assert root.locator('.life-amount').inner_text() == hero
     assert page.evaluate('Object.entries(localStorage).sort()') == initial
     assert not errors, errors
@@ -541,6 +551,25 @@ def profit_chart(browser, url):
     assert chart.locator('.bar-col:disabled').count() == 0
     chart.locator('.seg-mini button').first.tap()
     assert bars.nth(1).get_attribute('aria-pressed') == 'true'
+    back = chart.get_by_role('button', name='สัปดาห์ก่อน', exact=True)
+    forward = chart.get_by_role('button', name='สัปดาห์ถัดไป', exact=True)
+    span = chart.locator('.l-week span')
+    assert forward.is_disabled() and span.inner_text() == '21–27 ธ.ค.'
+    back.tap()
+    assert forward.is_enabled() and span.inner_text() == '14–20 ธ.ค.'
+    assert chart.locator('.bar-col:disabled').count() == 0
+    forward.tap()
+    assert forward.is_disabled() and bars.nth(1).get_attribute('aria-pressed') == 'true'
+    page.get_by_role('button', name='เดือนก่อน', exact=True).tap()
+    assert span.inner_text() == '30 พ.ย.–6 ธ.ค.'
+    assert chart.locator('.chart-tooltip span').inner_text() == '30 พ.ย. 2569'
+    back.tap()
+    assert span.inner_text() == '23–29 พ.ย.'
+    back.tap()
+    assert span.inner_text() == '16–22 พ.ย.'
+    page.get_by_role('button', name='กลับเดือนนี้').tap()
+    assert span.inner_text() == '21–27 ธ.ค.' and forward.is_disabled()
+    assert chart.locator('.chart-tooltip span').inner_text() == 'วันนี้ (อ. 22 ธ.ค.)'
     assert not errors, errors
     ctx.close()
 

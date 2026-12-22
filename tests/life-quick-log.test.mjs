@@ -346,6 +346,17 @@ test('Bangkok calendar week anchors Monday even at the UTC boundary, year change
   assert.equal(leap[6].day, '2024-03-03');
 });
 
+test('prior weeks respect the selected month end, crossing years without changing Bangkok today', () => {
+  const last = calendarWeek('2026-11-30', '2026-12-22');
+  assert.equal(last[0].day, '2026-11-30');
+  assert.equal(last[6].day, '2026-12-06');
+  assert.ok(last.every(d => !d.today && !d.future));
+  const prior = calendarWeek('2027-01-05', '2027-01-05', -1);
+  assert.equal(prior[0].day, '2026-12-28');
+  assert.equal(prior[6].day, '2027-01-03');
+  assert.deepEqual(calendarWeek('2027-01-05', '2027-01-05', -2)[6].day, '2026-12-27');
+});
+
 test('insights respect paid cash, refunds, income periods, Top 3 aggregation and no double counting', () => {
   const today = '2020-02-10', month = '2020-02', data = { entries:[], bills:[] };
   for (const [kind,name,amount] of [

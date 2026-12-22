@@ -590,7 +590,13 @@ test('Batch 04 • Plus User View renders interactive Morandi SVG Donut, updates
   const svg = plusCard.locator('svg.l-donut');
   const arcs = svg.locator('path.l-darc');
   const before = await page.evaluate(() => localStorage.getItem('vroomi_life_v1:legacy'));
-  assert.deepEqual(await arcs.evaluateAll(els => els.map(e => e.getAttribute('stroke'))), ['var(--sage)', 'var(--lh)']);
+  assert.deepEqual(await arcs.evaluateAll(els => els.map(e => {
+    const stroke = e.getAttribute('stroke');
+    const [, id, color] = stroke.match(/^url\(#(life-slice-\d+)\) (.+)$/);
+    const stops = document.getElementById(id).querySelectorAll('stop');
+    if (stops.length !== 3 || stops[1].getAttribute('stop-color') !== color) return null;
+    return color;
+  })), ['var(--sage)', 'var(--lh)']);
   assert.equal(await plusCard.locator('.l-mp span.whitespace-nowrap').count(), 4);
   assert.equal(await mode('จ่ายไปกับอะไร').getAttribute('aria-pressed'), 'true');
   assert.equal(await center.locator('b').innerText(), '฿5,700');

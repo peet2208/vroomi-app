@@ -1,10 +1,10 @@
 // Presentation only. Inputs are a validated Life statement and Bangkok calendar dates.
 import { SUB_CATEGORIES, classifyLifeSubCategory } from './life-voice-parser.js';
 
-export function calendarWeek(today) {
-  const date = new Date(today + 'T00:00:00Z');
+export function calendarWeek(anchor, today = anchor, offset = 0) {
+  const date = new Date(anchor + 'T00:00:00Z');
   const index = (date.getUTCDay() + 6) % 7;
-  date.setUTCDate(date.getUTCDate() - index);
+  date.setUTCDate(date.getUTCDate() - index + 7 * offset);
   return ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map(label => {
     const day = date.toISOString().slice(0, 10);
     date.setUTCDate(date.getUTCDate() + 1);

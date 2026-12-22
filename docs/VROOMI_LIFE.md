@@ -172,3 +172,11 @@ node --test tests/life.test.mjs tests/life.browser.test.mjs
 - ผลในเครื่องด้วย Chromium 158 และข้อมูลจำลอง ผ่าน CSP/SRI 1/1, TRUST-002 27/27, TRUST-003 59/59, life-quick-log 12/12, life 9/9, life-accounting 25/25, life.browser 20/20, v32-life-quick-log 8/8 กลุ่ม และ v31c-life-guide 9/9 กลุ่ม ตรวจเพิ่มแยกคำจากพจนานุกรมผ่าน post และแสดงหมวดจากสมุดได้ 144/144
 - ตรวจพรีวิว 54 รูปแบบและโดนัท 108 รูปแบบที่ 320, 360, 375, 382, 390, 430px × 3 ขนาดอักษร × Light/Dark/Eye Shield ไม่มีล้นแนวนอน ปุ่มกดอย่างน้อย 44px ตรวจภาพ Light 375px และ Eye Shield 320px ตัวเลือกหมวดด้านข้างรองรับการแตะชิ้นเล็ก
 - gzip -n9 จากฐานเดิม JS 29,810 → 32,701 B และ CSS 7,992 → 8,215 B รวมเพิ่ม 3,114 B ไม่มี merge, deploy หรือแก้ Production, D1, Worker, Service Worker หรือสูตรบัญชี การตรวจมือถือจริงและ Staging UAT รอ CEO อนุมัติแยก
+
+### 23 ธันวาคม 2569 · V3.2.1 รอบแก้ QA ต่อจาก 18e2e4e
+
+- สาขา feature/v3.2.1-multi-item-smart-voice อ้างอิง Roadmap 51f80028 และ Design System fe86043d ตรวจ commit ด้วย git log -1 -- docs/VROOMI_LIFE.md
+- ปรับ life-preview-ui, life-insight, CSS และ index พร้อมสร้าง bundles และ CSP/SRI ใหม่ ปิดชีตหลังบันทึกชุดสำเร็จ ย้อนกลับได้ 5 วินาที แสดงยอดเดิมถึงยอดใหม่ 480ms และผูกกราฟกับเดือนที่เลือก
+- Chromium วาด outline อัตโนมัติ 5px บนกรอบ SVG path หลังแตะ จึงปิดเฉพาะกรอบชิ้นโดนัทและใช้ :focus-visible เน้นแนวชิ้นสำหรับคีย์บอร์ด แก้ยอดตัวอย่าง Free และตรวจสิทธิ์เดิม
+- ทดสอบในเครื่องด้วยข้อมูลจำลอง ผ่าน CSP/SRI, TRUST-002 27/27, TRUST-003 59/59, Quick Log 13/13, Life 9/9, Accounting 25/25, Life Browser 20/20, Playwright V3.2.1 10/10 และ V3.1c 9/9 กลุ่ม ตรวจ 320–430px สามธีม 54 เลย์เอาต์พรีวิว 108 เลย์เอาต์โดนัท ไม่มีล้นแนวนอน
+- gzip -9n รวม 40,916 → 42,523 ไบต์ ไม่มีการแก้สูตรหรือไฟล์ล็อก ไม่มี merge หรือ deploy ยังไม่ได้ทดสอบรอบแก้นี้บนมือถือจริง

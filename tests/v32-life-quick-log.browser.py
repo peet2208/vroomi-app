@@ -294,6 +294,15 @@ def test_custom_presets_edit_persist_xss_and_reset(browser, url):
         dlg.wait_for(state='visible')
         dlg.get_by_role('button', name='ปรับปุ่มลัด', exact=True).click()
 
+        icons = dlg.locator('.l-ql-ipick').first
+        for width in (320, 375, 430):
+            page.set_viewport_size({'width': width, 'height': 812})
+            assert icons.evaluate('''e => {
+                const r = Array.from(e.children, b => b.getBoundingClientRect());
+                return r.length === 10 && new Set(r.map(x => x.top)).size === 2 &&
+                    new Set(r.map(x => x.left)).size === 5 && r.every(x => x.width >= 44 && x.height >= 44)
+                    && e.scrollWidth <= e.clientWidth;
+            }''')
         # Edit slot 1: XSS string + emoji; slot 2: SVG bolt + น้ำไฟเน็ต
         dlg.get_by_label('ชื่อปุ่มที่ 1').fill('<img src=x onerror=alert(1)>')
         dlg.get_by_label('อิโมจิ ปุ่มที่ 1').fill('🍜')
@@ -364,7 +373,9 @@ def test_voice_preview_gating_abort_plus_and_fallback(browser, url):
 
         # Confirm 1 tap -> saves entry
         dlg.get_by_role('button', name='✓ บันทึกทั้งหมด (1 รายการ)', exact=True).click()
-        dlg.locator('.l-ql-toast').get_by_text('บันทึกแล้ว 1 รายการ').wait_for()
+        root.locator('.l-toast').get_by_text('บันทึกแล้ว 1 รายการ').wait_for()
+        assert not dlg.count()
+        root.locator('.l-fab').click()
         last = page.evaluate("JSON.parse(localStorage.getItem('vroomi_life_v1:legacy')).entries.at(-1)")
         assert last['name'] == 'กาแฟเย็น' and last['amount'] == 12000
 
@@ -640,6 +651,7 @@ def test_batch_learning_and_undo(browser, url):
         bar.fill('ข้าวมันไก่ 60 กาแฟ 85 ค่าที่จอดรถ 80 บาท ออมเงิน 500 ผิด 99')
         bar.press('Enter')
         assert rows.count() == 5
+        assert rows.locator('.l-batch-cut svg[stroke="currentColor"] path').count() == 5
         rows.last.locator('select').select_option('deposit|')
         rows.last.locator('button').click()
         assert 'พบ 4 รายการ · ตรวจแล้วกดบันทึกทีเดียว' in dlg.inner_text()
@@ -663,7 +675,8 @@ def test_batch_learning_and_undo(browser, url):
         assert rows.count() == 4 and entries() == before and learned() is None
         page.evaluate('window.failWrite = false')
         save.click()
-        undo = dlg.locator('.l-ql-undo')
+        assert not dlg.count()
+        undo = root.locator('.l-toast button')
         undo.wait_for()
         assert page.evaluate('window.ledgerWrites') == 1
         assert [(r['name'], r['amount'], r['kind'], r['category']) for r in entries()[len(before):]] == [
@@ -672,18 +685,27 @@ def test_batch_learning_and_undo(browser, url):
         assert set(json.loads(learned())) == {'กาแฟ', 'ค่าที่จอดรถ'}
         hero, bars = visuals()
         assert hero != initial[0] and bars != initial[1]
-        assert abs(page.evaluate('window.scrollY') - y) <= 2
+        assert page.evaluate('window.scrollY') < y
+        # The ฿85 utility and ฿500 deposit consume existing reserves. Only food changes free cash.
+        assert root.locator('.l-delta').inner_text() == '-฿60.25'
+        assert root.locator('.l-toast').evaluate('''e => e.getBoundingClientRect().bottom <
+            document.querySelector('.l-fab').getBoundingClientRect().top &&
+            getComputedStyle(e).backgroundImage.includes('linear-gradient')''')
 
         # Check automatic suggestions on the next round without saving the second draft.
+        root.locator('.l-fab').click()
         bar.fill('กาแฟ 40 ค่าที่จอดรถ 30')
         dlg.get_by_role('button', name='แยกดู').click()
         assert [s.input_value() for s in rows.locator('select').all()] == ['expense|บิล/ค่าบ้าน', 'น้ำไฟเน็ต', 'card|']
         dlg.locator('.l-batch .l-gho').click()
+        page.keyboard.press('Escape')
         undo.click()
-        dlg.locator('.l-ql-toast').get_by_text('คืนรายการแล้ว').wait_for()
+        root.locator('.l-toast').get_by_text('คืนรายการแล้ว').wait_for()
         assert entries() == before and visuals() == initial and learned() is None
         assert page.evaluate('window.ledgerWrites') == 2
-        assert abs(page.evaluate('window.scrollY') - y) <= 2
+        assert page.evaluate('window.scrollY') < y
+        assert root.locator('.l-delta').inner_text() == '+฿60.25'
+        root.locator('.l-fab').click()
 
         # One speech result, three items, one quota unit. Editing text invalidates stale rows.
         dlg.locator('.l-vbtn').click()
@@ -760,12 +782,14 @@ def test_subcategories_and_insights(browser, url):
             'expense|รถ/เดินทาง', 'deposit|', 'expense|ค่ากินอยู่', 'expense|ช้อปปิ้ง']
         assert dlg.locator('.l-batch-total').inner_text() == 'จ่าย ฿568 · ออม ฿1,000'
         dlg.locator('.l-batch-save').click()
-        dlg.locator('.l-ql-undo').wait_for()
+        root.locator('.l-toast button').wait_for()
+        root.locator('.l-fab').click()
         bar.fill('กาแฟ 60 กาแฟ 60 กาแฟ 60 ชา 50 ให้แม่ 500 ค่าไฟ 250 ตั๋ว 75 ของพิเศษ 25')
         bar.press('Enter')
         choices.last.select_option('expense|ครอบครัว/สุขภาพ')
         dlg.locator('.l-batch-save').click()
         dlg.locator('.l-batch').wait_for(state='detached')
+        root.locator('.l-fab').click()
         bar.fill('ของพิเศษ 35')
         bar.press('Enter')
         assert choices.first.input_value() == 'expense|ครอบครัว/สุขภาพ'
@@ -826,11 +850,147 @@ def test_subcategories_and_insights(browser, url):
         card = page.locator('.l-plus')
         assert 'หนักสุดที่ ค่ากินอยู่' in card.locator('.l-fact').inner_text()
         assert not card.locator('.l-switch,.l-darc,.l-top-line').count()
+        assert card.locator('.l-blur[inert] .leg-row span:last-child').all_inner_texts() == ['฿4,200', '฿3,000', '฿2,800']
+        assert card.locator('.l-blur').evaluate("e => getComputedStyle(e).filter.includes('blur')")
         card.locator('.l-gold').click()
         page.wait_for_function("document.getElementById('trial-sheet').open")
         assert not errors, errors
     finally:
         free.close()
+
+
+
+def test_roll_save_and_undo(browser, url):
+    for mode in ('normal', 'reduce', 'shield'):
+        ctx, page, errors = open_life_page(browser, url, width=320,
+            reduced_motion='reduce' if mode == 'reduce' else 'no-preference')
+        try:
+            root = page.locator('#vroomi-life')
+            page.evaluate("""shield => {
+                document.body.classList.toggle('dark-mode', shield);
+                document.body.classList.toggle('eye-shield-on', shield);
+                scrollTo(0, document.body.scrollHeight);
+            }""", mode == 'shield')
+            root.locator('.l-fab').click()
+            text = root.locator('.l-ql-fbinp')
+            text.fill('ข้าว 85.20 ค่าไฟ 100 ออมเงิน 500')
+            text.press('Enter')
+            # Freeze the animation clock only. Persistence, re-rendering and scroll remain real.
+            page.evaluate("""() => {
+                const jobs = new Map();
+                let id = 0;
+                performance.now = () => 1000;
+                window.requestAnimationFrame = cb => { jobs.set(++id, cb); return id; };
+                window.cancelAnimationFrame = key => jobs.delete(key);
+                window.frameAt = ms => {
+                    const run = Array.from(jobs.values());
+                    jobs.clear();
+                    run.forEach(cb => cb(1000 + ms));
+                    return [...document.querySelectorAll('.life-amount,.l-dpill,.l-glass b')].map(e => e.textContent);
+                };
+                window.commit = selector => new Promise(resolve => {
+                    const observer = new MutationObserver(() => {
+                        observer.disconnect();
+                        resolve(frameAt(0));
+                    });
+                    observer.observe(document.querySelector('.l-toast'), { childList: true });
+                    document.querySelector(selector).click();
+                });
+            }""")
+            start = ['฿3,400', 'ใช้ได้วันละ ฿200', '฿9,900', '฿4,500', '฿2,000']
+            end = ['฿3,314.80', 'ใช้ได้วันละ ฿194', '฿9,214.80', '฿4,400', '฿1,500']
+            rolling = mode == 'normal'
+            assert page.evaluate("commit('.l-batch-save')") == (start if rolling else end)
+            assert not root.locator('.l-ql').count()
+            assert root.locator('.l-toast span').inner_text() == 'บันทึกแล้ว 3 รายการ'
+            assert root.locator('.l-delta').inner_text() == '-฿85.20'
+            assert page.evaluate('frameAt(240)') == ([
+                '฿3,325.45', 'ใช้ได้วันละ ฿195', '฿9,300.45', '฿4,412.50', '฿1,562.50'] if rolling else end)
+            assert page.evaluate('frameAt(480)') == end
+            assert root.locator('.life-amount small').inner_text() == '.80'
+            assert root.locator('.l-delta').evaluate("e => getComputedStyle(e).animationName !== 'none'") == rolling
+            page.wait_for_function("""() => {
+                const r = document.querySelector('.l-hero').getBoundingClientRect();
+                return r.top >= 0 && r.bottom <= innerHeight;
+            }""", polling=50, timeout=2500)
+            assert page.evaluate("commit('.l-toast button')") == (end if rolling else start)
+            assert root.locator('.l-delta').inner_text() == '+฿85.20'
+            assert page.evaluate('frameAt(240)') == ([
+                '฿3,389.35', 'ใช้ได้วันละ ฿199', '฿9,814.35', '฿4,487.50', '฿1,937.50'] if rolling else start)
+            assert page.evaluate('frameAt(480)') == start
+            if rolling:
+                page.wait_for_function("() => !document.querySelector('.l-delta')", polling=50, timeout=2500)
+            assert not errors, errors
+        finally:
+            ctx.close()
+
+
+def test_ceo_mobile_qa(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, plus=True, reduced_motion='reduce')
+    try:
+        page.set_default_timeout(5000)
+        root = page.locator('#vroomi-life')
+        assert page.locator('#btn-inline-goal-edit svg[stroke="currentColor"]').count() == 1
+        assert '✎' not in page.locator('#goal-target-lbl').text_content()
+        root.get_by_role('button', name='เดือนก่อน', exact=True).tap()
+        assert 'ยังไม่มีบิล' in root.inner_text() and 'จ่ายครบแล้ว' not in root.inner_text()
+        root.get_by_role('button', name='กลับเดือนนี้').tap()
+        root.get_by_role('tab', name='จดรายจ่าย').tap()
+        edit = root.locator('.l-st-ed').first
+        edit.evaluate("e => e.scrollIntoView({block:'center', behavior:'instant'})")
+        y = page.evaluate('scrollY')
+        edit.click()
+        form = root.locator('form')
+        hint = 'รูดบัตรเป็นช่วยจำ นับเงินสดเมื่อจ่ายบิลจริง'
+        assert hint not in form.inner_text()
+        kind = form.locator('select').first
+        assert kind.evaluate('e => parseFloat(getComputedStyle(e).paddingRight) >= 24')
+        kind.select_option('card')
+        assert hint in form.inner_text()
+        kind.select_option('deposit')
+        assert hint not in form.inner_text()
+        form.get_by_role('button', name='ยกเลิก', exact=True).tap()
+        assert y > 0 and abs(page.evaluate('scrollY') - y) <= 2
+
+        card = root.locator('.l-plus')
+        card.locator('.l-switch button').last.tap()
+        arc = card.locator('.l-darc').first
+        for theme in ('light', 'dark', 'shield'):
+            page.evaluate("""theme => {
+                document.body.classList.toggle('dark-mode', theme !== 'light');
+                document.body.classList.toggle('eye-shield-on', theme === 'shield');
+            }""", theme)
+            if theme != 'light':
+                assert page.evaluate("getComputedStyle(document.documentElement).colorScheme") == 'dark'
+            # Begin each touch case outside the arc focused by the preceding keyboard test.
+            card.locator(".l-pb").tap()
+            arc.scroll_into_view_if_needed()
+            box = card.locator('.l-donut').bounding_box()
+            x, y = map(float, arc.get_attribute('data-mid').split(','))
+            page.touchscreen.tap(box['x'] + x, box['y'] + y)
+            assert arc.evaluate("""e => e.matches(':focus') && !e.matches(':focus-visible') &&
+                getComputedStyle(e).outlineStyle === 'none' && getComputedStyle(e).stroke.includes('life-slice')""")
+            assert arc.get_attribute('aria-pressed') == 'true'
+            card.locator('.l-switch button').last.focus()
+            page.keyboard.press('Tab')
+            assert arc.evaluate("""e => e.matches(':focus-visible') && getComputedStyle(e).outlineStyle === 'none'
+                && getComputedStyle(e).filter.includes('drop-shadow') && parseFloat(getComputedStyle(e).strokeWidth) > 24""")
+            page.keyboard.press('Space')
+            assert arc.get_attribute('aria-pressed') == 'false'
+        # Remove reserves from this synthetic ledger to exercise the received/paid strip.
+        page.evaluate("""() => {
+            const key = 'vroomi_life_v1:legacy', data = JSON.parse(localStorage.getItem(key));
+            data.bills = [];
+            localStorage.setItem(key, JSON.stringify(data));
+            localStorage.setItem('vroomi_cfg_v1', JSON.stringify({dailyGoal:1000,goalOn:true}));
+        }""")
+        page.reload(wait_until='domcontentloaded')
+        page.click('#tab-btn-life')
+        assert 'รับ ฿10,900 · จ่าย ฿1,000' in root.locator('.l-hft').inner_text()
+        assert root.locator('.l-profit + .l-card .l-hd strong').inner_text() == '฿10,900'
+        assert not errors, errors
+    finally:
+        ctx.close()
 
 
 def main():
@@ -845,26 +1005,30 @@ def main():
             browser = p.chromium.launch(executable_path=os.getenv('VROOMI_CHROME'))
             try:
                 test_fab_quick_log_rapid_undo_and_existing_tab(browser, url)
-                print('PASS 1/8: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
+                print('PASS 1/10: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
                 test_custom_presets_edit_persist_xss_and_reset(browser, url)
-                print('PASS 2/8: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
+                print('PASS 2/10: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
                 test_voice_preview_gating_abort_plus_and_fallback(browser, url)
-                print('PASS 3/8: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
+                print('PASS 3/10: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
                 test_visual_polish_bank_statement_and_toast_clearance(browser, url)
-                print('PASS 4/8: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
+                print('PASS 4/10: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
                 test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url)
-                print('PASS 5/8: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
+                print('PASS 5/10: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
                 test_batch_learning_and_undo(browser, url)
-                print('PASS 6/8: Batch preview, corrections, atomic save, rollback, quota and Undo')
+                print('PASS 6/10: Batch preview, corrections, atomic save, rollback, quota and Undo')
                 test_batch_layout(browser, url)
-                print('PASS 7/8: 54 batch layouts, 320–430px, touch targets and tabular amounts')
+                print('PASS 7/10: 54 batch layouts, 320–430px, touch targets and tabular amounts')
                 test_subcategories_and_insights(browser, url)
-                print('PASS 8/8: Driver UAT, statement, two modes, Top 3, 108 layouts, Free gating')
+                print('PASS 8/10: Driver UAT, statement, two modes, Top 3, 108 layouts, Free gating')
+                test_roll_save_and_undo(browser, url)
+                print('PASS 9/10: 480ms cubic save/Undo, five Hero amounts, reduced motion, Eye Shield')
+                test_ceo_mobile_qa(browser, url)
+                print('PASS 10/10: Edit cancel, hints, empty bills, profit, SVG, touch and keyboard focus')
             finally:
                 browser.close()
     finally:
         server.shutdown()
-    print('ALL V3.2.1 PLAYWRIGHT TESTS PASSED (8/8 groups)')
+    print('ALL V3.2.1 PLAYWRIGHT TESTS PASSED (10/10 groups)')
 
 
 if __name__ == '__main__':
