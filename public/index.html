@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.1.3">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-+IWZc/rhkoz6oHLHDtrmWPo+z/mM3MwX5EGnBQbsvvw=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-3lRhfkbotja6VPuffRyOf6Ad2U6YVvsk2wBe75p7vPE=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-PXmzvlQs/bnnoHo7ndXU5H49Dnz11npASuNYAjysV5s=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-3k42d7y54BjByr5oU5p0fJsY40Au+kNZmCp/1HvpWBo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -16415,7 +16415,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           workspaceInvalid=true;syncReady=false;cloudUser=null;
           try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
           try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
-          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS).concat('vroomi_life_v1:'+ownerScope)){
+          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS).concat('vroomi_life_v1:'+ownerScope,'vroomi_life_presets_v1:'+ownerScope,'vroomi_life_voice_v1:'+ownerScope)){
             try{localStorage.removeItem(key);localStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
             try{sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
           }
@@ -22013,7 +22013,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-3lRhfkbotja6VPuffRyOf6Ad2U6YVvsk2wBe75p7vPE=';
+          module.integrity = 'sha256-3k42d7y54BjByr5oU5p0fJsY40Au+kNZmCp/1HvpWBo=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;
