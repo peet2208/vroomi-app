@@ -501,6 +501,7 @@ function mount(dr) {
   let byMonth = false, chartAnchor, offset = 0, picked = null;
   function profitChart(days, today) {
     const anchor = month === today.slice(0, 7) ? today : dueDate(month, 31);
+    const changedMonth = chartAnchor && chartAnchor !== anchor;
     if (chartAnchor !== anchor) {
       chartAnchor = anchor;
       offset = 0;
@@ -545,6 +546,9 @@ function mount(dr) {
       return { button, fill, label };
     });
     const plot = bx('bar-chart', ...bars.map(b => b.button));
+    plot.addEventListener('animationend', e => {
+      if (e.animationName === 'lBarRise') plot.classList.remove('l-rise');
+    });
     function select() {
       bars.forEach(({ button }, i) => button.setAttribute('aria-pressed', i === selected));
       const bar = bars[selected];
@@ -592,7 +596,20 @@ function mount(dr) {
         max = Math.max(max, bar.size);
       });
       total.textContent = (byMonth ? 'รวม 6 เดือน: ' : 'รวม 7 วัน: ') + signed(sum);
-      for (const bar of visible) bar.fill.style.height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
+      // Existing nodes interpolate height. Rebuilt charts and equal-height periods
+      // (including empty weeks) have no previous CSS height to transition from.
+      let resized = false;
+      for (const bar of visible) {
+        const height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
+        if (bar.height !== height) resized = true;
+        bar.height = height;
+        bar.fill.style.height = height;
+      }
+      plot.classList.remove('l-rise');
+      if (!still() && (plot.isConnected ? !resized : changedMonth)) {
+        if (plot.isConnected) void plot.offsetHeight;
+        plot.classList.add('l-rise');
+      }
       select();
     }
     draw();

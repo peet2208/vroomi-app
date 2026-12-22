@@ -125,6 +125,8 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
         }
         window.Date = MockDate;
     """.replace('2026-12-15', today))
+    if today == '2027-01-03':  # Returning driver in the New Year window.
+        page.add_init_script("localStorage.setItem('vroomi_ny2570_seen_v1', '1')")
     page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url + '/') else r.abort())
     page.goto(url + ('/?plus=preview' if plus else '/'), wait_until='domcontentloaded')
     page.wait_for_selector('#tab-btn-life')
@@ -476,16 +478,31 @@ def profit_chart(browser, url):
         bars.nth(i).tap()
         check(i, date, value)
     page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
-    page.evaluate("""() => {
-        window.chartHeights = [];
-        document.querySelector('.bar-chart').addEventListener('transitionrun', e => {
-            if (e.propertyName === 'height') chartHeights.push(e.target);
-        });
-    }""")
-    month.tap()
+    def observe_motion(page):
+        page.evaluate("""() => {
+            window.motion = [];
+            for (const type of ['transitionrun', 'animationstart']) {
+                document.addEventListener(type, e => {
+                    if (!e.target.matches('.bar-fill')) return;
+                    const style = getComputedStyle(e.target);
+                    if (e.propertyName === 'height') motion.push(['height', style.transitionDuration, style.transitionTimingFunction]);
+                    if (e.animationName === 'lBarRise') motion.push(['rise', style.animationDuration, style.animationTimingFunction]);
+                });
+            }
+        }""")
+
+    def animated_tap(page, control, kind):
+        page.evaluate("motion.length = 0")
+        control.tap()
+        for _ in range(30):
+            if page.evaluate("motion.length"):
+                break
+            page.wait_for_timeout(20)
+        assert [kind, '0.3s', 'cubic-bezier(0.22, 1, 0.36, 1)'] in page.evaluate("motion"), page.evaluate("motion")
+
+    observe_motion(page)
+    animated_tap(page, month, 'height')
     check(5, 'มกราคม 2570', '+฿899.95')
-    page.wait_for_function('chartHeights.length > 0')
-    assert page.evaluate("getComputedStyle(chartHeights[0]).transitionDuration") == '0.24s'
     assert chart.locator('.bar-col > span:last-child').all_inner_texts() == [
         'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
     total = chart.locator('.l-period-total')
@@ -500,7 +517,7 @@ def profit_chart(browser, url):
     older = chart.get_by_role('button', name='6 เดือนก่อน', exact=True)
     newer = chart.get_by_role('button', name='6 เดือนถัดไป', exact=True)
     assert newer.is_disabled()
-    older.tap()
+    animated_tap(page, older, 'height')
     check(5, 'กรกฎาคม 2569', '+฿1,234,567.89')
     assert total.inner_text() == 'รวม 6 เดือน: +฿1,235,566.89'
     older.tap()
@@ -526,7 +543,8 @@ def profit_chart(browser, url):
             }""", mode)
             assert all(result[2:]), (width, mode, result)
             assert ('rgb(36, 120, 81)' if mode == 'light' else 'rgb(114, 209, 162)') in result[0]
-            assert result[1] == ('0s' if mode == 'shield' else '0.24s')
+            assert result[1] == ('0s' if mode == 'shield' else '0.3s')
+    page.evaluate('motion.length = 0')
     week.tap()
     check(6, 'วันนี้', '+฿699.95')
     assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
@@ -543,6 +561,7 @@ def profit_chart(browser, url):
     root.get_by_role('button', name='กลับเดือนนี้').tap()
     check(5, 'มกราคม 2570', '+฿899.95')
     assert root.locator('.life-amount').inner_text() == hero
+    assert page.evaluate('motion') == []
     assert page.evaluate('Object.entries(localStorage).sort()') == initial
     assert not errors, errors
     ctx.close()
@@ -571,15 +590,18 @@ def profit_chart(browser, url):
     forward = chart.get_by_role('button', name='สัปดาห์ถัดไป', exact=True)
     span = chart.locator('.l-week span')
     assert forward.is_disabled() and span.inner_text() == '21–27 ธ.ค.'
-    back.tap()
+    page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
+    observe_motion(page)
+    animated_tap(page, back, 'height')
     assert forward.is_enabled() and span.inner_text() == '14–20 ธ.ค.'
     assert chart.locator('.bar-col:disabled').count() == 0
-    forward.tap()
+    page.wait_for_timeout(350)
+    animated_tap(page, forward, 'height')
     assert forward.is_disabled() and bars.nth(1).get_attribute('aria-pressed') == 'true'
-    page.get_by_role('button', name='เดือนก่อน', exact=True).tap()
+    animated_tap(page, page.get_by_role('button', name='เดือนก่อน', exact=True), 'rise')
     assert span.inner_text() == '30 พ.ย.–6 ธ.ค.'
     assert chart.locator('.chart-tooltip span').inner_text() == '30 พ.ย. 2569'
-    back.tap()
+    animated_tap(page, back, 'rise')
     assert span.inner_text() == '23–29 พ.ย.'
     back.tap()
     assert span.inner_text() == '16–22 พ.ย.'

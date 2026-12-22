@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-HqgooZnkfVwolKZ4oiczcAZUcdhTKCEiChozkr+fBbY=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-STwaZnyZaru3IQjgrhzZ9s+O8lHG802wpeDtMutdKw8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-iM5+hZsFh188R70GgC7Rt2z2NCEpV5CbeBSJ2/bUeIo=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-5TFTnUEnSBxCEyQ6gp/ajo7dbeTo6YBMyA57Z0KA0Xg=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -16361,6 +16361,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function accountDeletionKeys(ownerScope,personalKeys) {
         if(typeof ownerScope!=='string'||!ownerScope.startsWith('account:'))throw Error('invalid_scope');
         return [...personalKeys].map(k=>workspaceKey(ownerScope,k)).concat(
+          'vroomi_ny2570_seen_v1',
           'vroomi_life_v1:'+ownerScope, 'vroomi_life_presets_v1:'+ownerScope,
           'vroomi_life_guide_v1:'+ownerScope, 'vroomi_life_voice_v1:'+ownerScope, 'vroomi_life_cat_learn_v1:'+ownerScope,
           ['legacy','guest'].flatMap(source=>[
@@ -22016,7 +22017,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-STwaZnyZaru3IQjgrhzZ9s+O8lHG802wpeDtMutdKw8=';
+          module.integrity = 'sha256-5TFTnUEnSBxCEyQ6gp/ajo7dbeTo6YBMyA57Z0KA0Xg=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;
@@ -24118,6 +24119,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
         updateInstallmentBackFace();
       }
 
+      // Exclusive end covers every millisecond of January 3 in Bangkok.
+      function newYearCard() {
+        const preview = new URLSearchParams(location.search).get('ny2570') === '1';
+        const seen = 'vroomi_ny2570_seen_v1';
+        const now = Date.now();
+        if (!preview && (now < Date.parse('2027-01-01T08:00:00+07:00') ||
+            now >= Date.parse('2027-01-04T00:00:00+07:00') || readStoreRaw(seen))) return;
+        const theme = document.createElement('link');
+        theme.rel = 'stylesheet';
+        theme.href = '/ny2570.css';
+        theme.integrity = 'sha256-7OEh5RVzFBlK8IHlYvnQRO76JF9ZtDWQXQVgplFJa8c=';
+        theme.addEventListener('load', () => {
+          const card = document.createElement('script');
+          card.src = '/ny2570.js';
+          card.integrity = 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=';
+          if (!preview) card.dataset.seen = seen;
+          document.head.append(card);
+        }, { once: true });
+        document.head.append(theme);
+      }
+
       function initAll() {
         setupAllLiquidTabs();
         setupAccordions();
@@ -24153,6 +24175,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         let shieldSaved = readStoreRaw(SHIELD_KEY);
         let shieldEnabled = shieldSaved === null || shieldSaved === undefined ? true : shieldSaved !== '0';
         applyEyeShield(shieldEnabled);
+        newYearCard();
         document.getElementById('cfg-eye-shield-on')?.addEventListener('change', (e) => {
           const on = Boolean(e.target.checked);
           applyEyeShield(on);

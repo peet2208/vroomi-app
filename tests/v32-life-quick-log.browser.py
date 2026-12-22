@@ -676,9 +676,10 @@ def test_batch_learning_and_undo(browser, url):
         assert rows.count() == 4 and entries() == before and learned() is None
         page.evaluate('window.failWrite = false')
         save.click()
-        assert not dlg.count()
+        # A click can return before the asynchronous ledger write has committed.
         undo = root.locator('.l-toast button')
         undo.wait_for()
+        assert not dlg.count()
         assert page.evaluate('window.ledgerWrites') == 1
         assert [(r['name'], r['amount'], r['kind'], r['category']) for r in entries()[len(before):]] == [
             ('ข้าวมันไก่', 6025, 'expense', 'ค่ากินอยู่'), ('กาแฟ', 8500, 'expense', 'น้ำไฟเน็ต'),

@@ -10,7 +10,16 @@ const lifeApp = readFileSync(new URL('../public/vroomi-life-app.js', import.meta
 const lifeIntegrity = 'sha256-' + createHash('sha256').update(lifeApp).digest('base64');
 const lifeTag = /(module\.src\s*=\s*'\/vroomi-life-app\.js';[\s\S]*?module\.integrity\s*=\s*')[^']*(')/;
 assert.ok(lifeTag.test(original));
-const withLifeSri = original.replace(lifeTag, `$1${lifeIntegrity}$2`);
+let withLifeSri = original.replace(lifeTag, `$1${lifeIntegrity}$2`);
+
+// Both seasonal files are loaded on demand. Only the pinned script may execute.
+const seasonalHash = ext => 'sha256-' + createHash('sha256')
+  .update(readFileSync(new URL('../public/ny2570.' + ext, import.meta.url))).digest('base64');
+const cardTag = /(card\.src = '\/ny2570\.js';\s*card\.integrity = ')[^']*(')/;
+const themeTag = /(theme\.href = '\/ny2570\.css';\s*theme\.integrity = ')[^']*(')/;
+assert.ok(cardTag.test(withLifeSri) && themeTag.test(withLifeSri));
+const cardIntegrity = seasonalHash('js');
+withLifeSri = withLifeSri.replace(cardTag, `$1${cardIntegrity}$2`).replace(themeTag, `$1${seasonalHash('css')}$2`);
 
 const inline = [...withLifeSri.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map((match) => match[1]).filter((body) => body.trim());
@@ -26,7 +35,7 @@ const calculator = readFileSync(new URL('../public/ev-charge-calc.js', import.me
 const integrity = 'sha256-' + createHash('sha256').update(calculator).digest('base64');
 const tag = /(<script type="module" src="\/ev-charge-calc\.js" integrity=")[^"]*("><\/script>)/;
 assert.ok(tag.test(withLifeSri));
-hashes.push("'" + integrity + "'", "'" + lifeIntegrity + "'");
+hashes.push("'" + cardIntegrity + "'", "'" + integrity + "'", "'" + lifeIntegrity + "'");
 const updated = withLifeSri.replace(tag, `$1${integrity}$2`)
   .replace(csp, `<meta http-equiv="Content-Security-Policy" content="script-src ${hashes.join(' ')} https://static.cloudflareinsights.com$2`);
 if (process.argv.includes('--write')) writeFileSync(file, updated, 'utf8');

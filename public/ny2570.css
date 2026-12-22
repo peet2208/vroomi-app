@@ -1,0 +1,88 @@
+/* A single private top-layer dialog. The app shell keeps its own theme. */
+html:has(#ny2570[open]){overflow:hidden}
+#ny2570 {
+  --paper:#f8f6f0;--jade:#103c2e;--foil:#f4d698;
+  --silk:linear-gradient(112deg,#d49c48,#ffeab2 35%,#e7b864 77%,#ffdf92);
+  --lattice:repeating-linear-gradient(45deg,#f8d5911a 0 1px,transparent 1px 16px),
+            repeating-linear-gradient(-45deg,#f8d5911a 0 1px,transparent 1px 16px);
+  position:fixed;inset:0;margin:auto;width:min(410px,calc(100vw - 24px));max-width:none;
+  height:fit-content;max-height:none;overflow:hidden;background:transparent;
+  border:none;padding:0;border-radius:26px;color:var(--jade);font:inherit;
+  text-align:center;line-height:1.5;color-scheme:light;isolation:isolate
+}
+#ny2570::backdrop{background:radial-gradient(ellipse at 50% 35%,#194537e8,#021f1ada 70%,#041e19f2)}
+#ny2570 *{box-sizing:border-box}
+#ny2570 [hidden]{display:none!important}
+#ny2570 button{min-width:44px;min-height:44px;cursor:pointer;touch-action:manipulation}
+#ny2570 button:focus-visible{outline:3px solid #b7832f;outline-offset:-4px}
+#ny2570 h2:focus{outline:none}
+#ny2570 .ny-x {
+  position:absolute;z-index:5;top:6px;right:6px;border:1px solid #e8c68191;border-radius:50%;
+  background:#103d30;color:#ffedbd;font:400 28px/1 Arial,sans-serif;box-shadow:0 3px 12px #001b1222
+}
+#ny2570 canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.ny-scroll{
+  overflow:auto;overscroll-behavior:contain;max-height:94vh;
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  scrollbar-width:thin;scrollbar-color:#b49c64 transparent
+}
+.ny-cover{
+  padding:22px 16px 24px;color:#fffaf0;perspective:900px;
+  background:radial-gradient(ellipse at 55% 46%,#236c51,#113d31 63%,#0a3028);
+  border:1px solid #f3cf824f;border-radius:26px
+}
+.ny-brand{color:var(--foil);font:700 12px/22px system-ui,sans-serif;letter-spacing:.21em}
+.ny-date{font-size:.82rem;margin:11px 0 28px;color:#f9e9c7}
+.ny-open{display:grid;justify-items:center;width:100%;padding:0 4px;border-radius:18px;perspective:900px;color:inherit}
+.ny-envelope{
+  position:relative;display:block;width:100%;aspect-ratio:1.53;border-radius:13px;
+  background:var(--lattice),linear-gradient(147deg,#205e46,#082e26);
+  border:1px solid #d7b975a1;box-shadow:inset 0 0 16px #00241655,0 18px 30px #02191280;
+  transform-style:preserve-3d
+}
+.ny-fold,.ny-flap,.ny-ribbon,.ny-fold::before,.ny-flap::before,.ny-ribbon::after{position:absolute;inset:0;border-radius:inherit}
+.ny-fold,.ny-flap{background:var(--silk)}
+.ny-fold{clip-path:polygon(0 100%,50% 34%,100% 100%)}
+.ny-fold::before,.ny-flap::before,.ny-ribbon::after{content:""}
+.ny-fold::before{clip-path:polygon(0 101%,50% 35%,100% 101%);background:linear-gradient(#0a3a2d,#217051)}
+.ny-flap{clip-path:polygon(0 0,100% 0,100% 7%,50% 65%,0 7%);transform-origin:top;transition:transform .5s cubic-bezier(.32,0,.2,1)}
+.ny-flap::before{clip-path:polygon(0 0,100% 0,100% 6%,50% 64%,0 6%);background:var(--lattice),linear-gradient(159deg,#297359,#114531 80%)}
+.ny-ribbon{inset:0 46%;border-radius:0;background:linear-gradient(90deg,#ac7733,#f4cc76 12%,#fff1bb 29%,#c9944a 88%,#edc276);box-shadow:0 2px 5px #28160255}
+.ny-ribbon::after{inset:46% -575% 43%;background:linear-gradient(178deg,#e9bd68,#ffedb1 30%,#d49f48 80%,#ffdc93);border-block:1px solid #bd853d;box-shadow:0 3px 6px #061d1647}
+.ny-seal{position:absolute;width:30%;left:35%;top:51.5%;transform:translateY(-50%);filter:drop-shadow(0 5px 5px #311c0e88)}
+.ny-seal,.ny-ribbon{transition:opacity .22s,scale .25s}
+.ny-opening .ny-seal,.ny-opening .ny-ribbon{opacity:0;scale:1.09}
+.ny-opening .ny-flap{transform:rotateX(172deg)}
+.ny-to{font-size:1.12rem;font-weight:600;margin:30px 0 16px}
+.ny-cta{display:block;min-width:70%;background:var(--silk);color:#153328;border-radius:999px;padding:13px 22px;font-weight:700;box-shadow:inset 0 1px #fff4c8,0 6px 15px #041e1744}
+.ny-cta span{margin-left:8px}
+.ny-letter{background:var(--paper);border-radius:26px;padding:9px;animation:nyUnfold .45s cubic-bezier(.22,1,.36,1)}
+@keyframes nyUnfold{from{transform:translateY(26px) scale(.96);opacity:.4}}
+.ny-paper{padding:28px clamp(9px,4vw,20px) 14px;border:1px solid #d6b878;border-radius:20px;background:radial-gradient(ellipse at 50% 0%,#fff4d8,transparent 42%)}
+.ny-kicker{margin:0 21px;color:#674619;font:700 clamp(9px,2.8vw,12px)/1.6 system-ui,sans-serif;letter-spacing:.15em}
+#ny2570 h2{font-size:clamp(23px,6.7vw,31px);color:#134331;font-weight:700;line-height:1.45;margin:8px 0}
+.ny-greeting{font-size:min(3.87vw,.96rem);line-height:1.6;word-break:keep-all;color:#2c4639}
+.ny-greeting span{display:block;white-space:nowrap}
+.ny-ticket{width:100%;height:84px;margin-top:17px;position:relative;perspective:800px;border-radius:15px}
+.ny-ticket>span{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;position:absolute;inset:0;
+  border:1px solid #cba95e;border-radius:15px;backface-visibility:hidden;transition:transform .56s cubic-bezier(.2,.65,.28,1);
+  font-size:min(4.5vw,1.07rem);line-height:1.48;font-weight:700;white-space:pre-line
+}
+.ny-front{background:var(--lattice),linear-gradient(145deg,#205e44,#0a3127);color:#ffe5a5;box-shadow:0 5px 12px #173a2829}
+.ny-front small{color:#fffaf0;font-size:.8rem;font-weight:500;margin-top:3px}
+.ny-back{background:var(--silk);color:#173a2a;transform:rotateY(-180deg);outline:1px dashed #885f2f88;outline-offset:-6px}
+.ny-flipped .ny-front{transform:rotateY(180deg)}
+.ny-flipped .ny-back{transform:rotateY(0)}
+.ny-ticket:focus-visible span{box-shadow:0 0 0 3px #bf8732}
+.ny-again,.ny-close{font-size:.86rem;color:var(--jade);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.ny-paper img{display:block;width:min(88%,255px);height:auto;margin:4px auto 0;mask-image:linear-gradient(to right,transparent,#000 7% 93%,transparent),linear-gradient(transparent,#000 7% 93%,transparent);mask-composite:intersect}
+.ny-sign{display:block;color:#174a38;font-size:.94rem}
+.ny-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 3px 2px}
+.ny-actions button{border-radius:999px;font-size:.9rem;font-weight:700;border:1px solid #bda56f}
+.ny-save{background:#134331;color:#fff2cb}
+.ny-replay{color:#16402e;background:#f6edd9}
+.ny-message{color:#71351e;font-size:.8rem}
+body.dark-mode.eye-shield-on #ny2570{filter:brightness(.79)}
+body.dark-mode.eye-shield-on #ny2570 *{animation:none;transition:none}
+@media(prefers-reduced-motion:reduce){#ny2570 *{animation:none;transition:none}}
