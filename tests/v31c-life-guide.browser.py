@@ -125,6 +125,8 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
         }
         window.Date = MockDate;
     """.replace('2026-12-15', today))
+    if today == '2027-01-03':  # Returning driver in the New Year window.
+        page.add_init_script("localStorage.setItem('vroomi_ny2570_seen_v1', '1')")
     page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url + '/') else r.abort())
     page.goto(url + ('/?plus=preview' if plus else '/'), wait_until='domcontentloaded')
     page.wait_for_selector('#tab-btn-life')
@@ -296,11 +298,13 @@ def emerald_motion(browser, url):
     assert not root.locator('.l-blur').count()
     assert arc.get_attribute('tabindex') == '0'
     assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0.24s'
+    normal = arc.get_attribute('d')
+    assert arc.get_attribute('stroke') == 'none'
     arc.press('Enter')
-    assert arc.get_attribute('stroke-width') == '24'
+    assert arc.get_attribute('d') != normal
     assert '100%' in root.locator('.l-dcen').inner_text()
     arc.press('Space')
-    assert arc.get_attribute('stroke-width') == '20'
+    assert arc.get_attribute('d') == normal
     root.get_by_role('tab', name='จดรายจ่าย').click()
 
     # Freeze only the frame queue after startup. Real form submission still uses Web Locks.
@@ -399,7 +403,7 @@ def compact_rows(browser, url):
     assert root.locator('.l-dcen b').inner_text() == '฿2,469,135.78'
     assert root.locator('.l-plus .l-split').is_visible()
     legend = root.locator('.leg-row')
-    assert legend.count() == 3
+    assert legend.count() == 2  # Only categories with actual spending.
     legend.nth(1).tap()
     assert root.locator('.l-dcen b').inner_text() == '฿1,234,567.89'
     assert legend.nth(1).get_attribute('aria-pressed') == 'true'
@@ -415,10 +419,12 @@ def compact_rows(browser, url):
                 document.body.classList.toggle('eye-shield-on', mode === 'shield');
                 const donut = q('.l-donut'), legend = q('.l-legend');
                 const dots = Array.from(root.querySelectorAll('.leg-row .l-dot'), e => getComputedStyle(e).backgroundColor);
-                const expected = mode === 'light' ? ['rgb(133, 173, 144)','rgb(213, 168, 85)','rgb(147, 160, 176)']
-                    : ['rgb(110, 174, 135)','rgb(224, 185, 109)','rgb(130, 144, 163)'];
-                const arcs = Array.from(root.querySelectorAll('.l-darc'), e => getComputedStyle(e).stroke);
-                if (dots.join() !== expected.join() || arcs.join() !== expected.slice(1).join()) bad.push('donut palette');
+                const expected = ['rgb(48, 176, 135)','rgb(222, 182, 104)'];
+                const arcs = Array.from(root.querySelectorAll('.l-darc'), e => {
+                    const stops = document.getElementById(e.getAttribute('fill').split('#')[1].split(')')[0]).children;
+                    return getComputedStyle(stops[1]).stopColor;
+                });
+                if (dots.join() !== expected.slice(0,2).join() || arcs.join() !== dots.join()) bad.push('donut palette');
                 if (donut.width !== 120 || donut.right > legend.left || donut.top > legend.bottom || donut.bottom < legend.top)
                     bad.push('donut beside legend');
                 if (document.documentElement.scrollWidth > innerWidth) bad.push('overflow');
@@ -465,32 +471,61 @@ def profit_chart(browser, url):
         assert tooltip.locator('strong').inner_text() == amount, tooltip.inner_text()
 
     check(6, 'วันนี้', '+฿699.95')
+    assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
     assert bars.nth(1).locator('.bar-fill').evaluate("e => e.style.height") == '12%'
     for i, date, value in [(0, '28 ธ.ค. 2569', '+฿150.01'), (1, '29 ธ.ค.', '฿0'),
                            (2, '30 ธ.ค.', '-฿50.05'), (4, '1 ม.ค. 2570', '+฿200')]:
         bars.nth(i).tap()
         check(i, date, value)
     page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
-    page.evaluate("""() => {
-        window.chartHeights = [];
-        document.querySelector('.bar-chart').addEventListener('transitionrun', e => {
-            if (e.propertyName === 'height') chartHeights.push(e.target);
-        });
-    }""")
-    month.tap()
-    check(6, 'มกราคม 2570', '+฿899.95')
-    page.wait_for_function('chartHeights.length > 0')
-    assert page.evaluate("getComputedStyle(chartHeights[0]).transitionDuration") == '0.24s'
+    def observe_motion(page):
+        page.evaluate("""() => {
+            window.motion = [];
+            for (const type of ['transitionrun', 'animationstart']) {
+                document.addEventListener(type, e => {
+                    if (!e.target.matches('.bar-fill')) return;
+                    const style = getComputedStyle(e.target);
+                    if (e.propertyName === 'height') motion.push(['height', style.transitionDuration, style.transitionTimingFunction]);
+                    if (e.animationName === 'lBarRise') motion.push(['rise', style.animationDuration, style.animationTimingFunction]);
+                });
+            }
+        }""")
+
+    def animated_tap(page, control, kind):
+        page.evaluate("motion.length = 0")
+        control.tap()
+        for _ in range(30):
+            if page.evaluate("motion.length"):
+                break
+            page.wait_for_timeout(20)
+        assert [kind, '0.3s', 'cubic-bezier(0.22, 1, 0.36, 1)'] in page.evaluate("motion"), page.evaluate("motion")
+
+    observe_motion(page)
+    animated_tap(page, month, 'height')
+    check(5, 'มกราคม 2570', '+฿899.95')
     assert chart.locator('.bar-col > span:last-child').all_inner_texts() == [
-        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
-    bars.nth(5).press('Enter')
-    check(5, 'ธันวาคม 2569', '+฿1,095.56')
-    bars.nth(2).press('Space')
-    check(2, 'กันยายน 2569', '-฿58.07')
-    bars.nth(1).tap()
-    check(1, 'สิงหาคม 2569', '฿0')
-    bars.first.tap()
-    check(0, 'กรกฎาคม 2569', '+฿1,234,567.89')
+        'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
+    total = chart.locator('.l-period-total')
+    assert total.inner_text() == 'รวม 6 เดือน: +฿1,937.44'
+    bars.nth(4).press('Enter')
+    check(4, 'ธันวาคม 2569', '+฿1,095.56')
+    bars.nth(1).press('Space')
+    check(1, 'กันยายน 2569', '-฿58.07')
+    bars.nth(2).tap()
+    check(2, 'ตุลาคม 2569', '฿0')
+    assert bars.nth(2).evaluate('''b => [b.firstChild, b.lastChild].every(e => getComputedStyle(e).boxShadow !== 'none')''')
+    older = chart.get_by_role('button', name='6 เดือนก่อน', exact=True)
+    newer = chart.get_by_role('button', name='6 เดือนถัดไป', exact=True)
+    assert newer.is_disabled()
+    animated_tap(page, older, 'height')
+    check(5, 'กรกฎาคม 2569', '+฿1,234,567.89')
+    assert total.inner_text() == 'รวม 6 เดือน: +฿1,235,566.89'
+    older.tap()
+    assert total.inner_text() == 'รวม 6 เดือน: ฿0'
+    newer.tap()
+    newer.tap()
+    assert newer.is_disabled() and bars.count() == 6
+    check(5, 'มกราคม 2570', '+฿899.95')
     for width in (320, 360, 390, 430):
         page.set_viewport_size({'width': width, 'height': 840})
         page.evaluate("document.documentElement.classList.add('vroomi-font-lg')")
@@ -508,16 +543,71 @@ def profit_chart(browser, url):
             }""", mode)
             assert all(result[2:]), (width, mode, result)
             assert ('rgb(36, 120, 81)' if mode == 'light' else 'rgb(114, 209, 162)') in result[0]
-            assert result[1] == ('0s' if mode == 'shield' else '0.24s')
+            assert result[1] == ('0s' if mode == 'shield' else '0.3s')
+    page.evaluate('motion.length = 0')
     week.tap()
     check(6, 'วันนี้', '+฿699.95')
+    assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
     page.evaluate("document.body.classList.remove('eye-shield-on')")
     page.emulate_media(reduced_motion='reduce')
     month.press('Enter')
-    check(6, 'มกราคม 2570', '+฿899.95')
+    check(5, 'มกราคม 2570', '+฿899.95')
     assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    root.get_by_role('button', name='เดือนก่อน', exact=True).tap()
+    check(5, 'ธันวาคม 2569', '+฿1,095.56')
+    assert chart.locator('.l-week').is_visible() and newer.is_disabled()
+    assert chart.locator('.bar-col > span:last-child').all_inner_texts()[-1] == 'ธ.ค.'
+    bars.first.tap()
+    root.get_by_role('button', name='กลับเดือนนี้').tap()
+    check(5, 'มกราคม 2570', '+฿899.95')
     assert root.locator('.life-amount').inner_text() == hero
+    assert page.evaluate('motion') == []
     assert page.evaluate('Object.entries(localStorage).sort()') == initial
+    assert not errors, errors
+    ctx.close()
+
+    # Tuesday in Bangkok: even a future record must remain an empty placeholder.
+    future = dict(SYNTHETIC_LOGS[0], isoDate='2026-12-23')
+    ctx, page, errors = open_life_page(browser, url, today='2026-12-22', logs=[future])
+    chart = page.locator('.l-profit')
+    bars = chart.locator('.bar-col')
+    assert chart.locator('.bar-col > span:last-child').all_inner_texts() == ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.']
+    assert chart.locator('.chart-tooltip span').inner_text() == 'วันนี้ (อ. 22 ธ.ค.)'
+    assert bars.nth(1).get_attribute('aria-current') == 'date'
+    assert bars.nth(1).get_attribute('aria-pressed') == 'true'
+    assert bars.first.is_enabled() and bars.nth(1).is_enabled()
+    for i in range(2, 7):
+        future_bar = bars.nth(i)
+        assert future_bar.is_disabled() and '฿' not in future_bar.get_attribute('aria-label')
+        assert future_bar.locator('.bar-fill').evaluate('e => e.style.height') == '0%'
+    bars.first.tap()
+    assert chart.locator('.chart-tooltip span').inner_text() == '21 ธ.ค. 2569'
+    chart.locator('.seg-mini button').last.tap()
+    assert chart.locator('.bar-col:disabled').count() == 0
+    chart.locator('.seg-mini button').first.tap()
+    assert bars.nth(1).get_attribute('aria-pressed') == 'true'
+    back = chart.get_by_role('button', name='สัปดาห์ก่อน', exact=True)
+    forward = chart.get_by_role('button', name='สัปดาห์ถัดไป', exact=True)
+    span = chart.locator('.l-week span')
+    assert forward.is_disabled() and span.inner_text() == '21–27 ธ.ค.'
+    page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
+    observe_motion(page)
+    animated_tap(page, back, 'height')
+    assert forward.is_enabled() and span.inner_text() == '14–20 ธ.ค.'
+    assert chart.locator('.bar-col:disabled').count() == 0
+    page.wait_for_timeout(350)
+    animated_tap(page, forward, 'height')
+    assert forward.is_disabled() and bars.nth(1).get_attribute('aria-pressed') == 'true'
+    animated_tap(page, page.get_by_role('button', name='เดือนก่อน', exact=True), 'rise')
+    assert span.inner_text() == '30 พ.ย.–6 ธ.ค.'
+    assert chart.locator('.chart-tooltip span').inner_text() == '30 พ.ย. 2569'
+    animated_tap(page, back, 'rise')
+    assert span.inner_text() == '23–29 พ.ย.'
+    back.tap()
+    assert span.inner_text() == '16–22 พ.ย.'
+    page.get_by_role('button', name='กลับเดือนนี้').tap()
+    assert span.inner_text() == '21–27 ธ.ค.' and forward.is_disabled()
+    assert chart.locator('.chart-tooltip span').inner_text() == 'วันนี้ (อ. 22 ธ.ค.)'
     assert not errors, errors
     ctx.close()
 
@@ -526,10 +616,20 @@ def profit_chart(browser, url):
     page.locator('.seg-mini button').last.tap()
     assert page.locator('.bar-col > span:last-child').all_inner_texts()[-3:] == ['ม.ค.', 'ก.พ.', 'มี.ค.']
     assert page.locator('.chart-tooltip strong').inner_text() == '฿0'
-    assert page.locator('.bar-fill').evaluate_all("els => els.length === 7 && els.every(e => e.style.height === '12%')")
+    assert page.locator('.bar-fill').evaluate_all("els => els.length === 6 && els.every(e => e.style.height === '12%')")
     assert not errors, errors
     ctx.close()
-    print('PASS 9: Rolling driver profit, signed satang, cross-year/month-end, touch, keyboard, motion and no writes')
+    ctx, page, errors = open_life_page(browser, url, seed=False, plus=True, width=320)
+    card = page.locator('.l-plus')
+    assert 'ยังไม่มีรายจ่าย' in card.locator('.l-fact').inner_text()
+    assert card.locator('.l-darc').count() == 0
+    card.locator('.l-switch button').last.tap()
+    assert 'ยังไม่มีเงินเข้า' in card.locator('.l-fact').inner_text()
+    assert card.locator('.leg-row span:last-child').all_inner_texts() == ['฿0', '฿0', '฿0']
+    assert 'NaN' not in card.inner_text() and 'Infinity' not in card.inner_text()
+    assert not errors, errors
+    ctx.close()
+    print('PASS 9: Bangkok calendar week, future placeholders, monthly driver profit, signed satang, cross-year/month-end, touch, keyboard, motion and no writes')
 
 
 def app_palette(browser, url):

@@ -7,8 +7,11 @@ import {
 import {
   EXPENSE_CATEGORIES, VOICE_FREE_LIMIT, PRESET_ICON_IDS,
   quickAmountsFor, loadPresets, savePresets, resetPresets,
-  readVoiceQuota, consumeVoiceQuota, parseLifeVoice
+  readVoiceQuota, consumeVoiceQuota, parseLifeVoice, parseLifeVoiceBatch,
+  SUB_CATEGORIES, loadLearned, learnCorrections, classifyLifeSubCategory,
+  subCategoryNote, splitLifeNote, ledgerCategory
 } from './life-voice-parser.js';
+import { calendarWeek, lifeInsight, topPurchases } from './life-insight.js';
 
 const thb = n => {
   const frac = Math.abs(n) % 100 === 0 ? 0 : 2;
@@ -144,8 +147,12 @@ function mount(dr) {
   const cur = () => bangkok().slice(0, 7);
   let month = cur();
   const defD = () => month === cur() ? bangkok() : month + '-01';
-  const clrT = () => { clearTimeout(timer); toast.replaceChildren(); toast.className = 'l-toast'; };
-  const warn = e => { clearTimeout(timer); toast.className = 'l-warn'; toast.textContent = e.name === 'Error' ? e.message : 'ทำรายการไม่ได้ กรุณาตรวจข้อมูลหรือพื้นที่'; };
+  function clrT() {
+    clearTimeout(timer);
+    toast.replaceChildren();
+    toast.className = 'l-toast';
+  }
+  const warn = e => { clrT(); toast.className = 'l-warn'; toast.textContent = e.name === 'Error' ? e.message : 'ทำรายการไม่ได้ กรุณาตรวจข้อมูลหรือพื้นที่'; };
   const hasDraft = () => {
     const f = panel.querySelector('form');
     return Boolean(f && (f.dataset.m || [...f.querySelectorAll('input')].some(i => i.type !== 'date' && i.type !== 'month' && i.value.trim())));
@@ -153,37 +160,68 @@ function mount(dr) {
   // Keep only this view's last targets. Forms replace the panel between edits.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const still = () => reduced.matches || document.body.matches('.dark-mode.eye-shield-on');
-  let previous, frame, finish;
+  let previous, frame, finish, deltaTimer;
   function stopMotion() {
+    clearTimeout(deltaTimer);
+    panel.querySelector('.l-delta')?.remove();
     if (frame != null) cancelAnimationFrame(frame);
     finish?.(); // A detached draft can be mounted again.
     frame = finish = null;
   }
-  function updateVisuals(amount, bars) {
-    const from = previous;
-    previous = { month, amount, bars: bars.map(b => b.pct) };
-    if (from?.month !== month || !state.revision || still()) return;
-    const changed = bars.filter(b => b.pct !== b.start);
-    if (amount === from.amount && !changed.length) return;
+  function updateVisuals(amount, cash, bars, batchFrom) {
+    const from = batchFrom || previous;
+    const pockets = cash ? [cash.daily * 100, cash.available, cash.bills, cash.saving] : [];
+    previous = { month, amount, pockets, bars: bars.map(b => b.pct) };
+    if (from?.month !== month || !state.revision) return;
     const counter = panel.querySelector('.life-amount');
+    const delta = amount - from.amount;
+    const saved = cash ? from.pockets[3] - pockets[3] : 0;
+    function showDelta() {
+      if (!batchFrom || !(delta || saved)) return;
+      const diff = delta || saved;
+      const badge = el('span', (delta ? '' : 'ออม ') + (diff > 0 ? '+' : '') + thb(diff), 'l-delta tabular');
+      counter.after(badge);
+      deltaTimer = setTimeout(() => badge.remove(), 1800);
+    }
+    if (still()) { showDelta(); return; }
+    const changed = bars.filter(b => b.pct !== b.start);
+    const fields = batchFrom ? [...panel.querySelectorAll('.l-dpill,.l-glass b')] : [];
+    if (!delta && !changed.length && !fields.some((_, i) => pockets[i] !== from.pockets[i])) return;
     // Size once for both endpoints so intermediate satang cannot shift the layout.
     const digits = Math.max(...[from.amount, amount].map(v => thb(v).split('.')[0].length)) + 2;
     const paint = t => {
-      if (amount !== from.amount) {
-        const value = t === 1 ? amount : Math.round(from.amount + (amount - from.amount) * t);
-        drawAmount(counter, value, t < 1 ? digits : 0);
-      }
+      if (delta) drawAmount(counter, Math.round(from.amount + delta * t), t < 1 ? digits : 0);
+      fields.forEach((node, i) => {
+        const start = from.pockets[i];
+        if (start === pockets[i]) return;
+        const value = start + (pockets[i] - start) * t;
+        node.textContent = i ? thb(Math.round(value)) : 'ใช้ได้วันละ ' + thb(Math.round(value / 100) * 100);
+      });
       for (const { fil, pct, start } of changed) fil.style.width = (start + (pct - start) * t) + '%';
     };
-    const begin = performance.now();
+    // Hold the original balances through the sheet dismissal and any smooth scroll.
+    let y = window.scrollY, begin = performance.now(), waiting = !!batchFrom;
     function tick(now) {
-      const t = Math.max(0, (now - begin) / 240);
-      if (still() || t >= 1) { stopMotion(); return; }
-      paint(1 - (1 - t) ** 3);
+      if (still()) { stopMotion(); return; }
+      if (waiting) {
+        if (window.scrollY !== y) { y = window.scrollY; begin = now; }
+        if (now - begin < 260) { frame = requestAnimationFrame(tick); return; }
+        waiting = false;
+        begin = now;
+        showDelta();
+        if (delta) counter.classList.add('l-pulse');
+        fields.forEach((node, i) => {
+          if (i && from.pockets[i] !== pockets[i]) node.classList.add('l-pulse');
+        });
+      }
+      const t = Math.max(0, (now - begin) / (batchFrom ? 850 : 240));
+      if (t >= 1) { finish(); frame = finish = null; return; }
+      paint(batchFrom ? 1 - 2 ** (-10 * t) : 1 - (1 - t) ** 3);
       frame = requestAnimationFrame(tick);
     }
     finish = () => paint(1);
-    tick(begin);
+    paint(0);
+    frame = requestAnimationFrame(tick);
   }
   const fonts = document.getElementById('life-fonts');
   function setOpen(next) {
@@ -245,12 +283,10 @@ function mount(dr) {
     try {
       const saved = await store.write(state.revision, chg);
       if (!dr.active() || !open) return false;
-      state = saved; clearTimeout(timer);
-      toast.className = 'l-toast';
+      state = saved; clrT();
       toast.replaceChildren(el('span', msg));
-      let undoFn = null;
+      let undoFn = null, exp;
       if (undo) {
-        const exp = Date.now() + 5000;
         undoFn = () => {
           if (Date.now() < exp && state === saved) {
             return save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next, onSaved);
@@ -260,9 +296,10 @@ function mount(dr) {
         const rev = bt('ย้อนกลับ', undoFn);
         toast.append(rev);
       }
-      timer = setTimeout(clrT, 5000);
       root.inert = false; next();
       onSaved?.({ msg, undoFn, saved, prev });
+      exp = Date.now() + 5000;
+      timer = setTimeout(clrT, 5000);
       return true;
     } catch (e) { warn(e); return false; } finally { busy = 0; root.inert = false; }
   }
@@ -270,7 +307,7 @@ function mount(dr) {
     clrT();
     const f = el('form', null, 'l-card l-frm grid gap-2'); f.dataset.m = '1'; f.autocomplete = 'off';
     const ok = el('button', okLbl, 'l-pri'); ok.type = 'submit';
-    f.append(...flds.map(x => x.wrap), ...(help ? [el('p', help, 'l-sub')] : []), bx(G2, bt('ยกเลิก', back, 'l-gho'), ok), ...ex);
+    f.append(...flds.map(x => x.wrap), ...(help ? [typeof help === 'string' ? el('p', help, 'l-sub') : help] : []), bx(G2, bt('ยกเลิก', back, 'l-gho'), ok), ...ex);
     f.onsubmit = e => { e.preventDefault(); try { fn(); } catch (err) { warn(err); } };
     show([bx('flex items-center gap-2', bt('‹ กลับ', back, 'l-gho'), el('h1', title)), f]);
   }
@@ -291,10 +328,15 @@ function mount(dr) {
     const nm = fld('ชื่อรายการ', prior?.name ?? (kind === 'salary' || kind === 'expected' ? 'เงินเดือน' : ''));
     const cats = categories.filter(c => c !== categories[3]);
     if (prior?.category && !cats.includes(prior.category)) cats.push(prior.category);
-    const cat = fld('หมวดรายจ่าย', prior?.category || categories[1], 'text', cats.map(c => [c, c]));
+    const group = prior && ['expense', 'refund'].includes(kind) ? classifyLifeSubCategory(prior, loadLearned(dr.scope)) : '';
+    const cat = fld('หมวดรายจ่าย', group || prior?.category || categories[1], 'text',
+      (group ? SUB_CATEGORIES : cats).map(c => [c, c]));
+    const budget = group ? fld('หมวดงบ', prior.category, 'text', cats.map(c => [c, c])) : null;
     const amt = fld(T_AMT, prior ? prior.amount / 100 : '', 'money');
     const dt = fld('วันที่', cfm ? bangkok() : (prior?.date || defD()), 'date');
-    const nt = fld('หมายเหตุ (ไม่บังคับ)', prior?.note || '', 'note');
+    const note = isInc ? { text: prior?.note || '' } : splitLifeNote(prior?.note);
+    const nt = fld('หมายเหตุ (ไม่บังคับ)', note.text, 'note');
+
     const hp = el('p', '', 'l-sub');
     const sync = () => {
       const k = cfm ? 'salary' : tSel.v;
@@ -302,7 +344,13 @@ function mount(dr) {
       cat.wrap.hidden = !showCat;
       cat.wrap.style.display = showCat ? '' : 'none';
       cat.inp.disabled = !showCat;
+      if (budget) budget.wrap.hidden = !showCat;
+      nt.inp.maxLength = 200 - (showCat && group && (note.group || cat.v !== group) ? subCategoryNote(cat.v).length : 0);
       hp.textContent = k === 'card' ? T_CARD : k === 'deposit' ? 'เก็บออมไม่นับเป็นรายจ่าย' : '';
+    };
+    if (budget) cat.inp.onchange = () => {
+      budget.inp.value = cat.v === group ? prior.category : ledgerCategory(cat.v, prior.category);
+      sync();
     };
     tSel.inp.onchange = sync;
     tSel.inp.oninput = sync;
@@ -312,16 +360,25 @@ function mount(dr) {
       requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
       requireValue(dt.v && dt.v.slice(0, 7) <= cur(), 'ตรวจวันที่');
       const it = { kind: k, name: nm.v || (k === 'expected' || k === 'salary' ? 'เงินเดือน' : types[k]), amount: val, date: dt.v, note: nt.v, category: k === 'expense' || k === 'refund' ? cat.v : '' };
+      if (budget && it.category) {
+        it.category = budget.v;
+        if (note.group || cat.v !== group || it.name !== prior.name || it.category !== prior.category) {
+          it.note = subCategoryNote(cat.v) + it.note;
+          requireValue(it.note.length <= 200, 'หมายเหตุยาวเกินไป กรุณาย่อข้อความ');
+        }
+      }
       save(d => post(d, it, prior?.id), 'บันทึก ' + it.name + ' ' + thb(val) + ' แล้ว', !prior, () => { month = it.date.slice(0, 7); if (tg) tab = tg; render(); });
     };
-    return { tSel, nm, cat, amt, dt, nt, hp, sync, submit };
+    return { tSel, nm, cat, budget, amt, dt, nt, hp, sync, submit };
   }
 
   function editEntry(kind, prior, cfm = 0) {
+    const y = window.scrollY;
+    const back = () => { render(1); window.scrollTo({ top: y, behavior: 'instant' }); };
     const c = entryCtl(kind, prior, cfm), isInc = incK.includes(kind);
     mForm(cfm ? 'ยืนยันเงินเดือนที่ได้รับ' : prior ? 'แก้ไขรายการ' : 'เพิ่มรายได้อื่น',
-      [...(cfm ? [] : [c.tSel]), c.nm, ...(isInc ? [] : [c.cat]), c.amt, c.dt, c.nt], cfm ? 'ยืนยันรับเงิน' : 'บันทึก', () => c.submit(), render,
-      isInc ? 'รอรับเงินเดือนยังไม่นับเป็นเงินสด' : T_CARD);
+      [...(cfm ? [] : [c.tSel]), c.nm, ...(isInc ? [] : [c.cat]), ...(c.budget ? [c.budget] : []), c.amt, c.dt, c.nt], cfm ? 'ยืนยันรับเงิน' : 'บันทึก', () => c.submit(), back,
+      isInc ? 'รอรับเงินเดือนยังไม่นับเป็นเงินสด' : c.hp);
   }
 
   function openRec(m) {
@@ -415,7 +472,7 @@ function mount(dr) {
     if (recBtn) recBtn.append(pencilIco(), el('span', 'ปรับยอด'));
     const card = bx('l-card l-hero' + (amount < 0 ? ' l-short' : ''),
       bx(RC, lbl, ...(recBtn ? [recBtn] : [])),
-      counter);
+      bx('l-total', counter));
     if (c) {
       card.append(bx(RC, el('span', 'ใช้ได้วันละ ' + thb(c.daily * 100), 'l-dpill tabular'), el('span', 'เหลือ ' + c.remaining + ' วัน', 'l-sub tabular')));
       const chip = (name, n) => bx('', el('span', name), el('b', thb(n), 'tabular'));
@@ -427,19 +484,42 @@ function mount(dr) {
       ...(c.saving > 0 ? ['เป้าออมที่ยังขาด ' + thb(c.saving)] : [])
     ] : [];
     // The three chips show the parts visually. Describe the total as one sum for assistive tech.
+    const showSaving = m.savings || m.actual.some(r => r.kind === 'deposit');
     const status = bx('l-hft',
       ...(resParts.length ? [
         at(el('strong', 'กันไว้ ' + thb(c.reserves), 'tabular'), { 'aria-describedby': 'l-reserves' }),
         el('div', resParts.join(' + '), 'l-rhint sr-only', { id: 'l-reserves' }),
         infoHint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', 'l-hft-hint')
-      ] : [el('div', 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular')]),
+      ] : []),
+      ...(!resParts.length || showSaving ? [el('div', 'รับ ' + thb(m.profit + m.income + m.salary)
+        + ' · จ่าย ' + thb(m.expenses) + (showSaving ? ' · ออม ' + thb(m.savings) : ''), 'l-flow tabular')] : []),
       el('span', 'เก็บในเครื่อง · ยังไม่ได้ซิงก์', 'l-local'));
     return [card, status];
   }
 
-  // The rolling chart always ends today (Bangkok), independent of the ledger month.
-  let byMonth = false, selected = 6;
+  // The selected ledger month pins the newest visible week and month.
+  let byMonth = false, chartAnchor, offset = 0, picked = null;
   function profitChart(days, today) {
+    const anchor = month === today.slice(0, 7) ? today : dueDate(month, 31);
+    const changedMonth = chartAnchor && chartAnchor !== anchor;
+    if (chartAnchor !== anchor) {
+      chartAnchor = anchor;
+      offset = 0;
+      picked = null;
+    }
+    let week, selected;
+    const range = el('span', null, 'tabular', { 'aria-live': 'polite' });
+    const move = step => { offset += step; picked = null; draw(); };
+    const prev = bt('‹', () => move(-1), 'l-ico', { 'aria-label': 'สัปดาห์ก่อน' });
+    const next = bt('›', () => move(1), 'l-ico', { 'aria-label': 'สัปดาห์ถัดไป' });
+    const nav = bx('l-week', prev, range, next);
+    const total = el('strong', '', 'l-period-total tabular', { 'aria-live': 'polite' });
+    const signed = n => (n > 0 ? '+' : '') + thb(n);
+    function monthDay(i) {
+      const d = new Date(month + '-01');
+      d.setUTCMonth(d.getUTCMonth() + 6 * offset + i - 5, 1);
+      return d.toISOString().slice(0, 10);
+    }
     const net = driverNet(days), totals = new Map();
     for (const [date, profit] of net) {
       if (date > today) continue;
@@ -449,17 +529,25 @@ function mount(dr) {
     const tip = el('span'), value = el('strong', null, TB);
     const modes = ['สัปดาห์', 'เดือน'].map((text, i) => bt(text, () => {
       byMonth = !!i;
-      selected = 6;
+      offset = 0;
+      picked = null;
       draw();
     }));
     const bars = Array.from({ length: 7 }, (_, i) => {
       const fill = el('span', null, 'bar-fill'), label = el('span');
-      const button = bt('', () => { selected = i; select(); }, 'bar-col');
+      const button = bt('', () => {
+        picked = selected = i;
+        select();
+      }, 'bar-col');
       button.style.setProperty('--inset', (3 - i) * 3 + 'px');
       const track = el('span', null, 'bar-track');
       track.append(fill);
       button.append(track, label);
       return { button, fill, label };
+    });
+    const plot = bx('bar-chart', ...bars.map(b => b.button));
+    plot.addEventListener('animationend', e => {
+      if (e.animationName === 'lBarRise') plot.classList.remove('l-rise');
     });
     function select() {
       bars.forEach(({ button }, i) => button.setAttribute('aria-pressed', i === selected));
@@ -469,31 +557,65 @@ function mount(dr) {
     }
     function draw() {
       modes.forEach((b, i) => b.setAttribute('aria-pressed', !!i === byMonth));
-      let max = 1;
-      bars.forEach((bar, i) => {
-        // Anchor months on day one to avoid rolling over on the 29th–31st.
-        const date = new Date(today);
-        if (byMonth) date.setUTCMonth(date.getUTCMonth() + i - 6, 1);
-        else date.setUTCDate(date.getUTCDate() + i - 6);
-        const day = date.toISOString().slice(0, 10), key = day.slice(0, 7);
-        const n = (byMonth ? totals.get(key) : net.get(day)) || 0;
-        bar.label.textContent = byMonth ? fmt(day, { month: 'short' }) : fmt(day, { weekday: 'narrow' }) + '.';
+      const count = byMonth ? 6 : 7;
+      plot.classList.toggle('l-months', byMonth);
+      if (byMonth) bars[6].button.remove();
+      else if (plot.childElementCount === 6) plot.append(bars[6].button);
+      prev.setAttribute('aria-label', byMonth ? '6 เดือนก่อน' : 'สัปดาห์ก่อน');
+      next.setAttribute('aria-label', byMonth ? '6 เดือนถัดไป' : 'สัปดาห์ถัดไป');
+      next.disabled = offset === 0;
+      if (byMonth) {
+        const short = { month: 'short', year: '2-digit' };
+        range.textContent = fmt(monthDay(0), short) + ' – ' + fmt(monthDay(5), short);
+        prev.disabled = monthDay(0) <= '1900-01-01';
+      } else {
+        week = calendarWeek(anchor, today, offset);
+        const first = week[0].day, last = week[6].day;
+        const short = { day: 'numeric', month: 'short' };
+        range.textContent = fmt(first, first.slice(0, 7) === last.slice(0, 7) ? { day: 'numeric' } : short) + '–' + fmt(last, short);
+        prev.disabled = first <= '1900-01-01';
+      }
+      selected = picked ?? (byMonth || offset ? count - 1 : week.findIndex(d => d.day === anchor));
+      let max = 1, sum = 0;
+      const visible = bars.slice(0, count);
+      visible.forEach((bar, i) => {
+        const day = byMonth ? monthDay(i) : week[i].day;
+        const key = day.slice(0, 7), future = !byMonth && week[i].future;
+        const n = future ? 0 : (byMonth ? totals.get(key) : net.get(day)) || 0;
+        bar.button.disabled = future;
+        if (!byMonth && week[i].today) bar.button.setAttribute('aria-current', 'date');
+        else bar.button.removeAttribute('aria-current');
+        bar.label.textContent = byMonth ? fmt(day, { month: 'short' }) : week[i].label;
         bar.title = byMonth ? thaiM(key) : day === today
           ? 'วันนี้ (' + bar.label.textContent + ' ' + fmt(day, { day: 'numeric', month: 'short' }) + ')' : thai(day);
-        bar.money = (n > 0 ? '+' : '') + thb(n);
+        sum += n;
+        bar.money = future ? 'ยังไม่ถึงวัน' : signed(n);
         bar.button.setAttribute('aria-label', bar.title + ' ' + bar.money);
         bar.button.classList.toggle('neg', n < 0);
         bar.size = Math.abs(n);
         max = Math.max(max, bar.size);
       });
-      for (const bar of bars) bar.fill.style.height = Math.max(12, 100 * bar.size / max) + '%';
+      total.textContent = (byMonth ? 'รวม 6 เดือน: ' : 'รวม 7 วัน: ') + signed(sum);
+      // Existing nodes interpolate height. Rebuilt charts and equal-height periods
+      // (including empty weeks) have no previous CSS height to transition from.
+      let resized = false;
+      for (const bar of visible) {
+        const height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
+        if (bar.height !== height) resized = true;
+        bar.height = height;
+        bar.fill.style.height = height;
+      }
+      plot.classList.remove('l-rise');
+      if (!still() && (plot.isConnected ? !resized : changedMonth)) {
+        if (plot.isConnected) void plot.offsetHeight;
+        plot.classList.add('l-rise');
+      }
       select();
     }
     draw();
     return bx('l-card l-profit',
       bx(RC, bx('', el('h2', 'กำไรขับรถสุทธิ'), el('div', 'แตะแท่งกราฟเพื่อดูยอดจริง', 'l-sub')), bx('seg-mini', ...modes)),
-      at(bx('chart-tooltip', tip, value), { role: 'status' }),
-      bx('bar-chart', ...bars.map(b => b.button)));
+      nav, total, at(bx('chart-tooltip', tip, value), { role: 'status' }), plot);
   }
 
   function buildIncomeCard(m) {
@@ -542,10 +664,10 @@ function mount(dr) {
   }
 
   function buildBills(m) {
-    const w = bx('l-card',
-      bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : 'จ่ายครบแล้ว', 'l-sub tabular')), bt('+ เพิ่มบิล', () => editBill(), 'l-pri')),
-      infoHint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้'));
     const all = [...m.carry, ...m.bills];
+    const w = bx('l-card',
+      bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : all.length ? 'จ่ายครบแล้ว' : '', 'l-sub tabular')), bt('+ เพิ่มบิล', () => editBill(), 'l-pri')),
+      infoHint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้'));
     if (!all.length) { w.append(el('p', 'ยังไม่มีบิล แตะ "+ เพิ่มบิล"', 'l-sub mt-2')); return w; }
     const list = bx('l-list');
     for (const b of all) {
@@ -581,7 +703,7 @@ function mount(dr) {
     w.append(list); return w;
   }
 
-  function buildExpenses(m) {
+  function buildExpenses(m, learned) {
     const w = bx('l-card', bx(RC, el('h2', 'จดรายจ่าย')), infoHint('จดเฉพาะยอดที่ยังไม่ได้หักในจดวันนี้หรือบิลจริง', 'l-exp-hint')), c = entryCtl('expense'), chs = [], chips = bx('flex flex-wrap gap-1.5 my-2.5');
     for (const [lbl, k, n, cat] of [['+ 🍜 อาหาร', 'expense', 'อาหาร', categories[1]], ['+ ☕ กาแฟ', 'expense', 'กาแฟ', categories[1]], ['+ 💳 บัตรเครดิต/ผ่อนของ', 'card', 'บัตรเครดิต/ผ่อนของ', ''], ['+ 🐷 ออมเงิน', 'deposit', 'ออมเงิน', '']]) {
       const b = bt(lbl, () => { c.tSel.inp.value = k; c.nm.inp.value = n; if (cat) c.cat.inp.value = cat; c.sync(); for (const x of chs) at(x, { 'aria-pressed': String(x === b) }); c.amt.inp.focus(); }, 'l-chip', { 'aria-pressed': 'false' });
@@ -621,12 +743,12 @@ function mount(dr) {
           if (!byDay.has(r.date)) byDay.set(r.date, []);
           byDay.get(r.date).push(r);
         }
-        const rowIcon = r => {
+        const rowIcon = (r, group) => {
           if (r.kind === 'payment') return ['is-bill', receiptIco()];
           if (r.kind === 'deposit' || r.kind === 'withdraw') return ['is-sav', presetIco('saving')];
           if (r.kind === 'card') return ['is-exp', presetIco('card')];
-          const map = { [categories[0]]: 'home', [categories[1]]: 'food', [categories[2]]: 'bolt', [categories[4]]: 'bag' };
-          return ['is-exp', presetIco(map[r.category] || 'other')];
+          const icons = ['food', 'bus', 'bag', 'home', 'heart', 'other'];
+          return ['is-exp', presetIco(icons[SUB_CATEGORIES.indexOf(group)] || 'other')];
         };
         const mkAct = (lbl, ico, cls, fn, name) => {
           const b = bt('', fn, 'l-st-btn ' + cls, { 'aria-label': lbl, title: lbl + ' · ' + name });
@@ -654,13 +776,14 @@ function mount(dr) {
           const grp = bx('l-st-grp',
             bx('l-st-day', el('span', dayLbl, 'l-st-dlbl'), el('span', [dayRows.length + ' รายการ', ...parts].join(' · '), 'l-st-dsum tabular')));
           for (const r of dayRows) {
-            const [icoCls, icoSvg] = rowIcon(r);
+            const group = ['expense', 'payment', 'refund'].includes(r.kind) ? classifyLifeSubCategory(r, learned) : '';
+            const [icoCls, icoSvg] = rowIcon(r, group);
             const icoBox = bx('l-st-ico ' + icoCls, icoSvg);
             at(icoBox, { 'aria-hidden': 'true' });
             const isPos = r.kind === 'deposit' || r.kind === 'refund';
             const isMemo = r.kind === 'card';
             const tagCls = isPos ? 'l-p-ok' : r.kind === 'payment' ? 'l-p-w' : 'l-p-o';
-            const subInfo = [r.category, r.note].filter(Boolean).join(' · ');
+            const subInfo = [group || r.category, splitLifeNote(r.note).text].filter(Boolean).join(' · ');
             const meta = bx('l-st-meta', pl(types[r.kind], 'l-st-tag ' + tagCls), ...(subInfo ? [el('span', subInfo, 'l-st-sub')] : []));
             const amtStr = isPos ? '+' + thb(r.amount) : isMemo ? thb(r.amount) : '-' + thb(r.amount);
             const amtEl = el('strong', amtStr, 'l-st-amt ' + TB + (isPos ? ' is-pos' : isMemo ? ' is-memo' : ''));
@@ -681,74 +804,145 @@ function mount(dr) {
     return w;
   }
 
-  function buildPlusCard(m, isPlus) {
-    const [cH, cF, cU, cC, cL, cO] = categories, bLbl = Object.fromEntries(bMeta), over = m.progress.filter(p => p.over);
-    const segs = [
-      ['เงินออม', Math.max(0, m.savings), '#8DB196', 'l-mps'],
-      ['กินอยู่/ทั่วไป', Math.max(0, m.byCategory[cF] + m.byCategory[cL] + m.byCategory[cO]), '#D8B06B', 'l-mph'],
-      ['ที่พัก/บิล/ผ่อน', Math.max(0, m.byCategory[cH] + m.byCategory[cU] + m.byCategory[cC]), '#9AA3B0', 'l-mpl']
-    ];
-    const colors = ['var(--sage)', 'var(--lh)', 'var(--slate)'];
-    const tot = segs.reduce((a, s) => a + s[1], 0), NS = 'http://www.w3.org/2000/svg', mk = (t, a) => at(document.createElementNS(NS, t), a);
-    const svg = mk('svg', { viewBox: '0 0 140 140', class: 'l-donut', role: 'img', 'aria-label': 'สัดส่วนการใช้เงินและออมเดือนนี้' });
-    svg.append(mk('circle', { cx: 70, cy: 70, r: 52, fill: 'none', stroke: 'var(--lf)', 'stroke-width': 20 }));
-    const dSeg = !isPlus && !tot ? segs.map((s, i) => [s[0], [28, 42, 30][i], s[2], s[3]]) : segs;
-    const dTot = dSeg.reduce((a, s) => a + s[1], 0);
-    let sel = -1, a0 = -Math.PI / 2;
-    const arcs = [], pills = [], cT = el('span', tot ? 'ใช้และออมรวม' : 'ยังไม่มีรายจ่าย'), cV = el('b', thb(tot)), cP = el('span', '');
-    const fitTotal = () => cV.classList.toggle('l-wide', cV.textContent.length > 8);
-    fitTotal();
-    const select = i => {
-      sel = sel === i ? -1 : i;
-      arcs.forEach((a, k) => a && at(a, { 'stroke-width': sel === k ? 24 : 20 }));
-      pills.forEach((p, k) => at(p, { 'aria-pressed': String(sel === k) }));
-      if (sel < 0) { cT.textContent = tot ? 'ใช้และออมรวม' : 'ยังไม่มีรายจ่าย'; cV.textContent = thb(tot); cP.textContent = ''; }
-      else { const [l, v] = segs[sel]; cT.textContent = l; cV.textContent = thb(v); cP.textContent = (tot ? Math.round(v / tot * 100) : 0) + '%'; }
-      fitTotal();
-    };
-    const pt = a => [(70 + 52 * Math.cos(a)).toFixed(1), (70 + 52 * Math.sin(a)).toFixed(1)];
-    dSeg.forEach(([l, v, col], i) => {
-      if (!dTot || !v) return;
-      const sp = Math.min(2 * Math.PI - .002, v / dTot * 2 * Math.PI), a1 = a0 + sp, [x1, y1] = pt(a0), [x2, y2] = pt(a1), [mx, my] = pt(a0 + sp / 2);
-      // The viewBox remains 140 units. Report the touch midpoint in CSS pixels.
-      const arc = mk('path', { d: `M${x1} ${y1} A52 52 0 ${sp > Math.PI ? 1 : 0} 1 ${x2} ${y2}`, fill: 'none', stroke: col, 'stroke-width': 20, 'pointer-events': 'stroke', 'data-mid': `${mx * 120 / 140},${my * 120 / 140}`, class: isPlus ? 'l-darc' : '' });
-      arc.style.stroke = colors[i];
-      if (isPlus) {
-        at(arc, { role: 'button', tabindex: '0', 'aria-label': l + ' ' + Math.round(v / dTot * 100) + '% ' + thb(v) });
-        arc.onclick = () => select(i);
-        arc.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } };
-      }
-      a0 = a1; arcs[i] = arc; svg.append(arc);
-    });
-    const dWrap = bx('l-dwrap', svg, bx('l-dcen', cT, cV, cP)), pRow = bx('l-legend');
-    segs.forEach(([l, v, , cls], i) => {
-      const dot = el('span', null, 'l-dot'), p = bt('', () => isPlus && select(i), 'l-mp leg-row ' + cls, { 'aria-pressed': 'false' });
-      dot.style.background = colors[i];
-      p.append(dot, el('span', l), el('span', (tot ? Math.round(v / tot * 100) : 0) + '%', TB), el('span', thb(v), TB));
-      if (!isPlus) p.tabIndex = -1;
-      pills.push(p); pRow.append(p);
-    });
-    const chart = bx('l-chart', dWrap, pRow);
+  let allocationMode = false;
+  function buildPlusCard(m, isPlus, learned, today) {
+    const cC = categories[3], bLbl = Object.fromEntries(bMeta), over = m.progress.filter(p => p.over);
+    const insight = lifeInsight(m, learned, month, today);
+    const { spent, biggest, days, income, retained, net, refunds } = insight;
+    const percent = (value, total) => (total ? Math.round(100 * value / total) : 0) + '%';
+    const period = month === today.slice(0, 7) ? 'เดือนนี้' : thaiM(month);
+    const fact = spent ? period + (refunds ? ' ก่อนหักเงินคืน' : '') + 'หนักสุดที่ ' + biggest.label + ' ' + percent(biggest.value, spent)
+      + ' (' + thb(biggest.value) + ' · เฉลี่ยวันละ ' + thb(Math.round(biggest.value / days / 100) * 100) + ')'
+      : 'ยังไม่มีรายจ่าย ลองจดรายการแรกเพื่อดูสัดส่วน';
+    const splitFact = income <= 0 ? 'ยังไม่มีเงินเข้าสุทธิให้เทียบสัดส่วน'
+      : net > income ? 'จ่ายเกินเงินเข้า ' + thb(net - income) + ' · แสดงสัดส่วนจากยอดจ่ายจริง'
+        : 'เก็บออมและเงินเหลือคิดเป็น ' + percent(retained, income) + ' ของเงินเข้า' + period;
     const pb = el('span', null, 'l-pb');
     pb.append(sparkleIco(), el('span', 'Life Insight · Plus'));
     const card = bx('l-card l-plus', bx(RC, pb, el('span', isPlus ? 'สมาชิก Plus' : '฿249/ปี', 'l-sub ' + TB)));
+    const colors = ['#30B087', '#829FCC', '#F18474', '#DEB668', '#75CFBF', '#ADA0D4'];
     if (!isPlus) {
-      const fact = over.length ? 'เดือนนี้เกินงบ ' + over.length + ' หมวด (' + over.map(p => bLbl[p.key]).join(', ') + ')'
-        : m.carry.length ? 'มีบิลเลยกำหนด ' + m.carry.length + ' รายการ รวม ' + thb(m.arrears)
-          : m.pending ? 'มีบิลรอจ่ายเดือนนี้รวม ' + thb(m.pending)
-            : m.budget?.saving ? 'ออมได้แล้ว ' + Math.round(Math.max(0, m.savings) / m.budget.saving * 100) + '% ของเป้าเดือนนี้'
-              : 'เดือนนี้จดไปแล้ว ' + m.actual.length + ' รายการ';
+      const preview = ['ค่ากินอยู่', 'บิล/ค่าบ้าน', 'อื่นๆ'].map((label, i) => ({ label, value: [420000, 300000, 280000][i] }));
       const cta = bt('', () => dr.openPlus(), 'l-gold');
       cta.append(sparkleIco(), el('span', 'ปลดล็อก Life Insight · ฿249/ปี'));
-      card.append(at(bx('l-blur', chart), { 'aria-hidden': 'true' }), el('p', fact, 'l-fact'), cta);
+      card.append(at(bx('l-blur', donut(preview, colors, false)), { 'aria-hidden': 'true', inert: '' }),
+        el('p', fact, 'l-fact'), cta);
       return card;
     }
+    const body = bx('l-insight');
+    const modes = ['จ่ายไปกับอะไร', 'แบ่งเงินเดือนนี้'].map((label, index) => bt(label, () => {
+      allocationMode = Boolean(index);
+      draw();
+    }));
+    const switches = at(bx('l-switch', ...modes), { role: 'group', 'aria-label': 'มุมมอง Life Insight' });
+    function draw() {
+      modes.forEach((button, i) => at(button, { 'aria-pressed': String(Boolean(i) === allocationMode) }));
+      const summary = el('p', allocationMode ? splitFact : fact, 'l-fact', { role: 'status' });
+      const parts = allocationMode ? insight.allocation : insight.groups;
+      const palette = allocationMode ? [colors[1], colors[3], colors[0]] : colors;
+      body.replaceChildren(donut(parts, palette, !allocationMode), summary);
+    }
+    card.append(switches, body);
+    draw();
+
+    function donut(parts, palette, drill) {
+      const total = parts.reduce((sum, p) => sum + p.value, 0);
+      const svg = svgEl('svg', { viewBox: '0 0 140 140', class: 'l-donut', role: 'group',
+        'aria-label': drill ? 'รายจ่ายแยกตามหมวด' : 'สัดส่วนการแบ่งเงิน' });
+      const defs = svgEl('defs', {});
+      svg.append(defs);
+      if (!total) svg.append(svgEl('circle', { cx: 70, cy: 70, r: 52, fill: 'none', stroke: 'var(--lf)', 'stroke-width': 17 }));
+      const title = el('span'), amount = el('b', null, TB), pct = el('span');
+      const center = at(bx('l-dcen', title, amount, pct), { 'aria-live': 'polite' });
+      const legend = bx('l-legend'), detail = bx('l-top-payments');
+      const chart = bx('l-chart', bx('l-dwrap', svg, center), legend);
+      const controls = [];
+      let selected = null;
+      function select(part) {
+        selected = part === selected ? null : part;
+        for (const { item, arc, pill, shape } of controls) {
+          const active = item === selected;
+          at(pill, { 'aria-pressed': String(active) });
+          if (arc) at(arc, { d: shape(active ? 11 : 8.5), 'aria-pressed': String(active) });
+        }
+        title.textContent = selected?.label || (drill ? (refunds ? 'ก่อนหักคืน' : 'จ่ายรวม') : 'รวม');
+        amount.textContent = thb(selected?.value ?? total);
+        amount.style.setProperty('--chars', amount.textContent.length);
+        pct.textContent = selected ? percent(selected.value, total) : '';
+        detail.replaceChildren();
+        if (!selected || !drill) return;
+        detail.append(el('strong', 'จ่ายมากสุด · ' + selected.label));
+        for (const item of topPurchases(selected.rows)) {
+          detail.append(bx('l-top-line', el('span', item.title), el('span', item.count + ' ครั้ง', TB),
+            el('b', thb(item.amount), TB)));
+        }
+      }
+      // Filled sectors with rounded corners leave true gaps, even over a gradient card.
+      const pt = (a, r = 52) => [(70 + r * Math.cos(a)).toFixed(3), (70 + r * Math.sin(a)).toFixed(3)];
+      function sector(start, span, half) {
+        const outer = 52 + half, inner = 52 - half;
+        const full = span === 2 * Math.PI;
+        const gap = full ? 0 : Math.min(.028, span * .12);
+        const a = start + gap, b = start + span - gap;
+        const corner = full ? 0 : Math.min(4, (b - a) * inner * .28);
+        const u = corner / outer, v = corner / inner;
+        const arc = (r, trim, sweep, end) => 'A' + r + ' ' + r + ' 0 ' +
+          (b - a - 2 * trim > Math.PI ? 1 : 0) + ' ' + sweep + ' ' + pt(end, r);
+        if (full) return [outer, inner].map(r => 'M70 ' + (70 - r) + 'a' + r + ' ' + r + ' 0 1 1 0 ' +
+          2 * r + 'a' + r + ' ' + r + ' 0 1 1 0 ' + (-2 * r) + 'Z').join('');
+        return 'M' + pt(a + u, outer) + arc(outer, u, 1, b - u)
+          + 'Q' + pt(b, outer) + ' ' + pt(b, outer - corner)
+          + 'L' + pt(b, inner + corner) + 'Q' + pt(b, inner) + ' ' + pt(b - v, inner)
+          + arc(inner, v, 0, a + v) + 'Q' + pt(a, inner) + ' ' + pt(a, inner + corner)
+          + 'L' + pt(a, outer - corner) + 'Q' + pt(a, outer) + ' ' + pt(a + u, outer) + 'Z';
+      }
+      let a0 = -Math.PI / 2;
+      parts.forEach((item, i) => {
+        const { label, value } = item;
+        if (drill && !value) return;
+        const color = palette[i], ratio = percent(value, total);
+        let arc, shape;
+        if (value) {
+          const span = value / total * 2 * Math.PI, start = a0;
+          const [mx, my] = pt(start + span / 2);
+          shape = half => sector(start, span, half);
+          const id = 'life-slice-' + i;
+          const gradient = svgEl('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 40, y1: 8, x2: 90, y2: 132 });
+          for (const [offset, tone] of [[0, 'white'], [.52, ''], [1, '#586DA0']]) {
+            gradient.append(svgEl('stop', { offset, 'stop-color': tone ? 'color-mix(in srgb,' + color + ' 78%,' + tone + ')' : color }));
+          }
+          defs.append(gradient);
+          arc = svgEl('path', {
+            fill: 'url(#' + id + ') ' + color, color, stroke: 'none', 'fill-rule': 'evenodd',
+            'data-mid': [mx * 120 / 140, my * 120 / 140], class: isPlus ? 'l-darc' : ''
+          });
+          if (isPlus) {
+            at(arc, { role: 'button', tabindex: '0', 'aria-label': label + ' ' + ratio + ' ' + thb(value) });
+            arc.onclick = () => select(item);
+            arc.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(item); } };
+          }
+          a0 += span;
+          svg.append(arc);
+        }
+        const dot = el('span', null, 'l-dot');
+        dot.style.background = color;
+        const pill = bt('', () => select(item), 'l-mp leg-row');
+        pill.append(dot, el('span', label), el('span', ratio, TB), el('span', thb(value), TB));
+        if (!isPlus) { pill.disabled = true; pill.tabIndex = -1; }
+        controls.push({ item, arc, pill, shape });
+        legend.append(pill);
+      });
+      if (drill && !total) legend.append(el('strong', 'เริ่มจากจดไว'), el('span', 'เช่น กาแฟ 60', 'l-sub'));
+      select(null);
+      return bx('l-chart-block', chart, detail);
+    }
+
     const burden = m.bills.reduce((a, b) => a + (b.paid ? b.paid.amount : 0), 0) + m.outstanding;
     const creditB = [...m.carry, ...m.bills].reduce((a, b) => a + (b.version.category === cC && (b.paid || b.version.active) ? (b.paid?.amount ?? b.version.amount) : 0), 0);
-    const totIn = m.profit + m.salary + m.income, ratio = totIn > 0 && burden ? Math.round(burden / totIn * 100) + '% ของเงินเข้า' : '', savT = m.budget?.saving ?? 0;
+    const ratio = income > 0 && burden ? Math.round(burden / income * 100) + '% ของเงินเข้า' : '', savT = m.budget?.saving ?? 0;
     const savSub = savT ? (m.savings >= savT ? 'ถึงเป้าออม ' + thb(savT) + ' แล้ว ✓' : Math.round(Math.max(0, m.savings) / savT * 100) + '% ของเป้า ' + thb(savT) + ' · เหลือ ' + thb(savT - m.savings)) : 'ตั้งเป้าออมในแผนเดิมเพื่อติดตาม';
     const r2 = (t, s, v) => bx('flex items-center justify-between gap-2 py-2 text-sm', bx('', el('div', t, 'font-bold'), el('div', s, 'l-sub')), el('strong', thb(v), TB));
-    card.append(chart, bx('l-split',
+    card.append(bx('l-split',
       bx('py-2 text-sm', el('div', 'หมวดเกินงบเดือนนี้', 'font-bold'),
         over.length ? bx('flex flex-wrap gap-1.5 mt-1', ...over.map(p => pl(bLbl[p.key] + ' +' + thb(p.actual - p.target), 'l-p-l ' + TB)))
           : el('div', m.budget ? 'ยังไม่เกินงบทุกหมวด ✓' : 'ยังไม่ตั้งงบในแผนเดิม', 'l-sub')),
@@ -950,13 +1144,12 @@ function mount(dr) {
     let selectedIdx = 0;
     let editing = false;
     let voiceOverride = null;
-    let showFallback = false;
+    let batch = [];
     let voiceStatusText = '';
     let voiceStatusErr = false;
     let voiceSid = 0;
     let rec = null;
     let listening = false;
-    let voiceConsumed = false;
     let sheetToastTimer = null;
     let sheetErrText = '';
     let activeChipVal = null;
@@ -1014,7 +1207,7 @@ function mount(dr) {
       dr.openPlus();
     }
 
-    let micBtnRef = null, vStatRef = null, vBadgeWrapRef = null, amtInpRef = null, subBtnRef = null;
+    let micBtnRef = null, vStatRef = null, vBadgeWrapRef = null, amtInpRef = null;
 
     function syncVoiceUI() {
       if (micBtnRef) {
@@ -1061,7 +1254,148 @@ function mount(dr) {
       syncVoiceUI();
     }
 
+    const textInput = el('input', null, 'l-ql-fbinp', {
+      type: 'text', maxLength: 1000, autocomplete: 'off', enterkeyhint: 'go',
+      placeholder: 'เช่น ข้าวมันไก่ 60 กาแฟ 85 ออมเงิน 500',
+      'aria-label': 'พิมพ์หรือใช้ไมค์คีย์บอร์ด'
+    });
+    const split = () => applyTranscript(textInput.value);
+    textInput.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); split(); }
+    };
+
+    function cancelBatch() {
+      stopVoice(false);
+      batch = [];
+      textInput.value = '';
+      setErr('');
+      renderBody();
+      body.scrollTop = 0;
+    }
+
+    const choice = row => row.kind + '|' + (row.subCategory || '');
+    function renderBatch() {
+      const card = bx('l-batch');
+      const heading = el('h3', 'พบ ' + batch.length + ' รายการ · ตรวจแล้วกดบันทึกทีเดียว', '', { tabindex: '-1' });
+      card.append(heading, el('p', 'ถ้าเปลี่ยนหมวด ครั้งหน้าจะจำให้'));
+      const summary = el('div', '', 'l-batch-total tabular', { 'aria-live': 'polite' });
+      const confirm = bt('✓ บันทึกทั้งหมด (' + batch.length + ' รายการ)', saveBatch, 'l-batch-save');
+      function updateTotals() {
+        const sums = { expense: 0, deposit: 0, card: 0 };
+        let valid = true;
+        for (const row of batch) {
+          try {
+            const amount = satang(row.amount);
+            if (!row.title.trim() || !amount) valid = false;
+            sums[row.kind] += amount;
+          } catch { valid = false; }
+        }
+        confirm.disabled = !valid;
+        summary.textContent = valid ? [
+          sums.expense && 'จ่าย ' + thb(sums.expense),
+          sums.deposit && 'ออม ' + thb(sums.deposit),
+          sums.card && 'บัตร (ช่วยจำ) ' + thb(sums.card)
+        ].filter(Boolean).join(' · ') : 'ตรวจชื่อและยอดเงินให้ครบ ทศนิยมไม่เกิน 2 ตำแหน่ง';
+      }
+      for (const [i, row] of batch.entries()) {
+        const suffix = batch.length > 1 ? ' รายการที่ ' + (i + 1) : '';
+        const name = el('input', null, '', { 'aria-label': 'ชื่อรายการ' + suffix, maxlength: 80, autocomplete: 'off' });
+        name.value = row.title;
+        name.oninput = () => { row.title = name.value; updateTotals(); };
+        const amount = el('input', null, 'tabular', { 'aria-label': T_AMT + suffix, inputmode: 'decimal', maxlength: 12, autocomplete: 'off' });
+        amount.value = row.amount;
+        const price = bx('l-batch-price', el('span', '฿'), amount);
+        const line = bx('l-batch-line', name, price);
+        const fitAmount = () => line.classList.toggle('is-long', amount.value.length > 5);
+        fitAmount();
+        amount.oninput = () => { row.amount = amount.value.trim(); fitAmount(); updateTotals(); };
+        const select = el('select', null, '', { 'aria-label': 'ประเภทและหมวด รายการที่ ' + (i + 1) });
+        for (const cat of SUB_CATEGORIES) select.add(new Option('รายจ่าย · ' + cat, 'expense|' + cat));
+        select.add(new Option('บัตร/ผ่อน', 'card|'));
+        select.add(new Option('ฝากออม', 'deposit|'));
+        select.value = choice(row);
+        // Keep the original housing and utility budgets distinct under a single UI label.
+        const budget = el('select', null, 'l-batch-budget', { 'aria-label': 'หมวดงบสำหรับบิล รายการที่ ' + (i + 1) });
+        for (const c of [categories[0], categories[2], categories[5]]) budget.add(new Option('งบ · ' + c, c));
+        const previewRow = bx('l-batch-row', line);
+        const syncBudget = () => {
+          if (row.subCategory !== 'บิล/ค่าบ้าน') { budget.remove(); return; }
+          budget.value = row.category;
+          previewRow.append(budget);
+        };
+        budget.onchange = () => { row.category = budget.value; };
+        select.onchange = () => {
+          [row.kind, row.subCategory] = select.value.split('|');
+          row.category = row.kind === 'expense' ? ledgerCategory(row.subCategory, row.originalBudget) : '';
+          syncBudget();
+          updateTotals();
+        };
+        const remove = bt('', () => {
+          batch.splice(i, 1);
+          if (!batch.length) { cancelBatch(); return; }
+          const next = renderBatch();
+          card.replaceWith(next);
+          next.querySelectorAll('.l-batch-line select')[Math.min(i, batch.length - 1)].focus({ preventScroll: true });
+        }, 'l-batch-cut', { 'aria-label': 'ตัดรายการที่ ' + (i + 1) + ' ออก' });
+        remove.append(mkThin('l-tico', [['path', { d: 'M6 6l12 12M18 6 6 18' }]]));
+        previewRow.append(bx('l-batch-line', select, remove));
+        syncBudget();
+        card.append(previewRow);
+      }
+      updateTotals();
+      card.append(summary, confirm, bt('ยกเลิก', cancelBatch, 'l-gho'));
+      return card;
+    }
+
+    async function saveBatch() {
+      if (!batch.length || busy || !dr.active()) return;
+      stopVoice(false);
+      setErr('');
+      const date = defD();
+      const items = batch.map(({ title, amount, kind, category, subCategory }) => ({
+        name: title.trim(), amount: satang(amount), kind, category, date, note: subCategoryNote(subCategory)
+      }));
+      const edits = batch.filter(r => r.initial !== choice(r) || r.originalBudget !== r.category);
+      const before = previous;
+      let undoLearn;
+      const ok = await save(data => {
+        for (const item of items) post(data, item);
+        return data;
+      }, 'บันทึกแล้ว ' + items.length + ' รายการ', 1, () => {}, ({ undoFn }) => {
+        if (undoFn) {
+          undoLearn = learnCorrections(dr.scope, edits);
+          if (undoLearn === false) toast.firstChild.append(' · จำหมวดในเครื่องไม่ได้');
+          if (ov.isConnected) close(0);
+        } else if (undoLearn) undoLearn();
+        render(1, undoFn ? before : previous);
+        const hero = panel.querySelector('.l-hero');
+        const rect = hero.getBoundingClientRect();
+        const space = toast.getBoundingClientRect().top - 12;
+        if (rect.top < 8 || rect.bottom > space) {
+          const top = window.scrollY + rect.top - Math.max(8, (space - rect.height) / 2);
+          window.scrollTo({ top, behavior: still() ? 'instant' : 'smooth' });
+        }
+        (toast.querySelector('button') || fab).focus({ preventScroll: true });
+      });
+      if (!ok) setErr(toast.textContent || 'บันทึกไม่ได้ กรุณาลองอีกครั้ง');
+    }
+
     function applyTranscript(rawText) {
+      stopVoice(false);
+      textInput.value = rawText;
+      setErr('');
+      batch = parseLifeVoiceBatch(rawText, loadLearned(dr.scope)).map(row => ({
+        ...row, initial: choice(row), originalBudget: row.category
+      }));
+      if (batch.length) {
+        voiceOverride = null;
+        activeChipVal = null;
+        renderBody();
+        body.scrollTop = 0;
+        body.querySelector('.l-batch h3').focus({ preventScroll: true });
+        return;
+      }
+      // Preserve the preset/chip fallback when the user only supplied a name.
       const parsed = parseLifeVoice(rawText);
       if (!parsed.transcript) {
         voiceStatusText = 'ยังไม่มีข้อความให้แกะ กรุณาลองพูดหรือพิมพ์อีกครั้ง';
@@ -1085,14 +1419,11 @@ function mount(dr) {
       selectedIdx = nextIdx;
       activeChipVal = null;
       voiceOverride = parsed;
-      voiceStatusText = parsed.ok
-        ? 'เติมพรีวิวแล้ว ตรวจสอบและกดปุ่มบันทึกด้านล่าง'
-        : 'ยังไม่พบจำนวนเงิน กรุณากดชิปหรือพิมพ์ยอดด้านล่าง';
-      voiceStatusErr = !parsed.ok;
+      voiceStatusText = 'ยังไม่พบจำนวนเงิน กรุณากดชิปหรือพิมพ์ยอดด้านล่าง';
+      voiceStatusErr = true;
       setErr('');
       renderBody();
-      if (parsed.ok && subBtnRef) subBtnRef.focus({ preventScroll: true });
-      else if (amtInpRef) amtInpRef.focus({ preventScroll: true });
+      if (amtInpRef) amtInpRef.focus({ preventScroll: true });
     }
 
     function startVoice() {
@@ -1110,10 +1441,10 @@ function mount(dr) {
       }
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        showFallback = true;
-        voiceStatusText = '';
+        voiceStatusText = 'แตะช่องข้อความแล้วกดรูปไมค์บนคีย์บอร์ดมือถือเพื่อพูดแทนได้เลย';
         voiceStatusErr = false;
-        renderBody();
+        syncVoiceUI();
+        textInput.focus();
         return;
       }
       if (!navigator.onLine) {
@@ -1124,13 +1455,19 @@ function mount(dr) {
       }
       stopVoice(false);
       const sid = ++voiceSid;
-      voiceConsumed = false;
       try {
         const r = new SpeechRec();
         r.lang = 'th-TH';
         r.continuous = false;
         r.interimResults = true;
-        let finalBuf = '', lastInterim = '';
+        let lastInterim = '';
+        const finishSpeech = text => {
+          if (sid !== voiceSid || !dr.active()) return;
+          if (!text) { stopVoice(true); return; }
+          if (!isPlusNow()) consumeVoiceQuota(dr.scope, cur());
+          // applyTranscript invalidates this session before rendering any rows.
+          applyTranscript(text);
+        };
         r.onstart = () => {
           if (sid !== voiceSid) return;
           listening = true;
@@ -1140,34 +1477,16 @@ function mount(dr) {
         };
         r.onresult = ev => {
           if (sid !== voiceSid) return;
-          let interim = '';
-          for (let i = ev.resultIndex; i < ev.results.length; i++) {
-            const seg = String(ev.results[i][0]?.transcript || '').trim();
-            if (!seg) continue;
-            if (ev.results[i].isFinal) {
-              if (!finalBuf) finalBuf = seg;
-              else if (finalBuf !== seg && !finalBuf.endsWith(seg)) {
-                finalBuf = seg.startsWith(finalBuf) ? seg : finalBuf + ' ' + seg;
-              }
-            } else {
-              interim = seg;
-            }
-          }
-          if (interim) lastInterim = interim;
-          if (interim && !finalBuf) {
-            voiceStatusText = 'ได้ยิน: ' + interim;
-            voiceStatusErr = false;
-            syncVoiceUI();
-          }
-          if (finalBuf) {
-            if (!voiceConsumed && !isPlusNow()) {
-              consumeVoiceQuota(dr.scope, cur());
-              voiceConsumed = true;
-            }
-            const txt = finalBuf;
-            stopVoice(true);
-            applyTranscript(txt);
-          }
+          // Web Speech results contain the complete recognition session, including
+          // unchanged segments. Preserve repeated purchases, even at the same price.
+          const parts = Array.from(ev.results);
+          const text = parts.map(p => p[0]?.transcript?.trim()).filter(Boolean).join(' ');
+          if (!text) return;
+          if (parts.every(p => p.isFinal)) { finishSpeech(text); return; }
+          lastInterim = text;
+          voiceStatusText = 'ได้ยิน: ' + text;
+          voiceStatusErr = false;
+          syncVoiceUI();
         };
         r.onerror = ev => {
           if (sid !== voiceSid) return;
@@ -1184,20 +1503,7 @@ function mount(dr) {
           voiceStatusErr = code !== 'aborted';
           stopVoice(true);
         };
-        r.onend = () => {
-          if (sid !== voiceSid) return;
-          const spoken = finalBuf || lastInterim;
-          if (spoken) {
-            if (!voiceConsumed && !isPlusNow()) {
-              consumeVoiceQuota(dr.scope, cur());
-              voiceConsumed = true;
-            }
-            stopVoice(true);
-            applyTranscript(spoken);
-          } else {
-            stopVoice(true);
-          }
-        };
+        r.onend = () => finishSpeech(lastInterim);
         rec = r;
         r.start();
       } catch {
@@ -1317,35 +1623,15 @@ function mount(dr) {
       vStatRef = vStat;
       const voiceSection = bx('l-ql-vbox', bx('l-ql-vbar', micBtn, vBadgeWrap), vStat);
 
-      if (showFallback) {
-        const fbInp = el('input', null, 'l-ql-fbinp', {
-          type: 'text', maxLength: 120,
-          placeholder: 'เช่น กาแฟ 55 บาท หรือ ออมเงิน ห้าร้อย',
-          'aria-label': 'พิมพ์หรือใช้ไมค์คีย์บอร์ด'
-        });
-        const fbBtn = bt('แกะข้อความ', () => applyTranscript(fbInp.value), 'l-sec');
-        voiceSection.append(bx('l-ql-fb',
-          el('p', 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในแอป แตะช่องด้านล่างแล้วกดรูปไมค์บนคีย์บอร์ดมือถือพูดแทนได้เลยครับ', 'l-sub'),
-          bx('l-ql-fbrow', fbInp, fbBtn)));
-      }
-
-      if (voiceOverride) {
-        const badgeText = voiceOverride.kind === 'deposit' ? 'ออมเงิน'
-          : voiceOverride.kind === 'card' ? 'รูดบัตร (ช่วยจำ)'
-            : 'รายจ่าย · ' + voiceOverride.category;
-        const clrV = bt('ล้าง', () => {
-          voiceOverride = null;
-          voiceStatusText = '';
-          voiceStatusErr = false;
-          renderBody();
-        }, 'l-gho l-ql-vclr', { 'aria-label': 'ล้างข้อความเสียง' });
-        voiceSection.append(bx('l-ql-vprev',
-          bx('l-hd',
-            bx('inline-flex items-center gap-1.5 flex-wrap',
-              pl(badgeText, voiceOverride.kind === 'deposit' ? 'l-p-ok' : voiceOverride.kind === 'card' ? 'l-p-o' : 'l-p-w'),
-              el('span', 'ได้ยินว่า: "' + voiceOverride.transcript + '"', 'l-sub')),
-            clrV)));
-      }
+      voiceSection.append(bx('l-ql-fbrow', textInput, bt('แยกดู', split, 'l-sec')));
+      textInput.oninput = () => {
+        if (rec || voiceStatusText) stopVoice(false);
+        setErr('');
+        if (batch.length) {
+          batch = [];
+          body.querySelector('.l-batch').replaceWith(form);
+        }
+      };
 
       const grid = bx('l-ql-grid');
       presets.forEach((p, idx) => {
@@ -1387,8 +1673,7 @@ function mount(dr) {
         placeholder: activeKind === 'deposit' ? 'ยอดออม เช่น 500' : 'จำนวนเงิน (บาท)',
         'aria-label': T_AMT
       });
-      if (voiceOverride?.ok) amtInp.value = voiceOverride.amountText;
-      else if (activeChipVal != null) amtInp.value = String(activeChipVal);
+      if (activeChipVal != null) amtInp.value = String(activeChipVal);
       amtInpRef = amtInp;
 
       const chipRow = bx('l-ql-amts');
@@ -1413,7 +1698,6 @@ function mount(dr) {
       const subLabel = activeKind === 'deposit' ? 'บันทึกออม' : activeKind === 'card' ? 'บันทึกรูดบัตร' : 'บันทึกจ่าย';
       const subBtn = el('button', subLabel, 'l-pri l-ql-sub');
       subBtn.type = 'submit';
-      subBtnRef = subBtn;
 
       const hintTxt = activeKind === 'card'
         ? T_CARD
@@ -1435,6 +1719,7 @@ function mount(dr) {
         e.preventDefault();
         setErr('');
         try {
+          stopVoice(false);
           const rawAmt = amtInp.value.trim();
           const val = satang(rawAmt);
           requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
@@ -1452,6 +1737,7 @@ function mount(dr) {
             ({ msg, undoFn }) => showSheetToast(msg, undoFn)
           );
           if (ok && ov.isConnected) {
+            if (voiceOverride) textInput.value = '';
             voiceOverride = null;
             activeChipVal = null;
             voiceStatusText = '';
@@ -1464,7 +1750,7 @@ function mount(dr) {
         }
       };
 
-      body.replaceChildren(voiceSection, form);
+      body.replaceChildren(voiceSection, batch.length ? renderBatch() : form);
       syncVoiceUI();
     }
 
@@ -1496,7 +1782,7 @@ function mount(dr) {
       closeQL = null;
       abortQLMic = null;
       syncFab();
-      if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
     }
 
     closeQL = close;
@@ -1509,7 +1795,7 @@ function mount(dr) {
     clsBtn.focus();
   }
 
-  function render(keepScroll = 0) {
+  function render(keepScroll = 0, batchFrom) {
     const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
     const prev = bt('‹', () => step(-1), 'l-ico', { 'aria-label': 'เดือนก่อน' });
@@ -1525,7 +1811,8 @@ function mount(dr) {
     for (const [id, lbl] of [['bills', 'บิลจริง'], ['income', 'รายได้หลายทาง'], ['expense', 'จดรายจ่าย']]) {
       seg.append(bt(lbl, () => { tab = id; render(1); }, '', { role: 'tab', 'aria-selected': String(tab === id) }));
     }
-    const actions = tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m);
+    const learned = loadLearned(dr.scope);
+    const actions = tab === 'bills' ? buildBills(m) : tab === 'income' ? buildIncomes(m) : buildExpenses(m, learned);
     actions.prepend(seg);
     const guide = buildGuide(), amount = m.cash?.raw ?? m.balance, bars = [];
     show([
@@ -1534,10 +1821,10 @@ function mount(dr) {
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
       ...(guide ? [guide] : []),
       ...buildHero(m, amount), profitChart(snap.days, today), buildIncomeCard(m), buildBudgetCard(m, today, bars), actions,
-      buildPlusCard(m, Boolean(snap.plus)),
+      buildPlusCard(m, Boolean(snap.plus), learned, today),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     ], keepScroll);
-    updateVisuals(amount, bars);
+    updateVisuals(amount, m.cash, bars, batchFrom);
   }
   setOpen(1);
 }

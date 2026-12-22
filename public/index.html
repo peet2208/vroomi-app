@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-OrBrLgWueLm9zQrMv1wPwq2wfv0MqUdGS7kKPBld9f4=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-iclzmCpxHRHdmlC01Sm7QIUga6T2mAWuYBJwtZ5PkoE=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-iM5+hZsFh188R70GgC7Rt2z2NCEpV5CbeBSJ2/bUeIo=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-5TFTnUEnSBxCEyQ6gp/ajo7dbeTo6YBMyA57Z0KA0Xg=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -296,7 +296,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
 
     /* Warm Night-Driver Dark Mode (Thonomsaita at 2 AM) */
-    html:has(> body.dark-mode) { --bg-cream: #0D1411; }
+    html:has(> body.dark-mode) { color-scheme: dark; --bg-cream: #0D1411; }
     html, body, body > .max-w-md, #vroomi-life { background: var(--bg-cream); }
     body.dark-mode {
       color-scheme: dark;
@@ -3283,7 +3283,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div class="flex items-center justify-between text-[11px]">
             <button id="btn-inline-goal-edit" type="button" class="inline-flex items-center gap-1 text-[#75685c] cursor-pointer bg-transparent border-0 p-0">
               <span id="goal-kind-lbl">เป้ากำไรวันนี้</span>
-              <strong id="goal-target-lbl" class="text-[#489b75] tabular underline decoration-dashed underline-offset-2">฿1,000 ✎</strong>
+              <strong id="goal-target-lbl" class="text-[#489b75] tabular underline decoration-dashed underline-offset-2">฿1,000</strong>
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4-1L21 6a2.83 2.83 0 0 0-4-4L4 15z"/></svg>
             </button>
             <span id="goal-pct-lbl" class="font-bold text-[#489b75] tabular">0%</span>
           </div>
@@ -8709,7 +8710,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (dualSplitEl) dualSplitEl.classList.add('hidden');
           el.goalSection.classList.toggle('hidden', !goalOn);
           if (goalKindLbl) goalKindLbl.textContent = 'เป้ายอดขับวันนี้';
-          el.goalTargetLbl.textContent = `฿${fmt(goal)} ✎`;
+          el.goalTargetLbl.textContent = `฿${fmt(goal)}`;
           el.goalPctLbl.textContent = tPct + '%';
           el.goalBar.style.width = tPct + '%';
           el.goalBar.style.backgroundColor = tPct >= 100 ? '#489b75' : '#f2b44d';
@@ -8754,7 +8755,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         // Standard Close Shift Hero View
         if (goalKindLbl) goalKindLbl.textContent = 'เป้ากำไรวันนี้';
         el.goalSection.classList.toggle('hidden', !goalOn);
-        el.goalTargetLbl.textContent = `฿${fmt(goal)} ✎`;
+        el.goalTargetLbl.textContent = `฿${fmt(goal)}`;
         el.goalPctLbl.textContent = pct + '%';
         el.goalBar.style.width = pct + '%';
         el.goalBar.style.backgroundColor = goalBasis < 0 ? '#eb7a6b' : (pct >= 100 ? '#489b75' : '#f2b44d');
@@ -16360,6 +16361,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function accountDeletionKeys(ownerScope,personalKeys) {
         if(typeof ownerScope!=='string'||!ownerScope.startsWith('account:'))throw Error('invalid_scope');
         return [...personalKeys].map(k=>workspaceKey(ownerScope,k)).concat(
+          'vroomi_ny2570_seen_v1',
+          'vroomi_life_v1:'+ownerScope, 'vroomi_life_presets_v1:'+ownerScope,
+          'vroomi_life_guide_v1:'+ownerScope, 'vroomi_life_voice_v1:'+ownerScope, 'vroomi_life_cat_learn_v1:'+ownerScope,
           ['legacy','guest'].flatMap(source=>[
             'vroomi_trust_import_snapshot_v2:'+ownerScope+':'+source,
             'vroomi_trust_import_defer_v2:'+ownerScope+':'+source
@@ -16415,7 +16419,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           workspaceInvalid=true;syncReady=false;cloudUser=null;
           try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
           try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
-          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS).concat('vroomi_life_v1:'+ownerScope,'vroomi_life_presets_v1:'+ownerScope,'vroomi_life_voice_v1:'+ownerScope)){
+          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
             try{localStorage.removeItem(key);localStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
             try{sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
           }
@@ -22013,7 +22017,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-iclzmCpxHRHdmlC01Sm7QIUga6T2mAWuYBJwtZ5PkoE=';
+          module.integrity = 'sha256-5TFTnUEnSBxCEyQ6gp/ajo7dbeTo6YBMyA57Z0KA0Xg=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;
@@ -24115,6 +24119,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
         updateInstallmentBackFace();
       }
 
+      // Exclusive end covers every millisecond of January 3 in Bangkok.
+      function newYearCard() {
+        const preview = new URLSearchParams(location.search).get('ny2570') === '1';
+        const seen = 'vroomi_ny2570_seen_v1';
+        const now = Date.now();
+        if (!preview && (now < Date.parse('2027-01-01T08:00:00+07:00') ||
+            now >= Date.parse('2027-01-04T00:00:00+07:00') || readStoreRaw(seen))) return;
+        const theme = document.createElement('link');
+        theme.rel = 'stylesheet';
+        theme.href = '/ny2570.css';
+        theme.integrity = 'sha256-7OEh5RVzFBlK8IHlYvnQRO76JF9ZtDWQXQVgplFJa8c=';
+        theme.addEventListener('load', () => {
+          const card = document.createElement('script');
+          card.src = '/ny2570.js';
+          card.integrity = 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=';
+          if (!preview) card.dataset.seen = seen;
+          document.head.append(card);
+        }, { once: true });
+        document.head.append(theme);
+      }
+
       function initAll() {
         setupAllLiquidTabs();
         setupAccordions();
@@ -24150,6 +24175,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         let shieldSaved = readStoreRaw(SHIELD_KEY);
         let shieldEnabled = shieldSaved === null || shieldSaved === undefined ? true : shieldSaved !== '0';
         applyEyeShield(shieldEnabled);
+        newYearCard();
         document.getElementById('cfg-eye-shield-on')?.addEventListener('change', (e) => {
           const on = Boolean(e.target.checked);
           applyEyeShield(on);

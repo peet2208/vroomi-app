@@ -50,7 +50,7 @@ export function previewServer(enabled = false) {
       if (path === '/' || path === '/index.html') return send(200, await previewHTML(enabled), 'text/html; charset=utf-8');
       if (path === '/api/me') return send(200, '{"configured":false,"loggedIn":false}', mime.json);
       if (path === '/sw.js') return send(200, '// No offline cache in local preview', mime.js);
-      if (path === '/ev-charge-calc.js') return send(200, await asset('ev-charge-calc.js'), mime.js);
+      if (path === '/ev-charge-calc.js' || path === '/ny2570.js') return send(200, await asset(path.slice(1)), mime.js);
       if ((path === '/vroomi-life-app.js' || path === '/vroomi-life.js') && enabled) return send(200, (await bundle()).js, mime.js);
       if (path === '/vroomi-life-app.css' || path === '/vroomi-life.css') return enabled ? send(200,(await bundle()).css,mime.css) : send(404,'');
       const type = mime[path.split('.').pop()];
