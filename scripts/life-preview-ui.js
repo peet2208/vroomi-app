@@ -117,9 +117,11 @@ function mount(dr) {
     finish = () => paint(1);
     tick(begin);
   }
+  const fonts = document.getElementById('life-fonts');
   function setOpen(next) {
     if (open === next) return;
     open = next;
+    if (fonts) fonts.disabled = !open;
     document.body.classList.toggle('life-open', !!open);
     root.classList.toggle('hidden', !open);
     dr.tab.classList.toggle('active', !!open);
@@ -139,6 +141,7 @@ function mount(dr) {
     } catch (e) { warn(e); }
   }
   function release() {
+    if (fonts) fonts.disabled = true;
     stopMotion(); previous = null;
     closeQG?.(0);
     clearTimeout(timer); const was = open; open = 0;
@@ -323,11 +326,12 @@ function mount(dr) {
     counter.append(el('span'), el('small'));
     drawAmount(counter, amount);
     const lbl = bx('inline-flex items-center gap-1.5 flex-wrap text-sm font-semibold l-sub',
-      el('span', c ? c.label : 'ยอดสุทธิของเดือน', c && !c.verified ? 'l-estimate' : ''));
+      bx('inline-flex items-center gap-2', el('span', null, 'status-dot', { 'aria-hidden': 'true' }),
+        el('span', c ? c.label : 'ยอดสุทธิของเดือน')));
     if (c?.verified) lbl.append(pl('✓ ตรงเงินจริง', 'l-p-ok'));
     const recBtn = c ? bt('', () => openRec(m), 'l-rec', { 'aria-label': 'ปรับยอดให้ตรงเงินจริง' }) : null;
-    if (recBtn) recBtn.append(el('span', 'ปรับยอด'), pencilIco());
-    const card = bx('l-card l-hero',
+    if (recBtn) recBtn.append(pencilIco(), el('span', 'ปรับยอด'));
+    const card = bx('l-card l-hero' + (amount < 0 ? ' l-short' : ''),
       bx(RC, lbl, ...(recBtn ? [recBtn] : [])),
       counter);
     if (c) {
@@ -347,7 +351,7 @@ function mount(dr) {
         el('div', resParts.join(' + '), 'l-rhint sr-only', { id: 'l-reserves' }),
         infoHint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', 'l-hft-hint')
       ] : [el('div', 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular')]),
-      bx('inline-flex items-center gap-1.5 flex-wrap', pl('เก็บในเครื่อง', 'l-p-o'), el('span', 'ยังไม่ได้ซิงก์'))));
+      el('span', 'เก็บในเครื่อง · ยังไม่ได้ซิงก์', 'l-local')));
     return card;
   }
 

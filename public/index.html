@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.1.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-TiZSa495Yd1Ey5iZ5OR2f7TjWy+pzFa/RZdUgvYtj2Y=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-pd2V98oYuwlRGLsGRAmNIo74CKz0QA1Ge6LSwkDqbC8=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-RfvTfHQMxFCwIPrQ5zPt4Z60zZTbUxoS7eEzcTfDlBE=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-rXdDoLJ0zSR6s31jPZ46YvZYQpPB2vB+yr0gPH/88rU=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
+  <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap">
   <meta name="theme-color" content="#faf7f2">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -21995,7 +21997,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-pd2V98oYuwlRGLsGRAmNIo74CKz0QA1Ge6LSwkDqbC8=';
+          module.integrity = 'sha256-rXdDoLJ0zSR6s31jPZ46YvZYQpPB2vB+yr0gPH/88rU=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;

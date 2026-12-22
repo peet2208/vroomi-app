@@ -138,8 +138,18 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
         )
         page.reload(wait_until='domcontentloaded')
         page.wait_for_selector('#tab-btn-life')
+    assert page.evaluate('''() => document.querySelector('#life-fonts').disabled &&
+        !performance.getEntriesByType('resource').some(r => r.name.includes('fonts.googleapis.com'))''')
     page.click('#tab-btn-life')
     page.wait_for_selector('#vroomi-life .life-amount')
+    assert page.evaluate('''() => {
+        const link = document.querySelector('#life-fonts'), url = new URL(link.href);
+        return !link.disabled && url.origin === 'https://fonts.googleapis.com'
+            && url.searchParams.get('display') === 'swap'
+            && url.searchParams.getAll('family').join('|') ===
+                'IBM Plex Sans Thai:wght@400;500;600;700|Plus Jakarta Sans:wght@600;700;800';
+    }''')
+    page.evaluate('document.fonts.ready')
     return ctx, page, errors
 
 
@@ -168,6 +178,9 @@ def emerald_matrix(browser, url):
     assert 'ตรงเงินจริง' not in hero.inner_text()
     assert hero.locator('.l-sf').is_visible()
     assert hero.locator('.life-amount.neg').is_visible()
+    assert hero.locator('.l-rec > svg:first-child').count() == 1
+    assert hero.locator('.l-local').inner_text() == 'เก็บในเครื่อง · ยังไม่ได้ซิงก์'
+    assert hero.locator('.l-sf').evaluate("e => getComputedStyle(e).backgroundColor") == 'rgba(255, 156, 141, 0.15)'
     assert hero.locator('.l-dpill').inner_text() == 'ใช้ได้วันละ ฿0'
     assert hero.locator('.l-glass b').all_inner_texts() == ['฿4,900', '฿4,500', '฿2,000']
     assert root.locator('.l-fil').count() == 4
@@ -199,11 +212,28 @@ def emerald_matrix(browser, url):
                     body.classList.toggle('dark-mode', theme !== 'light');
                     body.classList.toggle('eye-shield-on', theme === 'shield');
                     const fail = msg => bad.push([size, theme, msg]);
+                    const css = el => getComputedStyle(el), dark = theme !== 'light';
+                    const card = root.querySelector('.l-hero + .l-card'), negative = value.classList.contains('neg');
+                    const pill = hero.querySelector('.l-dpill'), dot = hero.querySelector('.status-dot');
+                    if (css(body).backgroundColor !== (dark ? 'rgb(13, 20, 17)' : 'rgb(248, 246, 240)')) fail('page theme');
+                    if (css(card).backgroundColor !== (dark ? 'rgb(21, 31, 26)' : 'rgb(255, 255, 255)')
+                        || css(card).padding !== '18px' || css(card).borderRadius !== '22px') fail('card');
+                    if (!css(hero).backgroundImage.includes(dark ? 'rgb(27, 66, 48)' : 'rgb(28, 85, 58)')
+                        || css(hero).borderRadius !== '28px' || css(hero).padding !== '20px'
+                        || getComputedStyle(hero, '::before').width !== '190px') fail('gradient or glow');
+                    if (css(dot).width !== '7px' || css(dot).backgroundColor !==
+                        (negative ? 'rgb(255, 156, 141)' : 'rgb(108, 229, 164)')) fail('status');
+                    if (css(pill).backgroundColor !== (negative ? 'rgba(255, 156, 141, 0.22)' :
+                        dark ? 'rgb(236, 201, 127)' : 'rgb(230, 193, 116)')) fail('daily pill');
+                    if (!css(value).fontFamily.includes('Plus Jakarta Sans') || !css(value).fontFamily.includes('IBM Plex Sans Thai')
+                        || css(value).fontWeight !== '800' || css(value).fontVariantNumeric !== 'tabular-nums'
+                        || css(small).opacity !== '0.66') fail('type');
+                    if (css(root.querySelector('.l-trk')).height !== '10px') fail('budget bar');
                     if (html.scrollWidth > innerWidth || root.scrollWidth > root.clientWidth) fail('page overflow');
                     if ([hero, ...hero.querySelectorAll('.l-glass > div')].some(
                         e => getComputedStyle(e).backdropFilter !== 'none')) fail('glass blur');
                     const ratio = parseFloat(getComputedStyle(small).fontSize) / parseFloat(getComputedStyle(value).fontSize);
-                    if (ratio < .55 || ratio > .60 || getComputedStyle(small).verticalAlign !== 'baseline') fail('decimal');
+                    if (Math.abs(ratio - .56) > .001 || getComputedStyle(small).verticalAlign !== 'baseline') fail('decimal');
                     if (value.offsetHeight > parseFloat(getComputedStyle(value).lineHeight)+1) fail('wrapped amount');
                     for (const el of root.querySelectorAll('button, .life-amount, .l-glass b, .l-dpill, .l-mlbl')) {
                         const r = el.getBoundingClientRect();
@@ -216,6 +246,10 @@ def emerald_matrix(browser, url):
                 return bad;
             }""")
             assert not issues, (width, expected, issues)
+    page.emulate_media(contrast='more')
+    assert amount.locator('small').evaluate("e => getComputedStyle(e).opacity") == '1'
+    assert hero.locator('.l-hft').evaluate("e => getComputedStyle(e).color") == 'rgb(255, 255, 255)'
+    page.emulate_media(contrast='no-preference')
     prev = root.get_by_role('button', name='เดือนก่อน')
     nxt = root.get_by_role('button', name='เดือนถัดไป')
     assert nxt.is_disabled()
@@ -233,6 +267,10 @@ def emerald_matrix(browser, url):
     assert root.get_by_role('button', name='เลือกไฟล์สำรอง (.json)').is_disabled()
     root.get_by_role('button', name='‹ กลับ').click()
     assert amount.inner_text() == expected
+    page.click('#tab-btn-today')
+    assert page.evaluate('''() => document.querySelector('#life-fonts').disabled &&
+        !document.body.classList.contains('life-open') &&
+        getComputedStyle(document.body).backgroundColor === 'rgb(20, 18, 16)' ''')
     assert not errors, errors
     ctx.close()
     print('PASS 5: 216 currency/viewport/font/theme cases, Free blur, history, settings and reconciliation')
@@ -450,7 +488,7 @@ def main():
             ctx, page, errors = open_life_page(browser, url, width=320, height=700, seed=True)
             root = page.locator('#vroomi-life')
 
-            def check_hint(text, expect_pb=False):
+            def check_hint(text, expect_pb=False, hero_footer=False):
                 loc = root.locator('.l-hint', has_text=text)
                 assert loc.count() == 1, f'Expected hint: {text}'
                 assert loc.locator('svg.l-iico').count() == 1, f'Missing info icon for: {text}'
@@ -462,7 +500,10 @@ def main():
                     const r = el.getBoundingClientRect();
                     return { fs, lh, pb, h: r.height - pb, right: r.right, iw: window.innerWidth };
                 }""")
-                assert 12.0 <= metrics['fs'] <= 13.5, f'Font size out of 12-13px range: {metrics}'
+                if hero_footer:
+                    assert metrics['fs'] == 11, metrics
+                else:
+                    assert 12.0 <= metrics['fs'] <= 13.5, f'Font size out of 12-13px range: {metrics}'
                 assert metrics['h'] <= metrics['lh'] * 2.35, f'Wrapped beyond 2 lines at 320px: {text} -> {metrics}'
                 assert metrics['right'] <= metrics['iw'] + 1, f'Hint overflow at 320px: {metrics}'
                 if expect_pb:
@@ -470,7 +511,7 @@ def main():
                 else:
                     assert metrics['pb'] == 0, f'Non-expense hint must not have extra bottom padding: {text} -> {metrics}'
 
-            check_hint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า')
+            check_hint('เงินที่เตรียมไว้จ่ายบิลและออมให้ถึงเป้า', hero_footer=True)
             check_hint('เก็บเงินจริงแล้ว กด + ออมเงิน')
             check_hint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้')
             root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
@@ -532,6 +573,8 @@ def main():
                     root.locator('button.l-help').click()
                     dlg = root.locator('[role="dialog"]')
                     dlg.wait_for()
+                    # Measure after the sheet settles; fractional translateY can distort a 44px DOMRect.
+                    dlg.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished)).then(() => true)")
                     for step in range(4):
                         box = dlg.bounding_box()
                         assert box['height'] <= 740 * 0.85 + 2, f'Sheet exceeds 85dvh at {width}/{mode} step {step+1}: {box}'
@@ -541,7 +584,7 @@ def main():
                             for (const b of node.querySelectorAll('button')) {
                                 const r = b.getBoundingClientRect();
                                 if (r.width < 44 || r.height < 44 || r.left < -1 || r.right > window.innerWidth + 1) {
-                                    bad.push(b.textContent.trim() + ':' + Math.round(r.width) + 'x' + Math.round(r.height));
+                                    bad.push(b.textContent.trim() + ':' + r.width + 'x' + r.height);
                                 }
                             }
                             return bad;
