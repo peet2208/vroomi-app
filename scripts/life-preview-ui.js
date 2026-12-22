@@ -258,8 +258,9 @@ function mount(dr) {
           return false;
         };
         const rev = bt('ย้อนกลับ', undoFn);
-        toast.append(rev); timer = setTimeout(() => rev.remove(), 5000);
+        toast.append(rev);
       }
+      timer = setTimeout(clrT, 5000);
       root.inert = false; next();
       onSaved?.({ msg, undoFn, saved, prev });
       return true;
@@ -634,18 +635,24 @@ function mount(dr) {
         };
 
         for (const [date, dayRows] of byDay) {
-          let cashSum = 0, memoSum = 0, hasCash = false;
+          let spent = 0, saved = 0, refund = 0, withdrawn = 0, card = 0;
           for (const r of dayRows) {
-            if (r.kind === 'card') memoSum += r.amount;
-            else if (r.kind === 'deposit' || r.kind === 'refund') { cashSum += r.amount; hasCash = true; }
-            else { cashSum -= r.amount; hasCash = true; }
+            if (r.kind === 'expense' || r.kind === 'payment') spent += r.amount;
+            else if (r.kind === 'deposit') saved += r.amount;
+            else if (r.kind === 'refund') refund += r.amount;
+            else if (r.kind === 'withdraw') withdrawn += r.amount;
+            else if (r.kind === 'card') card += r.amount;
           }
-          const sumTxt = hasCash
-            ? (cashSum > 0 ? '+' : '') + thb(cashSum)
-            : 'ช่วยจำ ' + thb(memoSum);
+          const parts = [
+            ...(spent > 0 ? ['จ่าย ' + thb(spent)] : []),
+            ...(saved > 0 ? ['ออม ' + thb(saved)] : []),
+            ...(refund > 0 ? ['คืน ' + thb(refund)] : []),
+            ...(withdrawn > 0 ? ['ถอนออม ' + thb(withdrawn)] : []),
+            ...(card > 0 ? ['รูดบัตร ' + thb(card)] : [])
+          ];
           const dayLbl = date === today ? 'วันนี้ · ' + thaiFull(date) : thaiFull(date);
           const grp = bx('l-st-grp',
-            bx('l-st-day', el('span', dayLbl, 'l-st-dlbl'), el('span', dayRows.length + ' รายการ · ' + sumTxt, 'l-st-dsum tabular')));
+            bx('l-st-day', el('span', dayLbl, 'l-st-dlbl'), el('span', [dayRows.length + ' รายการ', ...parts].join(' · '), 'l-st-dsum tabular')));
           for (const r of dayRows) {
             const [icoCls, icoSvg] = rowIcon(r);
             const icoBox = bx('l-st-ico ' + icoCls, icoSvg);
@@ -996,10 +1003,7 @@ function mount(dr) {
       if (undoFn) {
         const rev = bt('ย้อนกลับ', () => { undoFn(); }, 'l-ql-undo');
         sheetToast.append(rev);
-        sheetToastTimer = setTimeout(() => {
-          rev.remove();
-          sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 1500);
-        }, 5000);
+        sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 5000);
       } else {
         sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 3200);
       }

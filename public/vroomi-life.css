@@ -15,7 +15,7 @@
 }
 .life{
   width:100%;color:var(--ink-main);font-family:'Plus Jakarta Sans','IBM Plex Sans Thai',system-ui,sans-serif;
-  line-height:1.5;overflow-wrap:anywhere;padding-bottom:5.25rem
+  line-height:1.5;overflow-wrap:anywhere;padding-bottom:calc(env(safe-area-inset-bottom) + 92px)
 }
 body.dark-mode .life,body.dark-mode.life-open>div.max-w-md>header{
   --border-warm:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.14);

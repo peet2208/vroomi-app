@@ -466,39 +466,53 @@ def test_visual_polish_bank_statement_and_toast_clearance(browser, url):
         root.get_by_role('button', name='จ่ายบิล ค่าเช่าห้อง', exact=True).click()
         root.locator('.l-toast').get_by_text('จ่ายบิล ค่าเช่าห้อง แล้ว').wait_for()
 
-        # 2. Toast sits cleanly above FAB (no overlap!)
+        # 2. Toast sits cleanly above FAB (no overlap!) and .life bottom padding >= 92px
         overlap = page.evaluate("""() => {
-            const toast = document.querySelector('#vroomi-life .l-toast');
-            const fab = document.querySelector('#vroomi-life .l-fab');
-            const tr = toast.getBoundingClientRect(), fr = fab.getBoundingClientRect();
-            return { toastBottom: parseFloat(getComputedStyle(toast).bottom), trBottom: tr.bottom, frTop: fr.top };
+            const life = document.querySelector('#vroomi-life');
+            const toast = life.querySelector('.l-toast');
+            const fab = life.querySelector('.l-fab');
+            return {
+                toastBottom: parseFloat(getComputedStyle(toast).bottom),
+                lifePadBottom: parseFloat(getComputedStyle(life).paddingBottom),
+                fabHeight: fab.getBoundingClientRect().height
+            };
         }""")
         assert overlap['toastBottom'] >= 70, f'Toast bottom must be >=70px to clear FAB: {overlap}'
+        assert overlap['lifePadBottom'] >= 92, f'.life padding-bottom must be >=92px: {overlap}'
 
-        # 3. Switch to จดรายจ่าย -> Bank Statement layout, filter pills, date groups, compact rows
+        # 3. Switch to จดรายจ่าย -> Bank Statement layout, filter pills, separated จ่าย/ออม day headers
         root.get_by_role('tab', name='จดรายจ่าย', exact=True).click()
         assert [b.inner_text().strip() for b in root.locator('.l-st-fpill').all()] == ['ทั้งหมด', 'รายจ่าย', 'จ่ายบิล', 'ฝากออม']
         assert root.locator('.l-st-row').count() == 4
         assert root.locator('.l-st-ico.is-exp').count() == 2
         assert root.locator('.l-st-ico.is-bill').count() == 1
         assert root.locator('.l-st-ico.is-sav').count() == 1
-        assert 'วันนี้ · 15 ธันวาคม 2569' in root.locator('.l-st-wrap').inner_text()
-        assert '10 ธันวาคม 2569' in root.locator('.l-st-wrap').inner_text()
+        st_text = root.locator('.l-st-wrap').inner_text()
+        assert 'วันนี้ · 15 ธันวาคม 2569' in st_text
+        assert '3 รายการ · จ่าย ฿3,580 · ออม ฿500' in st_text, f'Expected separated จ่าย/ออม summary, got: {st_text}'
+        assert '10 ธันวาคม 2569' in st_text
+        assert '1 รายการ · จ่าย ฿1,000' in st_text
         assert '+฿500' in root.locator('.l-st-amt.is-pos').first.inner_text()
-        assert '-฿80' in root.locator('.l-st-wrap').inner_text()
+        assert '-฿80' in st_text
 
         # Filter pills work cleanly
         root.locator('.l-st-fpill', has_text='จ่ายบิล').click()
         assert root.locator('.l-st-row').count() == 1
+        assert '1 รายการ · จ่าย ฿3,500' in root.locator('.l-st-wrap').inner_text()
         assert root.locator('.l-st-row').get_by_role('button', name='ยกเลิกการจ่าย', exact=True).count() == 1
 
         root.locator('.l-st-fpill', has_text='ฝากออม').click()
         assert root.locator('.l-st-row').count() == 1
+        assert '1 รายการ · ออม ฿500' in root.locator('.l-st-wrap').inner_text()
         assert root.locator('.l-st-row').get_by_role('button', name='แก้ไข', exact=True).count() == 1
         assert root.locator('.l-st-row').get_by_role('button', name='ลบ', exact=True).count() == 1
 
         root.locator('.l-st-fpill', has_text='ทั้งหมด').click()
         assert root.locator('.l-st-row').count() == 4
+
+        # 4. Toast auto-hides cleanly within 5s (never stays stuck on screen)
+        page.wait_for_function("() => document.querySelector('#vroomi-life .l-toast')?.textContent === ''", timeout=6500)
+        assert not root.locator('.l-toast').is_visible(), '.l-toast must auto-hide after 5 seconds'
 
         # Check compact row icons & 44px touch targets at 320px + Dark + Eye Shield + 118%
         page.set_viewport_size({'width': 320, 'height': 812})
