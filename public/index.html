@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.1.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SJLv8enqrIlJ7xS1Zm2e7UtJsha3ei2yxiUUrbEfIMA=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-d+p3VtY0WCC9DmcQs8IfUib+53qDoNPVS9ZTIYPu1gM=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-+IWZc/rhkoz6oHLHDtrmWPo+z/mM3MwX5EGnBQbsvvw=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-3lRhfkbotja6VPuffRyOf6Ad2U6YVvsk2wBe75p7vPE=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -125,7 +125,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
     body {
       margin: 0;
       min-height: 100dvh;
-      background-color: var(--bg-cream);
       color: var(--ink-main);
       font-family: 'IBM Plex Sans Thai', 'Quicksand', system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -297,6 +296,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
 
     /* Warm Night-Driver Dark Mode (Thonomsaita at 2 AM) */
+    html:has(> body.dark-mode) { --bg-cream: #0D1411; }
+    html, body, body > .max-w-md, #vroomi-life { background: var(--bg-cream); }
     body.dark-mode {
       color-scheme: dark;
       --bg-cream: #0D1411;
@@ -22012,7 +22013,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-d+p3VtY0WCC9DmcQs8IfUib+53qDoNPVS9ZTIYPu1gM=';
+          module.integrity = 'sha256-3lRhfkbotja6VPuffRyOf6Ad2U6YVvsk2wBe75p7vPE=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;

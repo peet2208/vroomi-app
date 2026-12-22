@@ -2,7 +2,7 @@
 import {
   requireValue, validate, validMonth, types, categories, lifeStore, bangkok, dueDate,
   post, removeEntry, unpayBill, deleteBill, saveBill, payBill, satang, statement,
-  reconcile, setOpening
+  reconcile, setOpening, driverNet
 } from '../public/vroomi-life.js';
 
 const thb = n => {
@@ -353,6 +353,65 @@ function mount(dr) {
       ] : [el('div', 'รับ ' + thb(m.income + m.salary) + ' · จ่าย ' + thb(m.expenses), 'tabular')]),
       el('span', 'เก็บในเครื่อง · ยังไม่ได้ซิงก์', 'l-local'));
     return [card, status];
+  }
+
+  // The rolling chart always ends today (Bangkok), independent of the ledger month.
+  let byMonth = false, selected = 6;
+  function profitChart(days, today) {
+    const net = driverNet(days), totals = new Map();
+    for (const [date, profit] of net) {
+      if (date > today) continue;
+      const key = date.slice(0, 7);
+      totals.set(key, (totals.get(key) || 0) + profit);
+    }
+    const tip = el('span'), value = el('strong', null, TB);
+    const modes = ['สัปดาห์', 'เดือน'].map((text, i) => bt(text, () => {
+      byMonth = !!i;
+      selected = 6;
+      draw();
+    }));
+    const bars = Array.from({ length: 7 }, (_, i) => {
+      const fill = el('span', null, 'bar-fill'), label = el('span');
+      const button = bt('', () => { selected = i; select(); }, 'bar-col');
+      button.style.setProperty('--inset', (3 - i) * 3 + 'px');
+      const track = el('span', null, 'bar-track');
+      track.append(fill);
+      button.append(track, label);
+      return { button, fill, label };
+    });
+    function select() {
+      bars.forEach(({ button }, i) => button.setAttribute('aria-pressed', i === selected));
+      const bar = bars[selected];
+      tip.textContent = bar.title;
+      value.textContent = bar.money;
+    }
+    function draw() {
+      modes.forEach((b, i) => b.setAttribute('aria-pressed', !!i === byMonth));
+      let max = 1;
+      bars.forEach((bar, i) => {
+        // Anchor months on day one to avoid rolling over on the 29th–31st.
+        const date = new Date(today);
+        if (byMonth) date.setUTCMonth(date.getUTCMonth() + i - 6, 1);
+        else date.setUTCDate(date.getUTCDate() + i - 6);
+        const day = date.toISOString().slice(0, 10), key = day.slice(0, 7);
+        const n = (byMonth ? totals.get(key) : net.get(day)) || 0;
+        bar.label.textContent = byMonth ? fmt(day, { month: 'short' }) : fmt(day, { weekday: 'narrow' }) + '.';
+        bar.title = byMonth ? thaiM(key) : day === today
+          ? 'วันนี้ (' + bar.label.textContent + ' ' + fmt(day, { day: 'numeric', month: 'short' }) + ')' : thai(day);
+        bar.money = (n > 0 ? '+' : '') + thb(n);
+        bar.button.setAttribute('aria-label', bar.title + ' ' + bar.money);
+        bar.button.classList.toggle('neg', n < 0);
+        bar.size = Math.abs(n);
+        max = Math.max(max, bar.size);
+      });
+      for (const bar of bars) bar.fill.style.height = Math.max(12, 100 * bar.size / max) + '%';
+      select();
+    }
+    draw();
+    return bx('l-card l-profit',
+      bx(RC, bx('', el('h2', 'กำไรขับรถสุทธิ'), el('div', 'แตะแท่งกราฟเพื่อดูยอดจริง', 'l-sub')), bx('seg-mini', ...modes)),
+      at(bx('chart-tooltip', tip, value), { role: 'status' }),
+      bx('bar-chart', ...bars.map(b => b.button)));
   }
 
   function buildIncomeCard(m) {
@@ -745,7 +804,7 @@ function mount(dr) {
       bx('l-top', bx('l-month', prev, el('div', thaiM(month), 'l-mlbl'), next), mgr),
       ...(month !== cur() ? [bt('กลับเดือนนี้', () => { month = cur(); render(); }, 'l-sec w-full text-sm')] : []),
       ...(guide ? [guide] : []),
-      ...buildHero(m, amount), buildIncomeCard(m), buildBudgetCard(m, today, bars), actions,
+      ...buildHero(m, amount), profitChart(snap.days, today), buildIncomeCard(m), buildBudgetCard(m, today, bars), actions,
       buildPlusCard(m, Boolean(snap.plus)),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     ], keepScroll);

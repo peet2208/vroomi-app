@@ -102,7 +102,8 @@ def start_server():
     return server, f'http://127.0.0.1:{port}'
 
 
-def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference', plus=False):
+def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motion='no-preference', plus=False,
+                   today='2026-12-15', logs=None):
     ctx = browser.new_context(
         viewport={'width': width, 'height': height},
         service_workers='block',
@@ -123,7 +124,7 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
             static now() { return FIXED; }
         }
         window.Date = MockDate;
-    """)
+    """.replace('2026-12-15', today))
     page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url + '/') else r.abort())
     page.goto(url + ('/?plus=preview' if plus else '/'), wait_until='domcontentloaded')
     page.wait_for_selector('#tab-btn-life')
@@ -134,7 +135,7 @@ def open_life_page(browser, url, width=375, height=812, seed=True, reduced_motio
                 localStorage.setItem('vroomi_logs_v1', JSON.stringify(logs));
                 localStorage.setItem('vroomi_life_v1:legacy', JSON.stringify(life));
             }""",
-            [SYNTHETIC_CFG, SYNTHETIC_LOGS, SYNTHETIC_LIFE]
+            [SYNTHETIC_CFG, SYNTHETIC_LOGS if logs is None else logs, SYNTHETIC_LIFE]
         )
         page.reload(wait_until='domcontentloaded')
         page.wait_for_selector('#tab-btn-life')
@@ -436,6 +437,101 @@ def compact_rows(browser, url):
     print('PASS 7: Compact rows, pay/undo/edit, custom payment and horizontal Plus chart with million-baht amounts')
 
 
+def profit_chart(browser, url):
+    # A cross-year week, two shifts on one day, a loss, gaps, and a future record.
+    rows = [('2026-06-30', 999), ('2026-07-01', 1234567.89), ('2026-09-30', -58.07),
+            ('2026-12-27', 4.70), ('2026-12-28', 120.54), ('2026-12-28', 29.47),
+            ('2026-12-30', -50.05), ('2026-12-31', 990.90), ('2027-01-01', 200),
+            ('2027-01-03', 699.95), ('2027-01-04', 270)]
+    logs = [dict(SYNTHETIC_LOGS[0], id=i, isoDate=d, cashFlow=n+10, wearCost=10,
+                 payout=n+110, net=n) for i, (d, n) in enumerate(rows, 1)]
+    ctx, page, errors = open_life_page(browser, url, width=320, today='2027-01-03', logs=logs)
+    root = page.locator('#vroomi-life')
+    chart = root.locator('.l-hero + .l-hft + .l-profit')
+    bars = chart.locator('.bar-chart .bar-col')
+    tooltip = chart.locator('.chart-tooltip')
+    week, month = [chart.get_by_role('button', name=t, exact=True) for t in ('สัปดาห์', 'เดือน')]
+    initial = page.evaluate('Object.entries(localStorage).sort()')
+    hero = root.locator('.life-amount').inner_text()
+    assert chart.locator('h2').inner_text() == 'กำไรขับรถสุทธิ'
+    assert chart.locator('.l-sub').inner_text() == 'แตะแท่งกราฟเพื่อดูยอดจริง'
+    assert bars.count() == 7 and root.locator('.l-blur').count() == 1
+    assert week.get_attribute('aria-pressed') == 'true'
+
+    def check(index, date, amount):
+        assert bars.nth(index).get_attribute('aria-pressed') == 'true'
+        assert chart.locator('.bar-col[aria-pressed=true]').count() == 1
+        assert date in tooltip.locator('span').inner_text(), tooltip.inner_text()
+        assert tooltip.locator('strong').inner_text() == amount, tooltip.inner_text()
+
+    check(6, 'วันนี้', '+฿699.95')
+    assert bars.nth(1).locator('.bar-fill').evaluate("e => e.style.height") == '12%'
+    for i, date, value in [(0, '28 ธ.ค. 2569', '+฿150.01'), (1, '29 ธ.ค.', '฿0'),
+                           (2, '30 ธ.ค.', '-฿50.05'), (4, '1 ม.ค. 2570', '+฿200')]:
+        bars.nth(i).tap()
+        check(i, date, value)
+    page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
+    page.evaluate("""() => {
+        window.chartHeights = [];
+        document.querySelector('.bar-chart').addEventListener('transitionrun', e => {
+            if (e.propertyName === 'height') chartHeights.push(e.target);
+        });
+    }""")
+    month.tap()
+    check(6, 'มกราคม 2570', '+฿899.95')
+    page.wait_for_function('chartHeights.length > 0')
+    assert page.evaluate("getComputedStyle(chartHeights[0]).transitionDuration") == '0.24s'
+    assert chart.locator('.bar-col > span:last-child').all_inner_texts() == [
+        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
+    bars.nth(5).press('Enter')
+    check(5, 'ธันวาคม 2569', '+฿1,095.56')
+    bars.nth(2).press('Space')
+    check(2, 'กันยายน 2569', '-฿58.07')
+    bars.nth(1).tap()
+    check(1, 'สิงหาคม 2569', '฿0')
+    bars.first.tap()
+    check(0, 'กรกฎาคม 2569', '+฿1,234,567.89')
+    for width in (320, 360, 390, 430):
+        page.set_viewport_size({'width': width, 'height': 840})
+        page.evaluate("document.documentElement.classList.add('vroomi-font-lg')")
+        for mode in ('light', 'dark', 'shield'):
+            result = chart.evaluate("""(el, mode) => {
+                document.body.classList.toggle('dark-mode', mode !== 'light');
+                document.body.classList.toggle('eye-shield-on', mode === 'shield');
+                const active = el.querySelector('[aria-pressed=true] .bar-fill');
+                const rects = [...el.querySelectorAll('.bar-col')].map(e => e.getBoundingClientRect());
+                return [getComputedStyle(active).backgroundImage, getComputedStyle(active).transitionDuration,
+                    rects.every((r,i) => r.width >= 44 && r.left >= 0 && r.right <= innerWidth &&
+                        (!i || r.left >= rects[i-1].right)),
+                    el.querySelector('.chart-tooltip').scrollWidth <= el.querySelector('.chart-tooltip').clientWidth,
+                    document.documentElement.scrollWidth <= innerWidth];
+            }""", mode)
+            assert all(result[2:]), (width, mode, result)
+            assert ('rgb(36, 120, 81)' if mode == 'light' else 'rgb(114, 209, 162)') in result[0]
+            assert result[1] == ('0s' if mode == 'shield' else '0.24s')
+    week.tap()
+    check(6, 'วันนี้', '+฿699.95')
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
+    page.emulate_media(reduced_motion='reduce')
+    month.press('Enter')
+    check(6, 'มกราคม 2570', '+฿899.95')
+    assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
+    assert root.locator('.life-amount').inner_text() == hero
+    assert page.evaluate('Object.entries(localStorage).sort()') == initial
+    assert not errors, errors
+    ctx.close()
+
+    # Day 31 must not cause February to roll into March.
+    ctx, page, errors = open_life_page(browser, url, today='2027-03-31', logs=[], plus=True)
+    page.locator('.seg-mini button').last.tap()
+    assert page.locator('.bar-col > span:last-child').all_inner_texts()[-3:] == ['ม.ค.', 'ก.พ.', 'มี.ค.']
+    assert page.locator('.chart-tooltip strong').inner_text() == '฿0'
+    assert page.locator('.bar-fill').evaluate_all("els => els.length === 7 && els.every(e => e.style.height === '12%')")
+    assert not errors, errors
+    ctx.close()
+    print('PASS 9: Rolling driver profit, signed satang, cross-year/month-end, touch, keyboard, motion and no writes')
+
+
 def app_palette(browser, url):
     ctx, page, errors = open_life_page(browser, url, width=320, reduced_motion='reduce')
     ratios = []
@@ -454,6 +550,13 @@ def app_palette(browser, url):
                 const colors = [body.backgroundColor,css('#btn-open-vehicle').backgroundColor,
                     body.getPropertyValue('--bg-soft').trim(),css('header nav').backgroundColor,
                     body.color,css('#pill-eff-line').color];
+                const expected = mode === 'light' ? 'rgb(248, 246, 240)' : 'rgb(13, 20, 17)';
+                for (const el of [document.documentElement,document.body,document.querySelector('body > .max-w-md'),
+                        document.querySelector('#vroomi-life')]) {
+                    const style = getComputedStyle(el);
+                    if (style.backgroundColor !== expected || style.backgroundImage !== 'none')
+                        throw Error(el.tagName + ' ' + el.id + ' background: ' + style.background);
+                }
                 const active = css('header nav .liquid-indicator').backgroundColor;
                 if (active !== colors[1]) throw Error('active tab surface: ' + active);
                 const channel = v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
@@ -765,6 +868,7 @@ def main():
             emerald_motion(browser, url)
             compact_rows(browser, url)
             app_palette(browser, url)
+            profit_chart(browser, url)
             browser.close()
     finally:
         server.shutdown()
