@@ -4,7 +4,8 @@ import {
   DEFAULT_PRESETS, EXPENSE_CATEGORIES, VOICE_FREE_LIMIT,
   quickAmountsFor, presetsKey, voiceQuotaKey,
   sanitizePresets, loadPresets, savePresets, resetPresets,
-  readVoiceQuota, consumeVoiceQuota, parseThaiAmount, parseLifeVoice
+  readVoiceQuota, consumeVoiceQuota, parseThaiAmount, parseLifeVoice,
+  parseLifeVoiceBatch, loadLearned, learnCorrections, learnedKey
 } from '../scripts/life-voice-parser.js';
 
 function memStorage(initial = {}, throwOnSet = false) {
@@ -207,4 +208,77 @@ test('free monthly voice quota reads cleanly, caps at 5, and resets on new Bangk
   // Corrupt JSON resets safely
   const badSt = memStorage({ [voiceQuotaKey('legacy')]: 'oops' });
   assert.equal(readVoiceQuota('legacy', '2026-12', badSt).remaining, 5);
+});
+
+test('batch splits adjacent prices and keeps four expense options separate from card and saving', () => {
+  const example = [
+    { title: 'ข้าวมันไก่', amount: 60, kind: 'expense', category: 'ค่ากินอยู่' },
+    { title: 'กาแฟ', amount: 85, kind: 'expense', category: 'ค่ากินอยู่' },
+    { title: 'ค่าที่จอดรถ', amount: 80, kind: 'expense', category: 'อื่นๆ' },
+    { title: 'ออมเงิน', amount: 500, kind: 'deposit', category: '' }
+  ];
+  assert.deepEqual(parseLifeVoiceBatch('ข้าวมันไก่ 60 กาแฟ 85 ค่าที่จอดรถ 80 บาท ออมเงิน 500'), example);
+  assert.deepEqual(parseLifeVoiceBatch('ข้าวมันไก่60กาแฟ85ค่าที่จอดรถ80บาทออมเงิน500'), example);
+  assert.deepEqual(parseLifeVoiceBatch('ซื้อกาแฟ ๘๕ แล้วก็ ออมเงิน ห้าร้อย'), [example[1], example[3]]);
+  assert.deepEqual(parseLifeVoiceBatch('๘๕ บาท กาแฟ'), [example[1]]);
+  assert.deepEqual(parseLifeVoiceBatch('๘๕ บาท กาแฟ 500 บาท ออมเงิน'), [example[1], example[3]]);
+  assert.deepEqual(parseLifeVoiceBatch('กับข้าว 60 ค่าของที่ห้าง 500').map(r => r.title), ['กับข้าว', 'ค่าของที่ห้าง']);
+  assert.deepEqual(parseLifeVoiceBatch('ค่าเช่าห้อง 3,500 ค่าไฟ 1,250.50 กาแฟห้าสิบบาทห้าสิบสตางค์ รูดบัตรซื้อรองเท้า สองพันห้า ออมเงิน ๕๐๐'), [
+    { title: 'ค่าเช่าห้อง', amount: 3500, kind: 'expense', category: 'ที่พัก' },
+    { title: 'ค่าไฟ', amount: 1250.5, kind: 'expense', category: 'น้ำไฟเน็ต' },
+    { ...example[1], amount: 50.5 },
+    { title: 'รองเท้า', amount: 2500, kind: 'card', category: '' },
+    example[3]
+  ]);
+  assert.equal(parseLifeVoiceBatch('ดูหนัง 280')[0].category, 'อื่นๆ');
+});
+
+test('batch masks time, quantities, shop names, dates and compound words before splitting', () => {
+  const rows = parseLifeVoiceBatch('12:30 กาแฟ 2 แก้ว 120 บาท 25 สตางค์ เซเว่น 7-11 89.50 หมูสามชั้น สองถุง ๑๐๐');
+  assert.deepEqual(rows.map(r => r.amount), [120.25, 89.5, 100]);
+  assert.ok(rows.every(r => r.category === 'ค่ากินอยู่'));
+  for (const text of ['', 'กาแฟ 0', 'วันที่ 12 08:30 กาแฟ 1 แก้ว หมูสามชั้น 2 ถุง 7-11', 'ข้าว 1000000000']) {
+    assert.deepEqual(parseLifeVoiceBatch(text), []);
+  }
+});
+
+test('learning reuses only corrected keywords in the active scope and can undo changes', () => {
+  const st = memStorage(), scope = 'account:A';
+  assert.equal(learnedKey(scope), 'vroomi_life_cat_learn_v1:account:A');
+  const corrections = [
+    { title: 'กาแฟ 2 แก้ว', kind: 'expense', category: 'อื่นๆ', amount: 99 },
+    { title: 'รถไฟ', kind: 'card', category: '' },
+    { title: 'กระปุก', kind: 'deposit', category: '' }
+  ];
+  const undo = learnCorrections(scope, corrections, st);
+  const text = 'ซื้อกาแฟ 50 รถไฟ 90 กระปุก 200';
+  const learned = parseLifeVoiceBatch(text, loadLearned(scope, st));
+  assert.deepEqual(learned.map(r => [r.kind, r.category]), corrections.map(r => [r.kind, r.category]));
+  assert.equal(learned[0].amount, 50);
+  assert.doesNotMatch(st.getItem(learnedKey(scope)), /amount|99/);
+  assert.deepEqual(parseLifeVoiceBatch(text, loadLearned('account:B', st)), parseLifeVoiceBatch(text));
+  assert.equal(parseLifeVoiceBatch('กาแฟเย็น 55', loadLearned(scope, st))[0].category, 'ค่ากินอยู่');
+  undo();
+  assert.equal(st.map.size, 0);
+  const staleUndo = learnCorrections(scope, corrections, st);
+  learnCorrections(scope, [{ title: 'กาแฟ', kind: 'card', category: '' }], st);
+  staleUndo();
+  assert.equal(loadLearned(scope, st)['กาแฟ'].kind, 'card');
+});
+
+test('corrupt or malicious learned data falls back safely, without writes or prototype keys', () => {
+  const key = learnedKey('guest');
+  for (const raw of ['{bad', 'null', '[]', '42', '{"__proto__":{"kind":"card","category":""}}',
+    '{"กาแฟ":{"kind":"expense","category":"บัตรเครดิต / ผ่อนของ"}}',
+    '{"กาแฟ":{"kind":"card","category":"<script>"}}', '{"<img onerror=x>":{"kind":"deposit","category":""}}']) {
+    const st = memStorage({ [key]: raw });
+    const map = loadLearned('guest', st);
+    assert.deepEqual(Object.keys(map), []);
+    assert.deepEqual(parseLifeVoiceBatch('กาแฟ 60', map), parseLifeVoiceBatch('กาแฟ 60'));
+    assert.equal(st.getItem(key), raw);
+  }
+  const st = memStorage();
+  learnCorrections('guest', [{ title: '<svg onload=x>', kind: 'card', category: '' }], st);
+  assert.equal(st.map.size, 0);
+  assert.equal(learnCorrections('guest', [{ title: 'กาแฟ', kind: 'card', category: '' }], memStorage({}, true)), false);
 });

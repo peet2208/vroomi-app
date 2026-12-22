@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.0">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-OrBrLgWueLm9zQrMv1wPwq2wfv0MqUdGS7kKPBld9f4=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-iclzmCpxHRHdmlC01Sm7QIUga6T2mAWuYBJwtZ5PkoE=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-V8VfioczYNDk+lawcFe94yAvD5Lqycw5U2bK0YgLpvk=' 'sha256-eL9HmRCQifmWUnhpvhrT1soio/8ggaqunceBM+AZj7A=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-JglKaqJv4t9BESIyUBxvAVbbqEuGRa5HKU66PuPA558=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -16360,6 +16360,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function accountDeletionKeys(ownerScope,personalKeys) {
         if(typeof ownerScope!=='string'||!ownerScope.startsWith('account:'))throw Error('invalid_scope');
         return [...personalKeys].map(k=>workspaceKey(ownerScope,k)).concat(
+          'vroomi_life_v1:'+ownerScope, 'vroomi_life_presets_v1:'+ownerScope,
+          'vroomi_life_voice_v1:'+ownerScope, 'vroomi_life_cat_learn_v1:'+ownerScope,
           ['legacy','guest'].flatMap(source=>[
             'vroomi_trust_import_snapshot_v2:'+ownerScope+':'+source,
             'vroomi_trust_import_defer_v2:'+ownerScope+':'+source
@@ -16415,7 +16417,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           workspaceInvalid=true;syncReady=false;cloudUser=null;
           try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
           try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
-          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS).concat('vroomi_life_v1:'+ownerScope,'vroomi_life_presets_v1:'+ownerScope,'vroomi_life_voice_v1:'+ownerScope)){
+          for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
             try{localStorage.removeItem(key);localStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
             try{sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
           }
@@ -22013,7 +22015,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-iclzmCpxHRHdmlC01Sm7QIUga6T2mAWuYBJwtZ5PkoE=';
+          module.integrity = 'sha256-JglKaqJv4t9BESIyUBxvAVbbqEuGRa5HKU66PuPA558=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;

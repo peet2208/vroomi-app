@@ -148,3 +148,14 @@ node --test tests/life.test.mjs tests/life.browser.test.mjs
   - WCAG Contrast คู่สีใหม่ทุกคู่ ≥ 7.61:1 (Light & Dark), CSP/SRI PASS, Core Node + TRUST 110/110 (รวม TRUST 196/196), SQLite 51/51, EV + Plus Phase 1/Release B Browser 24/24 PASS
   - ภาพ QA ที่ตรวจแล้วใน [docs/qa/life](qa/life): `01-driver.png`, `02-light-320.png`, `02-light-390.png`, `06-dark-320.png`, `06-dark-390.png`, `07-free-390.png`
 - **STOP GATE:** ไม่มี push, merge, deploy, การแก้ `main` / Production / Staging / D1 / Sync / OAuth หยุดรอ CEO ตรวจสอบก่อน Batch 05
+
+## V3.2.1 · จดไวหลายรายการและจำหมวด · 22 ธ.ค. 2569
+
+งานใน commit ที่เพิ่มหัวข้อนี้บน `feature/v3.2.1-multi-item-smart-voice` จาก `c59e725` อ่าน Master Roadmap และ Design System จากฐานเดียวกัน ทดสอบในเครื่องด้วยข้อมูลจำลองเท่านั้น
+
+- `scripts/life-voice-parser.js` แยกจำนวนเป็นบาทแล้วส่งให้ UI แปลงเป็นสตางค์ จำเฉพาะชื่อที่ปรับรูปแบบแล้วกับประเภทและหมวดที่เปลี่ยนหลังบันทึกสำเร็จ แยกตามโปรไฟล์บนเครื่อง และลบพร้อมบัญชีใน `public/index.html`
+- `scripts/life-preview-ui.js` และ `public/vroomi-life.css` เพิ่มช่องพิมพ์และพรีวิวให้แก้ชื่อ ยอด ประเภท หมวด หรือตัดแถวได้ บันทึกผ่าน post ทีละแถวภายในการเขียนสมุดครั้งเดียว ย้อนกลับได้ 5 วินาที พร้อมคืนหมวดเดิมถ้าไม่มีการแก้แทรก บัตรเป็นยอดช่วยจำ เสียงที่ได้ข้อความใช้โควต้า 1 ครั้งต่อรอบ พิมพ์ไม่ใช้โควต้า
+- สร้าง `public/vroomi-life-app.js`, `public/vroomi-life-app.css`, `src/staging-life-bundle.js` และปรับ SRI/CSP แล้ว วัดด้วย gzip -n9 ได้ JS 28,357 → 29,810 B และ CSS 7,675 → 7,992 B
+- ผลทดสอบในเครื่องผ่านครบ CSP/SRI 1/1, life-quick-log 8/8, TRUST-002 27/27, TRUST-003 59/59, life 9/9, life-accounting 25/25, v32-life-quick-log 7/7 กลุ่ม, life.browser 20/20 และ v31c-life-guide 9/9 กลุ่ม เพิ่มกรณีทดสอบใน life-quick-log, trust002 และ v32-life-quick-log รวมถึงการเขียนล้มเหลวและ Undo ทั้งชุด
+- Chromium 158 ตรวจพรีวิว 54 รูปแบบที่ 320, 360, 375, 382, 390, 430px × 3 ขนาดอักษร × Light/Dark/Eye Shield ไม่มีล้นแนวนอน เป้าสัมผัสอย่างน้อย 44px และตรวจภาพ Light 375px กับ Eye Shield 320px ตรวจแยกว่าหมวดคงอยู่หลังรีโหลดเมื่อหมดเวลา Undo
+- ข้อจำกัดคือ Web Speech ใช้เสียงจำลอง ยังต้องทดสอบไมค์และคีย์บอร์ดจริงบน iOS/Android เมื่อ CEO อนุมัติ Staging แยก ยังไม่มี merge, deploy หรือการแก้ Production, D1, Worker, Service Worker หรือสูตรบัญชี

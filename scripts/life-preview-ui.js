@@ -7,7 +7,8 @@ import {
 import {
   EXPENSE_CATEGORIES, VOICE_FREE_LIMIT, PRESET_ICON_IDS,
   quickAmountsFor, loadPresets, savePresets, resetPresets,
-  readVoiceQuota, consumeVoiceQuota, parseLifeVoice
+  readVoiceQuota, consumeVoiceQuota, parseLifeVoice, parseLifeVoiceBatch,
+  BATCH_CATEGORIES, loadLearned, learnCorrections
 } from './life-voice-parser.js';
 
 const thb = n => {
@@ -950,13 +951,12 @@ function mount(dr) {
     let selectedIdx = 0;
     let editing = false;
     let voiceOverride = null;
-    let showFallback = false;
+    let batch = [];
     let voiceStatusText = '';
     let voiceStatusErr = false;
     let voiceSid = 0;
     let rec = null;
     let listening = false;
-    let voiceConsumed = false;
     let sheetToastTimer = null;
     let sheetErrText = '';
     let activeChipVal = null;
@@ -1014,7 +1014,7 @@ function mount(dr) {
       dr.openPlus();
     }
 
-    let micBtnRef = null, vStatRef = null, vBadgeWrapRef = null, amtInpRef = null, subBtnRef = null;
+    let micBtnRef = null, vStatRef = null, vBadgeWrapRef = null, amtInpRef = null;
 
     function syncVoiceUI() {
       if (micBtnRef) {
@@ -1061,7 +1061,125 @@ function mount(dr) {
       syncVoiceUI();
     }
 
+    const textInput = el('input', null, 'l-ql-fbinp', {
+      type: 'text', maxLength: 1000, autocomplete: 'off', enterkeyhint: 'go',
+      placeholder: 'เช่น ข้าวมันไก่ 60 กาแฟ 85 ออมเงิน 500',
+      'aria-label': 'พิมพ์หรือใช้ไมค์คีย์บอร์ด'
+    });
+    const split = () => applyTranscript(textInput.value);
+    textInput.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); split(); }
+    };
+
+    function cancelBatch() {
+      stopVoice(false);
+      batch = [];
+      textInput.value = '';
+      setErr('');
+      renderBody();
+      body.scrollTop = 0;
+    }
+
+    function renderBatch() {
+      const card = bx('l-batch');
+      const heading = el('h3', 'พบ ' + batch.length + ' รายการ · ตรวจแล้วกดบันทึกทีเดียว', '', { tabindex: '-1' });
+      card.append(heading, el('p', 'ถ้าเปลี่ยนหมวด ครั้งหน้าจะจำให้'));
+      const summary = el('div', '', 'l-batch-total tabular', { 'aria-live': 'polite' });
+      const confirm = bt('✓ บันทึกทั้งหมด (' + batch.length + ' รายการ)', saveBatch, 'l-batch-save');
+      function updateTotals() {
+        const sums = { expense: 0, deposit: 0, card: 0 };
+        let valid = true;
+        for (const row of batch) {
+          try {
+            const amount = satang(row.amount);
+            if (!row.title.trim() || !amount) valid = false;
+            sums[row.kind] += amount;
+          } catch { valid = false; }
+        }
+        confirm.disabled = !valid;
+        summary.textContent = valid ? [
+          sums.expense && 'จ่าย ' + thb(sums.expense),
+          sums.deposit && 'ออม ' + thb(sums.deposit),
+          sums.card && 'บัตร (ช่วยจำ) ' + thb(sums.card)
+        ].filter(Boolean).join(' · ') : 'ตรวจชื่อและยอดเงินให้ครบ ทศนิยมไม่เกิน 2 ตำแหน่ง';
+      }
+      for (const [i, row] of batch.entries()) {
+        const suffix = batch.length > 1 ? ' รายการที่ ' + (i + 1) : '';
+        const name = el('input', null, '', { 'aria-label': 'ชื่อรายการ' + suffix, maxlength: 80, autocomplete: 'off' });
+        name.value = row.title;
+        name.oninput = () => { row.title = name.value; updateTotals(); };
+        const amount = el('input', null, 'tabular', { 'aria-label': T_AMT + suffix, inputmode: 'decimal', maxlength: 12, autocomplete: 'off' });
+        amount.value = row.amount;
+        const price = bx('l-batch-price', el('span', '฿'), amount);
+        const line = bx('l-batch-line', name, price);
+        const fitAmount = () => line.classList.toggle('is-long', amount.value.length > 5);
+        fitAmount();
+        amount.oninput = () => { row.amount = amount.value.trim(); fitAmount(); updateTotals(); };
+        const select = el('select', null, '', { 'aria-label': 'ประเภทและหมวด รายการที่ ' + (i + 1) });
+        for (const cat of BATCH_CATEGORIES) select.add(new Option('รายจ่าย · ' + cat, 'expense|' + cat));
+        select.add(new Option('บัตร/ผ่อน', 'card|'));
+        select.add(new Option('ฝากออม', 'deposit|'));
+        select.value = row.kind + '|' + row.category;
+        select.onchange = () => {
+          [row.kind, row.category] = select.value.split('|');
+          updateTotals();
+        };
+        const remove = bt('✕', () => {
+          batch.splice(i, 1);
+          if (!batch.length) { cancelBatch(); return; }
+          const next = renderBatch();
+          card.replaceWith(next);
+          next.querySelectorAll('select')[Math.min(i, batch.length - 1)].focus({ preventScroll: true });
+        }, 'l-batch-cut', { 'aria-label': 'ตัดรายการที่ ' + (i + 1) + ' ออก' });
+        card.append(bx('l-batch-row', line, bx('l-batch-line', select, remove)));
+      }
+      updateTotals();
+      card.append(summary, confirm, bt('ยกเลิก', cancelBatch, 'l-gho'));
+      return card;
+    }
+
+    async function saveBatch() {
+      if (!batch.length || busy || !dr.active()) return;
+      stopVoice(false);
+      setErr('');
+      const date = defD();
+      const items = batch.map(({ title, amount, kind, category }) => ({
+        name: title.trim(), amount: satang(amount), kind, category, date
+      }));
+      const edits = batch.filter(r => r.initial !== r.kind + '|' + r.category);
+      let undoLearn;
+      const ok = await save(data => {
+        for (const item of items) post(data, item);
+        return data;
+      }, 'บันทึกแล้ว ' + items.length + ' รายการ', 1, () => render(1), ({ msg, undoFn }) => {
+        if (undoFn) undoLearn = learnCorrections(dr.scope, edits);
+        else if (undoLearn) undoLearn();
+        showSheetToast(msg, undoFn);
+      });
+      if (!ok) { setErr(toast.textContent || 'บันทึกไม่ได้ กรุณาลองอีกครั้ง'); return; }
+      if (ov.isConnected) {
+        cancelBatch();
+        if (undoLearn === false) setErr('บันทึกรายการแล้ว แต่จำหมวดในเครื่องไม่ได้');
+        sheetToast.querySelector('button')?.focus({ preventScroll: true });
+      }
+    }
+
     function applyTranscript(rawText) {
+      stopVoice(false);
+      textInput.value = rawText;
+      setErr('');
+      batch = parseLifeVoiceBatch(rawText, loadLearned(dr.scope)).map(row => ({
+        ...row, initial: row.kind + '|' + row.category
+      }));
+      if (batch.length) {
+        voiceOverride = null;
+        activeChipVal = null;
+        renderBody();
+        body.scrollTop = 0;
+        body.querySelector('.l-batch h3').focus({ preventScroll: true });
+        return;
+      }
+      // Preserve the preset/chip fallback when the user only supplied a name.
       const parsed = parseLifeVoice(rawText);
       if (!parsed.transcript) {
         voiceStatusText = 'ยังไม่มีข้อความให้แกะ กรุณาลองพูดหรือพิมพ์อีกครั้ง';
@@ -1085,14 +1203,11 @@ function mount(dr) {
       selectedIdx = nextIdx;
       activeChipVal = null;
       voiceOverride = parsed;
-      voiceStatusText = parsed.ok
-        ? 'เติมพรีวิวแล้ว ตรวจสอบและกดปุ่มบันทึกด้านล่าง'
-        : 'ยังไม่พบจำนวนเงิน กรุณากดชิปหรือพิมพ์ยอดด้านล่าง';
-      voiceStatusErr = !parsed.ok;
+      voiceStatusText = 'ยังไม่พบจำนวนเงิน กรุณากดชิปหรือพิมพ์ยอดด้านล่าง';
+      voiceStatusErr = true;
       setErr('');
       renderBody();
-      if (parsed.ok && subBtnRef) subBtnRef.focus({ preventScroll: true });
-      else if (amtInpRef) amtInpRef.focus({ preventScroll: true });
+      if (amtInpRef) amtInpRef.focus({ preventScroll: true });
     }
 
     function startVoice() {
@@ -1110,10 +1225,10 @@ function mount(dr) {
       }
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        showFallback = true;
-        voiceStatusText = '';
+        voiceStatusText = 'แตะช่องข้อความแล้วกดรูปไมค์บนคีย์บอร์ดมือถือเพื่อพูดแทนได้เลย';
         voiceStatusErr = false;
-        renderBody();
+        syncVoiceUI();
+        textInput.focus();
         return;
       }
       if (!navigator.onLine) {
@@ -1124,13 +1239,19 @@ function mount(dr) {
       }
       stopVoice(false);
       const sid = ++voiceSid;
-      voiceConsumed = false;
       try {
         const r = new SpeechRec();
         r.lang = 'th-TH';
         r.continuous = false;
         r.interimResults = true;
-        let finalBuf = '', lastInterim = '';
+        let lastInterim = '';
+        const finishSpeech = text => {
+          if (sid !== voiceSid || !dr.active()) return;
+          if (!text) { stopVoice(true); return; }
+          if (!isPlusNow()) consumeVoiceQuota(dr.scope, cur());
+          // applyTranscript invalidates this session before rendering any rows.
+          applyTranscript(text);
+        };
         r.onstart = () => {
           if (sid !== voiceSid) return;
           listening = true;
@@ -1140,34 +1261,16 @@ function mount(dr) {
         };
         r.onresult = ev => {
           if (sid !== voiceSid) return;
-          let interim = '';
-          for (let i = ev.resultIndex; i < ev.results.length; i++) {
-            const seg = String(ev.results[i][0]?.transcript || '').trim();
-            if (!seg) continue;
-            if (ev.results[i].isFinal) {
-              if (!finalBuf) finalBuf = seg;
-              else if (finalBuf !== seg && !finalBuf.endsWith(seg)) {
-                finalBuf = seg.startsWith(finalBuf) ? seg : finalBuf + ' ' + seg;
-              }
-            } else {
-              interim = seg;
-            }
-          }
-          if (interim) lastInterim = interim;
-          if (interim && !finalBuf) {
-            voiceStatusText = 'ได้ยิน: ' + interim;
-            voiceStatusErr = false;
-            syncVoiceUI();
-          }
-          if (finalBuf) {
-            if (!voiceConsumed && !isPlusNow()) {
-              consumeVoiceQuota(dr.scope, cur());
-              voiceConsumed = true;
-            }
-            const txt = finalBuf;
-            stopVoice(true);
-            applyTranscript(txt);
-          }
+          // Web Speech results contain the complete recognition session, including
+          // unchanged segments. Preserve repeated purchases, even at the same price.
+          const parts = Array.from(ev.results);
+          const text = parts.map(p => p[0]?.transcript?.trim()).filter(Boolean).join(' ');
+          if (!text) return;
+          if (parts.every(p => p.isFinal)) { finishSpeech(text); return; }
+          lastInterim = text;
+          voiceStatusText = 'ได้ยิน: ' + text;
+          voiceStatusErr = false;
+          syncVoiceUI();
         };
         r.onerror = ev => {
           if (sid !== voiceSid) return;
@@ -1184,20 +1287,7 @@ function mount(dr) {
           voiceStatusErr = code !== 'aborted';
           stopVoice(true);
         };
-        r.onend = () => {
-          if (sid !== voiceSid) return;
-          const spoken = finalBuf || lastInterim;
-          if (spoken) {
-            if (!voiceConsumed && !isPlusNow()) {
-              consumeVoiceQuota(dr.scope, cur());
-              voiceConsumed = true;
-            }
-            stopVoice(true);
-            applyTranscript(spoken);
-          } else {
-            stopVoice(true);
-          }
-        };
+        r.onend = () => finishSpeech(lastInterim);
         rec = r;
         r.start();
       } catch {
@@ -1317,35 +1407,15 @@ function mount(dr) {
       vStatRef = vStat;
       const voiceSection = bx('l-ql-vbox', bx('l-ql-vbar', micBtn, vBadgeWrap), vStat);
 
-      if (showFallback) {
-        const fbInp = el('input', null, 'l-ql-fbinp', {
-          type: 'text', maxLength: 120,
-          placeholder: 'เช่น กาแฟ 55 บาท หรือ ออมเงิน ห้าร้อย',
-          'aria-label': 'พิมพ์หรือใช้ไมค์คีย์บอร์ด'
-        });
-        const fbBtn = bt('แกะข้อความ', () => applyTranscript(fbInp.value), 'l-sec');
-        voiceSection.append(bx('l-ql-fb',
-          el('p', 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในแอป แตะช่องด้านล่างแล้วกดรูปไมค์บนคีย์บอร์ดมือถือพูดแทนได้เลยครับ', 'l-sub'),
-          bx('l-ql-fbrow', fbInp, fbBtn)));
-      }
-
-      if (voiceOverride) {
-        const badgeText = voiceOverride.kind === 'deposit' ? 'ออมเงิน'
-          : voiceOverride.kind === 'card' ? 'รูดบัตร (ช่วยจำ)'
-            : 'รายจ่าย · ' + voiceOverride.category;
-        const clrV = bt('ล้าง', () => {
-          voiceOverride = null;
-          voiceStatusText = '';
-          voiceStatusErr = false;
-          renderBody();
-        }, 'l-gho l-ql-vclr', { 'aria-label': 'ล้างข้อความเสียง' });
-        voiceSection.append(bx('l-ql-vprev',
-          bx('l-hd',
-            bx('inline-flex items-center gap-1.5 flex-wrap',
-              pl(badgeText, voiceOverride.kind === 'deposit' ? 'l-p-ok' : voiceOverride.kind === 'card' ? 'l-p-o' : 'l-p-w'),
-              el('span', 'ได้ยินว่า: "' + voiceOverride.transcript + '"', 'l-sub')),
-            clrV)));
-      }
+      voiceSection.append(bx('l-ql-fbrow', textInput, bt('แยกดู', split, 'l-sec')));
+      textInput.oninput = () => {
+        if (rec || voiceStatusText) stopVoice(false);
+        setErr('');
+        if (batch.length) {
+          batch = [];
+          body.querySelector('.l-batch').replaceWith(form);
+        }
+      };
 
       const grid = bx('l-ql-grid');
       presets.forEach((p, idx) => {
@@ -1387,8 +1457,7 @@ function mount(dr) {
         placeholder: activeKind === 'deposit' ? 'ยอดออม เช่น 500' : 'จำนวนเงิน (บาท)',
         'aria-label': T_AMT
       });
-      if (voiceOverride?.ok) amtInp.value = voiceOverride.amountText;
-      else if (activeChipVal != null) amtInp.value = String(activeChipVal);
+      if (activeChipVal != null) amtInp.value = String(activeChipVal);
       amtInpRef = amtInp;
 
       const chipRow = bx('l-ql-amts');
@@ -1413,7 +1482,6 @@ function mount(dr) {
       const subLabel = activeKind === 'deposit' ? 'บันทึกออม' : activeKind === 'card' ? 'บันทึกรูดบัตร' : 'บันทึกจ่าย';
       const subBtn = el('button', subLabel, 'l-pri l-ql-sub');
       subBtn.type = 'submit';
-      subBtnRef = subBtn;
 
       const hintTxt = activeKind === 'card'
         ? T_CARD
@@ -1435,6 +1503,7 @@ function mount(dr) {
         e.preventDefault();
         setErr('');
         try {
+          stopVoice(false);
           const rawAmt = amtInp.value.trim();
           const val = satang(rawAmt);
           requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
@@ -1452,6 +1521,7 @@ function mount(dr) {
             ({ msg, undoFn }) => showSheetToast(msg, undoFn)
           );
           if (ok && ov.isConnected) {
+            if (voiceOverride) textInput.value = '';
             voiceOverride = null;
             activeChipVal = null;
             voiceStatusText = '';
@@ -1464,7 +1534,7 @@ function mount(dr) {
         }
       };
 
-      body.replaceChildren(voiceSection, form);
+      body.replaceChildren(voiceSection, batch.length ? renderBatch() : form);
       syncVoiceUI();
     }
 
@@ -1496,7 +1566,7 @@ function mount(dr) {
       closeQL = null;
       abortQLMic = null;
       syncFab();
-      if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
     }
 
     closeQL = close;

@@ -1,5 +1,6 @@
 import http.server
 import json
+import os
 import pathlib
 import socketserver
 import threading
@@ -354,15 +355,18 @@ def test_voice_preview_gating_abort_plus_and_fallback(browser, url):
         dlg.locator('button.l-vbtn').click()
         page.evaluate("() => window.__speechLog.last.emitFinal('ซื้อกาแฟเย็น ร้อยยี่สิบ บาท')")
         assert 'ฟรีเหลือ 4/5 เดือนนี้' in dlg.inner_text()
-        assert 'ได้ยินว่า: "ซื้อกาแฟเย็น ร้อยยี่สิบ บาท"' in dlg.inner_text()
+        assert dlg.locator('.l-ql-fbinp').input_value() == 'ซื้อกาแฟเย็น ร้อยยี่สิบ บาท'
+        assert 'พบ 1 รายการ' in dlg.inner_text()
         assert dlg.get_by_label('ชื่อรายการ').input_value() == 'กาแฟเย็น'
         assert dlg.get_by_label('จำนวนเงิน (บาท)').input_value() == '120'
         entries_mid = page.evaluate("() => JSON.parse(localStorage.getItem('vroomi_life_v1:legacy')).entries.length")
         assert entries_mid == entries_before, 'Voice must NEVER blind-save before user confirmation'
 
         # Confirm 1 tap -> saves entry
-        dlg.get_by_role('button', name='บันทึกจ่าย', exact=True).click()
-        dlg.locator('.l-ql-toast').get_by_text('บันทึก กาแฟเย็น ฿120 แล้ว').wait_for()
+        dlg.get_by_role('button', name='✓ บันทึกทั้งหมด (1 รายการ)', exact=True).click()
+        dlg.locator('.l-ql-toast').get_by_text('บันทึกแล้ว 1 รายการ').wait_for()
+        last = page.evaluate("JSON.parse(localStorage.getItem('vroomi_life_v1:legacy')).entries.at(-1)")
+        assert last['name'] == 'กาแฟเย็น' and last['amount'] == 12000
 
         # Use remaining 4 free voice quota -> hits 5/5
         for text in ['ออมเงิน ห้าร้อย', 'ค่าไฟ 850', 'รูดบัตรซื้อเสื้อ 990', 'ข้าวเที่ยง 65 บาท']:
@@ -406,7 +410,7 @@ def test_voice_preview_gating_abort_plus_and_fallback(browser, url):
         assert 'ไมค์บนคีย์บอร์ดมือถือ' in dlg.inner_text()
         assert 'ฟรีเหลือ 5/5 เดือนนี้' in dlg.inner_text(), 'Fallback must not consume quota'
         dlg.get_by_label('พิมพ์หรือใช้ไมค์คีย์บอร์ด').fill('ออมเงิน ห้าร้อย')
-        dlg.get_by_role('button', name='แกะข้อความ', exact=True).click()
+        dlg.get_by_role('button', name='แยกดู', exact=True).click()
         assert dlg.get_by_label('จำนวนเงิน (บาท)').input_value() == '500'
         assert errors_f == [], f'Unexpected errors: {errors_f}'
     finally:
@@ -598,31 +602,177 @@ def test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url):
                 ctx.close()
 
 
+def test_batch_learning_and_undo(browser, url):
+    ctx, page, errors = open_life_page(browser, url, width=320, reduced_motion='reduce')
+    try:
+        root = page.locator('#vroomi-life')
+        dlg = root.locator('.l-ql')
+        bar = dlg.get_by_label('พิมพ์หรือใช้ไมค์คีย์บอร์ด')
+        rows = dlg.locator('.l-batch-row')
+        save = dlg.locator('.l-batch-save')
+        total = dlg.locator('.l-batch-total')
+
+        def entries():
+            return page.evaluate("JSON.parse(localStorage.getItem('vroomi_life_v1:legacy')).entries")
+
+        def learned():
+            return page.evaluate("localStorage.getItem('vroomi_life_cat_learn_v1:legacy')")
+
+        def visuals():
+            return (root.locator('.life-amount').inner_text(),
+                    root.locator('.l-budgets .l-fil').evaluate_all('bars => bars.map(b => b.style.width)'))
+
+        page.evaluate("""() => {
+            window.scrollTo(0, 380);
+            window.ledgerWrites = 0;
+            const write = Storage.prototype.setItem;
+            Storage.prototype.setItem = function(key, value) {
+                if (key === 'vroomi_life_v1:legacy') {
+                    if (window.failWrite) throw new DOMException('QuotaExceededError');
+                    window.ledgerWrites++;
+                }
+                return write.call(this, key, value);
+            };
+        }""")
+        y = page.evaluate('window.scrollY')
+        before, initial = entries(), visuals()
+        root.locator('.l-fab').click()
+        bar.fill('ข้าวมันไก่ 60 กาแฟ 85 ค่าที่จอดรถ 80 บาท ออมเงิน 500 ผิด 99')
+        bar.press('Enter')
+        assert rows.count() == 5
+        rows.last.locator('select').select_option('deposit|')
+        rows.last.locator('button').click()
+        assert 'พบ 4 รายการ · ตรวจแล้วกดบันทึกทีเดียว' in dlg.inner_text()
+        assert total.inner_text() == 'จ่าย ฿225 · ออม ฿500'
+        assert save.inner_text() == '✓ บันทึกทั้งหมด (4 รายการ)'
+        rows.nth(1).locator('select').select_option('expense|น้ำไฟเน็ต')
+        rows.nth(2).locator('select').select_option('card|')
+        assert total.inner_text() == 'จ่าย ฿145 · ออม ฿500 · บัตร (ช่วยจำ) ฿80'
+        assert entries() == before and learned() is None
+        price = rows.first.get_by_label('จำนวนเงิน (บาท)')
+        price.fill('0')
+        assert save.is_disabled()
+        price.fill('60.25')
+        assert '฿145.25' in total.inner_text()
+        assert page.evaluate("localStorage.getItem('vroomi_life_voice_v1:legacy')") is None
+
+        page.evaluate('window.failWrite = true')
+        save.click()
+        dlg.locator('.l-ql-err').wait_for(state='visible')
+        assert rows.count() == 4 and entries() == before and learned() is None
+        page.evaluate('window.failWrite = false')
+        save.click()
+        undo = dlg.locator('.l-ql-undo')
+        undo.wait_for()
+        assert page.evaluate('window.ledgerWrites') == 1
+        assert [(r['name'], r['amount'], r['kind'], r['category']) for r in entries()[len(before):]] == [
+            ('ข้าวมันไก่', 6025, 'expense', 'ค่ากินอยู่'), ('กาแฟ', 8500, 'expense', 'น้ำไฟเน็ต'),
+            ('ค่าที่จอดรถ', 8000, 'card', 'บัตรเครดิต / ผ่อนของ'), ('ออมเงิน', 50000, 'deposit', '')]
+        assert set(json.loads(learned())) == {'กาแฟ', 'ค่าที่จอดรถ'}
+        hero, bars = visuals()
+        assert hero != initial[0] and bars != initial[1]
+        assert abs(page.evaluate('window.scrollY') - y) <= 2
+
+        # Check automatic suggestions on the next round without saving the second draft.
+        bar.fill('กาแฟ 40 ค่าที่จอดรถ 30')
+        dlg.get_by_role('button', name='แยกดู').click()
+        assert [s.input_value() for s in rows.locator('select').all()] == ['expense|น้ำไฟเน็ต', 'card|']
+        dlg.locator('.l-batch .l-gho').click()
+        undo.click()
+        dlg.locator('.l-ql-toast').get_by_text('คืนรายการแล้ว').wait_for()
+        assert entries() == before and visuals() == initial and learned() is None
+        assert page.evaluate('window.ledgerWrites') == 2
+        assert abs(page.evaluate('window.scrollY') - y) <= 2
+
+        # One speech result, three items, one quota unit. Editing text invalidates stale rows.
+        dlg.locator('.l-vbtn').click()
+        page.evaluate("""() => {
+            const speech = window.__speechLog.last;
+            const results = ['กาแฟ 50', 'รูดบัตร 600', 'ออมเงิน ๕๐๐']
+                .map(transcript => Object.assign([{transcript}], {isFinal: true}));
+            speech.onresult({results, resultIndex: 0});
+            speech.onend();
+        }""")
+        assert rows.count() == 3 and 'ฟรีเหลือ 4/5 เดือนนี้' in dlg.inner_text()
+        rows.first.locator('select').select_option('deposit|')
+        bar.fill('<img src=x onerror=alert()> 20')
+        assert rows.count() == 0 and learned() is None
+        bar.press('Enter')
+        assert rows.count() == 1 and rows.locator('img').count() == 0
+        rows.first.locator('button').click()
+        assert rows.count() == 0 and entries() == before
+        assert errors == [], errors
+    finally:
+        ctx.close()
+
+
+def test_batch_layout(browser, url):
+    ctx, page, errors = open_life_page(browser, url, reduced_motion='reduce')
+    try:
+        page.locator('.l-fab').click()
+        bar = page.locator('.l-ql-fbinp')
+        bar.fill('ข้าวมันไก่ 60 กาแฟ 85 ค่าที่จอดรถ 80 บาท ออมเงิน 500 รูดบัตร ๙๙๙.๙๙')
+        bar.press('Enter')
+        for width in (320, 360, 375, 382, 390, 430):
+            page.set_viewport_size({'width': width, 'height': 740})
+            for mode in ('light', 'dark', 'shield'):
+                for scale in ('', 'vroomi-font-md', 'vroomi-font-lg'):
+                    failures = page.evaluate("""([mode, scale]) => {
+                        document.body.classList.toggle('dark-mode', mode !== 'light');
+                        document.body.classList.toggle('eye-shield-on', mode === 'shield');
+                        const html = document.documentElement;
+                        html.classList.remove('vroomi-font-md', 'vroomi-font-lg');
+                        if (scale) html.classList.add(scale);
+                        const bad = [], dlg = document.querySelector('.l-ql');
+                        for (const el of [html, dlg, ...dlg.querySelectorAll('div,button,select,input')]) {
+                            const r = el.getBoundingClientRect();
+                            if (!r.width) continue;
+                            if (!el.matches('input') && el.scrollWidth > el.clientWidth + 1)
+                                bad.push('overflow:' + el.className);
+                            if (el.matches('button,select,input') &&
+                                (r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth))
+                                bad.push('target:' + el.className);
+                        }
+                        if (!getComputedStyle(dlg.querySelector('.l-batch-price input')).fontVariantNumeric.includes('tabular-nums'))
+                            bad.push('digits');
+                        return bad;
+                    }""", [mode, scale])
+                    assert failures == [], (width, mode, scale, failures)
+        assert errors == [], errors
+    finally:
+        ctx.close()
+
+
 def main():
     html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
     assert "'vroomi_life_presets_v1:'+ownerScope" in html, 'Missing presets key in TRUST-002 cleanup'
     assert "'vroomi_life_voice_v1:'+ownerScope" in html, 'Missing voice key in TRUST-002 cleanup'
 
+    assert "'vroomi_life_cat_learn_v1:'+ownerScope" in html, 'Missing learned categories in TRUST-002 cleanup'
     server, url = start_server()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(executable_path=os.getenv('VROOMI_CHROME'))
             try:
                 test_fab_quick_log_rapid_undo_and_existing_tab(browser, url)
-                print('PASS 1/5: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
+                print('PASS 1/7: FAB, Quick-Log rapid multi-entry, scroll lock, 5s Undo, focus trap, existing tab')
                 test_custom_presets_edit_persist_xss_and_reset(browser, url)
-                print('PASS 2/5: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
+                print('PASS 2/7: Custom presets editor, SVG/emoji, XSS safety, reload persistence, reset')
                 test_voice_preview_gating_abort_plus_and_fallback(browser, url)
-                print('PASS 3/5: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
+                print('PASS 3/7: Voice preview (no blind-save), Free 5/mo -> Trial Sheet, Plus SVG sparkle, abort, iOS fallback')
                 test_visual_polish_bank_statement_and_toast_clearance(browser, url)
-                print('PASS 4/5: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
+                print('PASS 4/7: Emerald-Gold tokens, Bank Statement filter/group/compact rows, Toast above FAB')
                 test_responsive_320_themes_eye_shield_and_reduced_motion(browser, url)
-                print('PASS 5/5: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
+                print('PASS 5/7: 320/360/390px x 100/110/118% x Light/Dark/Eye Shield/Reduced Motion')
+                test_batch_learning_and_undo(browser, url)
+                print('PASS 6/7: Batch preview, corrections, atomic save, rollback, quota and Undo')
+                test_batch_layout(browser, url)
+                print('PASS 7/7: 54 batch layouts, 320–430px, touch targets and tabular amounts')
             finally:
                 browser.close()
     finally:
         server.shutdown()
-    print('ALL V3.2 PLAYWRIGHT TESTS PASSED (5/5 groups)')
+    print('ALL V3.2.1 PLAYWRIGHT TESTS PASSED (7/7 groups)')
 
 
 if __name__ == '__main__':
