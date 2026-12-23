@@ -159,7 +159,7 @@ function mount(dr) {
   };
   // Keep only this view's last targets. Forms replace the panel between edits.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const still = () => reduced.matches || document.body.matches('.dark-mode.eye-shield-on');
+  const still = () => reduced.matches;
   let previous, activeRoll, deltaTimer;
   function stopMotion() {
     clearTimeout(deltaTimer);
@@ -300,7 +300,7 @@ function mount(dr) {
       if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
     }
   }
-  async function save(chg, msg = 'บันทึกแล้ว', undo = 0, next = render, onSaved = null) {
+  async function save(chg, msg = 'บันทึกแล้ว', undo = 0, next = render, onQuickSave = null) {
     if (busy) return false;
     busy = 1; root.inert = true; const prev = state;
     try {
@@ -312,15 +312,16 @@ function mount(dr) {
       if (undo) {
         undoFn = () => {
           if (Date.now() < exp && state === saved) {
-            return save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next, onSaved);
+            return save(() => structuredClone(prev), 'คืนรายการแล้ว', 0, next, onQuickSave);
           }
           return false;
         };
-        const rev = bt('ย้อนกลับ', undoFn);
+        const rev = bt(onQuickSave ? 'เลิกทำ' : 'ย้อนกลับ', undoFn);
         toast.append(rev);
       }
-      root.inert = false; next();
-      onSaved?.({ msg, undoFn, saved, prev });
+      root.inert = false;
+      if (onQuickSave) onQuickSave(Boolean(undoFn));
+      else next();
       exp = Date.now() + 5000;
       timer = setTimeout(clrT, 5000);
       return true;
@@ -1180,7 +1181,6 @@ function mount(dr) {
     let listening = false;
     let sheetToastTimer = null;
     let sheetErrText = '';
-    let sheetFrom;
     let activeChipVal = null;
 
     const isPlusNow = () => {
@@ -1217,18 +1217,10 @@ function mount(dr) {
       sheetErr.textContent = sheetErrText;
     }
 
-    function showSheetToast(msg, undoFn = null) {
+    function showSheetToast(msg) {
       clearTimeout(sheetToastTimer);
-      sheetToast.replaceChildren();
-      if (!msg) return;
-      sheetToast.append(el('span', msg));
-      if (undoFn) {
-        const rev = bt('ย้อนกลับ', () => { undoFn(); }, 'l-ql-undo');
-        sheetToast.append(rev);
-        sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 5000);
-      } else {
-        sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 3200);
-      }
+      sheetToast.replaceChildren(el('span', msg));
+      sheetToastTimer = setTimeout(() => sheetToast.replaceChildren(), 3200);
     }
 
     function openPlusFromSheet() {
@@ -1376,7 +1368,7 @@ function mount(dr) {
       return card;
     }
 
-    async function saveBatch() {
+    function saveBatch() {
       if (!batch.length || busy || !dr.active()) return;
       stopVoice(false);
       setErr('');
@@ -1385,18 +1377,22 @@ function mount(dr) {
         name: title.trim(), amount: satang(amount), kind, category, date, note: subCategoryNote(subCategory)
       }));
       const edits = batch.filter(r => r.initial !== choice(r) || r.originalBudget !== r.category);
+      return saveQuick(items, 'บันทึกแล้ว ' + items.length + ' รายการ', edits);
+    }
+
+    async function saveQuick(items, message, edits = []) {
       const before = previous;
       let undoLearn;
       const ok = await save(data => {
         for (const item of items) post(data, item);
         return data;
-      }, 'บันทึกแล้ว ' + items.length + ' รายการ', 1, () => {}, ({ undoFn }) => {
-        if (undoFn) {
+      }, message, 1, null, isSave => {
+        if (isSave) {
           undoLearn = learnCorrections(dr.scope, edits);
           if (undoLearn === false) toast.firstChild.append(' · จำหมวดในเครื่องไม่ได้');
           if (ov.isConnected) close(0);
         } else if (undoLearn) undoLearn();
-        rollToHero(undoFn ? before : previous);
+        rollToHero(isSave ? before : previous);
         (toast.querySelector('button') || fab).focus({ preventScroll: true });
       });
       if (!ok) setErr(toast.textContent || 'บันทึกไม่ได้ กรุณาลองอีกครั้ง');
@@ -1679,8 +1675,10 @@ function mount(dr) {
       });
       nameInp.value = voiceOverride ? voiceOverride.name : '';
 
-      const catSel = el('select', null, '', { 'aria-label': 'หมวดรายจ่าย' });
-      for (const c of EXPENSE_CATEGORIES) catSel.add(new Option(c, c));
+      const allowIncome = activePreset.custom && !voiceOverride && activeKind === 'expense';
+      const catSel = el('select', null, '', { 'aria-label': allowIncome ? 'ประเภทและหมวด' : 'หมวดรายจ่าย' });
+      for (const c of EXPENSE_CATEGORIES) catSel.add(new Option(allowIncome ? 'รายจ่าย · ' + c : c, c));
+      if (allowIncome) catSel.add(new Option('รายรับ · ' + types.income, 'income'));
       catSel.value = EXPENSE_CATEGORIES.includes(activeCatInit) ? activeCatInit : EXPENSE_CATEGORIES[0];
 
       const extraWrap = bx('l-ql-extra grid gap-2');
@@ -1727,6 +1725,18 @@ function mount(dr) {
           ? 'เก็บออมจริงไม่นับเป็นรายจ่าย · หลอดเป้าออมจะขยับทันที'
           : 'จดเฉพาะยอดที่ยังไม่ได้หักในหน้าจดวันนี้หรือบิลจริง';
 
+      const hint = infoHint(hintTxt, 'l-ql-hint');
+      const isIncome = () => allowIncome && catSel.value === 'income';
+      if (allowIncome) {
+        const placeholder = nameInp.placeholder;
+        catSel.onchange = () => {
+          subBtn.textContent = isIncome() ? 'บันทึกรับ' : subLabel;
+          nameInp.placeholder = isIncome() ? 'ชื่อรายรับ เช่น ค่าจ้างพิเศษ' : placeholder;
+          hint.lastChild.textContent = isIncome() ? 'จดเฉพาะเงินที่ได้รับแล้วและยังไม่ได้จดในยอดขับรถ' : hintTxt;
+          setErr('');
+        };
+      }
+
       const form = el('form', null, 'l-frm grid gap-2.5');
       form.autocomplete = 'off';
       form.append(
@@ -1734,7 +1744,7 @@ function mount(dr) {
         ...(showNameBox ? [extraWrap] : []),
         chipRow,
         bx('l-ql-act', amtInp, subBtn),
-        infoHint(hintTxt, 'l-ql-hint')
+        hint
       );
 
       form.onsubmit = async e => {
@@ -1747,33 +1757,12 @@ function mount(dr) {
           requireValue(val > 0, 'กรอกมากกว่า 0 บาท');
           const dStr = defD();
           requireValue(dStr && dStr.slice(0, 7) <= cur(), 'ตรวจวันที่');
-          const fallbackName = activeKind === 'deposit' ? 'ออมเงิน' : activeKind === 'card' ? 'บัตรเครดิต/ผ่อนของ' : activePreset.label;
-          const finalName = (showNameBox ? nameInp.value.trim() : activePreset.label) || fallbackName;
-          const finalCat = activeKind === 'expense' ? (showNameBox ? catSel.value : activePreset.category) : '';
-          const item = { kind: activeKind, name: finalName, amount: val, date: dStr, note: '', category: finalCat };
-          const ok = await save(
-            d => post(d, item),
-            'บันทึก ' + item.name + ' ' + thb(val) + ' แล้ว',
-            1,
-            () => {},
-            ({ msg, undoFn }) => {
-              if (!ov.isConnected) return rollToHero(previous);
-              // Keep the live totals behind the sheet, but start the full roll
-              // only once it is visible. Undo outside the sheet uses the same path.
-              if (!sheetFrom || !undoFn) sheetFrom = previous;
-              render(1);
-              showSheetToast(msg, undoFn);
-            }
-          );
-          if (ok && ov.isConnected) {
-            if (voiceOverride) textInput.value = '';
-            voiceOverride = null;
-            activeChipVal = null;
-            voiceStatusText = '';
-            voiceStatusErr = false;
-            renderBody();
-            amtInpRef?.focus({ preventScroll: true });
-          }
+          const kind = isIncome() ? 'income' : activeKind;
+          const fallbackName = kind === 'income' ? types.income : kind === 'deposit' ? 'ออมเงิน' : kind === 'card' ? 'บัตรเครดิต/ผ่อนของ' : activePreset.label;
+          const name = (showNameBox ? nameInp.value.trim() : activePreset.label) || fallbackName;
+          const category = kind === 'expense' ? (showNameBox ? catSel.value : activePreset.category) : '';
+          const item = { kind, name, amount: val, date: dStr, note: '', category };
+          await saveQuick([item], 'บันทึก ' + name + ' ' + thb(val) + ' แล้ว');
         } catch (err) {
           setErr(err?.name === 'Error' ? err.message : 'ทำรายการไม่ได้ กรุณาตรวจข้อมูล');
         }
@@ -1811,7 +1800,6 @@ function mount(dr) {
       closeQL = null;
       abortQLMic = null;
       syncFab();
-      if (restore && sheetFrom && open) rollToHero(sheetFrom);
       if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
     }
 

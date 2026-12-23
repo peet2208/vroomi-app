@@ -4,6 +4,7 @@ Install Playwright for Python and run from the patched repo. Pass the V2.4 file
 paths exported from the baseline commit to exercise the real upgrade path.
 Use --v252-index/--v252-sw and --v253-index/--v253-sw, --v254-index/--v254-sw with the corresponding
 release files for monthly-summary and two-tab upgrade checks. Use --rc1-index/--rc1-sw and --rc2-index/--rc2-sw for V3 RC1 and RC2.
+For --v301-index/--v301-sw pass --v301-ev from the same release to match its pinned EV script.
 """
 import argparse
 import csv
@@ -27,7 +28,7 @@ SAMPLES = {'live': False, 'prices': {'g95': 38.19}, 'priceMeta': {'g95': {'live'
 
 
 @contextmanager
-def serve(legacy_html, legacy_sw):
+def serve(legacy_html, legacy_sw, legacy_ev=None):
     state = {'release': '25', 'broken_shell': False, 'private_requests': []}
     current_html = (PUBLIC / 'index.html').read_bytes()
     current_sw = (PUBLIC / 'sw.js').read_bytes()
@@ -75,7 +76,8 @@ def serve(legacy_html, legacy_sw):
             elif path == '/manifest.json':
                 data, mime = manifest, 'application/manifest+json'
             elif path == '/ev-charge-calc.js':
-                data, mime = (PUBLIC / 'ev-charge-calc.js').read_bytes(), 'application/javascript'
+                data = legacy_ev if state['release'] == '24' and legacy_ev is not None else (PUBLIC / 'ev-charge-calc.js').read_bytes()
+                mime = 'application/javascript'
                 if state.get('broken_module'):
                     data = b'// wrong release'
                     state['module_mismatch_seen'] = True
@@ -360,8 +362,8 @@ def run_cloud_client(browser, legacy_html, legacy_sw, mobile):
         print('PASS guarded revision sync retries 409 and rejects import of legacy data bound to another account',flush=True)
 
 
-def run_safe_update(browser, html, sw):
-    run_upgrade(browser, html, sw, True, '3.0.1')
+def run_safe_update(browser, html, sw, legacy_ev=None):
+    run_upgrade(browser, html, sw, True, '3.0.1', legacy_ev)
     # Start on the candidate and offer another release to exercise its own UI.
     with serve(html, sw) as (url, fixtures):
         page, errors = boot(browser, url, mobile=True)
@@ -434,8 +436,8 @@ def run_safe_update(browser, html, sw):
         print('PASS online retry, defer, modal guard, single reload, timer, IndexedDB and offline EV')
 
 
-def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
-    with serve(legacy_html,legacy_sw) as (url, fixtures):
+def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4', legacy_ev=None):
+    with serve(legacy_html, legacy_sw, legacy_ev) as (url, fixtures):
         fixtures['release']='24'
         old, errors=boot(browser,url,mobile=mobile)
         wait_until_true(old, 'Boolean(navigator.serviceWorker.controller)')
@@ -561,7 +563,8 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.2.1') && !keys.includes('vroomi-shell-v2.5.2'))")
 
     def verify_month(page, label, expected_dates):
-        expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
+        expect(page.locator('#cal-month-title')).to_have_text(label)
+        expect(page.locator('#cal-month-title svg use')).to_have_attribute('href', '#v-calendar')
         expect(page.locator('#sum-period-lbl')).to_contain_text(label)
         assert page.locator('#history-list [data-toggle-day]').evaluate_all(
             '(rows) => rows.map(row => row.dataset.toggleDay)') == list(reversed(expected_dates))
@@ -1481,6 +1484,7 @@ if __name__ == '__main__':
     parser.add_argument('--chromium',type=Path)
     parser.add_argument('--v301-index', type=Path)
     parser.add_argument('--v301-sw', type=Path)
+    parser.add_argument('--v301-ev', type=Path)
     parser.add_argument('--v252-index', type=Path)
     parser.add_argument('--v252-sw', type=Path)
     parser.add_argument('--v253-index', type=Path)
@@ -1505,7 +1509,8 @@ if __name__ == '__main__':
         if args.downloads:
             args.downloads.mkdir(parents=True, exist_ok=True)
         if args.v301_index and args.v301_sw:
-            run_safe_update(browser, args.v301_index.read_bytes(), args.v301_sw.read_bytes())
+            run_safe_update(browser, args.v301_index.read_bytes(), args.v301_sw.read_bytes(),
+                            args.v301_ev.read_bytes() if args.v301_ev else None)
         if args.v252_index and args.v252_sw:
             run_monthly_summary(browser, args.v252_index.read_bytes(), args.v252_sw.read_bytes(),
                                 mobile=not args.webkit, downloads=args.downloads)

@@ -346,11 +346,14 @@ def emerald_motion(browser, url):
     assert page.evaluate("() => { document.querySelector('#tab-btn-life').click(); return readFrame(0); }")[:3] == ['-฿3,100', '50%', 0]
     assert page.evaluate('spend()')[2] == 1
     page.evaluate("document.body.classList.add('dark-mode','eye-shield-on')")
-    assert page.evaluate('readFrame(60)')[:3] == ['-฿3,600', '60%', 0]
-    assert page.evaluate('spend()')[:3] == ['-฿4,100', '70%', 0]
+    assert page.evaluate('readFrame(120)')[:3] == ['-฿3,537.50', '58.75%', 1]
+    assert page.evaluate('readFrame(240)')[:3] == ['-฿3,600', '60%', 0]
+    assert page.evaluate('spend()')[:3] == ['-฿3,600', '60%', 1]
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0.24s'
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate('readFrame(60)')[:3] == ['-฿4,100', '70%', 0]
     assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     page.evaluate("document.body.classList.remove('eye-shield-on')")
-    page.emulate_media(reduced_motion='reduce')
     assert page.evaluate('spend()')[:3] == ['-฿4,600', '80%', 0]
     assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     assert not errors, errors
@@ -551,13 +554,18 @@ def profit_chart(browser, url):
     page.evaluate("document.body.classList.remove('eye-shield-on')")
     animated_tap(page, week)
     animated_tap(page, month)
-    page.evaluate("document.body.classList.add('eye-shield-on'); motion.length = 0")
-    week.tap()
+    page.evaluate("document.body.classList.add('eye-shield-on')")
+    animated_tap(page, week)
+    animated_tap(page, month)
+    animated_tap(page, week)
     check(6, 'วันนี้', '+฿699.95')
     assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
-    page.evaluate("document.body.classList.remove('eye-shield-on')")
     page.emulate_media(reduced_motion='reduce')
+    page.evaluate("motion.length = 0")
     month.press('Enter')
+    assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).animationName") == 'none'
+    assert not chart.locator('.l-rise').count()
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
     check(5, 'มกราคม 2570', '+฿899.95')
     assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     root.get_by_role('button', name='เดือนก่อน', exact=True).tap()
@@ -939,7 +947,7 @@ def main():
                         assert issues == [], f'Touch/clip issues at {width}/{mode} step {step+1}: {issues}'
                         if mode == 'eye-shield':
                             anim = dlg.evaluate("el => getComputedStyle(el).animationName")
-                            assert anim == 'none', f'Eye Shield must disable animation, got {anim}'
+                            assert anim == 'lQgUp', f'Eye Shield must preserve the sheet animation, got {anim}'
                             shield_ok = page.evaluate("""() => {
                                 const sh = document.getElementById('vroomi-night-shield');
                                 const ov = document.querySelector('.l-qg-ov');
