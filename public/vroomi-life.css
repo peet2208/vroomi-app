@@ -149,9 +149,9 @@ body.dark-mode.eye-shield-on .l-trk:not(.ov) .l-fil{background:linear-gradient(1
 .bar-col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;height:120px;padding:0;border:none;color:var(--ls);font-size:.71875rem;font-weight:500}
 .bar-track,.bar-fill{border-radius:9px}
 .bar-track{position:relative;width:26px;height:88px;display:flex;flex-direction:column;justify-content:flex-end}
-.bar-fill{background:linear-gradient(var(--sage),rgba(133,173,144,.72));transform-origin:bottom;transition:height .3s cubic-bezier(.22,1,.36,1)}
-@keyframes lBarRise{from{transform:scaleY(.22)}to{transform:scaleY(1)}}
-.l-rise .bar-fill{animation:lBarRise .3s cubic-bezier(.22,1,.36,1)}
+.bar-fill{background:linear-gradient(var(--sage),rgba(133,173,144,.72));transform-origin:bottom}
+@keyframes lBarRise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.l-rise .bar-fill{animation:lBarRise 320ms cubic-bezier(.22,1,.36,1) backwards}
 .bar-col[aria-pressed=true]{color:var(--ink-main);font-weight:700}
 .bar-col[aria-pressed=true] .bar-fill{background:linear-gradient(var(--primary-bright),var(--lg))}
 .bar-col.neg .bar-track:before{content:"−";position:absolute;bottom:3px;align-self:center;background:var(--bg-elev);color:var(--lpi);font:bold 14px/14px sans-serif;width:14px;border-radius:50%}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.1">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-iM5+hZsFh188R70GgC7Rt2z2NCEpV5CbeBSJ2/bUeIo=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-5TFTnUEnSBxCEyQ6gp/ajo7dbeTo6YBMyA57Z0KA0Xg=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-iHHZbEwbQO93Rj0Gt5RrbbwoP9PAmKvjeLMYDOASC5Q=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-kneQKDoluPFH8dLPzybw0HJq2kprLNv7V5xgGAUwjG4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -8924,11 +8924,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const kmHint = document.getElementById('km-odo-hint-banner');
         if (kmHint) kmHint.classList.add('hidden');
         renderVehiclePill();
+        if (wasEditing && shiftTimerState.shiftId) {
+          restoreShiftDraft();
+          window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+        }
         updateTodayCalc();
       }
 
       function startEditRecord(rec) {
-        if (shiftTimerState.shiftId) return showToast('สรุปกะที่ค้างก่อนแก้ไขประวัติ',true);
+        // The editor borrows today's form. Keep the running/closing shift separate
+        // and restore it on both cancel and save. Never capture a previous edit.
+        if (!editingId && shiftTimerState.shiftId && !writeShiftDraft()) {
+          return logChangeError('เก็บร่างกะไม่ได้ กรุณาตรวจสอบกะที่เปิดไว้ก่อนแก้ไข');
+        }
         if (!editingId) {
           tipDraftBeforeEdit = {
             items: getTipJarItems(),
@@ -10151,7 +10159,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (addBtn) {
           addBtn.addEventListener('click', () => jumpToLogDate(iso));
         }
-        bindLogActions(el.calDayDetail);
         const markRestBtn = document.getElementById('btn-cal-mark-rest');
         if (markRestBtn) {
           markRestBtn.addEventListener('click', () => {
@@ -10998,19 +11005,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>`;
       }
 
-      function bindLogActions(container) {
-        container.querySelectorAll('[data-edit], [data-del]').forEach((btn) => {
-          btn.addEventListener('click', (event) => {
-            event.stopPropagation();
-            if (btn.hasAttribute('data-del')) {
-              btn.focus({ preventScroll: true });
-              return confirmLogDelete(btn.dataset.del);
-            }
-            const record = logs.find(item => String(item.id) === btn.dataset.edit);
-            if (record) startEditRecord(record);
-          });
-        });
+      // Both views replace their rows on redraw. Listen once on each stable parent.
+      function handleLogAction(event) {
+        const btn = event.target.closest('button[data-edit], button[data-del]');
+        if (!btn || !event.currentTarget.contains(btn)) return;
+        event.stopPropagation();
+        if (btn.hasAttribute('data-del')) {
+          btn.focus({ preventScroll: true });
+          return confirmLogDelete(btn.dataset.del);
+        }
+        const record = logs.find(item => String(item.id) === btn.dataset.edit);
+        if (!record) return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+        startEditRecord(record);
       }
+      el.historyList.addEventListener('click', handleLogAction);
+      el.calDayDetail.addEventListener('click', handleLogAction);
 
       // Free planner and split view. The saved shift ledger remains the only cost source.
       const well = id => document.getElementById(id);
@@ -12218,8 +12227,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
             renderHistory();
           });
         });
-
-        bindLogActions(el.historyList);
       }
 
       // ==========================================
@@ -13990,9 +13997,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (!shiftTimerState.endedAt) return smartOpen('close');
           if (el.inpDate.value!==shiftTimerState.isoDate) return showToast('เลือกวันที่เปิดกะ '+formatThaiDate(shiftTimerState.isoDate),true);
         }
-        const expectedId=shiftTimerState.shiftId;
+        // Editing never closes a shift or writes the edited fields into its draft.
+        const expectedId=editingId ? null : shiftTimerState.shiftId;
         const saveChecked=()=>{
           if (!expectedId) {
+            if (editingId && shiftTimerState.shiftId && !currentClock()) return logChangeError(smartMismatch);
             if (editingId || (!shiftTimerState.shiftId && currentClock())) executeSaveTodayShift();
             return;
           }
@@ -22017,7 +22026,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tab.disabled = 1; const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-5TFTnUEnSBxCEyQ6gp/ajo7dbeTo6YBMyA57Z0KA0Xg=';
+          module.integrity = 'sha256-kneQKDoluPFH8dLPzybw0HJq2kprLNv7V5xgGAUwjG4=';
           module.onerror = () => { tab.disabled = 0; };
           module.onload = () => {
             tab.disabled = 0; if (!workspaceActive()) return; ld = 1;

@@ -91,7 +91,7 @@ def serve(legacy_html, legacy_sw):
             else:
                 status, data, mime = 404, b'unknown fixture route', 'text/plain'
             if state.get('next_release') and path in ('/', '/index.html', '/sw.js'):
-                data = data.replace(b'v3.0.3', b'v3.0.4').replace(b'v3.0.4', b'v3.0.5', 1)
+                data = data.replace(b'v3.2.0', b'v3.2.1').replace(b'v3.2.1', b'v3.2.2', 1)
             self.send_response(status)
             self.send_header('Content-Type', mime)
             self.send_header('Cache-Control', 'no-store')
@@ -399,7 +399,7 @@ def run_safe_update(browser, html, sw):
         other.goto(url, wait_until='domcontentloaded')
         wait_until_true(other, "document.querySelector('#inp-date')?.value")
         other.on('pageerror',lambda error:errors.append(str(error)))
-        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.4'
+        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.2.1'
         change(other, 'inp-payout', 379)
         other.evaluate("document.getElementById('modal-feedback').classList.remove('hidden')")
         other.evaluate("document.getElementById('vroomi-update-now').click()")
@@ -425,8 +425,8 @@ def run_safe_update(browser, html, sw):
             row.onsuccess=()=>resolve(row.result);
           };
         })""")=='saved'
-        assert page.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.4'
-        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.0.5'
+        assert page.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.2.1'
+        assert other.locator('meta[name=vroomi-release]').get_attribute('content')=='v3.2.2'
         other.context.set_offline(True)
         assert other.evaluate("fetch('/ev-charge-calc.js').then(r=>r.ok)")
         assert len(navigations)==1 and not errors, (navigations, errors)
@@ -464,10 +464,10 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         new.set_default_navigation_timeout(22000)
         new.goto(url,wait_until='domcontentloaded')
         new.wait_for_selector('#vroomi-update-now')
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')==('v'+source if source in ('3.0.1','3.0.2','3.0.3') else 'v3.0.4')
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')==('v'+source if source in ('3.0.1','3.0.2','3.0.3') else 'v3.2.1')
         change(new,'inp-payout',712.35)
         change(new,'inp-km',70)
-        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.0.3", "vroomi-assets-v3.0.5", "unrelated-cache"].map(k => caches.open(k)))')
+        new.evaluate('Promise.all(["vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1", "vroomi-assets-v2.5.4", "vroomi-assets-v3.2.0", "vroomi-assets-v3.2.2", "unrelated-cache"].map(k => caches.open(k)))')
         with new.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             click(new,'vroomi-update-now')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
@@ -479,28 +479,26 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         assert old.evaluate('window.legacyDocumentIsAlive') is True
         assert old.locator('#inp-payout').input_value()=='555.25'
         names = set(new.evaluate('caches.keys()'))
-        if source == '3.0.3':
-            assert 'vroomi-shell-v3.0.3' in names
-        elif source in ('3.0.1','3.0.2'):
+        if source in ('3.0.1','3.0.2','3.0.3'):
             assert 'vroomi-shell-v'+source not in names
         elif source in ('2.5.3', '2.5.4', '3.0.0-rc1', '3.0.0-rc2'):
             assert 'vroomi-shell-v' + source not in names
         else:
             assert 'vroomi-static-v2.4.0' in names
-        assert {"vroomi-shell-v3.0.4", "vroomi-assets-v3.0.3",
-                "vroomi-assets-v3.0.5", "unrelated-cache"}.issubset(names), names
+        assert {"vroomi-shell-v3.2.1", "vroomi-assets-v3.2.0",
+                "vroomi-assets-v3.2.2", "unrelated-cache"}.issubset(names), names
         assert names.isdisjoint({"vroomi-assets-v2.5.4", "vroomi-shell-v2.5.0-rc1", "vroomi-assets-v2.5.0-rc4", "vroomi-assets-v2.5.1"}), names
         fixtures['disconnect'] = True
         if mobile:
             old.context.set_offline(True)
         new.reload(wait_until='domcontentloaded')
         wait_until_true(new, "document.querySelector('#inp-date')?.value")
-        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.4'
+        assert new.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.2.1'
         assert new.locator('#inp-payout').input_value()=='712.35'
         for level in ('empty','low','medium','full'):
             asset = '/illustrations/pocket-jar-' + level + '.webp'
             assert new.evaluate("""async path => {
-                const cache = await caches.open('vroomi-assets-v3.0.4');
+                const cache = await caches.open('vroomi-assets-v3.2.1');
                 const hit = await cache.match(path);
                 const img = new Image();
                 img.src = path;
@@ -508,7 +506,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
                 return hit?.ok && img.naturalWidth === 384 && img.naturalHeight === 384;
             }""", asset)
         assert new.evaluate("""async () => {
-            const cache = await caches.open('vroomi-assets-v3.0.4');
+            const cache = await caches.open('vroomi-assets-v3.2.1');
             const hit = await cache.match('/assets/vroomi-plus-optin-card.webp');
             return Boolean(hit && hit.ok);
         }""")
@@ -527,7 +525,7 @@ def run_upgrade(browser, legacy_html, legacy_sw, mobile, source='2.4'):
         }''')
         assert not errors and not new_errors,(errors,new_errors)
         old.context.close()
-        print(f'PASS real V{source} → V3.0.4 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
+        print(f'PASS real V{source} → V3.2.1 SW failure, waiting, opt-in, two tabs, draft + offline shell and no private cache',flush=True)
 
 
 def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
@@ -559,8 +557,8 @@ def run_monthly_summary(browser, base_html, base_sw, mobile, downloads):
         with page.expect_navigation(wait_until='domcontentloaded'):
             click(page, 'vroomi-update-now')
         wait_until_true(page, "document.querySelector('#inp-date')?.value")
-        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.0.4')
-        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.0.4') && !keys.includes('vroomi-shell-v2.5.2'))")
+        expect(page.locator('meta[name="vroomi-release"]')).to_have_attribute('content', 'v3.2.1')
+        wait_until_true(page, "caches.keys().then(keys => keys.includes('vroomi-shell-v3.2.1') && !keys.includes('vroomi-shell-v2.5.2'))")
 
     def verify_month(page, label, expected_dates):
         expect(page.locator('#cal-month-title')).to_have_text('📅 '+label)
@@ -836,9 +834,13 @@ def run_shift_features(browser, legacy_html, legacy_sw, mobile, downloads):
 
         click(page, 'tab-btn-history')
         click(page, 'viz-btn-time')
-        expect(page.locator('#time-day-bars')).to_contain_text('฿80/ชม.')
-        expect(page.locator('#time-rate-badge')).to_contain_text('฿80/ชม.')
-        assert page.locator('#time-plat-grid > div').count() == 0
+        # Timed run rate excludes the daily tax. (600 + 20 tips - 100 fuel - 20 expense) / 6 h.
+        expect(page.locator('#time-day-bars')).to_contain_text('฿83/ชม.')
+        expect(page.locator('#time-rate-badge')).to_contain_text('฿83/ชม.')
+        platforms = page.locator('#time-plat-grid > div')
+        expect(platforms).to_have_count(1)
+        expect(platforms).to_contain_text('Bolt + Grab + LINE MAN')
+        expect(platforms).to_contain_text('฿83/ชม.')
         if downloads:
             with page.expect_download() as result:
                 click(page, 'btn-export-csv')

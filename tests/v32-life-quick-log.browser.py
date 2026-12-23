@@ -911,6 +911,12 @@ def test_roll_save_and_undo(browser, url):
                     run.forEach(cb => cb(1000 + ms));
                     return [...document.querySelectorAll('.life-amount,.l-dpill,.l-glass b')].map(e => e.textContent);
                 };
+                window.refreshHero = () => {
+                    const old = document.querySelector('.life-amount');
+                    document.querySelector('.l-seg [aria-selected=true]').click();
+                    if (old.isConnected) throw Error('Expected a new Hero DOM');
+                    return [...document.querySelectorAll('.life-amount,.l-dpill,.l-glass b')].map(e => e.textContent);
+                };
                 window.commit = selector => new Promise(resolve => {
                     const observer = new MutationObserver(() => {
                         observer.disconnect();
@@ -948,6 +954,10 @@ def test_roll_save_and_undo(browser, url):
                 assert page.evaluate('frameAt(345)') == ([
                     '฿3,357.40', 'ใช้ได้วันละ ฿197', '฿9,557.40', '฿4,450', '฿1,750'] if rolling else new)
                 if rolling:
+                    mid = page.evaluate('refreshHero()')
+                    assert mid[0] == '฿3,357.40'
+                    assert page.evaluate('refreshHero()') == mid
+                    assert page.evaluate('frameAt(430)')[0] == ('฿3,336.10' if old == start else '฿3,378.70')
                     assert page.evaluate('frameAt(1109)') != new
                 assert page.evaluate('frameAt(1110)') == new
             check_motion(start, end, '-฿85.20')
@@ -956,6 +966,26 @@ def test_roll_save_and_undo(browser, url):
             check_motion(end, start, '+฿85.20')
             if rolling:
                 page.wait_for_function("() => !document.querySelector('.l-delta')", polling=50, timeout=2500)
+            # A single save may sit behind its sheet longer than the entire roll.
+            # Use DOM clicks because the test controls requestAnimationFrame.
+            page.evaluate("""() => {
+                document.querySelector('.l-fab').click();
+                document.querySelectorAll('.l-ql-amt')[1].click();
+            }""")
+            page.evaluate("commit('.l-ql form [type=submit]')")
+            page.evaluate("frameAt(1600)")
+            assert root.locator('.l-ql').count() == 1
+            page.evaluate("document.querySelector('.l-ql .l-qg-cls').click()")
+            single = ['฿3,350', 'ใช้ได้วันละ ฿197', '฿9,850', '฿4,500', '฿2,000']
+            for old, new in ((start, single), (single, start)):
+                assert page.evaluate('frameAt(0)') == (old if rolling else new)
+                page.evaluate('frameAt(260)')
+                mid = page.evaluate('frameAt(345)')
+                assert mid[0] == ('฿3,375' if rolling else new[0])
+                assert page.evaluate('refreshHero()') == mid
+                assert page.evaluate('frameAt(1110)') == new
+                if new == single:
+                    page.evaluate("commit('.l-toast button')")
             assert not errors, errors
         finally:
             ctx.close()

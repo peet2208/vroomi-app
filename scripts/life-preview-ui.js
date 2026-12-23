@@ -160,36 +160,49 @@ function mount(dr) {
   // Keep only this view's last targets. Forms replace the panel between edits.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const still = () => reduced.matches || document.body.matches('.dark-mode.eye-shield-on');
-  let previous, frame, finish, deltaTimer;
+  let previous, activeRoll, deltaTimer;
   function stopMotion() {
     clearTimeout(deltaTimer);
     panel.querySelector('.l-delta')?.remove();
-    if (frame != null) cancelAnimationFrame(frame);
-    finish?.(); // A detached draft can be mounted again.
-    frame = finish = null;
+    if (activeRoll) {
+      cancelAnimationFrame(activeRoll.frame);
+      activeRoll.paint(1);
+      activeRoll = null;
+    }
   }
   function updateVisuals(amount, cash, bars, batchFrom) {
     const from = batchFrom || previous;
     const pockets = cash ? [cash.daily * 100, cash.available, cash.bills, cash.saving] : [];
     previous = { month, amount, pockets, bars: bars.map(b => b.pct) };
+    // A refresh can replace the whole panel during the scroll delay or the roll.
+    // Keep one frame clock and repaint its current progress on the new nodes.
+    if (activeRoll?.quick && !batchFrom && !still() && state.revision && from.month === month &&
+        from.amount === amount && from.pockets.length === pockets.length &&
+        pockets.every((v, i) => v === from.pockets[i]) && previous.bars.every((v, i) => v === from.bars[i])) {
+      activeRoll.attach(bars);
+      return;
+    }
+    stopMotion();
     if (from?.month !== month || !state.revision) return;
-    const counter = panel.querySelector('.life-amount');
+    let counter = panel.querySelector('.life-amount'), badge;
     const delta = amount - from.amount;
-    const saved = cash ? from.pockets[3] - pockets[3] : 0;
+    const saved = cash && from.pockets.length ? from.pockets[3] - pockets[3] : 0;
     function showDelta() {
       if (!batchFrom || !(delta || saved)) return;
       const diff = delta || saved;
-      const badge = el('span', (delta ? '' : 'ออม ') + (diff > 0 ? '+' : '') + thb(diff), 'l-delta tabular');
+      badge = el('span', (delta ? '' : 'ออม ') + (diff > 0 ? '+' : '') + thb(diff), 'l-delta tabular');
       counter.after(badge);
       deltaTimer = setTimeout(() => badge.remove(), 1800);
     }
     if (still()) { showDelta(); return; }
-    const changed = bars.filter(b => b.pct !== b.start);
-    const fields = batchFrom ? [...panel.querySelectorAll('.l-dpill,.l-glass b')] : [];
+    const changed = bars.map((b, i) => ({ ...b, i, start: from.bars[i] })).filter(b => b.pct !== b.start);
+    const getFields = () => batchFrom && from.pockets.length === pockets.length ? [...panel.querySelectorAll('.l-dpill,.l-glass b')] : [];
+    let fields = getFields();
     if (!delta && !changed.length && !fields.some((_, i) => pockets[i] !== from.pockets[i])) return;
     // Size once for both endpoints so intermediate satang cannot shift the layout.
     const digits = Math.max(...[from.amount, amount].map(v => thb(v).split('.')[0].length)) + 2;
     const paint = t => {
+      roll.progress = t;
       if (delta) drawAmount(counter, Math.round(from.amount + delta * t), t < 1 ? digits : 0);
       fields.forEach((node, i) => {
         const start = from.pockets[i];
@@ -201,11 +214,22 @@ function mount(dr) {
     };
     // Hold the original balances through the sheet dismissal and any smooth scroll.
     let y = window.scrollY, begin = performance.now(), waiting = !!batchFrom;
+    const roll = activeRoll = {
+      quick: !!batchFrom, paint,
+      attach(nextBars) {
+        counter = panel.querySelector('.life-amount');
+        fields = getFields();
+        for (const b of changed) b.fil = nextBars[b.i].fil;
+        if (badge) counter.after(badge);
+        paint(roll.progress);
+      }
+    };
     function tick(now) {
+      if (activeRoll !== roll) return;
       if (still()) { stopMotion(); return; }
       if (waiting) {
         if (window.scrollY !== y) { y = window.scrollY; begin = now; }
-        if (now - begin < 260) { frame = requestAnimationFrame(tick); return; }
+        if (now - begin < 260) { roll.frame = requestAnimationFrame(tick); return; }
         waiting = false;
         begin = now;
         showDelta();
@@ -215,13 +239,12 @@ function mount(dr) {
         });
       }
       const t = Math.max(0, (now - begin) / (batchFrom ? 850 : 240));
-      if (t >= 1) { finish(); frame = finish = null; return; }
+      if (t >= 1) { paint(1); activeRoll = null; return; }
       paint(batchFrom ? 1 - 2 ** (-10 * t) : 1 - (1 - t) ** 3);
-      frame = requestAnimationFrame(tick);
+      roll.frame = requestAnimationFrame(tick);
     }
-    finish = () => paint(1);
     paint(0);
-    frame = requestAnimationFrame(tick);
+    roll.frame = requestAnimationFrame(tick);
   }
   const fonts = document.getElementById('life-fonts');
   function setOpen(next) {
@@ -264,8 +287,8 @@ function mount(dr) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) abortQLMic?.(); });
   addEventListener('storage', e => { if (!dr.active() || e.key === store?.key || e.key === null) release(); });
 
-  function show(ns, keepScroll = 0) {
-    stopMotion();
+  function show(ns, keepScroll = 0, refresh = false) {
+    if (!refresh) stopMotion();
     const y = keepScroll ? window.scrollY : 0;
     panel.replaceChildren(...ns);
     syncFab();
@@ -546,9 +569,6 @@ function mount(dr) {
       return { button, fill, label };
     });
     const plot = bx('bar-chart', ...bars.map(b => b.button));
-    plot.addEventListener('animationend', e => {
-      if (e.animationName === 'lBarRise') plot.classList.remove('l-rise');
-    });
     function select() {
       bars.forEach(({ button }, i) => button.setAttribute('aria-pressed', i === selected));
       const bar = bars[selected];
@@ -596,17 +616,14 @@ function mount(dr) {
         max = Math.max(max, bar.size);
       });
       total.textContent = (byMonth ? 'รวม 6 เดือน: ' : 'รวม 7 วัน: ') + signed(sum);
-      // Existing nodes interpolate height. Rebuilt charts and equal-height periods
-      // (including empty weeks) have no previous CSS height to transition from.
-      let resized = false;
-      for (const bar of visible) {
-        const height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
-        if (bar.height !== height) resized = true;
-        bar.height = height;
-        bar.fill.style.height = height;
+      for (const [i, bar] of visible.entries()) {
+        bar.fill.style.height = bar.button.disabled ? '0%' : Math.max(12, 100 * bar.size / max) + '%';
+        bar.fill.style.animationDelay = i * 15 + 'ms';
       }
+      // Flush the previous animation before replaying on the same plot, even
+      // for equal heights and rapid taps. A rebuilt month starts on insertion.
       plot.classList.remove('l-rise');
-      if (!still() && (plot.isConnected ? !resized : changedMonth)) {
+      if (!still() && (plot.isConnected || changedMonth)) {
         if (plot.isConnected) void plot.offsetHeight;
         plot.classList.add('l-rise');
       }
@@ -635,7 +652,7 @@ function mount(dr) {
       const rt = el('span', p.target !== null ? thb(p.actual) + ' / ' + thb(p.target) : thb(p.actual) + ' · ยังไม่ตั้งงบ', 'l-sub tabular');
       const pct = p.target > 0 ? Math.min(100, Math.max(0, Math.round(p.actual / p.target * 100))) : (p.over ? 100 : 0);
       const fil = el('div', null, 'l-fil'); fil.style.width = pct + '%';
-      bars.push({ fil, pct, start: previous?.bars[bars.length] });
+      bars.push({ fil, pct });
       const trk = bx('l-trk' + (p.over ? ' ov' : ''), fil);
       if (m.cash) { const mk = el('span', null, 'l-pace', { 'aria-hidden': 'true' }); mk.style.left = pace.toFixed(1) + '%'; trk.append(mk); }
       list.append(bx('', bx(RC, lb, rt), trk, ...(k === 'saving' ? [infoHint('เก็บเงินจริงแล้ว กด + ออมเงิน', 'l-sav-hint')] : [])));
@@ -1136,6 +1153,17 @@ function mount(dr) {
     clsBtn.focus();
   }
 
+  function rollToHero(from) {
+    render(1, from);
+    const hero = panel.querySelector('.l-hero');
+    const rect = hero.getBoundingClientRect();
+    const space = (toast.getBoundingClientRect().top || innerHeight) - 12;
+    if (rect.top < 8 || rect.bottom > space) {
+      const top = window.scrollY + rect.top - Math.max(8, (space - rect.height) / 2);
+      window.scrollTo({ top, behavior: still() ? 'instant' : 'smooth' });
+    }
+  }
+
   function openQuickLog(trigger) {
     closeQG?.(0);
     closeQL?.(0);
@@ -1152,6 +1180,7 @@ function mount(dr) {
     let listening = false;
     let sheetToastTimer = null;
     let sheetErrText = '';
+    let sheetFrom;
     let activeChipVal = null;
 
     const isPlusNow = () => {
@@ -1367,14 +1396,7 @@ function mount(dr) {
           if (undoLearn === false) toast.firstChild.append(' · จำหมวดในเครื่องไม่ได้');
           if (ov.isConnected) close(0);
         } else if (undoLearn) undoLearn();
-        render(1, undoFn ? before : previous);
-        const hero = panel.querySelector('.l-hero');
-        const rect = hero.getBoundingClientRect();
-        const space = toast.getBoundingClientRect().top - 12;
-        if (rect.top < 8 || rect.bottom > space) {
-          const top = window.scrollY + rect.top - Math.max(8, (space - rect.height) / 2);
-          window.scrollTo({ top, behavior: still() ? 'instant' : 'smooth' });
-        }
+        rollToHero(undoFn ? before : previous);
         (toast.querySelector('button') || fab).focus({ preventScroll: true });
       });
       if (!ok) setErr(toast.textContent || 'บันทึกไม่ได้ กรุณาลองอีกครั้ง');
@@ -1733,8 +1755,15 @@ function mount(dr) {
             d => post(d, item),
             'บันทึก ' + item.name + ' ' + thb(val) + ' แล้ว',
             1,
-            () => render(1),
-            ({ msg, undoFn }) => showSheetToast(msg, undoFn)
+            () => {},
+            ({ msg, undoFn }) => {
+              if (!ov.isConnected) return rollToHero(previous);
+              // Keep the live totals behind the sheet, but start the full roll
+              // only once it is visible. Undo outside the sheet uses the same path.
+              if (!sheetFrom || !undoFn) sheetFrom = previous;
+              render(1);
+              showSheetToast(msg, undoFn);
+            }
           );
           if (ok && ov.isConnected) {
             if (voiceOverride) textInput.value = '';
@@ -1782,6 +1811,7 @@ function mount(dr) {
       closeQL = null;
       abortQLMic = null;
       syncFab();
+      if (restore && sheetFrom && open) rollToHero(sheetFrom);
       if (restore && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
     }
 
@@ -1823,7 +1853,7 @@ function mount(dr) {
       ...buildHero(m, amount), profitChart(snap.days, today), buildIncomeCard(m), buildBudgetCard(m, today, bars), actions,
       buildPlusCard(m, Boolean(snap.plus), learned, today),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
-    ], keepScroll);
+    ], keepScroll, true);
     updateVisuals(amount, m.cash, bars, batchFrom);
   }
   setOpen(1);

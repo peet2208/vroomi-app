@@ -1952,14 +1952,14 @@ test('WP2-001 floating history controls use both theme palettes, pressed states 
         });
       },font);
       for (const row of metrics) assert.deepEqual(row,[
-        'rgb(240, 235, 227)','rgb(255, 255, 255)','rgb(48, 83, 63)','rgb(81, 72, 63)',true,1
+        'rgb(232, 228, 217)','rgb(255, 255, 255)','rgb(48, 83, 63)','rgb(81, 72, 63)',true,1
       ]);
     }
   }
   await page.evaluate(()=>document.body.classList.add('dark-mode','eye-shield-on'));
   await page.click('#viz-btn-time');
   assert.equal(await page.getAttribute('#viz-btn-time','aria-pressed'),'true');
-  assert.equal(await page.locator('.history-track .liquid-indicator').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(54, 48, 42)');
+  assert.equal(await page.locator('.history-track .liquid-indicator').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(21, 31, 26)');
   assert.deepEqual(errors,[]);
 });
 
@@ -3288,23 +3288,23 @@ test('UX Polish: Poster Studio hide-money hustle mode shows non-financial stats 
     }
   });
 
-  // 1. Verify meta[name="theme-color"] matches Light (#faf7f2) / Dark (#1b1815) on load and on toggle
+  // 1. Verify meta[name="theme-color"] matches Light (#F8F6F0) / Dark (#0D1411) on load and on toggle
   const readThemeState = () => page.evaluate(() => ({
     isDark: document.body.classList.contains('dark-mode'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
   }));
   const initialTheme = await readThemeState();
-  assert.equal(initialTheme.themeColor, initialTheme.isDark ? '#1b1815' : '#faf7f2');
+  assert.equal(initialTheme.themeColor, initialTheme.isDark ? '#0D1411' : '#F8F6F0');
 
   await page.click('#btn-dark-toggle');
   const toggledOnce = await readThemeState();
   assert.equal(toggledOnce.isDark, !initialTheme.isDark);
-  assert.equal(toggledOnce.themeColor, toggledOnce.isDark ? '#1b1815' : '#faf7f2');
+  assert.equal(toggledOnce.themeColor, toggledOnce.isDark ? '#0D1411' : '#F8F6F0');
 
   await page.click('#btn-dark-toggle');
   const toggledTwice = await readThemeState();
   assert.equal(toggledTwice.isDark, initialTheme.isDark);
-  assert.equal(toggledTwice.themeColor, toggledTwice.isDark ? '#1b1815' : '#faf7f2');
+  assert.equal(toggledTwice.themeColor, toggledTwice.isDark ? '#0D1411' : '#F8F6F0');
 
   // 2. Verify Poster Studio full mode remains intact and hide-money mode switches to hustle-sharing mode
   const ready = () => page.waitForSelector('#vps-btn-download:enabled');
@@ -3541,7 +3541,8 @@ test('WK-011, WK-012, WK-014, WK-015, WK-016, WK-018: Empty/negative week, Save 
     // Empty week (2026-12-14..2026-12-20): no records
   ];
   const { page, errors } = await openFixture(t, {
-    storage: { vroomi_logs_v1: seedLogs },
+    // This cross-year date is inside the NY2570 dialog window, covered by ny2570.browser.py.
+    storage: { vroomi_logs_v1: seedLogs, vroomi_ny2570_seen_v1: '1' },
     beforeGoto: async (p) => {
       await p.clock.setFixedTime(new Date('2027-01-03T16:59:00Z')); // 2027-01-03T23:59:00+07:00 (Sunday night of cross-year week)
     },
@@ -3616,7 +3617,7 @@ test('WK-011, WK-012, WK-014, WK-015, WK-016, WK-018: Empty/negative week, Save 
   assert.equal((await page.textContent('#sum-total-net')).trim(), '฿0');
   assert.equal((await page.textContent('#sum-avg')).trim(), '฿0');
   assert.doesNotMatch(await page.textContent('#view-history'), /NaN|Infinity/);
-  assert.match(await page.textContent('#history-list'), /สัปดาห์นี้ยังไม่มีรายการบันทึก/);
+  assert.match(await page.textContent('#history-list'), /ช่วง “รายสัปดาห์ · 14–20 ธ\.ค\. 2569” ยังไม่มีรายการบันทึก/);
 
   // WK-014: Light & Dark Mode across 320px / 360px / 390px — zero horizontal overflow & >=44px touch targets
   for (const width of [320, 360, 390]) {
