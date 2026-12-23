@@ -346,11 +346,14 @@ def emerald_motion(browser, url):
     assert page.evaluate("() => { document.querySelector('#tab-btn-life').click(); return readFrame(0); }")[:3] == ['-฿3,100', '50%', 0]
     assert page.evaluate('spend()')[2] == 1
     page.evaluate("document.body.classList.add('dark-mode','eye-shield-on')")
-    assert page.evaluate('readFrame(60)')[:3] == ['-฿3,600', '60%', 0]
-    assert page.evaluate('spend()')[:3] == ['-฿4,100', '70%', 0]
+    assert page.evaluate('readFrame(120)')[:3] == ['-฿3,537.50', '58.75%', 1]
+    assert page.evaluate('readFrame(240)')[:3] == ['-฿3,600', '60%', 0]
+    assert page.evaluate('spend()')[:3] == ['-฿3,600', '60%', 1]
+    assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0.24s'
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate('readFrame(60)')[:3] == ['-฿4,100', '70%', 0]
     assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     page.evaluate("document.body.classList.remove('eye-shield-on')")
-    page.emulate_media(reduced_motion='reduce')
     assert page.evaluate('spend()')[:3] == ['-฿4,600', '80%', 0]
     assert arc.evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     assert not errors, errors
@@ -491,17 +494,21 @@ def profit_chart(browser, url):
             }
         }""")
 
-    def animated_tap(page, control, kind):
+    def animated_tap(page, control):
         page.evaluate("motion.length = 0")
         control.tap()
-        for _ in range(30):
-            if page.evaluate("motion.length"):
-                break
-            page.wait_for_timeout(20)
-        assert [kind, '0.3s', 'cubic-bezier(0.22, 1, 0.36, 1)'] in page.evaluate("motion"), page.evaluate("motion")
+        plot = page.locator('.bar-chart.l-rise')
+        delays = plot.locator('.bar-fill').evaluate_all("""els => els.map(e => {
+            const css = getComputedStyle(e);
+            return [css.animationName, Math.round(parseFloat(css.animationDelay) * 1000)];
+        })""")
+        count = page.locator('.l-profit .bar-col').count()
+        assert count in (6, 7) and delays == [['lBarRise', i * 15] for i in range(count)], delays
+        page.wait_for_function('n => motion.length >= n', arg=count, timeout=2000)
+        assert page.evaluate('motion') == [['rise', '0.32s', 'cubic-bezier(0.22, 1, 0.36, 1)']] * count
 
     observe_motion(page)
-    animated_tap(page, month, 'height')
+    animated_tap(page, month)
     check(5, 'มกราคม 2570', '+฿899.95')
     assert chart.locator('.bar-col > span:last-child').all_inner_texts() == [
         'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.']
@@ -517,13 +524,13 @@ def profit_chart(browser, url):
     older = chart.get_by_role('button', name='6 เดือนก่อน', exact=True)
     newer = chart.get_by_role('button', name='6 เดือนถัดไป', exact=True)
     assert newer.is_disabled()
-    animated_tap(page, older, 'height')
+    animated_tap(page, older)
     check(5, 'กรกฎาคม 2569', '+฿1,234,567.89')
     assert total.inner_text() == 'รวม 6 เดือน: +฿1,235,566.89'
-    older.tap()
+    animated_tap(page, older)
     assert total.inner_text() == 'รวม 6 เดือน: ฿0'
-    newer.tap()
-    newer.tap()
+    animated_tap(page, newer)
+    animated_tap(page, newer)
     assert newer.is_disabled() and bars.count() == 6
     check(5, 'มกราคม 2570', '+฿899.95')
     for width in (320, 360, 390, 430):
@@ -543,14 +550,22 @@ def profit_chart(browser, url):
             }""", mode)
             assert all(result[2:]), (width, mode, result)
             assert ('rgb(36, 120, 81)' if mode == 'light' else 'rgb(114, 209, 162)') in result[0]
-            assert result[1] == ('0s' if mode == 'shield' else '0.3s')
-    page.evaluate('motion.length = 0')
-    week.tap()
+            assert result[1] == '0s'
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
+    animated_tap(page, week)
+    animated_tap(page, month)
+    page.evaluate("document.body.classList.add('eye-shield-on')")
+    animated_tap(page, week)
+    animated_tap(page, month)
+    animated_tap(page, week)
     check(6, 'วันนี้', '+฿699.95')
     assert chart.locator('.l-period-total').inner_text() == 'รวม 7 วัน: +฿1,990.81'
-    page.evaluate("document.body.classList.remove('eye-shield-on')")
     page.emulate_media(reduced_motion='reduce')
+    page.evaluate("motion.length = 0")
     month.press('Enter')
+    assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).animationName") == 'none'
+    assert not chart.locator('.l-rise').count()
+    page.evaluate("document.body.classList.remove('eye-shield-on')")
     check(5, 'มกราคม 2570', '+฿899.95')
     assert bars.first.locator('.bar-fill').evaluate("e => getComputedStyle(e).transitionDuration") == '0s'
     root.get_by_role('button', name='เดือนก่อน', exact=True).tap()
@@ -592,20 +607,20 @@ def profit_chart(browser, url):
     assert forward.is_disabled() and span.inner_text() == '21–27 ธ.ค.'
     page.evaluate("document.body.classList.remove('dark-mode','eye-shield-on')")
     observe_motion(page)
-    animated_tap(page, back, 'height')
+    animated_tap(page, back)
     assert forward.is_enabled() and span.inner_text() == '14–20 ธ.ค.'
     assert chart.locator('.bar-col:disabled').count() == 0
     page.wait_for_timeout(350)
-    animated_tap(page, forward, 'height')
+    animated_tap(page, forward)
     assert forward.is_disabled() and bars.nth(1).get_attribute('aria-pressed') == 'true'
-    animated_tap(page, page.get_by_role('button', name='เดือนก่อน', exact=True), 'rise')
+    animated_tap(page, page.get_by_role('button', name='เดือนก่อน', exact=True))
     assert span.inner_text() == '30 พ.ย.–6 ธ.ค.'
     assert chart.locator('.chart-tooltip span').inner_text() == '30 พ.ย. 2569'
-    animated_tap(page, back, 'rise')
+    animated_tap(page, back)
     assert span.inner_text() == '23–29 พ.ย.'
-    back.tap()
+    animated_tap(page, back)
     assert span.inner_text() == '16–22 พ.ย.'
-    page.get_by_role('button', name='กลับเดือนนี้').tap()
+    animated_tap(page, page.get_by_role('button', name='กลับเดือนนี้'))
     assert span.inner_text() == '21–27 ธ.ค.' and forward.is_disabled()
     assert chart.locator('.chart-tooltip span').inner_text() == 'วันนี้ (อ. 22 ธ.ค.)'
     assert not errors, errors
@@ -932,7 +947,7 @@ def main():
                         assert issues == [], f'Touch/clip issues at {width}/{mode} step {step+1}: {issues}'
                         if mode == 'eye-shield':
                             anim = dlg.evaluate("el => getComputedStyle(el).animationName")
-                            assert anim == 'none', f'Eye Shield must disable animation, got {anim}'
+                            assert anim == 'lQgUp', f'Eye Shield must preserve the sheet animation, got {anim}'
                             shield_ok = page.evaluate("""() => {
                                 const sh = document.getElementById('vroomi-night-shield');
                                 const ov = document.querySelector('.l-qg-ov');

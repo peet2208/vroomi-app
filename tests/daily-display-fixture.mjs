@@ -2,6 +2,11 @@
 // Keep comparing the entire function (including every calculation) to Stage 1.
 export function withDailyDisplay(source) {
   return source
+    // The Cozy icon refresh replaced only these labels in the original function.
+    .replaceAll('el.goalTargetLbl.textContent = `฿${fmt(goal)} ✎`;', 'el.goalTargetLbl.textContent = `฿${fmt(goal)}`;')
+    .replaceAll('el.heroMoodMsg.textContent = getTimeGreeting();', 'setCozyLabel(el.heroMoodMsg, getTimeGreeting());')
+    .replace('el.heroMoodMsg.textContent = `🚗 อีก ฿${fmt(rem)} (~${tripsLeft} รอบ) จะครบเป้าวันนี้!`;',
+             'setCozyLabel(el.heroMoodMsg, `🚗 อีก ฿${fmt(rem)} (~${tripsLeft} รอบ) จะครบเป้าวันนี้!`);')
     .replace("            const savedRental = Number(dailyFixed[isoDate]) || 0;\n" +
              "            const savedTax = Number(dailyTax[isoDate]) || 0;\n" +
              "            const savedDayNet = existingDay.shiftCash - savedRental - existingDay.shiftWear - savedTax;\n", "")

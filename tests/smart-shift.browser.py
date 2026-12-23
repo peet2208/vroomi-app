@@ -215,7 +215,7 @@ def recover(browser, phase):
         with p.expect_navigation(wait_until='domcontentloaded',timeout=18000):
             p.click('#vroomi-update-now')
         expect(p.locator('#inp-payout')).to_have_value('987')
-        assert p.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.0.5'
+        assert p.locator('meta[name="vroomi-release"]').get_attribute('content')=='v3.2.2'
         assert before==fixture['state'](p,timer)
         assert not errors, errors
         p.context.set_offline(True)
@@ -293,6 +293,79 @@ def fuel(browser,url,ev):
     assert not errors,errors
     print('PASS two fills, delete/undo, bill, edit protection, EV=', ev)
     p.context.close()
+
+
+def history_edit(browser, url):
+    for phase in ('idle', 'active', 'closing'):
+        rows = [dict(id=7333333333333300 + day, isoDate=f'2026-12-{day}', platform='Grab',
+                     mode='auto', hours=2, km=30, unitPrice=35, effUsed=14, energyCost=75,
+                     payout=500 + day, tip=0, extra=0, wearCost=0, cashFlow=425 + day,
+                     net=425 + day, note=f'รอบ {day}') for day in (23, 20)]
+        p, errors = boot(browser, url + '?plus=preview', {'vroomi_logs_v1': rows})
+        p.clock.set_fixed_time('2026-12-24T11:00:00+07:00')
+        p.reload()
+        p.wait_for_selector('#inp-payout')
+        p.evaluate("""() => {
+            window.violations = [];
+            document.addEventListener('securitypolicyviolation', e => violations.push(e.effectiveDirective));
+        }""")
+        if phase != 'idle':
+            odo(p, 50000)
+            p.fill('#inp-payout', '1234')
+            p.tap('#btn-toggle-extra')
+            p.fill('#inp-note', 'กะที่ค้าง')
+            if phase == 'closing':
+                p.clock.set_fixed_time('2026-12-24T13:00:00+07:00')
+                odo(p, 50150)
+        before = fixture['state'](p, timer)
+        for day in (23, 20):
+            p.tap('#tab-btn-history')
+            iso = f'2026-12-{day}'
+            key = 7333333333333300 + day
+            if day == 23:
+                p.tap(f'#cal-grid [data-iso="{iso}"]')
+                btn = p.locator('#btn-cal-edit-shift')
+            else:
+                btn = p.locator(f'#history-list [data-edit="{key}"]')
+                if not btn.is_visible():
+                    p.tap(f'#history-list [data-toggle-day="{iso}"]')
+            expect(btn).to_be_visible()
+            # A redraw can replace the button, including an icon nested in it.
+            if phase == 'idle':
+                btn.evaluate("""b => {
+                    const fresh = b.cloneNode();
+                    fresh.append(document.createElement('span'));
+                    fresh.firstChild.textContent = b.textContent;
+                    b.replaceWith(fresh);
+                }""")
+                btn.locator('span').tap()
+            else:
+                btn.tap()
+            expect(p.locator('#view-today #edit-banner')).to_be_visible()
+            assert p.input_value('#inp-payout') == str(500 + day)
+            assert p.input_value('#inp-date') == iso and p.input_value('#inp-km') == '30'
+            assert p.input_value('#inp-note') == f'รอบ {day}'
+            p.fill('#inp-payout', str(700 + day))
+            p.tap('#btn-save-today')
+            expect(p.locator('#edit-banner')).not_to_be_visible()
+            saved = fixture['state'](p, 'vroomi_logs_v1')
+            assert len(saved) == 2 and [r['id'] for r in saved] == [r['id'] for r in rows]
+            record = next(r for r in saved if r['id'] == key)
+            assert (record['isoDate'], record['payout'], record['net']) == (iso, 700 + day, 625 + day)
+            assert fixture['state'](p, timer) == before
+            if phase != 'idle':
+                assert p.input_value('#inp-payout') == '1234' and p.input_value('#inp-note') == 'กะที่ค้าง'
+                assert p.input_value('#inp-date') == '2026-12-24'
+                if phase == 'closing':
+                    assert p.input_value('#inp-km') == '150' and p.input_value('#inp-hours') == '2'
+                p.tap('#tab-btn-history')
+                p.tap(f'#history-list [data-edit="{key}"]')
+                assert p.input_value('#inp-payout') == str(700 + day)
+                p.tap('#btn-cancel-edit')
+                assert p.input_value('#inp-payout') == '1234' and fixture['state'](p, timer) == before
+        assert not errors and not p.evaluate('violations'), (errors, p.evaluate('violations'))
+        p.context.close()
+        print('PASS history and calendar edit, same IDs, no console/CSP errors, shift:', phase)
 
 
 def rapid_close(browser,url):
@@ -433,6 +506,7 @@ def isolation(browser,url,fx):
 if __name__=='__main__':
     with sync_playwright() as pw, fixture['serve'](b'',b'') as (url,fx):
         browser=pw.chromium.launch(executable_path=os.environ.get('VROOMI_CHROME'))
+        history_edit(browser, url)
         rapid_close(browser,url)
         isolation(browser,url,fx)
         page,errors=boot(browser,url+'?plus=preview')

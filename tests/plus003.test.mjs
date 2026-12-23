@@ -45,7 +45,11 @@ function runPlus003Tests(html){
  test('unknown fixed',()=>build([s()],{[d]:null},'all').fixed.value===null);
  test('unknown version',()=>build([shift(d,{plusFinance:{...finance,version:2}})],{},'all').gross.value===null);
  test('no dynamic html',()=>!cut(html,'// BEGIN PLUS003 PRINT UI','// END PLUS003 PRINT UI').includes('innerHTML'));
- test('script syntax',()=>{new Function(html.match(/<script>\s*\(async \(\) => \{[\s\S]*?<\/script>/)[0].replace(/^<script>/,'').replace(/<\/script>$/,''));return true});
+ test('script syntax',()=>{
+   const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+   new Function(script);
+   return script.includes('(async () => {') && script.includes('plus-print-button');
+ });
  test('history shows preview buttons after the summary and print opens in a separate dialog',()=>{
    const summary=html.indexOf('<!-- Period Filter + Cozy Summary Card');
    const actions=html.indexOf('id="plus-history-actions" class="hidden');
