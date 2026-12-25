@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.3">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-WNHZm8vpR2J3l90lnMSJs6g42Iu5ZYnpKE1eoL3oqsU=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-kDluGVZd01jMdqhvdH0EjfwBEIJ2geZhSnyw3YGYDY4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-Jl++OmSgDmjywbz3DExzFr8zrCjSdsygBbGKLmcfiK4=' 'sha256-tySR4gBzsZXgpcho8WHIHZRVKRx9fsZf10v64gLnmMg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-kDluGVZd01jMdqhvdH0EjfwBEIJ2geZhSnyw3YGYDY4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -288,6 +288,44 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
     .toast-pop {
       animation: popUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .v-sparkle {
+      display: inline-block;
+      width: 0.95em;
+      height: 0.95em;
+      vertical-align: -0.12em;
+      flex-shrink: 0;
+    }
+    #save-toast {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      margin-inline: auto;
+      width: fit-content;
+      max-width: calc(100vw - 32px);
+      z-index: 96;
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+      box-shadow: 0 10px 28px rgba(46, 38, 31, 0.18);
+    }
+    body.dark-mode #save-toast {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    #tab-btn-life.is-loading {
+      opacity: 0.78;
+      cursor: progress;
+      animation: lifeTabPulse 0.9s ease-in-out infinite;
+    }
+    @keyframes lifeTabPulse {
+      0%, 100% { opacity: 0.78; }
+      50% { opacity: 0.48; }
+    }
+    body.dark-mode.eye-shield-on #tab-btn-life.is-loading {
+      animation: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #tab-btn-life.is-loading { animation: none; }
     }
 
     @keyframes popUp {
@@ -3145,7 +3183,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div class="flex items-center gap-1.5 flex-wrap">
             <div class="brand-font text-lg font-bold tracking-tight text-[#2e261f] leading-none">Vroomi</div>
             <button id="trial-menu" type="button" hidden class="vroomi-plus-badge">✨ ลองฟรี 7 วัน</button>
-            <span id="vroomi-plus-header-badge" class="hidden vroomi-plus-badge" aria-label="สถานะ Vroomi Plus">✦ PLUS ทดลอง</span>
+            <span id="vroomi-plus-header-badge" class="hidden vroomi-plus-badge" aria-label="สถานะ Vroomi Plus"><svg class="v-sparkle" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 0.5L9.8 6.2L15.5 8L9.8 9.8L8 15.5L6.2 9.8L0.5 8L6.2 6.2Z"/></svg> <span id="vroomi-plus-header-badge-lbl">PLUS ทดลอง</span></span>
           </div>
           <div class="text-[11px] text-[#75685c] mt-0.5 leading-none">สมุดจดยอดคนขับ</div>
         </div>
@@ -3442,7 +3480,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 <span>+ บวกเงินสด / งานนอก</span>
               </button>
               <div id="plus-assist-bar" class="hidden">
-                <div class="vroomi-plus-assist-hdr">✦ ผู้ช่วย Plus</div>
+                <div class="vroomi-plus-assist-hdr"><svg class="v-sparkle" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 0.5L9.8 6.2L15.5 8L9.8 9.8L8 15.5L6.2 9.8L0.5 8L6.2 6.2Z"/></svg> ผู้ช่วย Plus</div>
                 <button id="btn-open-ai-scan" type="button" class="vroomi-assist-btn">
                   <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-plus">
                   <span>สแกนสรุปยอด</span>
@@ -3821,8 +3859,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
       </div>
 
-      <!-- Inline Feedback Toast -->
-      <div id="save-toast" class="hidden toast-pop px-4 py-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] text-xs font-semibold text-[#276348] text-center"></div>
     </main>
 
     <!-- ==================== VIEW 2: SUMMARY & HISTORY ==================== -->
@@ -4540,7 +4576,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <button id="btn-fl-ai-scan" type="button" class="vroomi-assist-btn w-full">
                 <img src="/icons/icon-camera.webp" alt="" aria-hidden="true" class="vroomi-ico-fuel">
                 <span>สแกนบิลเติมพลังงาน <span class="whitespace-nowrap">(น้ำมัน / LPG / EV)</span></span>
-                <span class="vroomi-plus-badge">✦ PLUS</span>
+                <span class="vroomi-plus-badge"><svg class="v-sparkle" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 0.5L9.8 6.2L15.5 8L9.8 9.8L8 15.5L6.2 9.8L0.5 8L6.2 6.2Z"/></svg> PLUS</span>
               </button>
               <div id="fl-ai-scan-banner" role="status" class="hidden vroomi-p1-warn text-xs leading-relaxed"></div>
             </div>
@@ -4858,7 +4894,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <span aria-hidden="true">·</span>
       <a href="https://vroomi.app/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span class="tabular">V3.0.4</span>
+      <span id="vroomi-footer-version" class="tabular">V3.2.4</span>
     </footer>
   </div>
 
@@ -7230,13 +7266,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return FUEL_OPTIONS.find((f) => f.id === id) || FUEL_OPTIONS[0];
       }
 
+      let saveToastTimer = 0;
       function showToast(msg, isWarn = false) {
         el.saveToast.textContent = msg;
         el.saveToast.className = isWarn
           ? 'toast-pop px-4 py-3 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] text-xs font-semibold text-[#9a6714] text-center'
           : 'toast-pop px-4 py-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] text-xs font-semibold text-[#276348] text-center';
         el.saveToast.classList.remove('hidden');
-        setTimeout(() => el.saveToast.classList.add('hidden'), 2600);
+        clearTimeout(saveToastTimer);
+        saveToastTimer = setTimeout(() => el.saveToast.classList.add('hidden'), 2600);
       }
 
       let confirmTrigger;
@@ -9151,7 +9189,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const strip = document.getElementById('today-summary-strip');
         if (strip) {
           if (!editingId && existingDay.shiftCount > 0) {
-            const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)}`;
+            const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)} `;
             const sumText = document.getElementById('today-summary-text');
             const sumSub = document.getElementById('today-summary-sub');
             const expPart = existingDay.quickExpCount > 0 ? ` • ${existingDay.quickExpCount} รายจ่าย` : '';
@@ -10011,12 +10049,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
           g.fillRect(cx, cy, cw, artBandH + 20);
         }
 
-        // Subtle celebratory sparkles flanking the illustration
+        // Subtle celebratory sparkles flanking the illustration (vector 4-point star; zero font tofu)
+        const drawSparkle4 = (ctx, x, y, r) => {
+          const ir = r * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(x, y - r);
+          ctx.lineTo(x + ir, y - ir);
+          ctx.lineTo(x + r, y);
+          ctx.lineTo(x + ir, y + ir);
+          ctx.lineTo(x, y + r);
+          ctx.lineTo(x - ir, y + ir);
+          ctx.lineTo(x - r, y);
+          ctx.lineTo(x - ir, y - ir);
+          ctx.closePath();
+          ctx.fill();
+        };
         g.fillStyle = theme.sparkleFg;
-        g.textAlign = 'center';
-        [[118, 128, 22], [154, 250, 14], [600, 118, 20], [568, 248, 15], [96, 206, 12], [622, 198, 13]].forEach(([sx, sy, sz]) => {
-          g.font = `700 ${sz}px sans-serif`;
-          g.fillText('✦', sx, sy);
+        [[118, 122, 11], [154, 245, 7], [600, 112, 10], [568, 243, 7.5], [96, 201, 6], [622, 193, 6.5]].forEach(([sx, sy, sr]) => {
+          drawSparkle4(g, sx, sy, sr);
         });
 
         // Top subtle corner branding + driving day count
@@ -10050,7 +10100,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           g.shadowColor = 'rgba(255, 210, 92, 0.45)';
           g.shadowBlur = 12;
           g.font = '800 25px "Quicksand", "IBM Plex Sans Thai", sans-serif';
-          g.fillText('✦  HAPPY NEW YEAR  ✦', 360, curY + 20);
+          const nyHeadline = 'HAPPY NEW YEAR';
+          g.fillText(nyHeadline, 360, curY + 20);
+          const halfNyW = g.measureText(nyHeadline).width / 2 + 22;
+          drawSparkle4(g, 360 - halfNyW, curY + 12, 9);
+          drawSparkle4(g, 360 + halfNyW, curY + 12, 9);
           g.restore();
           curY += nyTitleH;
         }
@@ -19547,7 +19601,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: 'V3.0.4',
+                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.4').toUpperCase(),
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,
@@ -20593,7 +20647,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (assistBar) assistBar.classList.toggle('hidden', !showPlusVisuals);
         document.body.classList.toggle('vroomi-plus-active', showPlusVisuals);
         if (plusHeaderBadge) {
-          plusHeaderBadge.textContent = trialConfig ? '✨ PLUS' : isPaidPlus ? '✦ PLUS' : '✦ PLUS ทดลอง';
+          const badgeLbl = document.getElementById('vroomi-plus-header-badge-lbl');
+          if (badgeLbl) badgeLbl.textContent = (trialConfig || isPaidPlus) ? 'PLUS' : 'PLUS ทดลอง';
           plusHeaderBadge.classList.toggle('hidden', !showPlusVisuals);
         }
 
@@ -22485,13 +22540,23 @@ body:not(.dark-mode) #vroomi-preview-bar {
         tab.onclick = () => {
           if (!workspaceActive() || tab.disabled) return;
           if (ld) return dispatchEvent(new CustomEvent('vroomi-life-open'));
-          tab.disabled = 1; const module = E('script'), s = E('link');
+          tab.disabled = 1;
+          tab.setAttribute('aria-busy', 'true');
+          tab.classList.add('is-loading');
+          tab.textContent = '🌱 โหลด…';
+          const clearLoading = () => {
+            tab.disabled = 0;
+            tab.removeAttribute('aria-busy');
+            tab.classList.remove('is-loading');
+            tab.textContent = '🌱 ชีวิต';
+          };
+          const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
           module.integrity = 'sha256-kDluGVZd01jMdqhvdH0EjfwBEIJ2geZhSnyw3YGYDY4=';
-          module.onerror = () => { tab.disabled = 0; };
+          module.onerror = () => { clearLoading(); if (typeof showToast === 'function') showToast('โหลดหน้าชีวิตไม่สำเร็จ กรุณาลองอีกครั้ง', true); };
           module.onload = () => {
-            tab.disabled = 0; if (!workspaceActive()) return; ld = 1;
+            clearLoading(); if (!workspaceActive()) return; ld = 1;
             dispatchEvent(new CustomEvent('vroomi-life-preview', { detail: {
               root, tab, scope, active: workspaceActive, onLeave: f => { lv = f; },
               read: () => { if (!workspaceActive()) throw Error(); return { lifeGoal: { ...config.lifeGoal }, plus: Boolean(PLUS_PREVIEW || D.body.classList.contains('vroomi-plus-active')), days: Object.values(aggregateByDay(logs)).map(({ isoDate, netProfit }) => ({ isoDate, netProfit })) }; },
@@ -22507,6 +22572,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
     })();
   </script>
+
+  <!-- Viewport-clamped Feedback Toast -->
+  <div id="save-toast" role="status" aria-live="polite" class="hidden toast-pop px-4 py-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] text-xs font-semibold text-[#276348] text-center"></div>
 
   <!-- V2.5 Micro-UX: Floating 5-Second Undo Countdown Bar -->
   <div id="vroomi-undo-bar" role="status" aria-live="polite">
@@ -24600,11 +24668,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const theme = document.createElement('link');
         theme.rel = 'stylesheet';
         theme.href = '/ny2570.css';
-        theme.integrity = 'sha256-7OEh5RVzFBlK8IHlYvnQRO76JF9ZtDWQXQVgplFJa8c=';
+        theme.integrity = 'sha256-tM5b8+nzjTj+hTRuwHuvCjzGfpYI/5CmdnsPWFyytgU=';
         theme.addEventListener('load', () => {
           const card = document.createElement('script');
           card.src = '/ny2570.js';
-          card.integrity = 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=';
+          card.integrity = 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=';
           if (!preview) card.dataset.seen = seen;
           document.head.append(card);
         }, { once: true });
@@ -24612,6 +24680,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       function initAll() {
+        const releaseVer = document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content')?.trim();
+        const footerVerEl = document.getElementById('vroomi-footer-version');
+        if (footerVerEl && releaseVer) footerVerEl.textContent = releaseVer.toUpperCase();
         setupAllLiquidTabs();
         setupAccordions();
         setupCustomDatePickers();

@@ -43,6 +43,8 @@
       <path fill="#f9d98c" d="M60 18L62 22L66 23L62 24L60 28L58 24L54 23L58 22Z"/>
     </svg>`;
 
+  const sparkle = '<svg class="ny-sparkle" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 0.5L9.8 6.2L15.5 8L9.8 9.8L8 15.5L6.2 9.8L0.5 8L6.2 6.2Z"/></svg>';
+
   function show() {
     if (key) {
       try {
@@ -56,7 +58,7 @@
       <button type="button" class="ny-x" aria-label="ปิดการ์ด" autofocus>×</button>
       <div class="ny-scroll">
         <section class="ny-cover">
-          <div class="ny-brand">✦　 VROOMI　 ✦</div>
+          <div class="ny-brand">${sparkle}　 VROOMI　 ${sparkle}</div>
           <div class="ny-date">1 มกราคม 2570 · 08:00 น.</div>
           <button type="button" class="ny-open">
             <span class="ny-envelope" aria-hidden="true">
@@ -64,7 +66,7 @@
               <span class="ny-ribbon"></span>${seal}
             </span>
             <span class="ny-to">ถึง พี่ๆ คนขับทุกคน</span>
-            <span class="ny-cta">แตะเพื่อเปิด <span aria-hidden="true">✦</span></span>
+            <span class="ny-cta">แตะเพื่อเปิด <span aria-hidden="true">${sparkle}</span></span>
           </button>
         </section>
         <section class="ny-letter" hidden>
@@ -73,7 +75,7 @@
             <h2 tabindex="-1">สวัสดีปีใหม่ 2570</h2>
             <div class="ny-greeting">${greeting.map(line => '<span>' + line + '</span>').join('')}</div>
             <button type="button" class="ny-ticket" aria-label="พลิกป้ายนำโชค 2570">
-              <span class="ny-front"><b>✦　ป้ายนำโชค 2570　✦</b><small>แตะเพื่อพลิกป้าย</small></span>
+              <span class="ny-front"><b>${sparkle}　ป้ายนำโชค 2570　${sparkle}</b><small>แตะเพื่อพลิกป้าย</small></span>
               <span class="ny-back"></span>
             </button>
             <button type="button" class="ny-again" hidden>สุ่มคำอวยพรใหม่</button>

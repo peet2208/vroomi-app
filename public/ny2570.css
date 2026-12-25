@@ -32,6 +32,7 @@ html:has(#ny2570[open]){overflow:hidden}
   border:1px solid #f3cf824f;border-radius:26px
 }
 .ny-brand{color:var(--foil);font:700 12px/22px system-ui,sans-serif;letter-spacing:.21em}
+.ny-sparkle{display:inline-block;width:1em;height:1em;vertical-align:-.12em;flex-shrink:0}
 .ny-date{font-size:.82rem;margin:11px 0 28px;color:#f9e9c7}
 .ny-open{display:grid;justify-items:center;width:100%;padding:0 4px;border-radius:18px;perspective:900px;color:inherit}
 .ny-envelope{
