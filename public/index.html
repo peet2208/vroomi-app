@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.2">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-oSjN1F4z0kfJZ/pMGOiFPJFQCrwnK+FttWlV7uMmdlU=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-kDluGVZd01jMdqhvdH0EjfwBEIJ2geZhSnyw3YGYDY4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-WNHZm8vpR2J3l90lnMSJs6g42Iu5ZYnpKE1eoL3oqsU=' 'sha256-4uMoVfvN+dwSEcly8wkXb/tEBmMpskqSCE8z8qmMBCU=' 'sha256-AZu4GgNcq0vDmCvTiKmRMbQFyl1ZdSUOaBk8+o55cWI=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-kDluGVZd01jMdqhvdH0EjfwBEIJ2geZhSnyw3YGYDY4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -7952,6 +7952,408 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return false;
       }
 
+      const roundOdoKm = (n) => Math.max(0, Math.round((Number(n) || 0) * 10) / 10);
+      const roundSignedKm = (n) => Math.round((Number(n) || 0) * 10) / 10;
+
+      function getLastOdoCalibration(cfg = config) {
+        const lastOdo = Number(cfg?.lastOdo) || 0;
+        const stamp = cfg?.careReading;
+        const stampActual = Boolean(stamp?.actual && stamp.end === lastOdo && Number.isFinite(stamp.time));
+        const calDate = isBackupDate(cfg?.lastOdoCalibratedDate)
+          ? cfg.lastOdoCalibratedDate
+          : (stampActual ? (isBackupDate(stamp.calDate) ? stamp.calDate : bangkokDateISO(stamp.time)) : '');
+        const calAt = Number.isFinite(cfg?.lastOdoCalibratedAt)
+          ? cfg.lastOdoCalibratedAt
+          : (stampActual ? (Number.isFinite(stamp.calAt) ? stamp.calAt : stamp.time) : 0);
+        return { calDate, calAt };
+      }
+
+      function getCareCalibration(vehicle, careProfile, cfg = config) {
+        let calDate = '';
+        if (careProfile) {
+          if (isBackupDate(careProfile.updatedDate)) {
+            calDate = careProfile.updatedDate;
+          } else {
+            const meters = Object.entries(carCare)
+              .filter(([k, v]) => /^sc_meter_\d+$/.test(k) && v && v.vehicle === vehicle && isBackupDate(v.date))
+              .map(([, v]) => v.date)
+              .sort();
+            calDate = meters.at(-1) || (isBackupDate(careProfile.start) ? careProfile.start : '');
+          }
+        }
+        let calAt = careProfile?.updated || careProfile?.time || 0;
+        const stamp = cfg?.careReading;
+        const lastOdo = Number(cfg?.lastOdo) || 0;
+        const stampValid = Boolean(
+          stamp &&
+          stamp.vehicle === vehicle &&
+          stamp.end === lastOdo &&
+          (!careProfile || stamp.basis === careProfile.updated)
+        );
+        if (stampValid) {
+          const sDate = isBackupDate(stamp.calDate)
+            ? stamp.calDate
+            : (stamp.actual && Number.isFinite(stamp.time) ? bangkokDateISO(stamp.time) : '');
+          const sAt = Number.isFinite(stamp.calAt)
+            ? stamp.calAt
+            : (stamp.actual && Number.isFinite(stamp.time) ? stamp.time : 0);
+          if (sDate && (!calDate || sDate > calDate)) calDate = sDate;
+          if (sAt > calAt) calAt = sAt;
+        }
+        return { calDate, calAt };
+      }
+
+      function syncOdoUIElements(clearEnd = false) {
+        const val = Number(config.lastOdo) || 0;
+        if (typeof inpOdoStart !== 'undefined' && inpOdoStart) {
+          inpOdoStart.value = val > 0 ? String(val) : '';
+        }
+        if (clearEnd) {
+          if (typeof inpOdoEnd !== 'undefined' && inpOdoEnd) inpOdoEnd.value = '';
+          if (typeof odoDiffLbl !== 'undefined' && odoDiffLbl) odoDiffLbl.textContent = '= 0 กม.';
+          if (typeof lastOdoAutoKm !== 'undefined') lastOdoAutoKm = null;
+        }
+        const inpCfgOdo = document.getElementById('cfg-last-odo');
+        if (inpCfgOdo) inpCfgOdo.value = val > 0 ? String(Math.round(val)) : '';
+        if (typeof renderCarCare === 'function') renderCarCare();
+      }
+
+      function planShiftOdoSync({ prevRec, record, closing, enOdo }) {
+        const prevLastOdo = Number(config.lastOdo) || 0;
+        const manualKm = roundOdoKm(record.km);
+        const isoDate = record.isoDate || todayISO();
+        const vehicle = carCare.sc_vehicle || 'first';
+        const careProfile = carCare['sc_profile_' + vehicle];
+        const { calDate: odoCalDate, calAt: odoCalAt } = getLastOdoCalibration(config);
+        const { calDate: careCalDate, calAt: careCalAt } = getCareCalibration(vehicle, careProfile, config);
+        const nowTs = Date.now();
+        const stamp = config.careReading;
+        const stampMatchesCurrent = Boolean(
+          stamp &&
+          stamp.vehicle === vehicle &&
+          stamp.end === prevLastOdo &&
+          (!careProfile || stamp.basis === careProfile.updated)
+        );
+        const currentCareKm = careProfile ? careModel().km : prevLastOdo;
+
+        let nextLastOdo = prevLastOdo;
+        let nextCalDate = config.lastOdoCalibratedDate;
+        let nextCalAt = config.lastOdoCalibratedAt;
+        let nextCareReading = config.careReading;
+        let changed = false;
+        let clearEnd = false;
+        let odoSync = {
+          odoApplied: 0,
+          odoCalAt,
+          careApplied: 0,
+          careVehicle: vehicle,
+          careBasis: careProfile?.updated,
+          careCalAt
+        };
+
+        const canApplyActualEnOdo = enOdo > 0 && (
+          closing ||
+          isoDate === todayISO() ||
+          !odoCalDate ||
+          isoDate >= odoCalDate
+        );
+
+        if (canApplyActualEnOdo && (enOdo >= prevLastOdo || (!prevRec && prevLastOdo === 0))) {
+          nextLastOdo = Math.max(prevLastOdo, enOdo);
+          const actualCalDate = odoCalDate && odoCalDate > isoDate ? odoCalDate : isoDate;
+          const actualCalAt = Math.max(odoCalAt, nowTs);
+          nextCalDate = actualCalDate;
+          nextCalAt = actualCalAt;
+          if (nextLastOdo > 0 && enOdo === nextLastOdo) {
+            const nextCareCalDate = careCalDate && careCalDate > actualCalDate ? careCalDate : actualCalDate;
+            const nextCareCalAt = Math.max(careCalAt, actualCalAt);
+            nextCareReading = {
+              vehicle,
+              basis: careProfile?.updated,
+              end: nextLastOdo,
+              km: enOdo,
+              actual: true,
+              time: actualCalAt,
+              calDate: nextCareCalDate,
+              calAt: nextCareCalAt
+            };
+          }
+          changed = true;
+          clearEnd = true;
+          odoSync = {
+            odoApplied: 0,
+            odoCalAt: actualCalAt,
+            odoActual: enOdo,
+            careApplied: 0,
+            careVehicle: vehicle,
+            careBasis: careProfile?.updated,
+            careCalAt: Math.max(careCalAt, actualCalAt)
+          };
+        } else if (!prevRec) {
+          // New shift using manual km (today or backdated on/after calibration date)
+          if (!closing && !enOdo && manualKm > 0) {
+            const odoEligible = prevLastOdo > 0 && (!odoCalDate || isoDate >= odoCalDate);
+            const odoApplied = odoEligible ? manualKm : 0;
+            if (odoApplied > 0) {
+              nextLastOdo = roundOdoKm(prevLastOdo + odoApplied);
+              changed = true;
+              clearEnd = true;
+            }
+
+            let careApplied = 0;
+            if (careProfile) {
+              const careEligible = !careCalDate || isoDate >= careCalDate;
+              if (careEligible) {
+                careApplied = manualKm;
+                const nextCareKm = Math.max(careProfile.km, roundOdoKm(currentCareKm + careApplied));
+                nextCareReading = {
+                  vehicle,
+                  basis: careProfile.updated,
+                  end: nextLastOdo,
+                  km: nextCareKm,
+                  actual: false,
+                  time: nowTs,
+                  calDate: careCalDate,
+                  calAt: careCalAt
+                };
+                changed = true;
+              } else if (nextLastOdo !== prevLastOdo && stampMatchesCurrent) {
+                nextCareReading = { ...stamp, end: nextLastOdo };
+                changed = true;
+              }
+            } else if (odoApplied > 0) {
+              nextCareReading = {
+                vehicle,
+                basis: undefined,
+                end: nextLastOdo,
+                km: nextLastOdo,
+                actual: false,
+                time: nowTs,
+                calDate: odoCalDate,
+                calAt: odoCalAt
+              };
+              changed = true;
+            }
+            odoSync = {
+              odoApplied,
+              odoCalAt,
+              careApplied,
+              careVehicle: vehicle,
+              careBasis: careProfile?.updated,
+              careCalAt
+            };
+          }
+        } else if (!isQuickExpenseRec(prevRec)) {
+          // Edit existing shift: apply exact delta (newKm - oldKm) without double-counting
+          const prevSync = prevRec.odoSync && typeof prevRec.odoSync === 'object' ? prevRec.odoSync : null;
+          let nextOdoApplied = prevSync ? roundOdoKm(prevSync.odoApplied || 0) : 0;
+          let nextOdoCalAt = prevSync ? (prevSync.odoCalAt || 0) : odoCalAt;
+          let nextCareApplied = prevSync ? roundOdoKm(prevSync.careApplied || 0) : 0;
+          let nextCareVehicle = prevSync?.careVehicle || vehicle;
+          let nextCareBasis = prevSync ? prevSync.careBasis : careProfile?.updated;
+          let nextCareCalAt = prevSync ? (prevSync.careCalAt || 0) : careCalAt;
+
+          if (prevSync) {
+            if (!prevSync.odoActual && prevLastOdo > 0 && (prevSync.odoCalAt || 0) === odoCalAt) {
+              const oldApplied = roundOdoKm(prevSync.odoApplied || 0);
+              const eligibleNow = !odoCalDate || isoDate >= odoCalDate;
+              const newApplied = eligibleNow ? manualKm : 0;
+              const deltaOdo = roundSignedKm(newApplied - oldApplied);
+              nextOdoApplied = newApplied;
+              nextOdoCalAt = odoCalAt;
+              if (deltaOdo !== 0) {
+                nextLastOdo = roundOdoKm(prevLastOdo + deltaOdo);
+                changed = true;
+              }
+            }
+          } else if (prevLastOdo > 0 && (!odoCalDate || isoDate >= odoCalDate) && (Number(prevRec.updatedAt) || 0) >= odoCalAt) {
+            const oldKm = roundOdoKm(prevRec.km);
+            const deltaOdo = roundSignedKm(manualKm - oldKm);
+            nextOdoApplied = manualKm;
+            nextOdoCalAt = odoCalAt;
+            if (deltaOdo !== 0) {
+              nextLastOdo = roundOdoKm(prevLastOdo + deltaOdo);
+              changed = true;
+            }
+          }
+
+          if (careProfile) {
+            if (prevSync) {
+              const careMatches = !prevSync.odoActual &&
+                prevSync.careVehicle === vehicle &&
+                prevSync.careBasis === careProfile.updated &&
+                (prevSync.careCalAt || 0) === careCalAt;
+              if (careMatches) {
+                const oldCareApplied = roundOdoKm(prevSync.careApplied || 0);
+                const careEligibleNow = !careCalDate || isoDate >= careCalDate;
+                const newCareApplied = careEligibleNow ? manualKm : 0;
+                const deltaCare = roundSignedKm(newCareApplied - oldCareApplied);
+                nextCareApplied = newCareApplied;
+                nextCareVehicle = vehicle;
+                nextCareBasis = careProfile.updated;
+                nextCareCalAt = careCalAt;
+                if (deltaCare !== 0 || nextLastOdo !== prevLastOdo) {
+                  const nextCareKm = Math.max(careProfile.km, roundOdoKm(currentCareKm + deltaCare));
+                  nextCareReading = {
+                    vehicle,
+                    basis: careProfile.updated,
+                    end: nextLastOdo,
+                    km: nextCareKm,
+                    actual: false,
+                    time: nowTs,
+                    calDate: careCalDate,
+                    calAt: careCalAt
+                  };
+                  changed = true;
+                }
+              } else if (nextLastOdo !== prevLastOdo && stampMatchesCurrent) {
+                nextCareReading = { ...stamp, end: nextLastOdo };
+                changed = true;
+              }
+            } else if ((!careCalDate || isoDate >= careCalDate) && (Number(prevRec.updatedAt) || 0) >= careCalAt) {
+              const deltaCare = roundSignedKm(manualKm - roundOdoKm(prevRec.km));
+              nextCareApplied = manualKm;
+              nextCareVehicle = vehicle;
+              nextCareBasis = careProfile.updated;
+              nextCareCalAt = careCalAt;
+              if (deltaCare !== 0 || nextLastOdo !== prevLastOdo) {
+                const nextCareKm = Math.max(careProfile.km, roundOdoKm(currentCareKm + deltaCare));
+                nextCareReading = {
+                  vehicle,
+                  basis: careProfile.updated,
+                  end: nextLastOdo,
+                  km: nextCareKm,
+                  actual: false,
+                  time: nowTs,
+                  calDate: careCalDate,
+                  calAt: careCalAt
+                };
+                changed = true;
+              }
+            } else if (nextLastOdo !== prevLastOdo && stampMatchesCurrent) {
+              nextCareReading = { ...stamp, end: nextLastOdo };
+              changed = true;
+            }
+          } else if (nextLastOdo !== prevLastOdo) {
+            nextCareReading = {
+              vehicle,
+              basis: undefined,
+              end: nextLastOdo,
+              km: nextLastOdo,
+              actual: false,
+              time: nowTs,
+              calDate: odoCalDate,
+              calAt: odoCalAt
+            };
+            changed = true;
+          }
+
+          odoSync = {
+            ...(prevSync?.odoActual ? { odoActual: prevSync.odoActual } : {}),
+            odoApplied: nextOdoApplied,
+            odoCalAt: nextOdoCalAt,
+            careApplied: nextCareApplied,
+            careVehicle: nextCareVehicle,
+            careBasis: nextCareBasis,
+            careCalAt: nextCareCalAt
+          };
+        }
+
+        if (!changed) return { nextConfig: config, odoSync, clearEnd: false };
+        const nextConfig = { ...config, lastOdo: nextLastOdo };
+        if (nextCalDate !== undefined) nextConfig.lastOdoCalibratedDate = nextCalDate;
+        if (nextCalAt !== undefined) nextConfig.lastOdoCalibratedAt = nextCalAt;
+        if (nextCareReading !== undefined) nextConfig.careReading = nextCareReading;
+        return { nextConfig, odoSync, clearEnd };
+      }
+
+      function planDeleteOdoSync(target) {
+        if (!target || isQuickExpenseRec(target)) {
+          return { nextConfig: config, subOdo: 0, subCare: 0, odoCalAt: 0, careCalAt: 0, vehicle: '', careBasis: undefined };
+        }
+        const prevLastOdo = Number(config.lastOdo) || 0;
+        const vehicle = carCare.sc_vehicle || 'first';
+        const careProfile = carCare['sc_profile_' + vehicle];
+        const { calDate: odoCalDate, calAt: odoCalAt } = getLastOdoCalibration(config);
+        const { calDate: careCalDate, calAt: careCalAt } = getCareCalibration(vehicle, careProfile, config);
+        const stamp = config.careReading;
+        const stampMatchesCurrent = Boolean(
+          stamp &&
+          stamp.vehicle === vehicle &&
+          stamp.end === prevLastOdo &&
+          (!careProfile || stamp.basis === careProfile.updated)
+        );
+        const prevSync = target.odoSync && typeof target.odoSync === 'object' ? target.odoSync : null;
+
+        let reqSubOdo = 0;
+        if (prevLastOdo > 0) {
+          if (prevSync) {
+            if (!prevSync.odoActual && (prevSync.odoCalAt || 0) === odoCalAt) {
+              reqSubOdo = roundOdoKm(prevSync.odoApplied || 0);
+            }
+          } else if ((!odoCalDate || (target.isoDate && target.isoDate >= odoCalDate)) && (Number(target.updatedAt) || 0) >= odoCalAt) {
+            reqSubOdo = roundOdoKm(target.km);
+          }
+        }
+        const nextLastOdo = roundOdoKm(prevLastOdo - reqSubOdo);
+        const subOdo = roundOdoKm(prevLastOdo - nextLastOdo);
+
+        let reqSubCare = 0;
+        let subCare = 0;
+        let nextCareReading = config.careReading;
+        let changed = nextLastOdo !== prevLastOdo;
+        if (careProfile) {
+          const prevCareKm = careModel().km;
+          if (prevSync) {
+            if (!prevSync.odoActual &&
+              prevSync.careVehicle === vehicle &&
+              prevSync.careBasis === careProfile.updated &&
+              (prevSync.careCalAt || 0) === careCalAt) {
+              reqSubCare = roundOdoKm(prevSync.careApplied || 0);
+            }
+          } else if ((!careCalDate || (target.isoDate && target.isoDate >= careCalDate)) && (Number(target.updatedAt) || 0) >= careCalAt) {
+            reqSubCare = roundOdoKm(target.km);
+          }
+          if (reqSubCare > 0 || nextLastOdo !== prevLastOdo) {
+            const nextCareKm = Math.max(careProfile.km, roundOdoKm(prevCareKm - reqSubCare));
+            subCare = roundOdoKm(prevCareKm - nextCareKm);
+            nextCareReading = {
+              vehicle,
+              basis: careProfile.updated,
+              end: nextLastOdo,
+              km: nextCareKm,
+              actual: false,
+              time: Date.now(),
+              calDate: careCalDate,
+              calAt: careCalAt
+            };
+            changed = true;
+          } else if (nextLastOdo !== prevLastOdo && stampMatchesCurrent) {
+            nextCareReading = { ...stamp, end: nextLastOdo };
+            changed = true;
+          }
+        } else if (nextLastOdo !== prevLastOdo) {
+          nextCareReading = {
+            vehicle,
+            basis: undefined,
+            end: nextLastOdo,
+            km: nextLastOdo,
+            actual: false,
+            time: Date.now(),
+            calDate: odoCalDate,
+            calAt: odoCalAt
+          };
+          changed = true;
+        }
+
+        if (!changed) {
+          return { nextConfig: config, subOdo: 0, subCare: 0, odoCalAt, careCalAt, vehicle, careBasis: careProfile?.updated };
+        }
+        const nextConfig = { ...config, lastOdo: nextLastOdo };
+        if (nextCareReading !== undefined) nextConfig.careReading = nextCareReading;
+        return { nextConfig, subOdo, subCare, odoCalAt, careCalAt, vehicle, careBasis: careProfile?.updated };
+      }
+
       function deleteLogRecordById(id, target) {
         const key = String(id);
         return withLogLock(() => {
@@ -7978,7 +8380,17 @@ body:not(.dark-mode) #vroomi-preview-bar {
             nextTax = { ...dailyTax };
             delete nextTax[dayIso];
           }
-          if (!commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed, nextTax)) return;
+          const delOdo = planDeleteOdoSync(target);
+          const delExtra = [];
+          if (delOdo.nextConfig !== config) {
+            mergePocketState(delOdo.nextConfig, readJSON(CFG_KEY, {}));
+            delExtra.push([CFG_KEY, delOdo.nextConfig]);
+          }
+          if (!commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed, nextTax, delExtra)) return;
+          if (delOdo.nextConfig !== config) {
+            config = delOdo.nextConfig;
+            syncOdoUIElements(false);
+          }
 
           offerUndo(() => withLogLock(() => {
             if (appMeta.deletedIds[key] !== changedAt || logs.some(item => String(item.id) === key)) {
@@ -8000,7 +8412,61 @@ body:not(.dark-mode) #vroomi-preview-bar {
               ? { ...dailyFixed, [dayIso]: removedFixed } : dailyFixed;
             const restoredTax = removedTax !== undefined && dayIso && dailyTax[dayIso] === undefined
               ? { ...dailyTax, [dayIso]: removedTax } : dailyTax;
-            return commitLogChange(restoredLogs, restoredTrips, restoredMeta, restoredFixed, restoredTax);
+            let restoredConfig = config;
+            const undoExtra = [];
+            if (delOdo.subOdo > 0 || delOdo.subCare > 0) {
+              const curOdoCal = getLastOdoCalibration(config);
+              const curVehicle = carCare.sc_vehicle || 'first';
+              const curProfile = carCare['sc_profile_' + curVehicle];
+              const curCareCal = getCareCalibration(curVehicle, curProfile, config);
+              const prevLastOdo = Number(config.lastOdo) || 0;
+              let nextLastOdo = prevLastOdo;
+              let cfgChanged = false;
+              if (delOdo.subOdo > 0 && curOdoCal.calAt === delOdo.odoCalAt) {
+                nextLastOdo = roundOdoKm(prevLastOdo + delOdo.subOdo);
+                cfgChanged = true;
+              }
+              let nextCareReading = config.careReading;
+              if (curProfile && delOdo.subCare > 0 && curVehicle === delOdo.vehicle
+                && curProfile.updated === delOdo.careBasis && curCareCal.calAt === delOdo.careCalAt) {
+                nextCareReading = {
+                  vehicle: curVehicle,
+                  basis: curProfile.updated,
+                  end: nextLastOdo,
+                  km: Math.max(curProfile.km, roundOdoKm(careModel().km + delOdo.subCare)),
+                  actual: false,
+                  time: Date.now(),
+                  calDate: curCareCal.calDate,
+                  calAt: curCareCal.calAt
+                };
+                cfgChanged = true;
+              } else if (cfgChanged && !curProfile) {
+                nextCareReading = {
+                  vehicle: curVehicle,
+                  basis: undefined,
+                  end: nextLastOdo,
+                  km: nextLastOdo,
+                  actual: false,
+                  time: Date.now(),
+                  calDate: curOdoCal.calDate,
+                  calAt: curOdoCal.calAt
+                };
+              } else if (cfgChanged && config.careReading && config.careReading.end === prevLastOdo) {
+                nextCareReading = { ...config.careReading, end: nextLastOdo };
+              }
+              if (cfgChanged) {
+                restoredConfig = { ...config, lastOdo: nextLastOdo };
+                if (nextCareReading !== undefined) restoredConfig.careReading = nextCareReading;
+                mergePocketState(restoredConfig, readJSON(CFG_KEY, {}));
+                undoExtra.push([CFG_KEY, restoredConfig]);
+              }
+            }
+            if (!commitLogChange(restoredLogs, restoredTrips, restoredMeta, restoredFixed, restoredTax, undoExtra)) return false;
+            if (restoredConfig !== config) {
+              config = restoredConfig;
+              syncOdoUIElements(false);
+            }
+            return true;
           }));
         });
       }
@@ -13583,7 +14049,22 @@ body:not(.dark-mode) #vroomi-preview-bar {
         normalizeInstallment(nextConfig);
         preserveMonthlyTargets(config, nextConfig, logs);
         if (nextOdoVal > 0) {
-          if (nextOdoVal !== config.lastOdo) nextConfig.careReading = {vehicle:carCare.sc_vehicle || 'first',end:nextOdoVal,basis:carCare['sc_profile_' + (carCare.sc_vehicle || 'first')]?.updated,km:nextOdoVal,actual:true,time:Date.now()};
+          if (nextOdoVal !== config.lastOdo) {
+            const calTime = Date.now();
+            const calDate = todayISO();
+            nextConfig.lastOdoCalibratedDate = calDate;
+            nextConfig.lastOdoCalibratedAt = calTime;
+            nextConfig.careReading = {
+              vehicle: carCare.sc_vehicle || 'first',
+              end: nextOdoVal,
+              basis: carCare['sc_profile_' + (carCare.sc_vehicle || 'first')]?.updated,
+              km: nextOdoVal,
+              actual: true,
+              time: calTime,
+              calDate,
+              calAt: calTime
+            };
+          }
           nextConfig.lastOdo = nextOdoVal;
         }
         if (clearTaxi) nextConfig.lastPlatform = '';
@@ -13826,6 +14307,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (recordedKind) record.fixedKind = recordedKind;
         else if (isFirstShiftOfDay || dailyFixed[isoDate] === undefined) record.fixedKind = config.rentalMode === 'monthly' ? 'monthly' : 'daily';
         else delete record.fixedKind;
+        const enOdo = closing
+          ? Number(closing.endOdo) || 0
+          : (entryMode === 'auto' ? (parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0) : 0);
+        const odoPlan = planShiftOdoSync({ prevRec, record, closing, enOdo });
+        record.odoSync = odoPlan.odoSync;
         const nextLogs = editingId ? logs.map((r) => r.id === editingId ? record : r) : [record, ...logs];
         nextLogs.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || '') || b.id - a.id);
         const prevIso = editingId && prevRec && !isQuickExpenseRec(prevRec) ? prevRec.isoDate : null;
@@ -13854,6 +14340,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (nextFixed !== dailyFixed) writes.push([DAILY_FIXED_KEY, nextFixed]);
         if (nextTax !== dailyTax) writes.push([DAILY_TAX_KEY, nextTax]);
         if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
+        if (odoPlan.nextConfig !== config) {
+          mergePocketState(odoPlan.nextConfig, readJSON(CFG_KEY, {}));
+          writes.push([CFG_KEY, odoPlan.nextConfig]);
+        }
         writes.push([LOG_KEY, nextLogs]);
         if (closing) {
           if (!currentClock() || !closing.endedAt || closing.isoDate!==isoDate ||
@@ -13869,6 +14359,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         dailyTax = nextTax;
         liveTrips = nextTrips;
         logs = nextLogs;
+        const odoConfigChanged = odoPlan.nextConfig !== config;
+        if (odoConfigChanged) {
+          config = odoPlan.nextConfig;
+        }
         delete appMeta.deletedIds[String(record.id)];
         scheduleCloudSync();
 
@@ -13893,40 +14387,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
 
-        // Sync ending ODO back to config.lastOdo for next shift!
-        const prevLastOdo = Number(config.lastOdo) || 0;
-        const enOdo = closing
-          ? Number(closing.endOdo) || 0
-          : (entryMode === 'auto' ? (parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0) : 0);
-        const manualKm = Number(currentCalc.km) || 0;
-        let nextLastOdo = 0;
-        if (!editingId && (closing || isoDate === todayISO())) {
-          if (enOdo > 0) {
-            nextLastOdo = Math.max(prevLastOdo, enOdo);
-          } else if (!closing && prevLastOdo > 0 && manualKm > 0) {
-            nextLastOdo = Math.round((prevLastOdo + manualKm) * 10) / 10;
-          }
-        }
-        // Only a committed shift may advance care. A manual distance is relative
-        // to the driver's confirmed care reading, never added to an ending meter.
-        const vehicle = carCare.sc_vehicle || 'first';
-        const careProfile = carCare['sc_profile_' + vehicle];
-        if (nextLastOdo > 0 && enOdo === nextLastOdo) {
-          config.careReading = {vehicle, basis:careProfile?.updated, end:nextLastOdo, km:enOdo, actual:true, time:Date.now()};
-        } else if (!editingId && !closing && isoDate === todayISO() && !enOdo && manualKm > 0 && (nextLastOdo || careProfile)) {
-          const km = careProfile ? Math.round((careModel().km + manualKm) * 10) / 10 : nextLastOdo;
-          config.careReading = {vehicle, basis:careProfile?.updated, end:nextLastOdo || config.lastOdo, km, actual:false, time:Date.now()};
-          if (!nextLastOdo) writeJSON(CFG_KEY, config);
-        }
-        if (nextLastOdo > 0) {
-          config.lastOdo = nextLastOdo;
-          writeJSON(CFG_KEY, config);
-          if (typeof inpOdoStart !== 'undefined' && inpOdoStart) inpOdoStart.value = config.lastOdo;
-          if (typeof inpOdoEnd !== 'undefined' && inpOdoEnd) inpOdoEnd.value = '';
-          if (typeof odoDiffLbl !== 'undefined' && odoDiffLbl) odoDiffLbl.textContent = '= 0 กม.';
-          if (typeof lastOdoAutoKm !== 'undefined') lastOdoAutoKm = null;
-          const inpCfgOdo = document.getElementById('cfg-last-odo');
-          if (inpCfgOdo) inpCfgOdo.value = String(Math.round(Number(config.lastOdo)));
+        if (odoConfigChanged || odoPlan.clearEnd) {
+          syncOdoUIElements(odoPlan.clearEnd);
         }
 
         expandedHistoryDays.add(isoDate);
@@ -18595,7 +19057,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                       }
                     : {}),
                   sc_vehicle: vehicle,
-                  ['sc_profile_' + vehicle]: { ...profile, km, updated: time },
+                  ['sc_profile_' + vehicle]: { ...profile, km, updated: time, updatedDate: m.today },
                   [uid('meter')]: { vehicle, date: m.today, km },
                 };
               };
