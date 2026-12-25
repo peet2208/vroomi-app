@@ -698,8 +698,8 @@ test('V3.0 Final UX Polish: Plus Visual Identity vs Free isolation, compact fuel
   assert.equal(await freePage.locator('#inp-payout').isVisible(), true);
   assert.equal(await freePage.locator('#inp-km').isVisible(), true);
 
-  // Timer idle label polish only -> ▶ เริ่มจับเวลา
-  assert.equal((await freePage.locator('#btn-timer-start').textContent()).trim(), '▶ เริ่มจับเวลา');
+  // Timer idle label uses monochrome SVG play icon + เริ่มจับเวลา
+  assert.equal((await freePage.locator('#btn-timer-start').textContent()).trim(), 'เริ่มจับเวลา');
 
   // Compact fuel-mode-warning native <details> disclosure
   await freePage.fill('#inp-payout', '1350');
@@ -709,12 +709,12 @@ test('V3.0 Final UX Polish: Plus Visual Identity vs Free isolation, compact fuel
   assert.equal(await warnDetails.evaluate((el) => el.open), false, 'Fuel warning explanation must be collapsed by default');
   const sumBox = await warnDetails.locator('summary').boundingBox();
   assert.ok(sumBox && sumBox.height >= 44, `Fuel warning summary touch target must be >=44px, got ${sumBox?.height}`);
-  assert.ok((await warnDetails.locator('summary').textContent()).includes('ใช้วิธีเดิมต่อเนื่อง เพื่อไม่หักซ้ำ'));
+  assert.ok((await warnDetails.locator('summary').textContent()).includes('เลือกวิธีที่ถนัดไว้ใช้ประจำ จะได้ไม่เผลอนับค่าน้ำมันซ้ำ'));
 
   // Toggle open & close -> does NOT change Fuel Mode, inputs, or submit form
   await warnDetails.locator('summary').click();
   assert.equal(await warnDetails.evaluate((el) => el.open), true);
-  assert.ok((await warnDetails.locator('.vroomi-fuel-hint-body').textContent()).includes('ป้องกันการนับค่าน้ำมันซ้ำซ้อน'));
+  assert.ok((await warnDetails.locator('.vroomi-fuel-hint-body').textContent()).includes('จะได้ไม่เผลอนับค่าน้ำมันซ้ำกัน'));
   assert.equal(await freePage.inputValue('#inp-payout'), '1350');
   assert.equal(await freePage.inputValue('#inp-km'), '120');
   assert.ok(await freePage.locator('#mode-btn-auto').evaluate((el) => el.classList.contains('active')));
@@ -744,7 +744,7 @@ test('V3.0 Final UX Polish: Plus Visual Identity vs Free isolation, compact fuel
   const { page: plusPage, errors: plusErrors, nativeDialogs: plusDialogs } = await openApp(t, { query: '?plus=preview', viewport: { width: 390, height: 844 } });
 
   assert.equal(await plusPage.locator('#vroomi-plus-header-badge').isVisible(), true);
-  assert.equal((await plusPage.locator('#vroomi-plus-header-badge').textContent()).trim(), '✦ PLUS ทดลอง');
+  assert.equal((await plusPage.locator('#vroomi-plus-header-badge').textContent()).trim(), 'PLUS ทดลอง');
   assert.equal(await plusPage.evaluate(() => document.body.classList.contains('vroomi-plus-active')), true);
   assert.equal(await plusPage.locator('#plus-assist-bar').isVisible(), true);
   assert.ok((await plusPage.locator('#plus-assist-bar .vroomi-plus-assist-hdr').textContent()).includes('ผู้ช่วย Plus'));
@@ -1120,11 +1120,13 @@ test('Release B invitation, scoped dismissal, guest login, mobile art and contro
   const { page, errors } = await openApp(t, { api: (_, url) => url.pathname === '/api/me' ?
     { json: { configured: true, loggedIn: false, trial: { line: 'https://lin.ee/759yQP1', qr: '' } } } : null });
   page.setDefaultTimeout(5000);
-  await page.waitForSelector('#trial-menu');
+  await page.waitForSelector('#plus-assist-bar');
+  assert.equal(await page.isVisible('#trial-menu'), false);
   assert.equal(await page.isVisible('#trial-sheet'), false);
   await page.click('#btn-open-voice-log');
   await page.waitForSelector('#trial-art');
   await page.locator('#trial-art').evaluate(el => el.decode());
+  assert.equal(await page.isVisible('#trial-close-x'), true);
   for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 680 });
     for (const dark of [true, false]) {
@@ -1135,11 +1137,17 @@ test('Release B invitation, scoped dismissal, guest login, mobile art and contro
       assert.ok(await page.locator('#trial-primary').evaluate(el => el.offsetHeight >= 44));
     }
   }
-  await page.click('#trial-close');
+  await page.click('#trial-close-x');
+  assert.equal(await page.isVisible('#trial-sheet'), false);
   await page.reload();
-  await page.waitForSelector('#trial-menu');
-  assert.equal(await page.isVisible('#plus-assist-bar'), false);
-  await page.click('#trial-menu');
+  await page.waitForSelector('#plus-assist-bar');
+  // V3.2.5 Phase 1: contextual AI/Voice bar remains accessible for Free users, header stays calm
+  assert.equal(await page.isVisible('#trial-menu'), false);
+  assert.equal(await page.isVisible('#plus-assist-bar'), true);
+  await page.click('#tab-btn-tools');
+  await page.waitForSelector('#tools-plus-card');
+  await page.click('#btn-tools-open-plus');
+  await page.waitForSelector('#trial-sheet[open]');
   await page.click('#trial-primary');
   await page.waitForSelector('#modal-sync');
   assert.deepEqual(errors, []);
@@ -1163,7 +1171,11 @@ test('Release B start, retry, reload, Smart Shift unlock, Supporter Upgrade LINE
     }
   } });
   page.setDefaultTimeout(6000);
-  await page.click('#trial-menu');
+  // Open trial sheet via contextual AI/Voice bar (header CTA hidden on free)
+  await page.waitForSelector('#plus-assist-bar');
+  assert.equal(await page.isVisible('#trial-menu'), false);
+  await page.click('#btn-open-voice-log');
+  await page.waitForSelector('#trial-sheet[open]');
   await page.click('#trial-primary');
   await page.waitForSelector('#trial-status:not(:empty)');
   unavailable = false;
@@ -1242,7 +1254,7 @@ test('Release B first save, update guard and history invitation, offline keeps f
   const { page, errors } = await openApp(t, { api: (_, url) => url.pathname === '/api/me' ?
     { json: { configured: true, loggedIn: false, trial: { line: 'https://lin.ee/759yQP1', qr: '' } } } : null });
   page.setDefaultTimeout(8000);
-  await page.waitForSelector('#trial-menu');
+  await page.waitForSelector('#plus-assist-bar');
   await page.fill('#inp-payout', '723');
   await page.click('#btn-save-today');
   await page.evaluate(() => document.querySelector('#vroomi-update-banner').hidden = false);
@@ -1285,10 +1297,10 @@ test('Release B offline expiry closes Plus, online recovery shows actual server 
   assert.deepEqual(errors, []);
 });
 
-test('Release B Header CTA: guest, dismissed, preview link and flag off', async t => {
-  for (const [enabled, query, label] of [
-    [false, '', null], [false, '?plus=preview', '✦ PLUS ทดลอง'],
-    [true, '?plus=preview', '✨ PLUS'], [true, '', '✨ ลองฟรี 7 วัน']
+test('Release B Header CTA: guest hides header CTA (uses Tools card & contextual AI bar), preview link shows badge, flag off hides both', async t => {
+  for (const [enabled, query, badgeLabel] of [
+    [false, '', null], [false, '?plus=preview', 'PLUS ทดลอง'],
+    [true, '?plus=preview', 'PLUS'], [true, '', null]
   ]) {
     const { page, errors } = await openApp(t, { query, api: (_, url) => url.pathname === '/api/me' ?
       { json: { configured: true, loggedIn: false, ...(enabled ? { trial: { line: 'https://lin.ee/759yQP1', qr: '' } } : {}) } } : null });
@@ -1299,17 +1311,20 @@ test('Release B Header CTA: guest, dismissed, preview link and flag off', async 
       document.querySelector('#inp-date').value);
     if (query) {
       await badge.waitFor();
-      assert.equal(await badge.innerText(), label);
+      assert.equal((await badge.innerText()).trim(), badgeLabel);
       assert.equal(await menu.isVisible(), false);
     } else if (enabled) {
-      await menu.waitFor();
-      assert.equal(await menu.innerText(), label);
-      await menu.click();
+      // V3.2.5 Phase 1: Free guest has calm header (no gold CTA), opens Plus via Tools card or contextual AI/Voice bar
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await badge.isVisible(), false);
+      await page.click('#tab-btn-tools');
+      await page.waitForSelector('#tools-plus-card');
+      await page.click('#btn-tools-open-plus');
+      await page.waitForSelector('#trial-sheet[open]');
       await page.click('#trial-close');
       await page.reload();
-      await menu.waitFor();
-      assert.equal(await menu.innerText(), label);
-      await menu.click();
+      assert.equal(await menu.isVisible(), false);
+      await page.click('#btn-open-voice-log');
       await page.waitForSelector('#trial-sheet[open]');
     } else {
       assert.equal(await menu.isVisible(), false);
@@ -1319,7 +1334,7 @@ test('Release B Header CTA: guest, dismissed, preview link and flag off', async 
   }
 });
 
-test('Release B Header CTA: loading, paid, preview/admin, free, active, expired, error, offline and stable mobile geometry (320-430px)', async t => {
+test('Release B Header CTA: hidden on loading/free/expired/error/offline, clean SVG PLUS badge on paid/preview/active with stable mobile geometry (320-430px)', async t => {
   let tier = 'paid', release;
   const delay = new Promise(resolve => { release = resolve; });
   const { page, errors } = await openApp(t, { api: async (_, url) => {
@@ -1332,49 +1347,61 @@ test('Release B Header CTA: loading, paid, preview/admin, free, active, expired,
   } });
   page.setDefaultTimeout(6000);
   const menu = page.locator('#trial-menu');
-  await menu.waitFor();
-  assert.equal(await menu.innerText(), '✨ PLUS');
+  // While loading, header stays clean (no flash of "ลองฟรี")
+  assert.equal(await menu.isVisible(), false);
   await menu.evaluate(el => {
     window.labels = [];
     new MutationObserver(() => window.labels.push(el.textContent)).observe(el, { childList: true });
   });
   release();
   await page.waitForSelector('body.vroomi-plus-active');
+  await menu.waitFor();
+  assert.equal((await menu.innerText()).trim(), 'PLUS');
   assert(!await page.evaluate(() => window.labels.some(s => s.includes('ลองฟรี'))));
-  const update = async (next, label) => {
+  const update = async (next, expectedLabel) => {
     tier = next;
     const response = page.waitForResponse(r => r.url().endsWith('/api/plus-trial'));
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await response;
-    await page.waitForFunction(label => document.querySelector('#trial-menu').textContent === label, label);
-    assert.ok((await menu.getAttribute('aria-label')).includes(label));
+    if (expectedLabel === null) {
+      await page.waitForFunction(() => document.querySelector('#trial-menu').hidden === true);
+    } else {
+      await page.waitForFunction(label => !document.querySelector('#trial-menu').hidden &&
+        document.querySelector('#trial-menu').textContent.trim() === label, expectedLabel);
+      assert.ok((await menu.getAttribute('aria-label')).includes(expectedLabel));
+    }
   };
   for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 740 });
     for (const dark of [false, true]) {
       await page.emulateMedia({ reducedMotion: dark ? 'reduce' : 'no-preference' });
       await page.evaluate(d => document.body.classList.toggle('dark-mode', d), dark);
-      for (const [next, label] of [['paid', '✨ PLUS'], ['preview', '✨ PLUS'], ['free', '✨ ลองฟรี 7 วัน'], ['active', '✨ PLUS · เหลือ 5 วัน'], ['expired', '✨ ดูแพ็กเกจ Plus']]) {
+      for (const [next, label] of [['paid', 'PLUS'], ['preview', 'PLUS'], ['free', null], ['active', 'PLUS · เหลือ 5 วัน'], ['expired', null]]) {
         await update(next, label);
-        const box = await menu.evaluate(el => {
-          const rect = el.getBoundingClientRect();
-          const safe = ['#header-veh-icon', 'header .brand-font', 'header nav', '#btn-header-sos'].every(sel => {
-            const other = document.querySelector(sel).getBoundingClientRect();
-            return other.right <= rect.left || other.left >= rect.right || other.bottom <= rect.top || other.top >= rect.bottom;
+        if (label !== null) {
+          const box = await menu.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            const safe = ['#header-veh-icon', 'header .brand-font', 'header nav', '#btn-header-sos'].every(sel => {
+              const other = document.querySelector(sel).getBoundingClientRect();
+              return other.right <= rect.left || other.left >= rect.right || other.bottom <= rect.top || other.top >= rect.bottom;
+            });
+            return [rect.x, rect.y, rect.width, rect.height, safe && rect.right <= innerWidth &&
+              rect.height >= 34 && el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth];
           });
-          return [rect.x, rect.y, rect.width, rect.height, safe && rect.right <= innerWidth &&
-            rect.height >= 34 && el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth];
-        });
-        assert.equal(box[4], true, width + ' ' + label);
+          assert.equal(box[4], true, width + ' ' + label);
+        }
       }
-      if (dark) assert.equal(await menu.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+      if (dark) {
+        await update('paid', 'PLUS');
+        assert.equal(await menu.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+      }
     }
   }
-  await update('free', '✨ ลองฟรี 7 วัน');
-  await update('error', '✨ PLUS');
-  await update('free', '✨ ลองฟรี 7 วัน');
+  await update('free', null);
+  await update('error', null);
+  await update('active', 'PLUS · เหลือ 5 วัน');
   await page.context().setOffline(true);
-  await page.waitForSelector('#trial-menu:has-text("✨ PLUS")');
+  await page.waitForFunction(() => document.querySelector('#trial-menu').hidden === true);
   assert.deepEqual(errors, []);
 });
 

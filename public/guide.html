@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>คู่มือการใช้งาน Vroomi V3.0 — สมุดจดยอดคนขับ</title>
+  <title>คู่มือการใช้งาน Vroomi V3.2.4 — สมุดจดยอดคนขับ</title>
   <meta name="theme-color" content="#489b75" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="canonical" href="https://vroomi.app/guide" />
-  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V3.0 สมุดจดยอดคู่ใจคนขับรถและไรเดอร์ โฉมใหม่ ใช้ง่าย สบายตา รู้กำไรสุทธิจริงใน 10 วิ จดยอดและใช้เครื่องมือพื้นฐานฟรี 100%" />
+  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V3.2.4 สมุดจดยอดคู่ใจคนขับรถและไรเดอร์ รู้กำไรสุทธิจริงใน 10 วิ แกนหลักและเครื่องมือพื้นฐานใช้ฟรีตลอดไป" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://vroomi.app/guide" />
-  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V3.0 — สมุดจดยอดคนขับ" />
+  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V3.2.4 — สมุดจดยอดคนขับ" />
   <meta property="og:description" content="ดูคลิปแนะนำพร้อมวิธีใช้ครบทุกฟีเจอร์ จดยอด 10 วิ เลขไมล์ ODO แบ่งเงินหลังเลิกงาน สรุปกำไรรายวัน เครื่องมือคนขับ ราคาน้ำมันสด ดูแลรถ และซิงก์ Google ฟรี" />
   <meta property="og:image" content="https://vroomi.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -273,7 +273,7 @@
             <div class="flex items-center gap-1.5">
               <span class="brand-font font-bold text-base tracking-tight ink-main">Vroomi</span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full sage-box bg-[#eaf5ef] text-[#276348] sage-ink text-[11px] mono-font font-bold">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V3.0
+                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V3.2.4
               </span>
             </div>
             <div class="text-[11px] text-[#75685c] ink-soft truncate">คู่มือ &amp; วิดีโอแนะนำ</div>
@@ -286,7 +286,7 @@
             <span id="sec-name">วิดีโอแนะนำ</span>
           </span>
           <button id="btn-guide-theme" type="button" aria-label="สลับโหมดกลางคืน" class="pill-neutral w-9 h-9 rounded-full bg-white border border-[#e3d9ca] text-sm flex items-center justify-center cursor-pointer">
-            🌙
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
           </button>
           <a href="https://vroomi.app/" class="px-3.5 py-2 rounded-full bg-[#489b75] hover:bg-[#3a8361] text-white text-xs font-bold no-underline shadow-xs">
             เปิดแอปฟรี →
@@ -311,26 +311,30 @@
                     id="guide-video"
                     src="/vroomi-guide.mp4?v=102"
                     poster="/guide-poster.jpg?v=83"
-                    aria-label="แนะนำ Vroomi V2.5 ใช้ฟรีวันนี้ และตัวอย่าง V3.0 พบกันเร็ว ๆ นี้ มีเสียงพากย์และซับไทย"
+                    aria-label="แนะนำ Vroomi V3.2.4 สมุดจดยอดคนขับ แกนหลักใช้ฟรีตลอดไป มีเสียงพากย์และซับไทย"
                     playsinline
                     muted
                     loop
                     preload="none"
                     class="w-full h-full block bg-[#2b241d]"
                   ></video>
-                  <!-- Top-left live badge on video -->
-                  <div id="video-top-badge" class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#2a2118]/80 backdrop-blur-xs text-[#faf7f2] text-[11px] font-bold flex items-center gap-1.5 pointer-events-none">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#52ad82] live-dot"></span>
-                    <span>คลิปแนะนำ • 1:42 นาที</span>
+                  <!-- Version-synced top poster header (hides outdated V2.5 poster title until playback starts) -->
+                  <div id="video-top-badge" class="absolute top-0 inset-x-0 px-4 pt-5 pb-4 bg-[#f5efe5] text-center pointer-events-none flex flex-col items-center gap-1.5">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2a2118] text-[#faf7f2] text-[10.5px] font-bold">
+                      <span class="w-1.5 h-1.5 rounded-full bg-[#52ad82] live-dot"></span>
+                      <span>คลิปแนะนำ • 1:42 นาที</span>
+                    </div>
+                    <div class="brand-font text-xl font-extrabold text-[#2e261f] leading-tight">รู้จัก Vroomi V3.2.4</div>
+                    <div class="px-3 py-0.5 rounded-full bg-[#e4f3ea] text-[#225c42] text-[11px] font-bold">แกนหลักใช้ฟรีตลอดไป · ไม่มีโฆษณา</div>
                   </div>
 
-                  <!-- Floating Mute/Unmute + Play CTA Pill (like mandaacademyth.com/ai/) -->
+                  <!-- Floating Mute/Unmute + Play CTA Pill -->
                   <button
                     id="btn-video-sound"
                     type="button"
                     class="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#2a2118]/90 hover:bg-[#2a2118] text-[#faf7f2] border border-white/15 text-xs font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer backdrop-blur-xs transition"
                   >
-                    <span id="btn-video-sound-ico">🔊</span>
+                    <svg id="btn-video-sound-ico" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                     <span id="btn-video-sound-lbl">ดูพร้อมเสียงพากย์</span>
                   </button>
                 </div>
@@ -346,7 +350,7 @@
             <div id="hero-parallax" class="md:col-span-7 text-center md:text-left space-y-4 will-change-transform">
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill-neutral bg-white/95 border border-[#e5dbcc] text-[11px] mono-font text-[#6b5d4c] ink-soft shadow-xs">
                 <span>// DRIVER PROFIT LOGBOOK</span>
-                <span class="text-[#489b75] font-bold">· V3.0 · โฉมใหม่ ใช้ง่ายกว่าเดิม</span>
+                <span class="text-[#489b75] font-bold">· V3.2.4 · ใช้ง่าย สบายตา</span>
               </div>
 
               <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] ink-main">
@@ -355,15 +359,14 @@
               </h1>
 
               <p class="text-sm text-[#6b5d4c] ink-soft leading-relaxed">
-                สมุดจดยอดคู่ใจคนขับรถและไรเดอร์ โฉมใหม่ ใช้ง่าย สบายตา จดรายรับ หักค่าใช้จ่ายอัตโนมัติ ช่วยแบ่งเงินเก็บ และรู้ว่าทำงานวันนี้เหลือเงินเข้ากระเป๋าจริงกี่บาท จดยอดและใช้เครื่องมือพื้นฐานฟรี 100%
+                สมุดจดยอดคู่ใจคนขับรถและไรเดอร์ จดรายรับ หักค่าใช้จ่ายอัตโนมัติ ช่วยแบ่งเงินเก็บ และรู้ว่าทำงานวันนี้เหลือเงินเข้ากระเป๋าจริงกี่บาท <strong>แกนหลักและเครื่องมือพื้นฐานใช้ฟรีตลอดไป</strong> (มี Vroomi Plus เป็นตัวเลือกเสริมเฉพาะผู้ช่วย AI สแกนภาพ พูดจดยอด และสรุป PDF)
               </p>
 
               <!-- Info Pills -->
               <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
-                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">✓ ฟรี 100% ไม่มีโฆษณา</span>
-                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">🚗 รถยนต์ &amp; 🛵 ไรเดอร์</span>
-                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">📶 จดออฟไลน์ได้</span>
-                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">☁️ ซิงก์ Google ฟรี</span>
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">แกนหลักฟรีตลอดไป ไม่มีโฆษณา</span>
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">รถยนต์ &amp; มอเตอร์ไซค์</span>
+                <span class="pill-neutral px-3 py-1 rounded-full bg-white border border-[#e5dbcc] text-xs font-semibold text-[#2e261f]">จดออฟไลน์ได้ · ซิงก์ Google ฟรี</span>
               </div>
 
               <!-- Action Buttons -->
@@ -402,13 +405,13 @@
 
         <div class="flex flex-wrap gap-2">
           <button type="button" data-demo="car" class="tab-pill active px-3.5 py-2 rounded-full border border-[#e3d9ca] bg-white text-xs font-bold cursor-pointer">
-            🚗 รถยนต์น้ำมัน (E20)
+            รถยนต์น้ำมัน (E20)
           </button>
           <button type="button" data-demo="ev" class="tab-pill pill-neutral px-3.5 py-2 rounded-full border border-[#e3d9ca] bg-white text-xs font-bold text-[#5a4e43] cursor-pointer">
-            ⚡ รถยนต์ไฟฟ้า EV
+            รถยนต์ไฟฟ้า EV
           </button>
           <button type="button" data-demo="moto" class="tab-pill pill-neutral px-3.5 py-2 rounded-full border border-[#e3d9ca] bg-white text-xs font-bold text-[#5a4e43] cursor-pointer">
-            🛵 ไรเดอร์มอเตอร์ไซค์
+            ไรเดอร์มอเตอร์ไซค์
           </button>
         </div>
 
@@ -508,7 +511,7 @@
             </div>
             <div class="sm:col-span-5 soft-sub rounded-2xl p-3.5 space-y-2 text-xs">
               <div class="flex items-center justify-between font-bold ink-main">
-                <span>📏 ตัวช่วยเลขไมล์ ODO</span>
+                <span>ตัวช่วยเลขไมล์ ODO</span>
                 <span class="text-[#489b75]">= 160 กม.</span>
               </div>
               <div class="grid grid-cols-2 gap-2">
@@ -607,15 +610,15 @@
             </div>
             <div class="sm:col-span-5 soft-sub rounded-2xl p-3.5 space-y-2 text-xs">
               <div class="flex items-center justify-between">
-                <span class="font-bold ink-main">⛽ แก๊สโซฮอล์ 95</span>
+                <span class="font-bold ink-main">แก๊สโซฮอล์ 95</span>
                 <span class="font-bold tabular text-[#489b75]">฿38.19/ลิตร</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="font-bold ink-main">🔧 น้ำมันเครื่อง</span>
+                <span class="font-bold ink-main">น้ำมันเครื่อง</span>
                 <span class="px-2 py-0.5 rounded-full bg-[#fdf4e3] text-[#9a6714] font-bold">เหลือ 1,240 กม.</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="font-bold ink-main">🚨 ฉุกเฉิน SOS</span>
+                <span class="font-bold ink-main">ฉุกเฉิน SOS</span>
                 <span class="px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold">โทร 191 / 1669</span>
               </div>
             </div>
@@ -630,12 +633,12 @@
               <h3 class="text-lg font-extrabold ink-main">โหมดรถยนต์ / ไรเดอร์สมบูรณ์ + ถนอมสายตากะดึก</h3>
               <ul class="space-y-1.5 text-xs text-[#5a4e43] ink-soft pl-4 list-disc">
                 <li>โหมดมอเตอร์ไซค์ซ่อน ดีเซล/LPG/NGV &amp; ทางด่วน และเพิ่ม ShopeeFood, Lalamove, ล้างอัดฉีด, ค่าเน็ต และโซ่-สเตอร์ให้ทันที</li>
-                <li><strong>โหมดกลางคืน &amp; โหมดถนอมสายตา 🌙</strong>: โทนดำอุ่นไม่แสบตาเวลาจดยอดในรถตอนตี 2</li>
+                <li><strong>โหมดกลางคืน &amp; โหมดถนอมสายตา</strong>: โทนดำอุ่นไม่แสบตาเวลาจดยอดในรถตอนตี 2</li>
               </ul>
             </div>
             <div class="sm:col-span-5 rounded-2xl bg-[#1e1b18] text-[#f3ede3] border border-[#35302a] p-3.5 space-y-2.5 text-xs">
               <div class="flex items-center justify-between">
-                <span class="font-bold">🌙 Warm Night Mode</span>
+                <span class="font-bold">Warm Night Mode</span>
                 <span class="text-[#52ad82] mono-font">2:00 AM</span>
               </div>
               <div class="flex items-center gap-2">
@@ -664,9 +667,9 @@
               </div>
               <div class="text-[11px] ink-soft">ใช้บัญชี Google เพื่อเข้าสู่ระบบและซิงก์สมุดจดยอดบน Cloudflare D1 เท่านั้น ไม่ขาย ไม่แชร์ข้อมูล และจัดการหรือลบบัญชีได้เองในแอป</div>
               <div class="flex gap-1.5">
-                <span class="px-2 py-1 rounded-lg inner-box font-semibold ink-main">📄 CSV</span>
-                <span class="px-2 py-1 rounded-lg inner-box font-semibold ink-main">💾 JSON</span>
-                <span class="px-2 py-1 rounded-lg sage-box bg-[#eaf5ef] text-[#276348] sage-ink font-bold">☁️ D1 Sync</span>
+                <span class="px-2 py-1 rounded-lg inner-box font-semibold ink-main">CSV</span>
+                <span class="px-2 py-1 rounded-lg inner-box font-semibold ink-main">JSON</span>
+                <span class="px-2 py-1 rounded-lg sage-box bg-[#eaf5ef] text-[#276348] sage-ink font-bold">D1 Sync</span>
               </div>
             </div>
           </article>
@@ -718,22 +721,34 @@
         <div class="dyn-card editorial-card rounded-3xl p-5 space-y-4">
           <div class="border-l-2 border-[#489b75] pl-4 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V3.0</span>
-              <span class="text-xs font-bold text-[#489b75]">โฉมใหม่ จดง่าย แบ่งเงินเป็น ดูแลรถได้ครบกว่าเดิม</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V3.2.4</span>
+              <span class="text-xs font-bold text-[#489b75]">สมุดชีวิต จดไว ปรับหน้าตาสบายตา และเลขไมล์ย้อนหลัง</span>
             </div>
             <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
-              <li>🎨 <strong>หน้าตาใหม่ ใช้ง่าย สบายตา</strong> — โฉมใหม่ อ่านง่าย สบายตา พร้อมไอคอนใหม่ รองรับโหมดกลางคืนและโหมดถนอมสายตา</li>
-              <li>💰 <strong>แบ่งเงินหลังเลิกงาน</strong> — ช่วยคำนวณว่าต้องแบ่งเงินเพิ่มอีกกี่บาทสำหรับทุนดูแลรถ ค่างวด ประกัน และภาษี พร้อมบันทึกยอดที่แยกไว้ได้ในแตะเดียว (เป็นการจดบันทึก ไม่ใช่ระบบโอนเงิน)</li>
-              <li>⛽ <strong>สมุดเติมน้ำมันและพลังงานโฉมใหม่</strong> — จดค่าน้ำมัน แก๊ส LPG และค่าไฟชาร์จรถย้อนหลังได้ด้วยปฏิทิน พ.ศ. พร้อมการ์ดสรุปรายเดือน 4 ธีม รวมธีมปีใหม่ 2027</li>
-              <li>🧰 <strong>รวมเครื่องมือคู่ใจคนขับ</strong> — ดูข้อมูลช่วงที่มีโอกาสงานชุกตามสนามบิน งานอีเวนต์ และสภาพอากาศ คิดราคางานเหมา เปรียบเทียบรถไฟฟ้า และดูแลรถของคุณ พร้อมปุ่มฉุกเฉิน SOS ที่เข้าถึงง่าย</li>
-              <li>🔒 <strong>ดูแลข้อมูลของคุณให้ปลอดภัยยิ่งขึ้น</strong> — ระบบเข้าสู่ระบบและเก็บข้อมูลออนไลน์ที่ปรับปรุงใหม่ พร้อมนโยบายความเป็นส่วนตัวที่ชัดเจน</li>
+              <li><strong>แท็บชีวิต (Beta)</strong> — แยกบัญชีชีวิตส่วนตัว บิลจริง รายได้หลายทาง และปุ่มจดไว พร้อมเชื่อมต่อยอดกำไรจากงานขับรถอัตโนมัติ</li>
+              <li><strong>ซิงก์เลขไมล์ย้อนหลัง &amp; ดูแลรถแม่นยำขึ้น</strong> — แก้ไขหรือจดกะย้อนหลังโดยคงระยะดูแลรถให้ตรงความจริง</li>
+              <li><strong>ปรับความอ่านง่าย &amp; ตัวช่วย Vroomi Plus (เสริม)</strong> — ตัวหลักใช้ฟรีตลอดไป พร้อมตัวเลือกเสริม AI สแกนภาพสรุปยอด พูดจดยอด และสรุป PDF</li>
             </ul>
           </div>
 
           <div class="border-l-2 border-[#489b75] pl-4 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V2.5</span>
-              <span class="text-xs font-bold text-[#489b75]">บันทึกรอบวิ่ง ทิป และดูแลรถ</span>
+              <span class="px-2.5 py-0.5 rounded-full soft-sub mono-font text-xs font-bold ink-main">V3.0</span>
+              <span class="text-xs font-bold text-[#489b75]">โฉมใหม่ จดง่าย แบ่งเงินเป็น ดูแลรถได้ครบกว่าเดิม</span>
+            </div>
+            <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
+              <li><strong>หน้าตาใหม่ ใช้ง่าย สบายตา</strong> — อ่านง่าย สบายตา พร้อมไอคอนใหม่ รองรับโหมดกลางคืนและโหมดถนอมสายตา</li>
+              <li><strong>แบ่งเงินหลังเลิกงาน</strong> — ช่วยคำนวณว่าต้องแบ่งเงินเพิ่มอีกกี่บาทสำหรับทุนดูแลรถ ค่างวด ประกัน และภาษี พร้อมบันทึกยอดที่แยกไว้ได้ในแตะเดียว (เป็นการจดบันทึก ไม่ใช่ระบบโอนเงิน)</li>
+              <li><strong>สมุดเติมน้ำมันและพลังงานโฉมใหม่</strong> — จดค่าน้ำมัน แก๊ส LPG และค่าไฟชาร์จรถย้อนหลังได้ด้วยปฏิทิน พ.ศ. พร้อมการ์ดสรุปรายเดือน 4 ธีม</li>
+              <li><strong>รวมเครื่องมือคู่ใจคนขับ</strong> — ดูข้อมูลช่วงที่มีโอกาสงานชุกตามสนามบิน งานอีเวนต์ และสภาพอากาศ คิดราคางานเหมา เปรียบเทียบรถไฟฟ้า และดูแลรถของคุณ พร้อมปุ่มฉุกเฉิน SOS</li>
+              <li><strong>ดูแลข้อมูลของคุณให้ปลอดภัยยิ่งขึ้น</strong> — ระบบเข้าสู่ระบบและเก็บข้อมูลออนไลน์ที่ปรับปรุงใหม่ พร้อมนโยบายความเป็นส่วนตัวที่ชัดเจน</li>
+            </ul>
+          </div>
+
+          <div class="border-l-2 border-[#e0d6c7] pl-4 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full soft-sub mono-font text-xs font-bold ink-main">V2.5</span>
+              <span class="text-xs ink-muted">บันทึกรอบวิ่ง ทิป และดูแลรถ</span>
             </div>
             <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
               <li><strong>ปิดกะหลายแอป</strong> จดยอดในแท็บระหว่างวัน กดดึงยอด แล้วกรอกระยะทางกับเวลารวมของกะ</li>
@@ -750,10 +765,10 @@
               <span class="text-xs ink-muted">Clean Pro Calendar</span>
             </div>
             <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
-              <li><strong>ปฏิทินกำไรแบบเห็นตัวเลขทันที</strong> แสดงกำไรสุทธิย่อในช่องวัน (<code>+1.6k</code>, <code>+766</code>) พร้อมมงกุฎ <code>👑</code> วันทำยอดสูงสุดของเดือน และแตะดูบิลย่อย / จดย้อนหลัง / มาร์ควันหยุดพักผ่อน (<code>พัก</code>) ได้ในแตะเดียว</li>
-              <li><strong>วันหยุดสำคัญของไทย เปิด/ปิดได้</strong> รองรับวันหยุดราชการและวันหยุดชดเชยครบปี 2569–2570 พร้อมรายการวันสำคัญประจำเดือนแบบแตะดูรายละเอียดได้ (ปิดซ่อนได้ทุกเมื่อหากอยากให้ปฏิทินโล่งๆ)</li>
+              <li><strong>ปฏิทินกำไรแบบเห็นตัวเลขทันที</strong> แสดงกำไรสุทธิย่อในช่องวัน (<code>+1.6k</code>, <code>+766</code>) พร้อมวันทำยอดสูงสุดของเดือน และแตะดูบิลย่อย / จดย้อนหลัง / มาร์ควันหยุดพักผ่อน (<code>พัก</code>) ได้ในแตะเดียว</li>
+              <li><strong>วันหยุดสำคัญของไทย เปิด/ปิดได้</strong> รองรับวันหยุดราชการและวันหยุดชดเชยครบปี 2569–2570 พร้อมรายการวันสำคัญประจำเดือนแบบแตะดูรายละเอียดได้</li>
               <li><strong>ตั้งวันตัดงวด / ชำระค่างวดรถอิสระ (1–31)</strong> กรอกเลขวันที่เองได้ทั้งในหน้าตั้งค่าและบนการ์ดค่างวดโดยตรง นับถอยหลังวันชำระอัตโนมัติพร้อมกรอบวงประสีม่วงบนปฏิทิน</li>
-              <li><strong>เทียบกำไรรายสัปดาห์ในแท็บกราฟ</strong> ดูความต่างรายสัปดาห์ในเดือนเดียวกันพร้อมไฮไลต์สัปดาห์ทำยอดสูงสุด <code>🔥</code></li>
+              <li><strong>เทียบกำไรรายสัปดาห์ในแท็บกราฟ</strong> ดูความต่างรายสัปดาห์ในเดือนเดียวกันพร้อมไฮไลต์สัปดาห์ทำยอดสูงสุด</li>
             </ul>
           </div>
 
@@ -777,7 +792,7 @@
             </div>
             <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
               <li><strong>แจ้งเตือน “พรุ่งนี้ตี 5 น้ำมันขึ้น/ลง”</strong> อัตโนมัติบนหน้าจดวันนี้ (ปรับตามชนิดน้ำมันรถของคุณ พร้อมคำแนะนำควรรีบเติมหรือรอพรุ่งนี้)</li>
-              <li><strong>Smart Oil Cache 15 นาที</strong> ช่วงเย็นประกาศราคา (16:30–20:30 น.) และช่วงตี 5 ดึงคู่ ปตท. + บางจาก พร้อมปุ่ม <code>↻ เช็กล่าสุด</code> และแชร์การ์ดราคาน้ำมันพร้อมราคาพรุ่งนี้</li>
+              <li><strong>Smart Oil Cache 15 นาที</strong> ช่วงเย็นประกาศราคา (16:30–20:30 น.) และช่วงตี 5 ดึงคู่ ปตท. + บางจาก พร้อมปุ่ม <code>เช็กล่าสุด</code> และแชร์การ์ดราคาน้ำมันพร้อมราคาพรุ่งนี้</li>
               <li><strong>กล่องแจ้งปัญหา / ส่งฟีดแบ็กในแอป</strong> ส่งข้อความถึงคนทำแอปได้ทันทีโดยไม่ต้องล็อกอิน</li>
             </ul>
           </div>
@@ -812,7 +827,7 @@
               <span class="text-xs ink-muted">Cloud Sync, Moto Mode &amp; Tools</span>
             </div>
             <p class="text-xs ink-soft pt-0.5">
-              ซิงก์คลาวด์ Google + Cloudflare D1, โหมดมอเตอร์ไซค์, เลขไมล์ ODO, โหมดกลางคืน 🌙, ราคาน้ำมันสด ปตท./บางจาก, ดูแลรถ และ SOS
+              ซิงก์คลาวด์ Google + Cloudflare D1, โหมดมอเตอร์ไซค์, เลขไมล์ ODO, โหมดกลางคืน, ราคาน้ำมันสด ปตท./บางจาก, ดูแลรถ และ SOS
             </p>
           </div>
         </div>
@@ -828,11 +843,11 @@
         <div class="space-y-2.5">
           <details class="dyn-card editorial-card rounded-2xl p-4 cursor-pointer" open>
             <summary class="flex items-center justify-between gap-3 font-bold text-sm ink-main list-none">
-              <span>ใช้งานฟรีจริงไหม มีโฆษณาหรือจำกัดจำนวนวันหรือเปล่า?</span>
+              <span>ใช้งานฟรีจริงไหม มีโฆษณาหรือจำกัดจำนวนวันหรือเปล่า? แล้ว Vroomi Plus คืออะไร?</span>
               <span class="faq-plus text-lg font-bold text-[#489b75] shrink-0">+</span>
             </summary>
             <p class="text-xs ink-soft mt-2.5 leading-relaxed">
-              จดยอดและใช้เครื่องมือพื้นฐานฟรี 100% ไม่มีโฆษณาคั่น ไม่จำกัดจำนวนวัน รวมทั้งซิงก์คลาวด์ Google ฟรีครับ
+              แกนหลักใช้ฟรีตลอดไป ไม่มีโฆษณาคั่น ไม่จำกัดจำนวนวัน รวมทั้งจดยอด คำนวณกำไรสุทธิ ปฏิทินสรุปยอด วิเคราะห์เวลาขับ เครื่องมือคนขับ สมุดชีวิต และซิงก์คลาวด์ Google ฟรีครับ ส่วน <strong>Vroomi Plus (฿249/ปี · ไม่บังคับ)</strong> เป็นตัวเลือกเสริมสำหรับคนที่อยากใช้ผู้ช่วยประหยัดเวลา เช่น AI อ่านยอดจากภาพ พูดจดยอดด้วยเสียง ตัวช่วยเทียบภาษี และพิมพ์รายงาน PDF — ไม่สมัครก็ใช้ตัวหลักฟรีได้ครบเหมือนเดิมตลอดไปครับ
             </p>
           </details>
 
@@ -875,7 +890,7 @@
           <span aria-hidden="true">•</span>
           <a href="https://vroomi.app/privacy" class="ink-soft hover:underline no-underline">นโยบายความเป็นส่วนตัว</a>
         </div>
-        <div class="mono-font text-[11px]">Vroomi V3.0 · สมุดจดยอดคนขับ</div>
+        <div class="mono-font text-[11px]">Vroomi V3.2.4 · สมุดจดยอดคนขับ</div>
       </footer>
     </div>
 
@@ -883,7 +898,7 @@
     <div id="floating-cta" class="floating-cta fixed bottom-3 left-0 right-0 z-40 px-4 pointer-events-none">
       <div class="max-w-xl mx-auto pointer-events-auto rounded-full bg-[#2a2118]/95 backdrop-blur-md text-[#faf7f2] pl-4 pr-2 py-2 shadow-xl border border-white/10 flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V3.0</span> · ฟรี 100%</div>
+          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V3.2.4</span> · แกนหลักฟรีตลอดไป</div>
           <div class="text-[11px] text-[#cfc5b9] truncate">ไม่ต้องสมัครสมาชิก • จดยอดได้ทันที</div>
         </div>
         <a href="https://vroomi.app/" class="shrink-0 px-4 py-2 rounded-full bg-[#489b75] hover:bg-[#3d8966] text-white text-xs font-bold no-underline shadow-sm">
@@ -917,27 +932,104 @@
       }
 
       // ==========================================
-      // 2. Dark Mode (synced with Vroomi main app localStorage)
+      // 2. Dark Mode (synced with Vroomi main app Bangkok time + override)
       // ==========================================
-      const DARK_KEY = 'vroomi_dark_v1';
+      const DARK_KEY = 'vroomi_dark_mode_v1';
+      const LEGACY_DARK_KEY = 'vroomi_dark_v1';
+      const THEME_OVERRIDE_KEY = 'vroomi_theme_override_v1';
+      const ACTIVE_SCOPE_KEY = 'vroomi_trust_active_scope_v1';
       const root = document.getElementById('guide-root');
       const themeBtn = document.getElementById('btn-guide-theme');
-      let isDark = false;
-      try { isDark = JSON.parse(localStorage.getItem(DARK_KEY) || 'false') === true; } catch {}
+      const MOON_SVG = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>';
+      const SUN_SVG = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+
+      function getGuideBangkokPeriod() {
+        let hour = 12;
+        let dateKey = '';
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Bangkok',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', hour12: false
+          }).formatToParts(new Date());
+          const map = {};
+          parts.forEach((p) => { map[p.type] = p.value; });
+          dateKey = `${map.year}-${map.month}-${map.day}`;
+          hour = parseInt(map.hour, 10) % 24;
+        } catch {
+          const d = new Date(Date.now() + 7 * 3600 * 1000);
+          dateKey = d.toISOString().slice(0, 10);
+          hour = d.getUTCHours();
+        }
+        const isDayTime = hour >= 8 && hour < 19; // 08:00-18:59 Day, 19:00-07:59 Night
+        return {
+          isDayTime,
+          autoDark: !isDayTime,
+          periodKey: `${dateKey}-${isDayTime ? 'day' : 'night'}`
+        };
+      }
+
+      function readGuideScopedJSON(key) {
+        try {
+          const scope = localStorage.getItem(ACTIVE_SCOPE_KEY);
+          if (scope && scope !== 'legacy') {
+            const scopedVal = localStorage.getItem(`vroomi_trust_scope_v1:${scope}:${key}`);
+            if (scopedVal !== null) return JSON.parse(scopedVal);
+          }
+          const raw = localStorage.getItem(key);
+          return raw !== null ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function resolveGuideDark() {
+        const info = getGuideBangkokPeriod();
+        const ov = readGuideScopedJSON(THEME_OVERRIDE_KEY);
+        if (ov && ov.periodKey === info.periodKey && typeof ov.isDark === 'boolean') {
+          return ov.isDark;
+        }
+        return info.autoDark;
+      }
+
+      let isDark = resolveGuideDark();
 
       function applyGuideTheme(dark) {
         isDark = Boolean(dark);
         root.classList.toggle('guide-dark', isDark);
-        if (themeBtn) themeBtn.textContent = isDark ? '☀️' : '🌙';
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', isDark ? '#1a1511' : '#f5efe5');
+        if (themeBtn) {
+          themeBtn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+          themeBtn.setAttribute('aria-label', isDark ? 'สลับเป็นโหมดกลางวัน' : 'สลับเป็นโหมดกลางคืน');
+          themeBtn.title = isDark
+            ? 'โหมดกลางคืน (ซิงก์เวลาไทย 19:00–07:59 น. • กดสลับเองได้)'
+            : 'โหมดกลางวัน (ซิงก์เวลาไทย 08:00–18:59 น. • กดสลับเองได้)';
+        }
       }
       applyGuideTheme(isDark);
 
       if (themeBtn) {
         themeBtn.addEventListener('click', () => {
+          const info = getGuideBangkokPeriod();
           applyGuideTheme(!isDark);
-          try { localStorage.setItem(DARK_KEY, JSON.stringify(isDark)); } catch {}
+          try {
+            const ovPayload = JSON.stringify({ periodKey: info.periodKey, isDark });
+            const scope = localStorage.getItem(ACTIVE_SCOPE_KEY);
+            if (scope && scope !== 'legacy') {
+              localStorage.setItem(`vroomi_trust_scope_v1:${scope}:${THEME_OVERRIDE_KEY}`, ovPayload);
+              localStorage.setItem(`vroomi_trust_scope_v1:${scope}:${DARK_KEY}`, JSON.stringify(isDark));
+            }
+            localStorage.setItem(THEME_OVERRIDE_KEY, ovPayload);
+            localStorage.setItem(DARK_KEY, JSON.stringify(isDark));
+            localStorage.setItem(LEGACY_DARK_KEY, JSON.stringify(isDark));
+          } catch {}
         });
       }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') applyGuideTheme(resolveGuideDark());
+      });
 
       // ==========================================
       // 3. Interactive Live Mode Switcher
@@ -957,7 +1049,7 @@
             ['#a6998c', 'ค่าเสื่อม ฿160 (9%)']
           ],
           plats: ['Grab', 'Bolt', 'LINE MAN', 'Taxi', 'อื่นๆ'],
-          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ทางด่วน', '+ ค่าจอด', '🔧 น้ำมันเครื่อง 10,000 กม.']
+          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ทางด่วน', '+ ค่าจอด', 'น้ำมันเครื่อง 10,000 กม.']
         },
         ev: {
           mascot: '/mascot-idle.jpg',
@@ -973,7 +1065,7 @@
             ['#a6998c', 'ค่าเสื่อม ฿160 (9%)']
           ],
           plats: ['Grab', 'Bolt', 'LINE MAN', 'Taxi', 'อื่นๆ'],
-          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ทางด่วน', '+ ค่าจอด', '⚡ ไฟบ้าน / ตู้ DC']
+          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ทางด่วน', '+ ค่าจอด', 'ไฟบ้าน / ตู้ DC']
         },
         moto: {
           mascot: '/mascot-moto-goal.jpg',
@@ -989,7 +1081,7 @@
             ['#a6998c', 'ค่าเสื่อม ฿40 (4%)']
           ],
           plats: ['Grab', 'LINE MAN', 'ShopeeFood', 'Bolt', 'Lalamove', 'อื่นๆ'],
-          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ล้าง/อัดฉีด', '+ ค่าเน็ต', '🔧 โซ่-สเตอร์ 2,500 กม.']
+          cats: ['+ กาแฟ/น้ำ', '+ อาหาร', '+ ล้าง/อัดฉีด', '+ ค่าเน็ต', 'โซ่-สเตอร์ 2,500 กม.']
         }
       };
 
