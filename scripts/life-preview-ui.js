@@ -17,6 +17,7 @@ const thb = n => {
   const frac = Math.abs(n) % 100 === 0 ? 0 : 2;
   return (n < 0 ? '-฿' : '฿') + (Math.abs(n) / 100).toLocaleString('th-TH', { minimumFractionDigits: frac, maximumFractionDigits: frac });
 };
+const thbWhole = n => thb(Math.round(n / 100) * 100);
 const fmt = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...o });
 const thai = d => fmt(d, { day: 'numeric', month: 'short', year: 'numeric' });
 const thaiM = m => fmt(m + '-01', { month: 'long', year: 'numeric' });
@@ -638,9 +639,9 @@ function mount(dr) {
 
   function buildIncomeCard(m) {
     const per = m.salary + m.income;
-    const r = (t, s, v) => bx('flex items-center justify-between gap-2 py-2 text-sm', bx('', el('div', t), el('div', s, 'l-sub')), el('strong', thb(v), TB));
+    const r = (t, s, v, whole = false) => bx('flex items-center justify-between gap-2 py-2 text-sm', bx('', el('div', t), el('div', s, 'l-sub')), el('strong', (whole ? thbWhole : thb)(v), TB));
     return bx('l-card', bx(RC, el('h2', 'เงินเข้าเดือนนี้'), el('strong', thb(m.profit + per), TB)),
-      bx('l-split', r(T_DRV, T_AUTO, m.profit), r('รายได้ส่วนตัวอื่นๆ', m.expected ? 'รอรับ ' + thb(m.expected) : 'เงินเดือน ฟรีแลนซ์ อื่นๆ', per)));
+      bx('l-split', r(T_DRV, T_AUTO, m.profit, true), r('รายได้ส่วนตัวอื่นๆ', m.expected ? 'รอรับ ' + thb(m.expected) : 'เงินเดือน ฟรีแลนซ์ อื่นๆ', per)));
   }
 
   function buildBudgetCard(m, today, bars) {
@@ -684,8 +685,9 @@ function mount(dr) {
   function buildBills(m) {
     const all = [...m.carry, ...m.bills];
     const w = bx('l-card',
-      bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : all.length ? 'จ่ายครบแล้ว' : '', 'l-sub tabular')), bt('+ เพิ่มบิล', () => editBill(), 'l-pri')),
-      infoHint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้'));
+      bx(RC, bx('', el('h2', 'บิลจริง'), el('div', m.outstanding ? 'รอจ่าย ' + thb(m.outstanding) : all.length ? 'จ่ายครบแล้ว' : '', 'l-sub tabular'))),
+      infoHint('เพิ่มเฉพาะบิลส่วนตัวที่ยังไม่ได้หักในหน้าจดวันนี้'),
+      bt('+ เพิ่มบิล', () => editBill(), 'l-pri l-add-btn w-full mt-2.5'));
     if (!all.length) { w.append(el('p', 'ยังไม่มีบิล แตะ "+ เพิ่มบิล"', 'l-sub mt-2')); return w; }
     const list = bx('l-list');
     for (const b of all) {
@@ -709,8 +711,8 @@ function mount(dr) {
   }
 
   function buildIncomes(m) {
-    const w = bx('l-card', bx(RC, el('h2', 'รายได้หลายทาง'), bt('+ เพิ่มรายได้อื่น', () => editEntry('income'), 'l-pri')));
-    const list = bx('l-list', bx('l-it', bx(RC, bx('', el('div', T_DRV, 'font-bold text-sm'), el('div', T_AUTO, 'l-sub')), el('strong', thb(m.profit), TB))));
+    const w = bx('l-card', bx(RC, el('h2', 'รายได้หลายทาง')), bt('+ เพิ่มรายได้อื่น', () => editEntry('income'), 'l-pri l-add-btn w-full mt-2'));
+    const list = bx('l-list', bx('l-it', bx(RC, bx('', el('div', T_DRV, 'font-bold text-sm'), el('div', T_AUTO, 'l-sub')), el('strong', thbWhole(m.profit), TB))));
     for (const r of m.actual.filter(r => incK.includes(r.kind)).sort((a, b) => b.date.localeCompare(a.date) || b.updated - a.updated)) {
       const pending = r.kind === 'expected';
       const confirm = pending ? bt('ยืนยันรับเงิน', () => editEntry('salary', r, 1), 'l-value', { 'aria-label': 'ยืนยันรับเงิน' }) : null;
@@ -1818,7 +1820,8 @@ function mount(dr) {
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
     const prev = bt('‹', () => step(-1), 'l-ico', { 'aria-label': 'เดือนก่อน' });
     const next = bt('›', () => step(1), 'l-ico', { 'aria-label': 'เดือนถัดไป' });
-    const mgr = bt('⚙', openFiles, 'l-ico', { 'aria-label': 'ข้อมูลบนเครื่อง' });
+    const mgr = bt('', openFiles, 'l-ico inline-flex items-center justify-center', { 'aria-label': 'ข้อมูลบนเครื่อง' });
+    mgr.append(gearIco());
     prev.disabled = month === '1900-01'; next.disabled = month === cur();
     const hd = el('h1', null, 'l-title');
     hd.append(el('span', '🌱 ชีวิต'), pl('Beta', 'l-beta'));

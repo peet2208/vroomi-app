@@ -17,5 +17,8 @@ export function withDailyDisplay(source) {
     .replace("el.heroNet.textContent = `${fullDayNet < 0 ? '-' : ''}฿${fmt(Math.abs(fullDayNet))}`;",
              "el.heroNet.textContent = wholeBaht(existingDay.netProfit);")
     .replace("el.heroNet.textContent = (displayNet < 0 ? '-฿' : '฿') + fmt(Math.abs(displayNet));",
-             "el.heroNet.textContent = wholeBaht(displayNet);");
+             "el.heroNet.textContent = wholeBaht(displayNet);")
+    // v3.2.4 (024885a): banner spacing between Thai date and 'จดแล้ว'.
+    .replace("const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)}`;",
+             "const dayLabel = isoDate === todayISO() ? 'วันนี้' : `วันที่ ${formatThaiDate(isoDate)} `;");
 }

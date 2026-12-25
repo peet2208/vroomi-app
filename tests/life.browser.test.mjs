@@ -50,7 +50,7 @@ test('default driver, query cannot opt in, switch keeps draft and causes no Life
     const tab = page.locator('#tab-btn-life');
     await page.locator('#view-today').waitFor();
     if (enabled) {
-      assert.equal(await tab.textContent(), '🌱 ชีวิต');
+      assert.equal(await tab.textContent(), 'ชีวิต');
       await page.locator('#inp-payout').fill('12345');
       await tab.click();
       await life.getByText(/ยังไม่ได้ซิงก์/).waitFor();
@@ -712,8 +712,8 @@ test('UAT Polish • ปรับยอด SVG pencil, strict .70 decimals, max 
 test('Release V3.1a • 3-step onboarding card shows for first-time users, auto-hides on add or dismiss, and Beta pill sits in header only', async t => {
   const page = await launch(t, true, 320);
   const { root, openLife, click, subtab, fill } = lifeUI(page);
-  // Top nav tab stays cleanly 🌱 ชีวิต (no Beta text in nav)
-  assert.equal(await page.locator('#tab-btn-life').textContent(), '🌱 ชีวิต');
+  // Top nav tab stays cleanly ชีวิต (no Beta text or clutter emoji in nav)
+  assert.equal(await page.locator('#tab-btn-life').textContent(), 'ชีวิต');
   await openLife();
   // Subtle Beta pill next to header title
   assert.equal(await root.locator('h1 .l-beta').innerText(), 'Beta');
