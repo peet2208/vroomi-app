@@ -1262,7 +1262,7 @@ def run_hotfix_controls(browser, mobile, downloads):
             page.set_viewport_size(dict(width=width, height=844))
             for selector in ['#cal-day-detail', '#history-list']:
                 pair = page.locator(selector+' .shift-actions button')
-                expect(pair).to_have_text(['✏️ แก้ไข', '🗑️ ลบ'])
+                expect(pair).to_have_text(['แก้ไข', 'ลบ'])
                 left, right = [pair.nth(i).bounding_box() for i in range(2)]
                 assert left['y'] == right['y'] and left['x']+left['width']+10 <= right['x'], (width, left, right)
                 assert left['x'] >= 0 and right['x']+right['width'] <= width

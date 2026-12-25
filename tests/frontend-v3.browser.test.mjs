@@ -1266,8 +1266,11 @@ async function openPocket(page) {
 }
 async function saveDriving(page, payout, hours = '', mins = '') {
   await page.fill('#inp-payout',String(payout));
-  await page.fill('#inp-hours',String(hours));
-  await page.fill('#inp-mins',String(mins));
+  if (String(hours) || String(mins)) {
+    if (await page.locator('#duration-drawer').isHidden()) await page.click('#btn-toggle-duration');
+    await page.fill('#inp-hours',String(hours));
+    await page.fill('#inp-mins',String(mins));
+  }
   await page.click('#btn-save-today');
   if (await page.isVisible('#btn-confirm-ok')) await page.click('#btn-confirm-ok');
 }
@@ -1720,6 +1723,7 @@ test('Batch 2 EX-052 private preview, download and share have identical PNG byte
   assert.doesNotMatch(hiddenDrawn,/••••|฿|91,234|Somchai|@|กข1234|13\.7563/);
   await page.click('#vps-close');
   await page.fill('#inp-km','30');
+  if (await page.locator('#duration-drawer').isHidden()) await page.click('#btn-toggle-duration');
   await page.fill('#inp-hours','2');
   await page.fill('#inp-payout','1');
   await page.click('#btn-share-card');
@@ -3348,6 +3352,7 @@ test('UX Polish: Poster Studio hide-money hustle mode shows non-financial stats 
   await page.click('#vps-close');
   await page.fill('#inp-payout', '1800');
   await page.fill('#inp-km', '0');
+  if (await page.locator('#duration-drawer').isHidden()) await page.click('#btn-toggle-duration');
   await page.fill('#inp-hours', '0');
   await page.evaluate(() => { window.__posterTexts = []; });
   await page.click('#btn-share-card');
