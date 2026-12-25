@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.2.4">
+  <meta name="vroomi-release" content="v3.2.5">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-g5Yrk6zLsTmwfDfyHhVe6dRy3p207v0mnfFaDjD6hY8=' 'sha256-tySR4gBzsZXgpcho8WHIHZRVKRx9fsZf10v64gLnmMg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-r/cU+tQR8ifWfpvJ1jKnk8z3wmZWo1rNSSftbg7GOmo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-MdOLMxORTqupyeGQto6aaYtxg/fVnyT+tOt3sPg8CZo=' 'sha256-tySR4gBzsZXgpcho8WHIHZRVKRx9fsZf10v64gLnmMg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-r/cU+tQR8ifWfpvJ1jKnk8z3wmZWo1rNSSftbg7GOmo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -4954,7 +4954,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <span aria-hidden="true">·</span>
       <a href="https://vroomi.app/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span id="vroomi-footer-version" class="tabular">V3.2.4</span>
+      <span id="vroomi-footer-version" class="tabular">V3.2.5</span>
     </footer>
   </div>
 
@@ -19694,7 +19694,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.4').toUpperCase(),
+                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.5').toUpperCase(),
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,
