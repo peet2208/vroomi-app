@@ -864,14 +864,14 @@ def main():
                     f"overflow={m_sheet['overflow']}, minH={m_sheet['minH']:.1f}px, buttons={m_sheet['count']}",
                 )
 
-            # Verify /guide V3.2.7 version consistency including #video-top-badge
+            # Verify /guide V3.2.8 version consistency including #video-top-badge
             page.goto(base_url + "/guide", wait_until="networkidle")
             guide_title = page.title()
             vtb_title = page.locator("#video-top-badge .vtb-title").inner_text().strip()
             guide_overflow = page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
             record(
-                "/guide displays V3.2.7 consistently including #video-top-badge with zero overflow",
-                ("V3.2.7" in guide_title) and (vtb_title == "รู้จัก Vroomi V3.2.7") and (not guide_overflow),
+                "/guide displays V3.2.8 consistently including #video-top-badge with zero overflow",
+                ("V3.2.8" in guide_title) and (vtb_title == "รู้จัก Vroomi V3.2.8") and (not guide_overflow),
                 f"title={guide_title}, badge={vtb_title}",
             )
 

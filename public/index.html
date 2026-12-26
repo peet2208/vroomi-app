@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.2.7">
+  <meta name="vroomi-release" content="v3.2.8">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-87kerBGRFsn4lVl5Pae/NNRR4KQjn9lLYqvtpkiWR+c=' 'sha256-RmicRZ1PUjLYjelZ8ZFGXD6F+VDbDJOD7wS7uFCzZC4=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cOfGUndgARvKdnvNAOTWQFvteuVKQz0Yp0ofPMD+wvs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-MUN0OurgN51OCtGHP9LLtDhMZBxDH6kvStzyunLgGGI=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -492,14 +492,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: #3f3831 !important;
     }
     body.dark-mode .inst-bar-track {
-      background-color: #161324 !important;
+      background-color: #191711 !important;
     }
     body.dark-mode .text-\[\#9a6714\] {
       color: #f4c872 !important;
     }
     .due-quick-btn.active {
-      background-color: #6d5ce7 !important;
-      border-color: #6d5ce7 !important;
+      background-color: #856523 !important;
+      border-color: #856523 !important;
       color: #ffffff !important;
     }
     #btn-toggle-odo.active {
@@ -507,8 +507,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       border-color: #489b75 !important;
       color: #ffffff !important;
     }
-    body.dark-mode .border-\[\#dcd7fb\] {
-      border-color: #3b345c !important;
+    body.dark-mode .border-\[\#dcd7fb\], body.dark-mode .border-\[\#c5e2d2\], body.dark-mode .border-\[\#D9C79B\] {
+      border-color: #75643C !important;
     }
     body.dark-mode .cal-cell.cal-selected {
       box-shadow: 0 0 0 2px #f3ede3;
@@ -663,12 +663,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
 
     .inst-mini-tile {
-      background: rgba(255, 255, 255, 0.78);
-      border: 1px solid #e3defc;
+      background: rgba(255, 253, 247, 0.88);
+      border: 1px solid #E5D6B2;
     }
     body.dark-mode .inst-mini-tile {
-      background: #1a1729 !important;
-      border-color: #362f54 !important;
+      background: #1F1D15 !important;
+      border-color: #54482D !important;
+    }
+    body.dark-mode.eye-shield-on .inst-mini-tile {
+      background: #201E17 !important;
+      border-color: #4D422A !important;
     }
 
   </style>
@@ -1182,7 +1186,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .inst-flip-front {
       position: relative;
       z-index: 2;
-      box-shadow: 0 10px 26px -10px rgba(109, 92, 231, 0.24), 0 2px 6px rgba(46, 38, 31, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      background: #F6EFDD !important;
+      border-color: #D9C79B !important;
+      box-shadow: 0 10px 24px -10px rgba(133, 101, 35, 0.16), 0 2px 6px rgba(46, 38, 31, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.72);
     }
     .inst-flip-back {
       position: absolute;
@@ -1192,37 +1198,66 @@ body:not(.dark-mode) #vroomi-preview-bar {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      box-shadow: 0 12px 28px -10px rgba(109, 92, 231, 0.28), 0 2px 6px rgba(46, 38, 31, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      background: #F1E8D1 !important;
+      border-color: #D9C79B !important;
+      box-shadow: 0 12px 26px -10px rgba(133, 101, 35, 0.2), 0 2px 6px rgba(46, 38, 31, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.72);
     }
     .inst-flip-scene.is-lifting .inst-flip-face {
-      box-shadow: 0 24px 44px -12px rgba(109, 92, 231, 0.38), 0 8px 18px -6px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      box-shadow: 0 22px 40px -12px rgba(133, 101, 35, 0.26), 0 8px 18px -6px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
     }
     .inst-flip-hint {
-      background: rgba(109, 92, 231, 0.14);
-      color: #6d5ce7;
-      border: 1px solid rgba(109, 92, 231, 0.24);
+      background: rgba(133, 101, 35, 0.12);
+      color: #856523;
+      border: 1px solid rgba(133, 101, 35, 0.28);
     }
     body.dark-mode .inst-flip-front {
-      background: linear-gradient(155deg, #27213d 0%, #1d1830 100%) !important;
-      border-color: #42386b !important;
-      box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(167, 139, 250, 0.12), inset 0 1px 0 rgba(216, 204, 255, 0.16) !important;
+      background: #29261C !important;
+      border-color: #75643C !important;
+      box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(228, 200, 139, 0.12), inset 0 1px 0 rgba(228, 200, 139, 0.14) !important;
     }
     body.dark-mode .inst-flip-back {
-      background: linear-gradient(155deg, #241e3b 0%, #19152b 100%) !important;
-      border-color: #4f4280 !important;
-      box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(167, 139, 250, 0.16), inset 0 1px 0 rgba(216, 204, 255, 0.18) !important;
+      background: #242118 !important;
+      border-color: #75643C !important;
+      box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(228, 200, 139, 0.16), inset 0 1px 0 rgba(228, 200, 139, 0.16) !important;
     }
     body.dark-mode .inst-flip-scene.is-lifting .inst-flip-face {
-      box-shadow: 0 28px 52px -12px rgba(0, 0, 0, 0.82), 0 0 24px -6px rgba(139, 124, 246, 0.35), inset 0 1px 0 rgba(216, 204, 255, 0.25) !important;
+      box-shadow: 0 28px 52px -12px rgba(0, 0, 0, 0.8), 0 0 24px -6px rgba(228, 200, 139, 0.28), inset 0 1px 0 rgba(228, 200, 139, 0.22) !important;
     }
     body.dark-mode .inst-flip-hint {
-      background: rgba(167, 139, 250, 0.18) !important;
-      color: #c4b5fd !important;
-      border-color: rgba(167, 139, 250, 0.3) !important;
+      background: rgba(228, 200, 139, 0.14) !important;
+      color: #E4C88B !important;
+      border-color: rgba(228, 200, 139, 0.34) !important;
+    }
+    body.dark-mode.eye-shield-on .inst-flip-front,
+    body.dark-mode.eye-shield-on .inst-flip-back {
+      background: #26231B !important;
+      border-color: #635535 !important;
     }
     body.dark-mode #inst-back-celebrate {
       background: #1a2e24 !important;
       border-color: #2f5c45 !important;
+    }
+    body.dark-mode #inst-back-celebrate > div {
+      color: #8ce0b7 !important;
+    }
+    body.dark-mode #inst-ratio-lbl:not(.is-reached),
+    body.dark-mode #inst-real-per-day,
+    body.dark-mode #btn-toggle-due-inline,
+    body.dark-mode #inst-back-total,
+    body.dark-mode #inst-plan1-lbl,
+    body.dark-mode #inst-split-rental-lbl {
+      color: #E4C88B !important;
+    }
+    body.dark-mode #inst-ratio-lbl.is-reached,
+    body.dark-mode #inst-true-net.is-reached,
+    body.dark-mode #inst-status-left.is-reached,
+    body.dark-mode #inst-split-tax-lbl,
+    body.dark-mode #inst-plan2-lbl {
+      color: #8ce0b7 !important;
+    }
+    body.dark-mode #btn-save-due-inline {
+      background-color: #856523 !important;
+      color: #fffaf0 !important;
     }
     /* 10. Cozy Donate Modal Polish */
     body.dark-mode .donate-coffee-pill {
@@ -1752,12 +1787,41 @@ body:not(.dark-mode) #vroomi-preview-bar {
 }
   </style>
 <style>
-.plus-history-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin-top:.25rem; }
+.plus-history-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin-top:.75rem; }
 .plus-history-actions.hidden, .plus-dialog .hidden, .plus-dialog:not([open]) { display:none; }
 .plus-action {
-  min-height:52px; padding:.65rem .45rem; border:1px solid #babebb; border-radius:14px;
-  background:#f3f8f4; color:#194a35; font-weight:750; font-size:1rem; line-height:1.3; cursor:pointer;
+  min-height:52px; padding:.6rem .65rem; border:1px solid #b8d7c5; border-radius:16px;
+  background:#f3f8f4; color:#174732; font-weight:750; font-size:.9375rem; line-height:1.3; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:.45rem; text-align:center;
+  word-break:keep-all; overflow-wrap:normal;
 }
+.plus-history-actions .plus-action {
+  width:100%; min-height:56px; padding:.55rem .45rem;
+  flex-direction:column; gap:.25rem; font-size:.875rem; line-height:1.28;
+}
+.plus-action-txt {
+  display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  column-gap:.22em; row-gap:.06em; max-width:100%;
+}
+.plus-action-txt.is-joined { column-gap:0; }
+.plus-action-phrase { white-space:nowrap; }
+@media (max-width:340px) {
+  html.vroomi-font-lg .plus-history-actions { grid-template-columns:1fr; }
+  html.vroomi-font-lg .plus-history-actions .plus-action { flex-direction:row; min-height:48px; padding:.55rem .75rem; }
+}
+#insight-box { background:#f5faf7; border-color:#d2e7db; }
+#insight-box > div:first-child { font-size:.8125rem; font-weight:800; color:#1f5c41; letter-spacing:-.01em; line-height:1.35; }
+#insight-list { list-style:none; padding:0; margin:.35rem 0 0; display:grid; gap:.45rem; font-size:.8125rem; line-height:1.55; color:#3d352d; }
+#insight-list li { display:flex; align-items:flex-start; gap:.45rem; }
+#insight-list li::before { content:"•"; color:#2d7c58; font-weight:800; flex:none; line-height:1.5; }
+#insight-list .insight-num { font-weight:800; color:#175438; font-variant-numeric:tabular-nums; }
+body.dark-mode #insight-box { background:#18241e !important; border-color:#2c4438 !important; }
+body.dark-mode #insight-box > div:first-child { color:#9be0be !important; }
+body.dark-mode #insight-list { color:#e2dbd0 !important; }
+body.dark-mode #insight-list li::before { color:#67c89a; }
+body.dark-mode #insight-list .insight-num { color:#a9ebd0; }
+body.dark-mode.eye-shield-on #insight-box { background:#1a221d !important; border-color:#2f4137 !important; }
+body.dark-mode.eye-shield-on #insight-list .insight-num { color:#b9e6cb; }
 .plus-action:focus-visible, .plus-dialog button:focus-visible, .plus-dialog select:focus-visible,
 .plus-dialog input:focus-visible, .plus-dialog summary:focus-visible { outline:3px solid #347559; outline-offset:2px; }
 .plus-dialog {
@@ -1797,22 +1861,68 @@ body:not(.dark-mode) #vroomi-preview-bar {
 .dark-mode .plus-muted { color:#e7d9c8; }
 .dark-mode .plus-dialog-header, .dark-mode .plus-metric, .dark-mode .plus-platform-table th,
 .dark-mode .plus-platform-table td, .dark-mode .plus-tax-box { border-color:#6e6256; }
-.dark-mode .plus-action { background:#294538; color:#f1fff5; border-color:#688575; }
+.dark-mode .plus-action { background:#1d3328; color:#e6f7ee; border-color:#3d6350; }
+body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; border-color:#375546; }
 #plus-print-sheet{display:none}
 @media print{
- @page vroomiReport{size:A4 portrait;margin:12mm}
+ @page vroomiReport{size:A4 portrait;margin:10mm 11mm 11mm}
  .plus-dialog::backdrop{display:none}
- body.vroomi-plus-print{display:block!important;background:#fff!important;color:#111!important;overflow:visible!important;width:auto!important;min-height:0!important}
+ body.vroomi-plus-print{display:block!important;margin:0!important;padding:0!important;background:#fff!important;color:#1d2722!important;overflow:visible!important;width:auto!important;min-height:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body.vroomi-plus-print > :not(#plus-print-sheet){display:none!important}
- body.vroomi-plus-print #plus-print-sheet{page:vroomiReport;display:block!important;font:11pt/1.45 "IBM Plex Sans Thai",Tahoma,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}
- #plus-print-sheet h1{font-size:18pt;margin:0 0 5mm;color:#111}
- #plus-print-sheet h2{font-size:13pt;margin:4mm 0 2mm;break-after:avoid}
- #plus-print-sheet p{margin:2mm 0}
- #plus-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}
- #plus-print-sheet th,#plus-print-sheet td{border:1px solid #999;padding:2mm;text-align:left;vertical-align:top}
- #plus-print-sheet th{background:#eee;color:#111}
- #plus-print-sheet tr{break-inside:avoid;page-break-inside:avoid}
- #plus-print-sheet thead{display:table-header-group}
+ body.vroomi-plus-print #plus-print-sheet{page:vroomiReport;display:block!important;font:9.8pt/1.44 "IBM Plex Sans Thai",Tahoma,sans-serif;color:#1d2722;background:#fff;overflow:visible;overflow-wrap:anywhere}
+ #plus-print-sheet .dp-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12pt;padding:11pt 13pt;border-radius:10pt;background:#175438;color:#fafbf9;margin-bottom:8.5pt;break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet .dp-hleft{min-width:0;flex:1}
+ #plus-print-sheet h1.dp-brand{font-size:14.4pt;font-weight:800;letter-spacing:-.01em;margin:0;color:#fafbf9;line-height:1.28}
+ #plus-print-sheet .dp-period{font-size:9pt;margin-top:2.5pt;color:#e4f2ea}
+ #plus-print-sheet .dp-meta{font-size:7.8pt;margin-top:2pt;color:#cde4d7}
+ #plus-print-sheet .dp-hright{text-align:right;flex:none}
+ #plus-print-sheet .dp-net-lbl{font-size:8.2pt;color:#e4f2ea}
+ #plus-print-sheet .dp-net-val{font-size:18pt;font-weight:800;color:#f3d180;font-variant-numeric:tabular-nums;line-height:1.18}
+ #plus-print-sheet .dp-net-val.is-neg{color:#ffd0c7}
+ #plus-print-sheet .dp-status-badge{display:inline-block;margin-top:3.5pt;padding:1.8pt 7.5pt;border-radius:99pt;font-size:7.4pt;font-weight:700;background:rgba(255,255,255,.16);color:#fafbf9;border:.6pt solid rgba(255,255,255,.28)}
+ #plus-print-sheet .dp-status-badge.is-actual{background:#2d7c58;color:#fff;border-color:#7bd5a8}
+ #plus-print-sheet .dp-status-badge.is-warn{background:#8b3a2e;color:#fff;border-color:#f2b5aa}
+ #plus-print-sheet .dp-strip{font-size:7.9pt;color:#41544a;background:#f4faf6;border:.75pt solid #d4e5db;border-radius:6.5pt;padding:4.2pt 8.5pt;margin-bottom:8.5pt}
+ #plus-print-sheet .dp-warn-banner{font-size:8pt;color:#8a2c20;background:#fdf2f0;border:.8pt solid #e8b4ab;border-radius:6.5pt;padding:4pt 8pt;margin-bottom:8pt;font-weight:600}
+ #plus-print-sheet .dp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:7pt;margin-bottom:10pt;break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet .dp-kpi{border:.9pt solid #d4e5db;background:#f4faf6;border-radius:7.5pt;padding:7.2pt 8.2pt}
+ #plus-print-sheet .dp-kpi-lbl{font-size:7.8pt;font-weight:700;color:#275841}
+ #plus-print-sheet .dp-kpi-val{font-size:12.4pt;font-weight:800;color:#175438;margin-top:2.5pt;font-variant-numeric:tabular-nums;line-height:1.22}
+ #plus-print-sheet .dp-kpi-val.is-neg{color:#c74b3c}
+ #plus-print-sheet .dp-kpi-sub{font-size:7.1pt;color:#5a6b62;margin-top:2.2pt;line-height:1.32}
+ #plus-print-sheet .dp-two-col{display:grid;grid-template-columns:1.12fr 0.88fr;gap:9pt;align-items:start;margin-bottom:10.5pt}
+ #plus-print-sheet .dp-sec{margin-bottom:7.5pt}
+ #plus-print-sheet .dp-sec-tight{margin-bottom:0}
+ #plus-print-sheet .dp-keep{break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet .dp-page-break{break-before:page;page-break-before:always;margin-top:0;padding-top:9pt}
+ #plus-print-sheet h2.dp-h2{font-size:10.1pt;font-weight:800;color:#175438;margin:0 0 4.5pt;padding:3pt 0 2.2pt;line-height:1.48;border-bottom:1pt solid #cfe2d7;break-after:avoid;page-break-after:avoid}
+ #plus-print-sheet .dp-svg-weekly,#plus-print-sheet .dp-svg-prop{display:block;width:100%;max-width:100%;height:auto;border:.9pt solid #e3ece7;border-radius:7.5pt;background:#fbfdfb;padding:3.5pt;box-sizing:border-box}
+ #plus-print-sheet .dp-loss-panel{border:1pt solid #e5b3aa;background:#fdf4f2;border-radius:7.5pt;padding:8.5pt 10pt;color:#5c2018}
+ #plus-print-sheet .dp-loss-title{font-size:9pt;font-weight:800;color:#b83929;margin:0 0 3pt}
+ #plus-print-sheet .dp-loss-val{font-size:14.2pt;font-weight:800;color:#c74b3c;font-variant-numeric:tabular-nums;margin:0 0 4pt}
+ #plus-print-sheet .dp-loss-desc{font-size:7.8pt;color:#5e352f;margin:0;line-height:1.45}
+ #plus-print-sheet .dp-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.2pt}
+ #plus-print-sheet .dp-compact-table{font-size:8.2pt}
+ #plus-print-sheet .dp-table th,#plus-print-sheet .dp-table td{border:.65pt solid #cfd9d3;padding:3.2pt 5.2pt;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;line-height:1.4}
+ #plus-print-sheet .dp-compact-table th,#plus-print-sheet .dp-compact-table td{padding:3.5pt 5.2pt}
+ #plus-print-sheet .dp-table th{background:#eaf5ef;color:#175438;font-weight:700}
+ #plus-print-sheet .dp-table tr{break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet .dp-table thead{display:table-header-group;break-after:avoid;page-break-after:avoid}
+ #plus-print-sheet .dp-table tbody tr:first-child{break-before:avoid;page-break-before:avoid}
+ #plus-print-sheet .dp-table .dp-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+ #plus-print-sheet .dp-table .dp-cov{width:22%;text-align:right;font-variant-numeric:tabular-nums;color:#41544a}
+ #plus-print-sheet .dp-table .dp-amt-col{width:25%}
+ #plus-print-sheet .dp-table .dp-recon-amt{width:34%}
+ #plus-print-sheet .dp-table .dp-sub-row td{background:#f7fbf8;font-weight:700;color:#275841}
+ #plus-print-sheet .dp-table .dp-total-row td{background:#eaf5ef;font-weight:800;color:#175438}
+ #plus-print-sheet .dp-table .dp-loss-row td{background:#fdf2f0;font-weight:800;color:#b83929}
+ #plus-print-sheet .dp-table td.dp-neg-num{color:#c74b3c;font-weight:700}
+ #plus-print-sheet .dp-note{font-size:7.7pt;color:#4f5e56;margin:4pt 0 0;line-height:1.44}
+ #plus-print-sheet .dp-checklist{border:.9pt solid #d4e5db;background:#f7fbf8;border-radius:7.5pt;padding:6.5pt 8.5pt;break-inside:avoid;page-break-inside:avoid}
+ #plus-print-sheet .dp-checklist p{margin:2pt 0;font-size:8.1pt;color:#23332b;line-height:1.44}
+ #plus-print-sheet .dp-footer{margin-top:6.5pt;padding-top:5pt;border-top:.9pt solid #cfd9d3;font-size:7.4pt;color:#4f5e56;break-inside:avoid;page-break-inside:avoid;line-height:1.44}
+ #plus-print-sheet .dp-footer p{margin:0 0 2.2pt}
+ #plus-print-sheet .dp-footer p:last-child{margin-bottom:0}
 }
 </style>
   <style>
@@ -4628,47 +4738,47 @@ body:not(.dark-mode) #vroomi-preview-bar {
         <div id="monthly-installment-card" class="hidden mt-4 inst-flip-scene">
           <div id="inst-flip-inner" class="inst-flip-inner">
             <!-- FRONT SIDE -->
-            <div class="inst-flip-face inst-flip-front p-3.5 rounded-2xl bg-[#f1effe] border border-[#dcd7fb] space-y-2.5 cursor-pointer">
+            <div class="inst-flip-face inst-flip-front p-3.5 rounded-2xl bg-[#F6EFDD] border border-[#D9C79B] space-y-2.5 cursor-pointer">
 
-          <div class="flex items-center justify-between gap-2 text-xs tabular">
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular">
             <span class="font-bold text-[#2e261f] flex items-center gap-1.5 min-w-0">
               <span class="shrink-0"><img class="v-card-icon" src="/icons/icon-installment.webp" width="30" height="30" alt=""></span>
-              <span id="inst-title-lbl" class="truncate">เก็บค่างวด+ประกัน (0 วัน)</span>
+              <span id="inst-title-lbl" class="leading-snug">เก็บค่างวด+ประกัน (0 วัน)</span>
             </span>
-            <span class="flex items-center gap-1.5 shrink-0">
-              <span id="inst-ratio-lbl" class="font-extrabold text-[#6d5ce7] whitespace-nowrap">฿0 / ฿12,000</span>
-              <span class="inst-flip-hint w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold" title="แตะเพื่อพลิกดูแผนปิดงวด"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
+            <span class="flex items-center gap-1.5 shrink-0 ml-auto">
+              <span id="inst-ratio-lbl" class="font-extrabold text-[#856523] whitespace-nowrap">฿0 / ฿12,000</span>
+              <span class="inst-flip-hint w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold" title="แตะเพื่อพลิกดูแผนเก็บเป้า"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
             </span>
           </div>
           <div id="inst-fixed-breakdown" class="text-[10.5px] text-[#5a4e43] tabular leading-snug"></div>
-          <div class="inst-bar-track battery-track w-full h-3 rounded-full bg-white/80 overflow-hidden">
-            <div id="inst-progress-bar" class="battery-fill h-full rounded-full" style="width: 0%; background: #8b7cf6;"></div>
+          <div class="inst-bar-track battery-track w-full h-3 rounded-full bg-white/85 overflow-hidden">
+            <div id="inst-progress-bar" class="battery-fill h-full rounded-full" style="width: 0%; background: #489b75;"></div>
           </div>
           <!-- Two-Column Plain-Thai Monthly Reality (Per Driven Day vs Full-Month Status) -->
           <div class="grid grid-cols-2 gap-2 pt-0.5">
             <div class="inst-mini-tile rounded-xl px-2.5 py-2 min-w-0">
               <div class="text-[10px] text-[#75685c] truncate">เฉลี่ยรายจ่าย / วันวิ่ง</div>
-              <div id="inst-real-per-day" class="text-[13px] font-extrabold text-[#6d5ce7] tabular mt-0.5">—</div>
+              <div id="inst-real-per-day" class="text-[13px] font-extrabold text-[#856523] tabular mt-0.5">—</div>
               <div id="inst-real-per-day-sub" class="text-[9.5px] text-[#8c7e70] truncate mt-0.5">หารจากวันวิ่งจริง</div>
             </div>
             <div class="inst-mini-tile rounded-xl px-2.5 py-2 min-w-0">
-              <div id="inst-true-net-lbl" class="text-[10px] text-[#75685c] truncate">สถานะยอดทั้งเดือน</div>
+              <div id="inst-true-net-lbl" class="text-[10px] text-[#75685c] truncate">ยอดเทียบเป้าเดือนนี้</div>
               <div id="inst-true-net" class="text-[13px] font-extrabold text-[#2e261f] tabular mt-0.5">฿0</div>
-              <div id="inst-true-net-sub" class="text-[9.5px] text-[#8c7e70] truncate mt-0.5">ถึงจะจ่ายครบทั้งเดือน</div>
+              <div id="inst-true-net-sub" class="text-[9.5px] text-[#8c7e70] truncate mt-0.5">กว่าจะถึงเป้าประจำเดือน</div>
             </div>
           </div>
           <div id="inst-status-row" class="flex items-center justify-between gap-2 text-[11px] tabular">
-            <span id="inst-status-left" class="font-semibold text-[#9a6714] min-w-0 leading-snug"></span>
-            <button id="btn-toggle-due-inline" type="button" class="text-[#6d5ce7] font-bold underline shrink-0 cursor-pointer whitespace-nowrap">วันตัดงวด</button>
+            <span id="inst-status-left" class="font-semibold text-[#856523] min-w-0 leading-snug"></span>
+            <button id="btn-toggle-due-inline" type="button" class="text-[#856523] font-bold underline shrink-0 cursor-pointer whitespace-nowrap">วันตัดงวด</button>
           </div>
           <!-- Inline 1-31 Payment Due Day Picker -->
-          <div id="due-inline-picker" class="hidden pt-2 border-t border-dashed border-[#dcd7fb] space-y-2">
+          <div id="due-inline-picker" class="hidden pt-2 border-t border-dashed border-[#D9C79B] space-y-2">
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <span class="text-[#5a4e43] font-medium">ชำระค่างวดทุกวันที่ (1–31):</span>
               <div class="flex items-center gap-1.5 shrink-0">
                 <input id="inp-due-inline" type="number" inputmode="numeric" min="1" max="31" placeholder="1-31" aria-label="วันชำระค่างวด"
                   class="soft-input no-spin w-14 rounded-lg px-2 py-1 text-center text-xs font-bold tabular" />
-                <button id="btn-save-due-inline" type="button" class="px-2.5 py-1 rounded-lg bg-[#6d5ce7] text-white text-[11px] font-bold cursor-pointer">ใช้</button>
+                <button id="btn-save-due-inline" type="button" class="px-2.5 py-1 rounded-lg bg-[#856523] text-white text-[11px] font-bold cursor-pointer">ใช้</button>
                 <button id="btn-clear-due-inline" type="button" class="px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[#75685c] text-[11px] font-semibold cursor-pointer">ล้าง</button>
               </div>
             </div>
@@ -4684,27 +4794,27 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
 
             <!-- BACK SIDE: Smart Daily Countdown Plan + Cost Split Breakdown -->
-            <div class="inst-flip-face inst-flip-back p-3.5 rounded-2xl bg-[#ece8fe] border border-[#cfc7fa] space-y-2.5 cursor-pointer">
+            <div class="inst-flip-face inst-flip-back p-3.5 rounded-2xl bg-[#F1E8D1] border border-[#D9C79B] space-y-2.5 cursor-pointer">
               <div class="flex items-center justify-between gap-2 text-xs">
                 <span class="font-extrabold text-[#2e261f] flex items-center gap-1.5 min-w-0">
-                  <span id="inst-back-title" class="truncate">แผนปิดงวดก่อนตัดรอบ</span>
+                  <span id="inst-back-title" class="truncate">แผนเก็บเป้าก่อนตัดรอบ</span>
                 </span>
                 <span class="inst-flip-hint inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>พลิกกลับ</span></span>
               </div>
 
               <div id="inst-back-celebrate" class="hidden p-3 rounded-xl bg-[#e8f5ee] border border-[#b7e1c9] text-center space-y-1">
-                <div class="text-sm font-extrabold text-[#276348]">ครบยอดประจำเดือนแล้ว!</div>
-                <div class="text-[11px] text-[#358260]">วันที่เหลือของเดือนนี้คือกำไรล้วนๆ เข้ากระเป๋าเลยครับ</div>
+                <div class="text-sm font-extrabold text-[#276348]">ถึงเป้าค่างวดประจำเดือนแล้ว!</div>
+                <div class="text-[11px] text-[#276348]">คำนวณจากกำไรสะสมถึงเป้าแล้ว อย่าลืมกันเงินไว้จ่ายจริงตามวันตัดงวดนะครับ</div>
               </div>
 
               <div id="inst-back-plans" class="grid grid-cols-2 gap-2">
                 <div class="inst-mini-tile rounded-xl px-2.5 py-2 min-w-0">
-                  <div id="inst-plan1-lbl" class="text-[10px] font-bold text-[#6d5ce7] truncate"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bolt"/></svg> วิ่งต่อเนื่อง</div>
+                  <div id="inst-plan1-lbl" class="text-[10px] font-bold text-[#856523] truncate"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bolt"/></svg> วิ่งต่อเนื่อง</div>
                   <div id="inst-plan1-val" class="text-[14px] font-extrabold text-[#2e261f] tabular mt-0.5">฿0/วัน</div>
                   <div id="inst-plan1-sub" class="text-[9.5px] text-[#75685c] truncate mt-0.5">เก็บสบายๆ ทุกวัน</div>
                 </div>
                 <div class="inst-mini-tile rounded-xl px-2.5 py-2 min-w-0">
-                  <div id="inst-plan2-lbl" class="text-[10px] font-bold text-[#489b75] truncate">มีวันหยุดพัก</div>
+                  <div id="inst-plan2-lbl" class="text-[10px] font-bold text-[#276348] truncate">มีวันหยุดพัก</div>
                   <div id="inst-plan2-val" class="text-[14px] font-extrabold text-[#2e261f] tabular mt-0.5">฿0/วัน</div>
                   <div id="inst-plan2-sub" class="text-[9.5px] text-[#75685c] truncate mt-0.5">เผื่อวันพักผ่อน ~40%</div>
                 </div>
@@ -4714,15 +4824,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
               <div class="inst-mini-tile rounded-xl px-2.5 py-2 space-y-1.5">
                 <div class="flex items-center justify-between text-[10px] font-semibold">
                   <span class="text-[#5a4e43]">สัดส่วนรายจ่ายประจำเดือน</span>
-                  <span id="inst-back-total" class="font-bold text-[#6d5ce7] tabular">฿0</span>
+                  <span id="inst-back-total" class="font-bold text-[#856523] tabular">฿0</span>
                 </div>
-                <div class="w-full h-2 rounded-full bg-[#e4e0fb] overflow-hidden flex">
-                  <div id="inst-split-rental-bar" class="h-full bg-[#8b7cf6]" style="width: 90%"></div>
+                <div class="w-full h-2 rounded-full bg-[#E5D6B2] overflow-hidden flex">
+                  <div id="inst-split-rental-bar" class="h-full bg-[#856523]" style="width: 90%"></div>
                   <div id="inst-split-tax-bar" class="h-full bg-[#489b75]" style="width: 10%"></div>
                 </div>
                 <div class="flex items-center justify-between text-[10px] tabular">
-                  <span id="inst-split-rental-lbl" class="text-[#6d5ce7] font-bold">● ค่างวด ฿0</span>
-                  <span id="inst-split-tax-lbl" class="text-[#489b75] font-bold">● ภาษี/ประกัน ฿0</span>
+                  <span id="inst-split-rental-lbl" class="text-[#856523] font-bold">● ค่างวด ฿0</span>
+                  <span id="inst-split-tax-lbl" class="text-[#276348] font-bold">● ภาษี/ประกัน ฿0</span>
                 </div>
               </div>
             </div>
@@ -4730,15 +4840,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
 
         <!-- Vroomi Smart Insight (Computed from Real Data Only) -->
-        <div id="insight-box" class="hidden mt-4 p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-1">
-          <div class="text-[11px] font-bold text-[#489b75]">Vroomi Insight (จากข้อมูลจริงของคุณ)</div>
-          <ul id="insight-list" class="text-[11px] text-[#5a4e43] space-y-1 list-disc list-inside leading-relaxed"></ul>
+        <div id="insight-box" class="hidden mt-4 p-3.5 rounded-2xl bg-[#f5faf7] border border-[#d2e7db] space-y-1.5">
+          <div class="text-xs font-extrabold text-[#1f5c41]">Vroomi Insight (จากข้อมูลจริงของคุณ)</div>
+          <ul id="insight-list" class="text-xs text-[#3d352d] leading-relaxed"></ul>
         </div>
         </div><!-- /summary-metrics-body -->
 
         <div id="plus-history-actions" class="hidden plus-history-actions" aria-label="เครื่องมือสรุปยอด">
-          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="28" height="28" alt=""> ดูความคุ้ม &amp; ภาษี</button>
-          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-pdf-doc.webp" width="28" height="28" alt=""> พิมพ์สรุปรายได้ (PDF)</button>
+          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="28" height="28" alt=""><span class="plus-action-txt"><span class="plus-action-phrase">ดูความคุ้ม</span><span class="plus-action-phrase">&amp; ภาษี</span></span></button>
+          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-pdf-doc.webp" width="28" height="28" alt=""><span class="plus-action-txt is-joined"><span class="plus-action-phrase">พิมพ์สรุป</span><span class="plus-action-phrase">รายได้ (PDF)</span></span></button>
         </div>
 
         <!-- Calendar / Chart / Time Switcher (Dedicated Full-Width Row -> Zero Truncation!) -->
@@ -5588,7 +5698,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <span aria-hidden="true">·</span>
       <a href="https://vroomi.app/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span id="vroomi-footer-version" class="tabular">V3.2.7</span>
+      <span id="vroomi-footer-version" class="tabular">V3.2.8</span>
     </footer>
   </div>
 
@@ -7511,6 +7621,246 @@ body:not(.dark-mode) #vroomi-preview-bar {
         value.value = year.value+'-'+month.value;
       }
 
+      function buildDriverExecutiveModel(selection, r, range, today, period, fixedMap, reservesMap) {
+        const valid = selection.records.filter(x => x && typeof x.isoDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.isoDate));
+        const toSatang = n => Math.round((Number(n) || 0) * 100);
+        const pad2 = n => String(n).padStart(2, '0');
+        let dayMap;
+        if (typeof aggregateByDay === 'function') {
+          dayMap = aggregateByDay(valid);
+        } else {
+          // Pure read-only fallback only when called in isolated unit tests without aggregateByDay
+          dayMap = {};
+          for (const rec of valid) {
+            const iso = rec.isoDate;
+            if (!dayMap[iso]) dayMap[iso] = { isoDate: iso, shiftCount: 0, expenseCount: 0, payout: 0, km: 0, hours: 0, energy: 0, extra: 0, wear: 0, shiftCash: 0, fixed: 0, taxIns: 0, cashFlow: 0, netProfit: 0 };
+            const d = dayMap[iso];
+            if (rec.entryType === 'expense') d.expenseCount++;
+            else d.shiftCount++;
+            d.payout += (Number(rec.payout) || 0) + (Number(rec.tip) || 0);
+            d.km += Number(rec.km) || 0;
+            d.hours += Number(rec.hours) || 0;
+            d.energy += Number(rec.energyCost) || 0;
+            d.extra += Number(rec.extra) || 0;
+            d.wear += Number(rec.wearCost) || 0;
+            d.shiftCash += Number(rec.cashFlow) || 0;
+          }
+          for (const iso of Object.keys(dayMap)) {
+            const d = dayMap[iso];
+            d.fixed = d.shiftCount > 0 ? (Number(fixedMap?.[iso]) || 0) : 0;
+            d.taxIns = d.shiftCount > 0 ? (Number(reservesMap?.[iso]) || 0) : 0;
+            d.cashFlow = d.shiftCash - d.fixed;
+            d.netProfit = d.cashFlow - d.wear - d.taxIns;
+          }
+        }
+
+        const dayList = Object.values(dayMap);
+        const isEmpty = r.records === 0;
+        const isComplete = r.net !== null;
+        const netSatang = isComplete ? toSatang(r.net) : null;
+        const incomeSatang = r.shifts > 0
+          ? (r.incomeWithTips.value !== null ? toSatang(r.incomeWithTips.value) : null)
+          : (r.days > 0 ? 0 : null);
+        const energyBillSatang = toSatang(r.bill.value || 0);
+        const energyEstSatang = toSatang(r.estimate.value || 0);
+        const energyOtherSatang = toSatang(r.otherEnergy.value || 0);
+        const energySatang = energyBillSatang + energyEstSatang + energyOtherSatang;
+        const extraSatang = toSatang(r.extras.value || 0);
+        const fixedSatang = toSatang(r.fixed.value || 0);
+        const reserveSatang = toSatang(r.reserve.value || 0);
+        const wearSatang = toSatang(r.wear.value || 0);
+        const bookCostSatang = isComplete ? (energySatang + extraSatang + fixedSatang + reserveSatang + wearSatang) : null;
+        const cashFlowDiffSatang = (isComplete && incomeSatang !== null)
+          ? (netSatang - (incomeSatang - bookCostSatang))
+          : 0;
+        const lifeNetSatang = dayList.reduce((s, d) => s + toSatang(d.netProfit), 0);
+        const totalKm = dayList.reduce((s, d) => s + (Number(d.km) || 0), 0);
+        const marginPct = (isComplete && incomeSatang !== null && incomeSatang > 0)
+          ? Number(((netSatang / incomeSatang) * 100).toFixed(1))
+          : null;
+
+        // Honest estimated-cost status badge on Emerald Header
+        let statusTone = 'is-est';
+        let statusBadge = 'ยังไม่มีรายการในช่วงนี้';
+        if (isEmpty) {
+          statusTone = 'is-muted';
+          statusBadge = 'ยังไม่มีรายการในช่วงนี้';
+        } else if (!isComplete) {
+          statusTone = 'is-warn';
+          statusBadge = 'ข้อมูลไม่ครบถ้วน (ตรวจสอบรายการ)';
+        } else {
+          const estParts = [];
+          if (energyEstSatang > 0) estParts.push('พลังงานกะไว้');
+          if (wearSatang > 0) estParts.push('ค่าเสื่อมประมาณการ');
+          if (energyOtherSatang > 0) estParts.push('พลังงานไม่ระบุประเภท');
+          if (estParts.length) {
+            statusTone = 'is-est';
+            statusBadge = 'รวมต้นทุนประมาณการ: ' + estParts.join(' + ');
+          } else if (reserveSatang > 0) {
+            statusTone = 'is-est';
+            statusBadge = 'ต้นทุนตามบิล + เงินกันรถตามแผน';
+          } else {
+            statusTone = 'is-actual';
+            statusBadge = 'ต้นทุนตามบิลและที่บันทึกจริง';
+          }
+        }
+
+        // Build period-accurate buckets (never hardcoding 1-31!)
+        const shortThMonth = (yy, mm) => new Intl.DateTimeFormat('th-TH', { month: 'short', timeZone: 'UTC' })
+          .format(new Date(Date.UTC(yy, mm - 1, 1)));
+        const buckets = [];
+        let chartTitle = '2. แนวโน้มรายรับเทียบต้นทุนตามสมุดรายสัปดาห์';
+        let chartSpanNote = '';
+
+        if (period === 'month' && range.start) {
+          const ym = range.start.slice(0, 7);
+          const yy = Number(ym.slice(0, 4)), mm = Number(ym.slice(5, 7));
+          const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+          const isCurrentMonth = ym === today.slice(0, 7);
+          const todayDay = Number(today.slice(8, 10));
+          const defs = [[1, 7], [8, 14], [15, 21], [22, Math.min(28, lastDay)]];
+          if (lastDay >= 29) defs.push([29, lastDay]);
+          for (const [s, e] of defs) {
+            const startIso = ym + '-' + pad2(s);
+            const endIso = ym + '-' + pad2(e);
+            let status = 'past';
+            let recordedThroughDay = e;
+            if (startIso > today) { status = 'future'; recordedThroughDay = 0; }
+            else if (isCurrentMonth && startIso <= today && today < endIso) { status = 'partial'; recordedThroughDay = todayDay; }
+            buckets.push({
+              key: ym + ':' + s + '-' + e,
+              label: s === e ? 'วันที่ ' + s : 'วันที่ ' + s + '–' + e,
+              startIso, endIso, status, recordedThroughDay,
+              income: 0, cost: 0, net: 0, daysWithLogs: 0
+            });
+          }
+          for (const d of dayList) {
+            const dNum = Number(d.isoDate.slice(8, 10));
+            const idx = Math.min(buckets.length - 1, Math.max(0, Math.floor((dNum - 1) / 7)));
+            const b = buckets[idx];
+            b.income += toSatang(d.payout);
+            b.cost += toSatang(d.energy) + toSatang(d.extra) + toSatang(d.fixed) + toSatang(d.wear) + toSatang(d.taxIns);
+            b.net += toSatang(d.netProfit);
+            b.daysWithLogs++;
+          }
+          chartSpanNote = 'ครอบคลุมวันที่ 1–' + lastDay;
+        } else if (period === '7d' && range.start && range.end) {
+          chartTitle = '2. แนวโน้มรายรับเทียบต้นทุนตามสมุดรายวัน (7 วันล่าสุด)';
+          const startMs = Date.parse(range.start + 'T00:00:00Z');
+          for (let i = 0; i < 7; i++) {
+            const iso = new Date(startMs + i * 86400000).toISOString().slice(0, 10);
+            const yy = Number(iso.slice(0, 4)), mm = Number(iso.slice(5, 7)), dd = Number(iso.slice(8, 10));
+            const d = dayMap[iso];
+            buckets.push({
+              key: iso,
+              label: dd + ' ' + shortThMonth(yy, mm),
+              startIso: iso, endIso: iso,
+              status: iso > today ? 'future' : 'past',
+              recordedThroughDay: dd,
+              income: d ? toSatang(d.payout) : 0,
+              cost: d ? (toSatang(d.energy) + toSatang(d.extra) + toSatang(d.fixed) + toSatang(d.wear) + toSatang(d.taxIns)) : 0,
+              net: d ? toSatang(d.netProfit) : 0,
+              daysWithLogs: d ? 1 : 0
+            });
+          }
+          chartSpanNote = 'ครอบคลุม 7 วันตามช่วงที่เลือก';
+        } else {
+          chartTitle = '2. แนวโน้มรายรับเทียบต้นทุนตามสมุดรายเดือน';
+          const curYm = today.slice(0, 7);
+          const todayDay = Number(today.slice(8, 10));
+          let startYm = null, endYm = null;
+          if (period === 'year' && range.start) {
+            const yy = range.start.slice(0, 4);
+            startYm = yy + '-01';
+            endYm = yy + '-12';
+          } else if (range.start && range.end) {
+            startYm = range.start.slice(0, 7);
+            endYm = range.end.slice(0, 7);
+          } else if (r.first && r.last) {
+            startYm = r.first.slice(0, 7);
+            endYm = r.last.slice(0, 7);
+          }
+          if (startYm && endYm) {
+            const sy = Number(startYm.slice(0, 4)), sm = Number(startYm.slice(5, 7));
+            const ey = Number(endYm.slice(0, 4)), em = Number(endYm.slice(5, 7));
+            const monthSpan = (ey - sy) * 12 + (em - sm) + 1;
+            if (monthSpan <= 12) {
+              const mapByYm = new Map();
+              for (let i = 0; i < monthSpan; i++) {
+                const dt = new Date(Date.UTC(sy, sm - 1 + i, 1));
+                const yy = dt.getUTCFullYear(), mm = dt.getUTCMonth() + 1;
+                const ym = yy + '-' + pad2(mm);
+                const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+                let status = 'past';
+                let recordedThroughDay = lastDay;
+                if (ym > curYm) { status = 'future'; recordedThroughDay = 0; }
+                else if (ym === curYm && todayDay < lastDay) { status = 'partial'; recordedThroughDay = todayDay; }
+                const b = {
+                  key: ym,
+                  label: shortThMonth(yy, mm) + ' ' + String(yy + 543).slice(-2),
+                  startIso: ym + '-01', endIso: ym + '-' + pad2(lastDay),
+                  status, recordedThroughDay,
+                  income: 0, cost: 0, net: 0, daysWithLogs: 0
+                };
+                buckets.push(b);
+                mapByYm.set(ym, b);
+              }
+              for (const d of dayList) {
+                const b = mapByYm.get(d.isoDate.slice(0, 7));
+                if (!b) continue;
+                b.income += toSatang(d.payout);
+                b.cost += toSatang(d.energy) + toSatang(d.extra) + toSatang(d.fixed) + toSatang(d.wear) + toSatang(d.taxIns);
+                b.net += toSatang(d.netProfit);
+                b.daysWithLogs++;
+              }
+              chartSpanNote = 'ครอบคลุม ' + buckets.length + ' เดือน';
+            } else {
+              chartTitle = '2. แนวโน้มรายรับเทียบต้นทุนตามสมุดรายปี';
+              const curY = Number(today.slice(0, 4));
+              const mapByY = new Map();
+              for (let yy = sy; yy <= ey; yy++) {
+                const status = yy > curY ? 'future' : (yy === curY ? 'partial' : 'past');
+                const b = {
+                  key: String(yy),
+                  label: 'พ.ศ. ' + (yy + 543),
+                  startIso: yy + '-01-01', endIso: yy + '-12-31',
+                  status, recordedThroughDay: 0,
+                  income: 0, cost: 0, net: 0, daysWithLogs: 0
+                };
+                buckets.push(b);
+                mapByY.set(String(yy), b);
+              }
+              for (const d of dayList) {
+                const b = mapByY.get(d.isoDate.slice(0, 4));
+                if (!b) continue;
+                b.income += toSatang(d.payout);
+                b.cost += toSatang(d.energy) + toSatang(d.extra) + toSatang(d.fixed) + toSatang(d.wear) + toSatang(d.taxIns);
+                b.net += toSatang(d.netProfit);
+                b.daysWithLogs++;
+              }
+              chartSpanNote = 'ครอบคลุม ' + buckets.length + ' ปี พ.ศ.';
+            }
+          }
+        }
+
+        const bucketIncomeSum = buckets.reduce((s, b) => s + b.income, 0);
+        const bucketCostSum = buckets.reduce((s, b) => s + b.cost, 0);
+        const bucketNetSum = buckets.reduce((s, b) => s + b.net, 0);
+        const reconciled = isComplete
+          && bucketIncomeSum === (incomeSatang ?? 0)
+          && bucketCostSum === bookCostSatang
+          && bucketNetSum === netSatang
+          && lifeNetSatang === netSatang;
+
+        return {
+          isEmpty, isComplete, netSatang, incomeSatang, bookCostSatang, cashFlowDiffSatang, lifeNetSatang,
+          energySatang, energyBillSatang, energyEstSatang, energyOtherSatang,
+          extraSatang, fixedSatang, reserveSatang, wearSatang,
+          totalKm, marginPct, statusTone, statusBadge,
+          chartTitle, chartSpanNote, buckets, bucketIncomeSum, bucketCostSum, bucketNetSum, reconciled
+        };
+      }
+
       function printPlusReport(){
         if(!PLUS_PREVIEW||!workspaceActive())return;
         const sheet=document.getElementById('plus-print-sheet'),status=document.getElementById('plus-print-status');
@@ -7524,39 +7874,298 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if(!range){status.textContent='เลือกเดือนหรือปีให้ถูกต้อง ใช้เดือนหรือปีในอนาคตไม่ได้';return;}
           const selection=plusReportSelection(logs,range);
           const r=buildPlusReport(selection.records,dailyFixed,range.label,dailyTax);
-          const add=(tag,msg,parent=sheet)=>{const n=document.createElement(tag);n.textContent=msg;parent.appendChild(n);return n;};
-          const money=n=>n===null?'—':n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
-          const coverage=v=>v.known+'/'+v.total;
-          const table=(rows)=>{
-            const t=add('table',''),h=add('thead','',t),hr=add('tr','',h);
-            for(const x of ['รายการ','บาท (ยอดที่ทราบ)','ข้อมูลครบ'])add('th',x,hr);
-            const b=add('tbody','',t);
-            for(const row of rows){const tr=add('tr','',b);for(const x of row)add('td',String(x),tr);}
+          const m=buildDriverExecutiveModel(selection,r,range,today,period,dailyFixed,dailyTax);
+
+          const add=(tag,msg='',parent=sheet,cls='')=>{
+            const n=document.createElement(tag);
+            if(cls)n.className=cls;
+            if(msg!==''&&msg!=null)n.textContent=msg;
+            parent.appendChild(n);
+            return n;
           };
-          add('h1','Vroomi | สรุปรายได้และค่าใช้จ่าย');
-          add('p','ข้อมูลนี้มาจากการจดของคุณเอง ไม่ใช่เอกสารรับรองจากธนาคารหรือกรมสรรพากร และใช้รับรองรายได้ ภาษี หรือเครดิตไม่ได้');
-          const dateRange = (start,end) => formatPlusReportDate(start)+' – '+formatPlusReportDate(end);
-          const label = period === 'month' ? formatPlusReportDate(range.start,'month') : r.filter;
-          add('p','ช่วงที่เลือก: '+label+' | '+(range.start?dateRange(range.start,range.end):'ทุกวันที่บันทึก'));
-          add('p','วันที่สร้างรายงาน: '+formatPlusReportDate(today));
-          add('p','วันที่คุณจดไว้: '+(r.first?dateRange(r.first,r.last):'ไม่มีข้อมูล'));
-          add('p',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ใส่ไม่ถูก '+r.invalid+' รายการ');
-          if(selection.unassigned)add('p','มี '+selection.unassigned+' รายการในสมุดที่ใส่วันที่ไม่ถูก จึงไม่รวมในช่วงนี้ เช็กวันที่อีกครั้งก่อนใช้รายงาน');
-          add('h2','1. รายได้และยอดที่ถูกหัก');
-          table([
+          const canSvg=typeof document.createElementNS==='function';
+          const mkSvg=(tag,attrs,txt)=>{
+            const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+            if(attrs){for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));}
+            if(txt!=null)n.textContent=txt;
+            return n;
+          };
+          const money=n=>n===null?'—':n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+          const fmtBaht=sat=>{
+            if(sat===null||!Number.isFinite(sat))return '—';
+            const frac=Math.abs(sat)%100===0?0:2;
+            return (sat<0?'-฿':'฿')+(Math.abs(sat)/100).toLocaleString('th-TH',{minimumFractionDigits:frac,maximumFractionDigits:frac});
+          };
+          const fmtSigned=sat=>{
+            if(sat===null||!Number.isFinite(sat))return '—';
+            if(sat===0)return '฿0';
+            return (sat>0?'+':'-')+fmtBaht(Math.abs(sat));
+          };
+          const coverage=v=>v.known+'/'+v.total;
+          const dateRange=(start,end)=>formatPlusReportDate(start)+' – '+formatPlusReportDate(end);
+          const label=period==='month'?formatPlusReportDate(range.start,'month'):r.filter;
+          const rangeText=range.start?dateRange(range.start,range.end):'ทุกวันที่บันทึก';
+          const loggedText=r.first?dateRange(r.first,r.last):'ไม่มีข้อมูล';
+
+          // =================================================================
+          // PAGE 1: COZY EMERALD EXECUTIVE SUMMARY
+          // =================================================================
+          const header=add('header','',sheet,'dp-header');
+          const hLeft=add('div','',header,'dp-hleft');
+          add('h1','Vroomi Driver · สรุปรายได้จากการขับรถ',hLeft,'dp-brand');
+          add('div','ช่วงที่เลือก: '+label+' | '+rangeText+' (เวลาไทย)',hLeft,'dp-period');
+          add('div','วันที่สร้างรายงาน: '+formatPlusReportDate(today)+' · วันที่คุณจดไว้: '+loggedText,hLeft,'dp-meta');
+
+          const hRight=add('div','',header,'dp-hright');
+          const isLoss=m.isComplete&&m.netSatang<0;
+          add('div',isLoss?'ขาดทุนจากที่บันทึก':'กำไรจากที่บันทึก',hRight,'dp-net-lbl');
+          add('div',fmtBaht(m.netSatang),hRight,'dp-net-val'+(isLoss?' is-neg':''));
+          add('div',m.statusBadge,hRight,'dp-status-badge '+m.statusTone);
+
+          add('div',r.records+' รายการ · '+r.shifts+' กะ · '+r.quick+' รายการด่วน · '+r.days+' วัน · วันที่ใส่ไม่ถูก '+r.invalid+' รายการ',sheet,'dp-strip');
+          if(selection.unassigned){
+            add('div','มี '+selection.unassigned+' รายการในสมุดที่ใส่วันที่ไม่ถูก จึงไม่รวมในช่วงนี้ เช็กวันที่อีกครั้งก่อนใช้รายงาน',sheet,'dp-warn-banner');
+          }
+
+          // 4-Box KPI Strip
+          const kpiGrid=add('section','',sheet,'dp-kpis');
+          const kmLabel=m.totalKm>0
+            ?(m.totalKm.toLocaleString('th-TH',{maximumFractionDigits:1})+' กม. · '+r.shifts+' กะ')
+            :(r.shifts>0?(r.shifts+' กะ (ไม่ระบุ กม.)'):'0 กะ');
+          const kpis=[
+            ['รายรับรวมทิป',fmtBaht(m.incomeSatang),'ยอดรับสุทธิ + ทิป ('+coverage(r.incomeWithTips)+' กะ)',false],
+            ['ต้นทุนรวมตามสมุด',fmtBaht(m.bookCostSatang),'พลังงาน + รายจ่ายอื่น + รถ + ค่าเสื่อม',false],
+            ['อัตรากำไรตามสมุด',m.marginPct===null?'—':(m.marginPct.toLocaleString('th-TH',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'),m.marginPct===null?'ไม่คำนวณเมื่อรายรับ ≤ 0 หรือไม่ครบ':'กำไรจากที่บันทึก ÷ รายรับรวมทิป',m.marginPct!==null&&m.marginPct<0],
+            ['ระยะทางและจำนวนกะ',kmLabel,r.days+' วันที่มีรายการ'+(r.quick>0?' · '+r.quick+' รายการด่วน':''),false]
+          ];
+          for(const [kLbl,kVal,kSub,neg] of kpis){
+            const box=add('div','',kpiGrid,'dp-kpi');
+            add('div',kLbl,box,'dp-kpi-lbl');
+            add('div',kVal,box,'dp-kpi-val'+(neg?' is-neg':''));
+            add('div',kSub,box,'dp-kpi-sub');
+          }
+
+          // Side-by-side: 1. ที่มาของกำไรจากการขับรถ (Reconciliation) + Proportion Chart / Coral Loss Panel
+          const pair=add('div','',sheet,'dp-two-col dp-keep');
+          const reconSec=add('section','',pair,'dp-sec dp-sec-tight');
+          add('h2','1. ที่มาของกำไรจากการขับรถ',reconSec,'dp-h2');
+          const rTbl=add('table','',reconSec,'dp-table dp-compact-table');
+          const rHead=add('thead','',rTbl),rHr=add('tr','',rHead);
+          add('th','องค์ประกอบตามสมุดขับรถ',rHr);
+          add('th','ยอดเงิน (บาท)',rHr,'dp-num dp-recon-amt');
+          const rBody=add('tbody','',rTbl);
+          const reconRows=[];
+          if(m.isEmpty){
+            reconRows.push({lbl:'ยังไม่มีรายการในช่วงวันที่ที่เลือก',val:'—',cls:'',neg:false});
+          }else if(!m.isComplete){
+            reconRows.push({lbl:'รายรับรวมทิป (ยอดที่ทราบ)',val:fmtBaht(m.incomeSatang),cls:'',neg:false});
+            reconRows.push({lbl:'สถานะการกระทบยอด',val:'ข้อมูลไม่ครบ',cls:'dp-loss-row',neg:true});
+          }else{
+            reconRows.push({lbl:'รายรับรวมทิป (ยอดรับสุทธิ + ทิป)',val:fmtBaht(m.incomeSatang),cls:'',neg:false});
+            reconRows.push({lbl:'หัก ค่าพลังงานรวม (ตามบิล + ประมาณการ)',val:m.energySatang>0?fmtSigned(-m.energySatang):'฿0',cls:'',neg:m.energySatang>0});
+            reconRows.push({lbl:'หัก รายจ่ายอื่นและรายการด่วน (นับครั้งเดียว)',val:m.extraSatang>0?fmtSigned(-m.extraSatang):'฿0',cls:'',neg:m.extraSatang>0});
+            reconRows.push({lbl:'หัก ค่าใช้รถประจำวัน (ครั้งเดียวต่อวันวิ่ง)',val:m.fixedSatang>0?fmtSigned(-m.fixedSatang):'฿0',cls:'',neg:m.fixedSatang>0});
+            if(m.reserveSatang>0)reconRows.push({lbl:'หัก เงินกัน พ.ร.บ. ภาษีรถ และประกัน',val:fmtSigned(-m.reserveSatang),cls:'',neg:true});
+            if(m.wearSatang>0)reconRows.push({lbl:'หัก ค่าเสื่อมรถประมาณการ',val:fmtSigned(-m.wearSatang),cls:'',neg:true});
+            if(m.cashFlowDiffSatang!==0)reconRows.push({lbl:'ปรับยอดกระแสเงินสดตามรายการเดิม',val:fmtSigned(m.cashFlowDiffSatang),cls:'',neg:m.cashFlowDiffSatang<0});
+            reconRows.push({lbl:isLoss?'ขาดทุนจากที่บันทึก (ตรงกับยอดส่งเข้า Life)':'กำไรจากที่บันทึก (ตรงกับยอดส่งเข้า Life)',val:fmtBaht(m.netSatang),cls:isLoss?'dp-loss-row':'dp-total-row',neg:isLoss});
+          }
+          for(const row of reconRows){
+            const tr=add('tr','',rBody,row.cls);
+            add('td',row.lbl,tr);
+            add('td',row.val,tr,'dp-num'+(row.neg?' dp-neg-num':''));
+          }
+
+          // Right side: Proportion Chart (only when income > 0 and non-negative net) OR Coral Loss/Zero Panel
+          const propSec=add('section','',pair,'dp-sec dp-sec-tight');
+          add('h2','สัดส่วนรายรับและต้นทุนตามสมุด',propSec,'dp-h2');
+          const showPropChart=m.isComplete&&m.incomeSatang!==null&&m.incomeSatang>0&&m.netSatang>=0;
+          if(showPropChart&&canSvg){
+            const parts=[
+              {label:'ค่าพลังงานรวม',amount:m.energySatang,color:'#2d6a4f'},
+              {label:'รายจ่ายอื่น / ด่วน',amount:m.extraSatang,color:'#e09f3e'},
+              {label:'ค่าใช้รถ + เงินกัน',amount:m.fixedSatang+m.reserveSatang,color:'#52796f'},
+              {label:'ค่าเสื่อมรถประมาณการ',amount:m.wearSatang,color:'#a3b18a'},
+              {label:'กำไรจากที่บันทึก',amount:m.netSatang,color:'#175438'}
+            ];
+            const denom=Math.max(1,parts.reduce((s,p)=>s+p.amount,0));
+            const W=300,barX=9,barY=11,barW=W-18,barH=20,rowH=21;
+            const H=barY+barH+16+parts.length*rowH+6;
+            const svg=mkSvg('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',role:'img','aria-label':'กราฟสัดส่วนรายรับและต้นทุนตามสมุด',class:'dp-svg-prop'});
+            svg.appendChild(mkSvg('rect',{x:barX,y:barY,width:barW,height:barH,rx:5.5,fill:'#ece4d8'}));
+            let curX=barX;
+            for(const p of parts){
+              if(p.amount<=0)continue;
+              const segW=Math.max(3,(p.amount/denom)*barW);
+              const clippedW=Math.min(segW,barX+barW-curX);
+              if(clippedW<=0)break;
+              svg.appendChild(mkSvg('rect',{x:curX.toFixed(1),y:barY,width:clippedW.toFixed(1),height:barH,rx:3.5,fill:p.color}));
+              curX+=clippedW;
+            }
+            parts.forEach((p,idx)=>{
+              const y=barY+barH+24+idx*rowH;
+              const pct=Math.round((p.amount/denom)*100);
+              svg.appendChild(mkSvg('circle',{cx:barX+4.5,cy:y-3.5,r:4,fill:p.color}));
+              svg.appendChild(mkSvg('text',{x:barX+14,y:y,fill:'#2e261f','font-size':9.8,'font-weight':600},p.label));
+              svg.appendChild(mkSvg('text',{x:W-barX,y:y,'text-anchor':'end',fill:'#175438','font-size':9.8,'font-weight':700},fmtBaht(p.amount)+' ('+pct+'%)'));
+            });
+            propSec.appendChild(svg);
+          }else{
+            const panel=add('div','',propSec,'dp-loss-panel');
+            if(typeof panel.setAttribute==='function')panel.setAttribute('data-loss-panel','1');
+            if(m.isEmpty){
+              add('div','ยังไม่มีข้อมูลในช่วงที่เลือก',panel,'dp-loss-title');
+              add('div','—',panel,'dp-loss-val');
+              add('p','ไม่พบกะวิ่งหรือรายจ่ายด่วนในช่วงวันที่นี้ จึงไม่แสดงกราฟสัดส่วน',panel,'dp-loss-desc');
+            }else if(!m.isComplete){
+              add('div','ข้อมูลยังไม่ครบสำหรับสรุปสัดส่วน',panel,'dp-loss-title');
+              add('div','—',panel,'dp-loss-val');
+              add('p','พบรายการที่วันที่หรือต้นทุนไม่ครบ กรุณาตรวจสอบตารางรายละเอียดหน้าถัดไป',panel,'dp-loss-desc');
+            }else if(m.netSatang<0){
+              add('div','ขาดทุนตามสมุด (ไม่ปัดเป็นศูนย์)',panel,'dp-loss-title');
+              add('div',fmtBaht(m.netSatang),panel,'dp-loss-val');
+              add('p','ต้นทุนรวมตามสมุด ('+fmtBaht(m.bookCostSatang)+') สูงกว่ารายรับรวมทิป ('+fmtBaht(m.incomeSatang)+') จึงแสดงยอดขาดทุนจริงแทนกราฟสัดส่วน',panel,'dp-loss-desc');
+            }else{
+              add('div','รายรับรวมทิปเป็น ฿0',panel,'dp-loss-title');
+              add('div',fmtBaht(m.netSatang),panel,'dp-loss-val');
+              add('p','ไม่มีรายรับเป็นบวกในช่วงที่เลือก จึงไม่คำนวณอัตรากำไรและไม่แสดงกราฟสัดส่วน',panel,'dp-loss-desc');
+            }
+          }
+
+          // Section 2: Weekly / Period Bar Chart (Static SVG — balanced +18% height for Page 1)
+          const chartSec=add('section','',sheet,'dp-sec dp-keep');
+          add('h2',m.chartTitle,chartSec,'dp-h2');
+          if(canSvg){
+            const W=640,H=234,padL=20,padR=20,plotW=W-padL-padR;
+            const svg=mkSvg('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',role:'img','aria-label':'กราฟเปรียบเทียบรายรับและต้นทุนตามสมุด',class:'dp-svg-weekly'});
+            svg.appendChild(mkSvg('rect',{x:padL,y:11,width:9.5,height:9.5,rx:2.5,fill:'#175438'}));
+            svg.appendChild(mkSvg('text',{x:padL+14,y:19.5,fill:'#1d2722','font-size':10.3,'font-weight':700},'รายรับรวมทิป'));
+            svg.appendChild(mkSvg('rect',{x:padL+100,y:11,width:9.5,height:9.5,rx:2.5,fill:'#d96455'}));
+            svg.appendChild(mkSvg('text',{x:padL+114,y:19.5,fill:'#1d2722','font-size':10.3,'font-weight':700},'ต้นทุนตามสมุด'));
+            svg.appendChild(mkSvg('rect',{x:padL+206,y:11,width:11,height:9.5,rx:2.5,fill:'#f4f7f5',stroke:'#9ab0a4','stroke-width':1,'stroke-dasharray':'3 2'}));
+            svg.appendChild(mkSvg('text',{x:padL+221,y:19.5,fill:'#5a6b62','font-size':10,'font-weight':600},'ยังไม่ถึงช่วงเวลา'));
+            if(m.chartSpanNote){
+              svg.appendChild(mkSvg('text',{x:W-padR,y:19.5,'text-anchor':'end',fill:'#5a6b62','font-size':10,'font-weight':600},m.chartSpanNote));
+            }
+            const topY=44,bottomY=172,plotH=bottomY-topY;
+            svg.appendChild(mkSvg('line',{x1:padL,y1:bottomY,x2:W-padR,y2:bottomY,stroke:'#b7c8bf','stroke-width':1.1}));
+            const activeBuckets=m.buckets.filter(b=>b.status!=='future');
+            const maxVal=Math.max(0,...activeBuckets.flatMap(b=>[b.income,b.cost]));
+            const hasAny=m.buckets.some(b=>b.daysWithLogs>0&&(b.income!==0||b.cost!==0));
+            if(!m.buckets.length||!hasAny){
+              svg.appendChild(mkSvg('text',{x:W/2,y:(topY+bottomY)/2,'text-anchor':'middle',fill:'#75685c','font-size':11.5},'ยังไม่มีรายการที่บันทึกในช่วงวันที่ที่เลือก'));
+            }
+            if(m.buckets.length){
+              const groupW=plotW/m.buckets.length;
+              const barW=Math.min(28,Math.max(10,Math.floor((groupW-16)/2)));
+              const gap=Math.min(6,Math.max(3,Math.floor(groupW*0.07)));
+              const span=Math.max(1,maxVal);
+              const lblSize=m.buckets.length>7?8.4:10.2;
+              const valSize=m.buckets.length>7?7.4:8.9;
+              m.buckets.forEach((b,i)=>{
+                const cx=padL+i*groupW+groupW/2;
+                const xIn=cx-gap/2-barW;
+                const xCost=cx+gap/2;
+                if(b.status==='future'){
+                  const boxW=Math.min(groupW-6,102);
+                  const boxX=cx-boxW/2,boxY=topY+16,boxH=Math.max(56,bottomY-boxY-8);
+                  svg.appendChild(mkSvg('rect',{x:boxX.toFixed(1),y:boxY.toFixed(1),width:boxW.toFixed(1),height:boxH.toFixed(1),rx:6,fill:'#f6f9f7',stroke:'#aebeb5','stroke-width':1.1,'stroke-dasharray':'4 3','data-week-status':'future'}));
+                  svg.appendChild(mkSvg('text',{x:cx.toFixed(1),y:(boxY+boxH/2+3).toFixed(1),'text-anchor':'middle',fill:'#64756c','font-size':m.buckets.length>7?7.4:9.1,'font-weight':600},m.buckets.length>7?'ยังไม่ถึง':'ยังไม่ถึงช่วงเวลา'));
+                  svg.appendChild(mkSvg('text',{x:cx.toFixed(1),y:190,'text-anchor':'middle',fill:'#64756c','font-size':lblSize,'font-weight':600},b.label));
+                  return;
+                }
+                if(b.status==='partial'){
+                  const hiW=Math.min(groupW-4,110);
+                  svg.appendChild(mkSvg('rect',{x:(cx-hiW/2).toFixed(1),y:(topY-7).toFixed(1),width:hiW.toFixed(1),height:(bottomY-topY+12).toFixed(1),rx:6,fill:'#f2f8f4',stroke:'#b9d6c6','stroke-width':0.9,'stroke-dasharray':'3 2','data-week-status':'partial'}));
+                }
+                const drawBar=(x,val,color)=>{
+                  if(val<=0){
+                    svg.appendChild(mkSvg('rect',{x:x.toFixed(1),y:(bottomY-1.8).toFixed(1),width:barW,height:1.8,rx:1,fill:'#d6dfd9'}));
+                    return;
+                  }
+                  const h=Math.max(4,(val/span)*(plotH-18));
+                  const y=bottomY-h;
+                  svg.appendChild(mkSvg('rect',{x:x.toFixed(1),y:y.toFixed(1),width:barW,height:h.toFixed(1),rx:3.5,fill:color}));
+                  const compact=fmtBaht(Math.round(val/100)*100);
+                  svg.appendChild(mkSvg('text',{x:(x+barW/2).toFixed(1),y:Math.max(topY-1,y-4).toFixed(1),'text-anchor':'middle',fill:color,'font-size':valSize,'font-weight':700},compact));
+                };
+                drawBar(xIn,b.income,'#175438');
+                drawBar(xCost,b.cost,'#d96455');
+                svg.appendChild(mkSvg('text',{x:cx.toFixed(1),y:190,'text-anchor':'middle',fill:b.status==='partial'?'#175438':'#2e261f','font-size':lblSize,'font-weight':b.status==='partial'?700:600},b.label));
+                if(b.status==='partial'&&b.recordedThroughDay>0){
+                  svg.appendChild(mkSvg('text',{x:cx.toFixed(1),y:203,'text-anchor':'middle',fill:'#2d6a4f','font-size':8.1,'font-weight':600},'ถึงวันที่ '+b.recordedThroughDay+' · ยังไม่ครบช่วง'));
+                }
+              });
+            }
+            const footerSum=m.isComplete
+              ?('รวมทุกช่วง (ตามจริงระดับสตางค์): รายรับ '+fmtBaht(m.bucketIncomeSum)+' · ต้นทุนตามสมุด '+fmtBaht(m.bucketCostSum)+' · '+(m.netSatang<0?'ขาดทุน ':'กำไร ')+fmtBaht(m.netSatang))
+              :('รวมเฉพาะรายการที่วันที่ถูกต้อง (ตามจริงระดับสตางค์): รายรับ '+fmtBaht(m.bucketIncomeSum)+' · ต้นทุน '+fmtBaht(m.bucketCostSum)+' · กำไรสุทธิ: ข้อมูลไม่ครบ');
+            svg.appendChild(mkSvg('text',{x:W/2,y:224,'text-anchor':'middle',fill:isLoss?'#b83929':'#35493f','font-size':9.4,'font-weight':700},footerSum));
+            chartSec.appendChild(svg);
+          }
+          add('p','หมายเหตุ: ตัวเลขบนแท่งกราฟปัดเป็นบาทเต็มเพื่อให้อ่านง่าย ยอดรวมคำนวณตามจริงระดับสตางค์ · ช่วงที่ผ่านมาที่ไม่มีแท่งแสดงว่ายังไม่ได้บันทึก ไม่ได้หมายความว่าไม่มีรายได้จริง',chartSec,'dp-note');
+
+          // =================================================================
+          // PAGE 2+: TAX & COMPLETENESS DETAILS (100% PRESERVED)
+          // =================================================================
+          const detailTable=(parent,rows,cols=['รายการ','บาท (ยอดที่ทราบ)','ข้อมูลครบ'])=>{
+            const t=add('table','',parent,'dp-table'),h=add('thead','',t),hr=add('tr','',h);
+            add('th',cols[0],hr);
+            add('th',cols[1],hr,'dp-num dp-amt-col');
+            add('th',cols[2],hr,'dp-cov');
+            const b=add('tbody','',t);
+            for(const row of rows){
+              const isObj=row&&!Array.isArray(row);
+              const cells=isObj?row.cells:row;
+              const tr=add('tr','',b,isObj?(row.cls||''):'');
+              add('td',String(cells[0]),tr);
+              add('td',String(cells[1]),tr,'dp-num'+(isObj&&row.neg?' dp-neg-num':''));
+              add('td',String(cells[2]),tr,'dp-cov');
+            }
+          };
+
+          const sec3=add('section','',sheet,'dp-sec dp-page-break');
+          add('h2','3. รายได้และยอดที่ถูกหัก (รายละเอียดภาษีและความครบถ้วน)',sec3,'dp-h2');
+          detailTable(sec3,[
             ['ยอดรับสุทธิ (ไม่รวมทิป)',r.payout],['ทิป',r.tips],['รายรับรวมทิป',r.incomeWithTips],
-            ['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมที่แอปหัก',r.fees],['ภาษีที่ถูกหักไว้ (ไม่นับเป็นรายจ่าย)',r.wht]].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
-          add('p','— คือไม่มีข้อมูล 0 คือใส่ศูนย์หรือไม่มีค่าใช้รถประจำวันตามสมุด ยอดที่กรอกไม่ครบเป็นเพียงยอดบางส่วน เช็กใบสรุปจากแอป: '+r.review+' กะที่ไม่ตรง');
-          add('h2','2. ค่าใช้จ่ายและกำไรจากสมุด');
-          table([['รายจ่ายอื่น (นับรายการด่วนครั้งเดียว)',r.extras],['ค่าน้ำมันหรือไฟตามบิล',r.bill],['ค่าน้ำมันหรือไฟที่กะไว้',r.estimate],['ค่าน้ำมันหรือไฟที่ไม่รู้ประเภท',r.otherEnergy],['ค่าใช้รถประจำวัน (นับครั้งเดียวต่อวันวิ่ง)',r.fixed],['เงินกัน พ.ร.บ. ภาษีรถ และประกัน (ต่อวันวิ่ง)',r.reserve],['ค่าเสื่อมรถที่กะไว้',r.wear]].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([['กำไรจากที่จดไว้ (ไม่หักค่าธรรมเนียมและภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด']]));
-          add('p','รายจ่ายในสมุดอาจใช้หักภาษีไม่ได้ ค่าเสื่อมรถเป็นตัวเลขที่กะไว้ ใช้แทนค่าเสื่อมสำหรับภาษีไม่ได้ ค่าเช่ากับค่างวดรถต้องเช็กหลักฐานแยกกัน');
-          add('h2','3. หมวดรายจ่ายอื่น');
-          if(r.categories.length)table(r.categories.map(([k,v])=>[k,money(v),'ยอดที่ทราบ']));
-          else add('p','ยังไม่มีรายจ่ายอื่นที่จัดหมวดได้');
-          add('p','ข้อมูลรายจ่ายอื่น '+r.categoryKnown+'/'+(r.records-r.invalid)+' รายการ เช็กหมวดอีก '+r.categoryReview+' รายการ ค่าน้ำมันหรือไฟที่ใส่ในรายจ่ายอื่นแยกจากยอดตามบิล อย่านับซ้ำ');
-          add('h2','4. หลักฐานที่ควรเก็บไว้เช็ก (ใช้ยืนยันแทนหลักฐานจริงไม่ได้)');
-          for(const x of ['ใบสรุปยอดรับและค่าธรรมเนียมจากแอป และหลักฐานรายรับเงินสด','หนังสือรับรองภาษีหัก ณ ที่จ่าย (ถ้ามี)','บิลน้ำมันหรือไฟ ใบเสร็จทางด่วน ที่จอดรถ และค่าซ่อม','สัญญาเช่าหรือเอกสารค่างวดรถ และหลักฐานแยกค่าใช้ส่วนตัวกับค่าใช้ร่วมกัน'])add('p','□ '+x);
-          add('p','ก่อนใช้รายงาน ให้เช็กประเภทของรายได้ ปีที่ยื่น และสิทธิ์หักรายจ่ายกับกรมสรรพากรหรือคนทำภาษี รายงานนี้ใช้แทนคำแนะนำเรื่องภาษีไม่ได้ ไม่ได้คิดภาษีที่ต้องจ่าย และธนาคารอาจไม่รับรายงานนี้ เก็บไฟล์ไว้ในที่ปลอดภัย');
+            ['ยอดก่อนหัก',r.gross],['ค่าธรรมเนียมที่แอปหัก',r.fees],['ภาษีที่ถูกหักไว้ (ไม่นับเป็นรายจ่าย)',r.wht]
+          ].map(([k,v])=>[k,money(v.value),coverage(v)+' กะ']));
+          add('p','— คือไม่มีข้อมูล 0 คือใส่ศูนย์หรือไม่มีค่าใช้รถประจำวันตามสมุด ยอดที่กรอกไม่ครบเป็นเพียงยอดบางส่วน เช็กใบสรุปจากแอป: '+r.review+' กะที่ไม่ตรง',sec3,'dp-note');
+
+          const sec4=add('section','',sheet,'dp-sec');
+          add('h2','4. ค่าใช้จ่ายและกำไรจากสมุด (แยกยอดจริงกับประมาณการ)',sec4,'dp-h2');
+          detailTable(sec4,[
+            ['รายจ่ายอื่น (นับรายการด่วนครั้งเดียว)',r.extras],
+            ['ค่าน้ำมันหรือไฟตามบิล',r.bill],
+            ['ค่าน้ำมันหรือไฟที่กะไว้',r.estimate],
+            ['ค่าน้ำมันหรือไฟที่ไม่รู้ประเภท',r.otherEnergy],
+            ['ค่าใช้รถประจำวัน (นับครั้งเดียวต่อวันวิ่ง)',r.fixed],
+            ['เงินกัน พ.ร.บ. ภาษีรถ และประกัน (ต่อวันวิ่ง)',r.reserve],
+            ['ค่าเสื่อมรถที่กะไว้',r.wear]
+          ].map(([k,v])=>[k,money(v.value),coverage(v)]).concat([{
+            cells:['กำไรจากที่จดไว้ (ไม่หักค่าธรรมเนียมและภาษีซ้ำ)',money(r.net),r.net===null?'ไม่ครบ/ไม่มีข้อมูล':'ครบตามสูตรสมุด'],
+            cls:isLoss?'dp-loss-row':'dp-total-row',
+            neg:isLoss
+          }]));
+          add('p','รายจ่ายในสมุดอาจใช้หักภาษีไม่ได้ ค่าเสื่อมรถเป็นตัวเลขที่กะไว้ ใช้แทนค่าเสื่อมสำหรับภาษีไม่ได้ ค่าเช่ากับค่างวดรถต้องเช็กหลักฐานแยกกัน',sec4,'dp-note');
+
+          const sec5=add('section','',sheet,'dp-sec');
+          add('h2','5. หมวดรายจ่ายอื่น',sec5,'dp-h2');
+          if(r.categories.length)detailTable(sec5,r.categories.map(([k,v])=>[k,money(v),'ยอดที่ทราบ']),['หมวดรายจ่ายอื่น','บาท (ยอดที่ทราบ)','สถานะ']);
+          else add('p','ยังไม่มีรายจ่ายอื่นที่จัดหมวดได้',sec5,'dp-note');
+          add('p','ข้อมูลรายจ่ายอื่น '+r.categoryKnown+'/'+(r.records-r.invalid)+' รายการ เช็กหมวดอีก '+r.categoryReview+' รายการ ค่าน้ำมันหรือไฟที่ใส่ในรายจ่ายอื่นแยกจากยอดตามบิล อย่านับซ้ำ',sec5,'dp-note');
+
+          const sec6=add('section','',sheet,'dp-sec dp-keep');
+          add('h2','6. หลักฐานที่ควรเก็บไว้เช็ก (ใช้ยืนยันแทนหลักฐานจริงไม่ได้)',sec6,'dp-h2');
+          const chkBox=add('div','',sec6,'dp-checklist');
+          for(const x of ['ใบสรุปยอดรับและค่าธรรมเนียมจากแอป และหลักฐานรายรับเงินสด','หนังสือรับรองภาษีหัก ณ ที่จ่าย (ถ้ามี)','บิลน้ำมันหรือไฟ ใบเสร็จทางด่วน ที่จอดรถ และค่าซ่อม','สัญญาเช่าหรือเอกสารค่างวดรถ และหลักฐานแยกค่าใช้ส่วนตัวกับค่าใช้ร่วมกัน']){
+            add('p','□ '+x,chkBox);
+          }
+
+          const footer=add('footer','',sheet,'dp-footer');
+          add('p','ข้อมูลนี้มาจากการจดของคุณเอง ไม่ใช่เอกสารรับรองจากธนาคารหรือกรมสรรพากร และใช้รับรองรายได้ ภาษี หรือเครดิตไม่ได้',footer);
+          add('p','ก่อนใช้รายงาน ให้เช็กประเภทของรายได้ ปีที่ยื่น และสิทธิ์หักรายจ่ายกับกรมสรรพากรหรือคนทำภาษี รายงานนี้ใช้แทนคำแนะนำเรื่องภาษีไม่ได้ ไม่ได้คิดภาษีที่ต้องจ่าย และธนาคารอาจไม่รับรายงานนี้ เก็บไฟล์ไว้ในที่ปลอดภัย',footer);
+
           if(!workspaceActive()){clear();return;}
           document.body.classList.add('vroomi-plus-print');
           status.textContent='ในหน้าต่างพิมพ์ เลือกขนาด A4 แล้วเลือกบันทึกเป็น PDF ถ้าเครื่องรองรับ';
@@ -11962,34 +12571,64 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.insightBox.classList.add('hidden');
           return;
         }
-        const bullets = [];
+        const items = [];
         const fmt = (n) => Math.round(n).toLocaleString();
 
         // 1. Best earning day
         const bestDay = days.reduce((a, b) => (b.netProfit > a.netProfit ? b : a), days[0]);
         if (bestDay.netProfit > 0) {
-          bullets.push(`วันที่ทำกำไรดีที่สุดคือ ${formatThaiDate(bestDay.isoDate)} (+฿${fmt(bestDay.netProfit)})`);
+          items.push([
+            { t: 'วันที่ทำกำไรดีที่สุดคือ ' },
+            { t: formatThaiDate(bestDay.isoDate), em: true },
+            { t: ' (' },
+            { t: `+฿${fmt(bestDay.netProfit)}`, em: true },
+            { t: ')' }
+          ]);
         }
 
         // 2. Average energy cost per km
         const totKm = days.reduce((s, d) => s + d.km, 0);
         const totEnergy = days.reduce((s, d) => s + d.energy, 0);
         if (totKm > 0 && totEnergy > 0) {
-          bullets.push(`ต้นทุน${isEVFuel() ? 'ค่าไฟ' : 'พลังงาน'}เฉลี่ยอยู่ที่ ฿${(totEnergy / totKm).toFixed(2)} ต่อ กม.`);
+          items.push([
+            { t: `ต้นทุน${isEVFuel() ? 'ค่าไฟ' : 'พลังงาน'}เฉลี่ยอยู่ที่ ` },
+            { t: `฿${(totEnergy / totKm).toFixed(2)}`, em: true },
+            { t: ' ต่อ กม.' }
+          ]);
         }
 
-        // 3. Total depreciation set aside
+        // 3. Estimated vehicle wear / depreciation accumulated (not physical cash set aside)
         const totWear = days.reduce((s, d) => s + d.wear, 0);
         if (totWear > 0) {
-          bullets.push(`กันเงินค่าเสื่อมรถไว้แล้วทั้งหมด ฿${fmt(totWear)}`);
+          items.push([
+            { t: 'ประมาณการค่าเสื่อมรถสะสม ' },
+            { t: `฿${fmt(totWear)}`, em: true },
+            { t: ' (ตัวเลขกะไว้ตามระยะทาง)' }
+          ]);
         }
 
-        if (bullets.length === 0) {
+        if (items.length === 0) {
           el.insightBox.classList.add('hidden');
           return;
         }
 
-        el.insightList.innerHTML = bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
+        el.insightList.replaceChildren();
+        for (const parts of items) {
+          const li = document.createElement('li');
+          const span = document.createElement('span');
+          for (const part of parts) {
+            if (part.em) {
+              const strong = document.createElement('strong');
+              strong.className = 'insight-num';
+              strong.textContent = part.t;
+              span.appendChild(strong);
+            } else {
+              span.appendChild(document.createTextNode(part.t));
+            }
+          }
+          li.appendChild(span);
+          el.insightList.appendChild(li);
+        }
         el.insightBox.classList.remove('hidden');
       }
 
@@ -12259,27 +12898,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const fixedTitle = (r.monthlyInstTarget > 0 && r.monthlyTaxTarget > 0)
           ? 'ค่างวด+ประกัน'
           : (r.monthlyInstTarget > 0 ? 'ค่างวดรายเดือน' : 'ภาษี/ประกันรายเดือน');
+        const fixedShort = (r.monthlyInstTarget > 0 && r.monthlyTaxTarget > 0)
+          ? 'ค่างวด+ประกัน'
+          : (r.monthlyInstTarget > 0 ? 'ค่างวด' : 'ภาษี/ประกัน');
+        const monthPhrase = isCurrentMonth ? 'เดือนนี้' : 'เดือนที่เลือก';
 
         if (el.instTitleLbl) el.instTitleLbl.textContent = `${fixedTitle} (${r.drivenDays} วัน)`;
         if (el.instRatioLbl) {
           el.instRatioLbl.textContent = r.isBreakEven
-            ? 'จ่ายครบแล้ว ✓'
+            ? (r.monthlyInstTarget > 0 ? 'ถึงเป้าค่างวดแล้ว ✓' : 'ถึงเป้าภาษี/ประกันแล้ว ✓')
             : `฿${fmt(Math.max(0, r.opProfit))} / ฿${fmt(r.totalMonthlyFixed)}`;
           el.instRatioLbl.className = r.isBreakEven
-            ? 'font-extrabold text-[#489b75] shrink-0 whitespace-nowrap'
-            : 'font-extrabold text-[#6d5ce7] shrink-0 whitespace-nowrap';
+            ? 'is-reached font-extrabold text-[#276348] shrink-0 whitespace-nowrap'
+            : 'font-extrabold text-[#856523] shrink-0 whitespace-nowrap';
         }
 
         if (el.instFixedBreakdown) {
           const parts = [];
           if (r.monthlyInstTarget > 0) parts.push(`ค่างวด ฿${fmt(r.monthlyInstTarget)}`);
           if (r.monthlyTaxTarget > 0) parts.push(`ภาษี/ประกัน ฿${fmt(r.monthlyTaxTarget)}`);
-          el.instFixedBreakdown.textContent = `รายจ่ายประจำเดือน ฿${fmt(r.totalMonthlyFixed)} (${parts.join(' + ')})`;
+          el.instFixedBreakdown.textContent = `เป้ารายจ่ายประจำเดือน ฿${fmt(r.totalMonthlyFixed)} (${parts.join(' + ')})`;
         }
 
         if (el.instProgressBar) {
           el.instProgressBar.style.width = `${r.pct}%`;
-          el.instProgressBar.style.backgroundColor = r.isBreakEven ? '#489b75' : '#8b7cf6';
+          el.instProgressBar.style.backgroundColor = r.isBreakEven ? '#276348' : '#489b75';
         }
 
         if (el.instRealPerDay) {
@@ -12292,12 +12935,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         if (el.instTrueNetLbl) {
-          el.instTrueNetLbl.textContent = r.isBreakEven ? 'หักครบเดือน เหลือจริง' : 'ยอดประจำเดือน';
+          el.instTrueNetLbl.textContent = r.isBreakEven ? 'ส่วนเกินจากเป้าเดือนนี้' : 'ยอดเทียบเป้าเดือนนี้';
         }
         if (el.instTrueNet) {
           if (r.isBreakEven) {
             el.instTrueNet.textContent = `+฿${fmt(Math.abs(r.trueMonthlyNet))}`;
-            el.instTrueNet.className = 'text-[13px] font-extrabold text-[#489b75] tabular mt-0.5';
+            el.instTrueNet.className = 'is-reached text-[13px] font-extrabold text-[#276348] tabular mt-0.5';
           } else {
             el.instTrueNet.textContent = `ยังขาด ฿${fmt(r.remainingToBreakEven)}`;
             el.instTrueNet.className = 'text-[13px] font-extrabold text-[#eb7a6b] tabular mt-0.5';
@@ -12305,8 +12948,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         if (el.instTrueNetSub) {
           el.instTrueNetSub.textContent = r.isBreakEven
-            ? 'กำไรล้วนๆ เข้ากระเป๋า'
-            : (r.drivenDays > 0 ? 'ถึงจะจ่ายครบทั้งเดือน' : 'ยังไม่ได้ออกวิ่งในเดือนที่เลือก');
+            ? 'กำไรสะสมเกินเป้าที่ตั้งไว้'
+            : (r.drivenDays > 0 ? 'กว่าจะถึงเป้าประจำเดือน' : 'ยังไม่ได้ออกวิ่งในเดือนที่เลือก');
         }
 
         if (el.instStatusLeft) {
@@ -12321,24 +12964,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
             }
             const diffDays = Math.round((dueDate - todayMid) / 86400000);
             if (diffDays === 0) {
-              dueNote = ' • วันนี้วันจ่ายงวด!';
+              dueNote = ' • วันนี้วันตัดงวด!';
               isDueToday = true;
             } else {
               const dueLabel = dueDate.toLocaleDateString(THAI_DATE_LOCALE, {
                 day: 'numeric', month: 'short', year: 'numeric'
               });
-              dueNote = ` • จ่ายงวด ${dueLabel} (อีก ${diffDays} วัน)`;
+              dueNote = ` • ตัดงวด ${dueLabel} (อีก ${diffDays} วัน)`;
             }
           }
 
           if (r.isBreakEven) {
-            el.instStatusLeft.textContent = `🎉 จ่ายครบเดือนที่เลือกแล้ว! ที่เหลือคือกำไรล้วนๆ${dueNote}`;
-            el.instStatusLeft.className = 'font-bold text-[#489b75] min-w-0 leading-snug';
+            el.instStatusLeft.textContent = `ถึงเป้า${fixedShort}${monthPhrase}แล้ว · คำนวณจากกำไรสะสม (ยังไม่ยืนยันการชำระจริง)${dueNote}`;
+            el.instStatusLeft.className = 'is-reached font-bold text-[#276348] min-w-0 leading-snug';
           } else if (r.drivenDays === 0) {
             el.instStatusLeft.textContent = `เริ่มจดวันวิ่งแรก เดี๋ยวคำนวณให้ว่าต้องวิ่งอีกกี่วัน${dueNote}`;
             el.instStatusLeft.className = 'font-semibold text-[#75685c] min-w-0 leading-snug';
           } else if (r.daysToBreakEven !== null) {
-            setCozyLabel(el.instStatusLeft, `📌 วิ่งอีก ~${r.daysToBreakEven} วัน จะจ่ายครบทั้งเดือน${dueNote}`);
+            setCozyLabel(el.instStatusLeft, `📌 วิ่งอีก ~${r.daysToBreakEven} วัน จะถึงเป้าทั้งเดือน${dueNote}`);
             el.instStatusLeft.className = isDueToday ? 'font-bold text-[#eb7a6b] min-w-0 leading-snug' : 'font-semibold text-[#9a6714] min-w-0 leading-snug';
           } else {
             setMonoLabel(el.instStatusLeft, 'alert', `รายได้ยังไม่พอค่าน้ำมัน/รายจ่าย ลองเช็กต้นทุนต่อ กม.${dueNote}`, 13);
@@ -23977,7 +24620,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-cOfGUndgARvKdnvNAOTWQFvteuVKQz0Yp0ofPMD+wvs=';
+          module.integrity = 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=';
           module.onerror = () => { clearLoading(); if (typeof showToast === 'function') showToast('โหลดหน้าชีวิตไม่สำเร็จ กรุณาลองอีกครั้ง', true); };
           module.onload = () => {
             clearLoading(); if (!workspaceActive()) return; ld = 1;
@@ -26635,8 +27278,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const backTitle = document.getElementById('inst-back-title');
         if (backTitle) {
           backTitle.textContent = !rentalMonthly ? 'แผนเก็บค่าภาษี/ประกัน' : mDueDay
-            ? `แผนปิดงวดก่อนวันที่ ${mDueDay[1]} (อีก ${daysLeft} วัน)`
-            : `แผนปิดงวดเดือนนี้ (เหลือ ${daysLeft} วัน)`;
+            ? `แผนเก็บเป้าก่อนวันที่ ${mDueDay[1]} (อีก ${daysLeft} วัน)`
+            : `แผนเก็บเป้าเดือนนี้ (เหลือ ${daysLeft} วัน)`;
         }
 
         const celEl = document.getElementById('inst-back-celebrate');
