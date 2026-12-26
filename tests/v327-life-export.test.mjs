@@ -1,114 +1,186 @@
-// Targeted Unit Tests for Vroomi V3.2.7: Life CSV Export (UTF-8 BOM + Formula Injection Guard) & Life Summary Metrics
+// Targeted Unit Tests for Vroomi V3.2.7 Final Polish:
+// - CSV UTF-8 BOM, RFC-4180 escaping, full Formula Injection guard (incl. newline & full-width), pure numeric Excel SUM columns, zero mutation
+// - Weekly Cashflow Accounting Reconciliation (Feb 28, Leap Feb 29, 30-day, 31-day incl. days 29-31, refunds, negative profit, empty, verified vs estimated)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statement, post, saveBill, payBill, satang } from '../public/vroomi-life.js';
+import { readFileSync } from 'node:fs';
+import { statement, post, saveBill, payBill, reconcile, satang } from '../public/vroomi-life.js';
 import {
   sanitizeCsvText,
   csvField,
   buildLifeCsv,
+  computeWeeklyCashflow,
   computeLifeSummaryMetrics,
   LIFE_PDF_DISCLAIMER
 } from '../scripts/life-export.js';
 
 const scope = 'guest';
-const month = '2026-12';
-const today = '2026-12-26';
+const month = '2026-10';
+const today = '2026-10-31';
 
 function sampleLedger() {
   let data = { version: 1, scope, revision: null, entries: [], bills: [] };
-  // Extra income & salary & expected
-  data = post(data, { kind: 'salary', name: 'เงินเดือนพาร์ทไทม์', date: '2026-12-05', amount: satang('10000'), note: 'โอนเข้าบัญชี' });
-  data = post(data, { kind: 'income', name: '=CMD|"/C calc"!A0', date: '2026-12-08', amount: satang('1500'), note: '+SUM(1,2), มี"อัญประกาศ"' });
-  data = post(data, { kind: 'expected', name: 'โบนัสปลายเดือน', date: '2026-12-30', amount: satang('2000'), note: '' });
-  // Recurring bills: 1 paid, 1 unpaid
+  data = post(data, { kind: 'salary', name: 'เงินเดือนพาร์ทไทม์', date: '2026-10-05', amount: satang('10000'), note: 'โอนเข้าบัญชี' });
+  data = post(data, { kind: 'income', name: '=CMD|"/C calc"!A0', date: '2026-10-08', amount: satang('1500'), note: '+SUM(1,2), มี"อัญประกาศ"' });
+  data = post(data, { kind: 'income', name: '＝HYPERLINK("http://evil")', date: '2026-10-31', amount: satang('900'), note: '\n=2+2' });
+  data = post(data, { kind: 'expected', name: 'โบนัสปลายเดือน', date: '2026-10-31', amount: satang('2000'), note: '' });
   data = saveBill(data, { name: 'ค่าเช่าห้อง', category: 'ที่พัก', amount: satang('4500'), day: 5, start: month, active: true });
   data = saveBill(data, { name: '@ค่าไฟบ้าน', category: 'น้ำไฟเน็ต', amount: satang('1200'), day: 28, start: month, active: true });
   const rentBill = data.bills.find(b => b.versions[0].name === 'ค่าเช่าห้อง');
-  data = payBill(data, rentBill.id, month, '2026-12-05', satang('4500'));
-  // Daily expenses, refund, card memo, savings
-  data = post(data, { kind: 'expense', name: '-ข้าวกลางวัน, กาแฟ', category: 'ค่ากินอยู่', date: '2026-12-10', amount: satang('180.50'), note: '[vroomi:sub=ค่ากินอยู่] \tโน้ตลับ' });
-  data = post(data, { kind: 'refund', name: 'คืนเงินค่าอาหาร', category: 'ค่ากินอยู่', date: '2026-12-11', amount: satang('30.50'), note: '\rอันตราย' });
-  data = post(data, { kind: 'card', name: 'รูดบัตรซื้อของ', date: '2026-12-12', amount: satang('600'), note: 'ผ่อน 0%' });
-  data = post(data, { kind: 'deposit', name: 'ออมฉุกเฉิน', date: '2026-12-15', amount: satang('2000'), note: 'แยกเก็บแล้ว' });
-  data = post(data, { kind: 'withdraw', name: 'ถอนออมบางส่วน', date: '2026-12-20', amount: satang('500'), note: '' });
+  data = payBill(data, rentBill.id, month, '2026-10-05', satang('4500'));
+  data = post(data, { kind: 'expense', name: '-ข้าวกลางวัน, กาแฟ', category: 'ค่ากินอยู่', date: '2026-10-10', amount: satang('180.50'), note: '[vroomi:sub=ค่ากินอยู่] \tโน้ตลับ' });
+  data = post(data, { kind: 'refund', name: 'คืนเงินค่าอาหาร', category: 'ค่ากินอยู่', date: '2026-10-29', amount: satang('250.50'), note: '\rอันตราย' });
+  data = post(data, { kind: 'card', name: 'รูดบัตรซื้อของ', date: '2026-10-12', amount: satang('600'), note: 'ผ่อน 0%' });
+  data = post(data, { kind: 'deposit', name: 'ออมฉุกเฉิน', date: '2026-10-15', amount: satang('2000'), note: 'แยกเก็บแล้ว' });
+  data = post(data, { kind: 'withdraw', name: 'ถอนออมบางส่วน', date: '2026-10-30', amount: satang('500'), note: '' });
   return data;
 }
 
-test('V3.2.7 CSV Formula Injection Guard neutralizes =, +, -, @, tab, CR and leading whitespace formulas', () => {
-  assert.equal(sanitizeCsvText('=SUM(A1:A2)'), "'=SUM(A1:A2)");
-  assert.equal(sanitizeCsvText('+1+1'), "'+1+1");
-  assert.equal(sanitizeCsvText('-2+3'), "'-2+3");
-  assert.equal(sanitizeCsvText('@SUM(1,2)'), "'@SUM(1,2)");
-  assert.equal(sanitizeCsvText('\t=1+1'), "'\t=1+1");
-  assert.equal(sanitizeCsvText('\r=1+1'), "'\r=1+1");
-  assert.equal(sanitizeCsvText('   =HYPERLINK("x")'), '\'   =HYPERLINK("x")');
+test('V3.2.7 CSV Formula Injection Guard neutralizes =, +, -, @, tab, CR, LF, leading whitespace and full-width equivalents', () => {
+  const dangerous = [
+    '=SUM(A1:A2)',
+    '+1+1',
+    '-2+3',
+    '@SUM(1,2)',
+    '\t=1+1',
+    '\r=1+1',
+    '\n=1+1',
+    '   =HYPERLINK("x")',
+    '\u00A0+cmd',
+    '\u3000-cmd',
+    '＝1+1',
+    '＋1+1',
+    '－1+1',
+    '−1+1',
+    '＠SUM(1,2)',
+    '  ＝SUM(1,2)'
+  ];
+  for (const val of dangerous) {
+    assert.equal(sanitizeCsvText(val), "'" + val, `Failed to neutralize: ${JSON.stringify(val)}`);
+  }
   assert.equal(sanitizeCsvText('ค่าอาหารปกติ'), 'ค่าอาหารปกติ');
-
-  // RFC-4180 quote and comma escaping
   assert.equal(csvField('ข้าว, "ไข่เจียว"'), '"ข้าว, ""ไข่เจียว"""');
   assert.equal(csvField('=CMD|"/C calc"!A0'), '"\'=CMD|""/C calc""!A0"');
 });
 
-test('V3.2.7 Life CSV includes UTF-8 BOM, all real categories, strips internal sub tags, and separates unpaid bills', () => {
+test('V3.2.7 Life CSV preserves pure numeric columns for Excel SUM(), neutralizes text only, and never mutates input', () => {
   const data = sampleLedger();
-  const days = { '2026-12-10': { isoDate: '2026-12-10', netProfit: 8500 } };
+  const snapshotBefore = JSON.stringify(data);
+  const days = {
+    '2026-10-10': { isoDate: '2026-10-10', netProfit: 8500 },
+    '2026-10-31': { isoDate: '2026-10-31', netProfit: -300 }
+  };
   const m = statement(data, { days, today, month });
   const { csv, filename, rowCount } = buildLifeCsv(m, month, today);
 
-  assert.equal(filename, 'vroomi-life-2026-12.csv');
+  assert.equal(JSON.stringify(data), snapshotBefore, 'Export must never mutate input ledger');
+  assert.equal(filename, 'vroomi-life-2026-10.csv');
   assert.equal(csv.charCodeAt(0), 0xFEFF, 'CSV must begin with UTF-8 BOM');
-  assert.ok(rowCount >= 10, 'All monthly entries, unpaid bills, and driver bridge included');
+  assert.ok(rowCount >= 11);
 
-  // Formula injection neutralized in generated CSV
+  // Neutralized untrusted text fields (incl. full-width ＝ and newline \n)
   assert.match(csv, /"'=CMD\|""\/C calc""!A0"/);
-  assert.match(csv, /"'\+SUM\(1,2\), มี""อัญประกาศ"""/);
+  assert.match(csv, /"'＝HYPERLINK\(""http:\/\/evil""\)"/);
+  assert.match(csv, /"'\n=2\+2"/);
   assert.match(csv, /"'-ข้าวกลางวัน, กาแฟ"/);
   assert.match(csv, /"'@ค่าไฟบ้าน"/);
-  assert.match(csv, /"'\tโน้ตลับ"/);
-  assert.match(csv, /"'\rอันตราย"/);
-
-  // Internal [vroomi:sub=...] prefix must never leak into exported CSV
   assert.doesNotMatch(csv, /\[vroomi:sub=/);
 
-  // Unpaid bill (@ค่าไฟบ้าน) must have empty actual cash column and 1200.00 in planned column
-  const lines = csv.slice(1).split('\r\n');
-  const unpaidLine = lines.find(l => l.includes("'@ค่าไฟบ้าน"));
-  assert.ok(unpaidLine, 'Unpaid bill row must exist');
-  assert.match(unpaidLine, /,"รอจ่าย",,1200\.00,/);
-
-  // Paid bill (ค่าเช่าห้อง) must have -4500.00 in actual cash column and 4500.00 in planned column
-  const paidLine = lines.find(l => l.includes('"ค่าเช่าห้อง"'));
-  assert.ok(paidLine, 'Paid bill row must exist');
-  assert.match(paidLine, /,"จ่ายแล้ว",-4500\.00,4500\.00,/);
-
-  // Savings deposit & withdraw present under เงินออม
-  assert.ok(lines.some(l => l.includes('"เงินออม"') && l.includes('"ฝากออมแล้ว",2000.00')));
-  assert.ok(lines.some(l => l.includes('"เงินออม"') && l.includes('"ถอนออมแล้ว",-500.00')));
-
-  // Driver profit 1-line bridge present
-  assert.ok(lines.some(l => l.includes('"กำไรสุทธิจากการขับรถ"') && l.includes(',8500.00,')));
+  // Numeric columns are pure unquoted numbers (including negative outflows) — Excel SUM() compatible!
+  const rawBody = csv.slice(1);
+  assert.match(rawBody, /,"จ่ายแล้ว",-4500\.00,4500\.00,/);
+  assert.match(rawBody, /,"จ่ายแล้ว",-180\.50,,/);
+  assert.match(rawBody, /,"คืนเงินแล้ว",250\.50,,/);
+  assert.match(rawBody, /,"เลยกำหนด",,1200\.00,/);
+  assert.match(rawBody, /,"ฝากออมแล้ว",2000\.00,,/);
+  assert.match(rawBody, /,"ถอนออมแล้ว",-500\.00,,/);
+  assert.match(rawBody, /,"รับแล้ว",8200\.00,,/);
 });
 
-test('V3.2.7 Life summary metrics preserve vroomi-life.js Single Source of Truth with zero double deduction', () => {
-  const data = sampleLedger();
-  const days = { '2026-12-10': { isoDate: '2026-12-10', netProfit: 8500 } };
-  const m = statement(data, { days, today, month });
-  const metrics = computeLifeSummaryMetrics(m, month, today);
+test('V3.2.7 Weekly Cashflow covers all days across Feb (28), Leap Feb (29), 30-day & 31-day months and reconciles 100%', () => {
+  const cases = [
+    { m: '2026-02', today: '2026-02-28', expectWeeks: 4, expectLastDay: 28, lastDate: '2026-02-28' },
+    { m: '2024-02', today: '2024-02-29', expectWeeks: 5, expectLastDay: 29, lastDate: '2024-02-29' },
+    { m: '2026-11', today: '2026-11-30', expectWeeks: 5, expectLastDay: 30, lastDate: '2026-11-30' },
+    { m: '2026-10', today: '2026-10-31', expectWeeks: 5, expectLastDay: 31, lastDate: '2026-10-31' }
+  ];
 
-  // Total inflow = 8,500 driver + 10,000 salary + 1,500 extra = 20,000 baht (2,000,000 satang)
-  assert.equal(metrics.totalInflow, 2000000);
-  // Paid bills = 4,500 baht (450,000 satang) — unpaid @ค่าไฟบ้าน (1,200) NOT counted as paid out
-  assert.equal(metrics.paidBillsTotal, 450000);
-  assert.equal(metrics.paidBillItems.length, 1);
-  assert.equal(metrics.unpaidBillItems.length, 1);
-  assert.equal(metrics.unpaidBillsTotal, 120000);
-  // Daily expenses = 180.50 - 30.50 refund = 150.00 baht (15,000 satang); card memo 600 NOT counted
-  assert.equal(metrics.dailyExpenseTotal, 15000);
-  assert.equal(metrics.paidBillsTotal + metrics.dailyExpenseTotal, m.expenses);
-  // Savings separated from expenses = 2,000 - 500 = 1,500 baht (150,000 satang)
-  assert.equal(metrics.savingsTotal, 150000);
-  assert.equal(metrics.netRemaining, m.cash.raw);
+  for (const tc of cases) {
+    let data = { version: 1, scope, revision: null, entries: [], bills: [] };
+    data = post(data, { kind: 'income', name: 'งานเสริมต้นเดือน', date: `${tc.m}-03`, amount: satang('1000') });
+    data = post(data, { kind: 'expense', name: 'อาหารกลางเดือน', category: 'ค่ากินอยู่', date: `${tc.m}-16`, amount: satang('400') });
+    // Entry on final day (28 / 29 / 30 / 31) — must never be truncated!
+    data = post(data, { kind: 'income', name: 'งานเสริมปลายเดือน', date: tc.lastDate, amount: satang('750') });
+    data = post(data, { kind: 'refund', name: 'เงินคืนปลายเดือน', category: 'ค่ากินอยู่', date: tc.lastDate, amount: satang('600') });
+    // Savings & unpaid bill must NEVER enter weekly outflow
+    data = post(data, { kind: 'deposit', name: 'ฝากออม', date: tc.lastDate, amount: satang('500') });
+    data = saveBill(data, { name: 'บิลค้างจ่าย', category: 'น้ำไฟเน็ต', amount: satang('999'), day: tc.expectLastDay, start: tc.m, active: true });
 
-  // Disclaimer text matches CEO requirement
+    const days = {
+      [`${tc.m}-02`]: { isoDate: `${tc.m}-02`, netProfit: 1200 },
+      [tc.lastDate]: { isoDate: tc.lastDate, netProfit: -250 } // Negative driver profit day
+    };
+    const stmt = statement(data, { days, today: tc.today, month: tc.m });
+    const weekly = computeWeeklyCashflow(stmt, tc.m, tc.today, days);
+
+    assert.equal(weekly.lastDay, tc.expectLastDay);
+    assert.equal(weekly.weeks.length, tc.expectWeeks);
+    assert.equal(weekly.reconciled, true, `Month ${tc.m} weekly totals must reconcile to statement()`);
+    // Total inflow = 1000 + 750 + 1200 - 250 = 2700 baht = 270000 satang
+    assert.equal(weekly.totalInflow, stmt.profit + stmt.salary + stmt.income);
+    assert.equal(weekly.totalInflow, 270000);
+    // Total outflow = 400 - 600 refund = -200 baht = -20000 satang (savings & unpaid bill excluded!)
+    assert.equal(weekly.totalOutflow, stmt.expenses);
+    assert.equal(weekly.totalOutflow, -20000);
+    // Final bucket holds day 28 / 29 / 30 / 31 net figures
+    const lastWeek = weekly.weeks[weekly.weeks.length - 1];
+    assert.equal(lastWeek.endDay, tc.expectLastDay);
+    assert.equal(lastWeek.inflow, satang('750') - satang('250'));
+    assert.equal(lastWeek.outflow, -satang('600'));
+  }
+});
+
+test('V3.2.7 Life summary handles empty data, negative profit, refunds, and preserves verified vs estimated status', () => {
+  // 1. Empty month
+  const emptyData = { version: 1, scope, revision: null, entries: [], bills: [] };
+  const emptyStmt = statement(emptyData, { days: {}, today: '2026-12-26', month: '2026-12' });
+  const emptyMetrics = computeLifeSummaryMetrics(emptyStmt, '2026-12', '2026-12-26', {});
+  assert.equal(emptyMetrics.totalInflow, 0);
+  assert.equal(emptyMetrics.paidBillsTotal, 0);
+  assert.equal(emptyMetrics.dailyExpenseTotal, 0);
+  assert.equal(emptyMetrics.savingsTotal, 0);
+  assert.equal(emptyMetrics.weekly.reconciled, true);
+  assert.equal(emptyMetrics.cashStatus, 'estimated');
+
+  // 2. Reconciled (verified) cash balance
+  const days = { '2026-12-10': { isoDate: '2026-12-10', netProfit: 5000 } };
+  let verifiedData = post(structuredClone(emptyData), { kind: 'expense', name: 'อาหาร', category: 'ค่ากินอยู่', date: '2026-12-10', amount: satang('1000') });
+  verifiedData = reconcile(verifiedData, days, satang('3800'), '2026-12-26');
+  const verifiedStmt = statement(verifiedData, { days, today: '2026-12-26', month: '2026-12' });
+  const verifiedMetrics = computeLifeSummaryMetrics(verifiedStmt, '2026-12', '2026-12-26', days);
+  assert.equal(verifiedMetrics.cashStatus, 'verified');
+  assert.match(verifiedMetrics.cashStatusBadge, /ยอดจริง/);
+  assert.equal(verifiedMetrics.weekly.reconciled, true);
+
+  // 3. Historical month
+  const pastStmt = statement(emptyData, { days: {}, today: '2026-12-26', month: '2026-11' });
+  const pastMetrics = computeLifeSummaryMetrics(pastStmt, '2026-11', '2026-12-26', {});
+  assert.equal(pastMetrics.cashStatus, 'historical');
+
   assert.match(LIFE_PDF_DISCLAIMER, /ไม่ใช่ Statement ธนาคาร เอกสารรับรองรายได้ หรือหลักฐานการยื่นภาษีอย่างเป็นทางการ/);
+});
+
+test('V3.2.7 Version consistency across index.html, guide.html (#video-top-badge) and sw.js cache busting', () => {
+  const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const guideHtml = readFileSync(new URL('../public/guide.html', import.meta.url), 'utf8');
+  const swJs = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+
+  assert.match(indexHtml, /<meta name="vroomi-release" content="v3\.2\.7">/);
+  assert.match(indexHtml, /id="vroomi-footer-version"[^>]*>V3\.2\.7</);
+  assert.match(guideHtml, /<title>คู่มือการใช้งาน Vroomi V3\.2\.7/);
+  assert.match(guideHtml, /<div class="vtb-title">รู้จัก Vroomi V3\.2\.7<\/div>/);
+  assert.doesNotMatch(guideHtml, /V3\.2\.6/);
+  assert.match(swJs, /const RELEASE = 'v3\.2\.7'/);
+  assert.match(swJs, /const BUILD_REV = 'v3\.2\.7-r2'/);
+  assert.match(swJs, /LAZY_LIFE_PATHS[\s\S]*staticCache\.delete\(path\)/);
 });

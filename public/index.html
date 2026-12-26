@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.7">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-XoHP9vtSLLuo+iNTehzjSBgv5ZEt7rXvQFKTaFo0weM=' 'sha256-1ylo49LAMu3gDMVoCIoCkzjfqdNErB1OS/l6TKkoZtk=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-9sn4PBWh/W9/QJUsox4EuF+EePbnPyBqLkVDf4FT190=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QRNIVhtwvfi1GsBt4wDLWdh7sOPnF/m5A+apjzF1AUo=' 'sha256-RmicRZ1PUjLYjelZ8ZFGXD6F+VDbDJOD7wS7uFCzZC4=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-i9hZaVTZ8NBUbOftjj2dBlr7jV4Pz6/PnyTg7mTzZhM=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -1084,17 +1084,20 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     #vroomi-poster-sheet button:focus-visible { outline: .125rem solid var(--ink-main); outline-offset: .125rem; }
     #vroomi-poster-sheet #vps-tog-privacy,
+    #vroomi-poster-sheet #vps-tog-story-stats,
     #vroomi-poster-sheet #vps-tog-story-money {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding-inline: .75rem;
       width: 100%;
-      font-size: 1rem;
+      font-size: .95rem;
     }
     #vps-tog-privacy span,
-    #vps-tog-story-money span { display: flex; align-items: center; gap: .4rem; }
+    #vps-tog-story-stats span,
+    #vps-tog-story-money span { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; }
     #vps-tog-privacy span::after,
+    #vps-tog-story-stats span::after,
     #vps-tog-story-money span::after {
       content: "";
       width: 2.4rem;
@@ -1104,6 +1107,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       background: radial-gradient(circle at 27% 50%, currentColor .43rem, transparent .46rem);
     }
     #vps-tog-privacy[aria-checked="true"] span::after,
+    #vps-tog-story-stats[aria-checked="true"] span::after,
     #vps-tog-story-money[aria-checked="true"] span::after {
       background: radial-gradient(circle at 73% 50%, currentColor .43rem, transparent .46rem);
     }
@@ -20780,7 +20784,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.6').toUpperCase(),
+                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.7').toUpperCase(),
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,
@@ -20900,32 +20904,44 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return safe;
       }
 
-      // V3.2.7 Privacy-First Story Card sanitizer: strict non-PII allowlist; strips all baht fields when hideAmounts is true.
-      function storyPosterView(row, hideAmounts) {
+      // V3.2.7 Privacy-First Story Card sanitizer: strict non-PII allowlist; independently strips stats/money fields.
+      function storyPosterView(row, privacyOpts) {
+        const showStats = typeof privacyOpts === 'object' && privacyOpts !== null
+          ? Boolean(privacyOpts.showStats)
+          : true;
+        const showMoney = typeof privacyOpts === 'object' && privacyOpts !== null
+          ? Boolean(privacyOpts.showMoney)
+          : !Boolean(privacyOpts);
         const safe = {
           dateIso: coachDate(row.dateIso) ? row.dateIso : todayISO(),
           monthThai: typeof row.monthThai === 'string' ? row.monthThai : '',
           vehicleLabel: row.vehicleLabel === 'มอเตอร์ไซค์ / ไรเดอร์' ? 'มอเตอร์ไซค์ / ไรเดอร์' : 'รถยนต์รับจ้าง',
           mascots: row.mascots === MOTO_MASCOT_SRCS ? MOTO_MASCOT_SRCS : MASCOT_SRCS,
-          recordedDays: Math.max(0, Math.round(coachNumber(row.recordedDays, 0) || 0)),
-          totalShifts: Math.max(0, Math.round(coachNumber(row.totalShifts, 0) || 0)),
-          totalKm: Math.max(0, coachNumber(row.totalKm, 0) || 0),
-          totalHrs: Math.max(0, coachNumber(row.totalHrs, 0) || 0),
-          avgKmPerDay: Math.max(0, coachNumber(row.avgKmPerDay, 0) || 0),
-          monthDrivingDays: Math.max(0, Math.round(coachNumber(row.monthDrivingDays, 0) || 0)),
-          monthRestDays: Math.max(0, Math.round(coachNumber(row.monthRestDays, 0) || 0)),
-          daysElapsed: Math.max(1, Math.round(coachNumber(row.daysElapsed, 1) || 1)),
-          goalHitDays: Math.max(0, Math.round(coachNumber(row.goalHitDays, 0) || 0)),
-          progressPct: row.progressPct === null ? null : Math.max(0, Math.round(coachNumber(row.progressPct, 0) || 0)),
-          progressMode: ['saving', 'goal', 'days'].includes(row.progressMode) ? row.progressMode : 'days',
-          hideAmounts: Boolean(hideAmounts)
+          showStats,
+          showMoney
         };
-        if (hideAmounts) return safe;
-        safe.savedBaht = coachNumber(row.savedBaht, 0) || 0;
-        safe.savingTargetBaht = Math.max(0, coachNumber(row.savingTargetBaht, 0) || 0);
-        safe.monthNetProfit = coachNumber(row.monthNetProfit, 0) || 0;
-        safe.avgProfitPerKm = coachNumber(row.avgProfitPerKm, 0) || 0;
-        safe.avgProfitPerDay = coachNumber(row.avgProfitPerDay, 0) || 0;
+        if (showStats) {
+          safe.recordedDays = Math.max(0, Math.round(coachNumber(row.recordedDays, 0) || 0));
+          safe.totalShifts = Math.max(0, Math.round(coachNumber(row.totalShifts, 0) || 0));
+          safe.totalKm = Math.max(0, coachNumber(row.totalKm, 0) || 0);
+          safe.totalHrs = Math.max(0, coachNumber(row.totalHrs, 0) || 0);
+          safe.avgKmPerDay = Math.max(0, coachNumber(row.avgKmPerDay, 0) || 0);
+          safe.monthDrivingDays = Math.max(0, Math.round(coachNumber(row.monthDrivingDays, 0) || 0));
+          safe.monthShifts = Math.max(0, Math.round(coachNumber(row.monthShifts, 0) || 0));
+          safe.confirmedRestDays = Math.max(0, Math.round(coachNumber(row.confirmedRestDays, 0) || 0));
+          safe.goalHitDays = Math.max(0, Math.round(coachNumber(row.goalHitDays, 0) || 0));
+          safe.progressPct = row.progressPct === null ? null : Math.max(0, Math.round(coachNumber(row.progressPct, 0) || 0));
+          safe.progressMode = ['saving', 'goal', 'days'].includes(row.progressMode) ? row.progressMode : 'days';
+        }
+        if (showMoney) {
+          safe.savedBaht = coachNumber(row.savedBaht, 0) || 0;
+          safe.savingTargetBaht = Math.max(0, coachNumber(row.savingTargetBaht, 0) || 0);
+          safe.monthNetProfit = coachNumber(row.monthNetProfit, 0) || 0;
+          safe.avgProfitPerKm = coachNumber(row.avgProfitPerKm, 0) || 0;
+          safe.avgProfitPerDay = coachNumber(row.avgProfitPerDay, 0) || 0;
+          safe.hasMonthDriving = Boolean(row.hasMonthDriving);
+          safe.hasRecordedKm = Boolean(row.hasRecordedKm);
+        }
         return safe;
       }
 
@@ -20954,12 +20970,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           const monthDays = drivingDaysAll.filter((d) => d.isoDate && d.isoDate.startsWith(curMonth + '-') && d.isoDate <= today);
           const monthDrivingDays = monthDays.length;
-          const daysElapsed = Math.max(1, Number(today.slice(8, 10)) || 1);
+          const monthShifts = monthDays.reduce((s, d) => s + (Number(d.shiftCount) || 0), 0);
           const monthDaySet = new Set(monthDays.map((d) => d.isoDate));
-          const markedRestDays = Object.keys(config.restDays || {}).filter(
+          // Strictly count ONLY user-confirmed rest days; NEVER infer unlogged calendar days as rest days.
+          const confirmedRestDays = Object.keys(config.restDays || {}).filter(
             (iso) => config.restDays[iso] && iso.startsWith(curMonth + '-') && iso <= today && !monthDaySet.has(iso)
           ).length;
-          const monthRestDays = Math.max(markedRestDays, Math.max(0, daysElapsed - monthDrivingDays));
 
           const monthNetProfit = monthDays.reduce((s, d) => s + (Number(d.netProfit) || 0), 0);
           const totalNetAll = drivingDaysAll.reduce((s, d) => s + (Number(d.netProfit) || 0), 0);
@@ -21024,8 +21040,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
             totalHrs,
             avgKmPerDay,
             monthDrivingDays,
-            monthRestDays,
-            daysElapsed,
+            monthShifts,
+            confirmedRestDays,
             goalHitDays,
             progressPct,
             progressMode,
@@ -21033,7 +21049,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             savingTargetBaht,
             monthNetProfit,
             avgProfitPerKm,
-            avgProfitPerDay
+            avgProfitPerDay,
+            hasMonthDriving: monthDrivingDays > 0,
+            hasRecordedKm: totalKm > 0
           }, hideAmounts);
         }
         const dateIso = el.inpDate.value || todayISO();
@@ -23959,7 +23977,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-9sn4PBWh/W9/QJUsox4EuF+EePbnPyBqLkVDf4FT190=';
+          module.integrity = 'sha256-i9hZaVTZ8NBUbOftjj2dBlr7jV4Pz6/PnyTg7mTzZhM=';
           module.onerror = () => { clearLoading(); if (typeof showToast === 'function') showToast('โหลดหน้าชีวิตไม่สำเร็จ กรุณาลองอีกครั้ง', true); };
           module.onload = () => {
             clearLoading(); if (!workspaceActive()) return; ld = 1;
@@ -24176,8 +24194,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <button id="vps-tog-privacy" type="button" role="switch" aria-checked="false" class="vps-chip mb-3">
         ซ่อนยอดเงินก่อนแชร์ <span aria-hidden="true">ปิด</span>
       </button>
+      <button id="vps-tog-story-stats" type="button" role="switch" aria-checked="true" class="vps-chip active mb-2" hidden>
+        แสดงสถิติ (ระยะทาง/วัน/เป้าหมาย) <span aria-hidden="true">เปิด</span>
+      </button>
       <button id="vps-tog-story-money" type="button" role="switch" aria-checked="false" class="vps-chip mb-3" hidden>
-        แสดงยอดเงินบาทบนการ์ด <span aria-hidden="true">ปิด</span>
+        แสดงยอดเงินบาท <span aria-hidden="true">ปิด</span>
       </button>
 
       <!-- Rendered 4:5 Poster Image Preview (Long-pressable on Mobile!) -->
@@ -24734,7 +24755,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       let vpsMode = 'shift';     // 'shift' | 'oil' | 'story'
       let vpsTheme = 'dark';     // 'dark' | 'light' | 'special'
       let vpsStoryTheme = 'builder'; // 'builder' | 'kilometers' | 'worklife'
-      let vpsStoryShowMoney = false; // Privacy-first default: hide all baht amounts
+      let vpsStoryShowStats = true;  // Privacy switch 1 default: ON
+      let vpsStoryShowMoney = false; // Privacy switch 2 default: OFF (always reset on open)
       let vpsRatio = '4:5';      // '4:5' (1080x1350 Feed) | '9:16' (1080x1920 Story)
       let vpsMascot = true;
       let vpsPrivacy = false;
@@ -24999,10 +25021,31 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return lines.length;
       }
 
+      function drawWrappedQuoteCentered(ctx, text, cx, y, maxW, lineH) {
+        const words = text.split(' ');
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          const test = cur ? cur + ' ' + w : w;
+          if (ctx.measureText(test).width > maxW && cur) {
+            lines.push(cur);
+            cur = w;
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+        ctx.textAlign = 'center';
+        lines.forEach((ln, idx) => ctx.fillText(ln, cx, y + idx * lineH, maxW));
+        ctx.textAlign = 'left';
+        return lines.length;
+      }
+
       async function drawStoryShareCard(epoch) {
         const themeCfg = STORY_CARD_THEMES[vpsStoryTheme] || STORY_CARD_THEMES.builder;
-        const hideAmounts = !vpsStoryShowMoney;
-        const data = window.__VROOMI_GET_POSTER_DATA__('story', hideAmounts);
+        const showStats = Boolean(vpsStoryShowStats);
+        const showMoney = Boolean(vpsStoryShowMoney);
+        const data = window.__VROOMI_GET_POSTER_DATA__('story', { showStats, showMoney });
         if (!data) throw new Error('No story poster data');
 
         const filename = `vroomi-story-${themeCfg.id}.png`;
@@ -25020,11 +25063,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (epoch !== cardRenderEpoch) return;
         }
 
-        // Cozy Vroomi palette per theme (locked Design System tokens: Emerald / Cream / Sage / Honey)
         const isBuilder = themeCfg.id === 'builder';
         const isKm = themeCfg.id === 'kilometers';
         const isWorklife = themeCfg.id === 'worklife';
 
+        // 1. Cozy Vroomi Background
         if (isBuilder) {
           const grad = ctx.createLinearGradient(0, 0, W, H);
           grad.addColorStop(0, '#133B29');
@@ -25040,7 +25083,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         } else if (isKm) {
           ctx.fillStyle = '#faf7f2';
           ctx.fillRect(0, 0, W, H);
-          // Subtle cozy milestone road curve in warm sage
           ctx.save();
           ctx.beginPath();
           ctx.arc(W * 0.88, 220, 430, Math.PI * 0.55, Math.PI * 1.35);
@@ -25075,13 +25117,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const muted = '#75685c';
         const sage = '#2f7d5b';
         const sageSoft = '#eaf5ef';
-        const honey = '#d5a855';
         const honeySoft = '#fdf4e3';
 
         ctx.save();
         if (isStory) ctx.translate(0, yOff);
 
-        // Theme Pill Badge
+        // Top Theme Pill Badge
         ctx.font = `800 25px ${fontMain}`;
         const pillW = Math.min(W - 320, Math.max(300, ctx.measureText(themeCfg.title).width + 64));
         roundRectPath(ctx, 64, 58, pillW, 56, 28);
@@ -25093,12 +25134,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         ctx.fillStyle = isBuilder ? '#f3d180' : '#175438';
         ctx.fillText(themeCfg.title, 96, 95);
 
-        // Date / Month subtitle
+        // Date subtitle
         const dt = parseISO(data.dateIso) || pickerToday();
         const thaiDateStr = `${dt.getDate()} ${TH_MONTHS[dt.getMonth()]} ${dt.getFullYear() + 543}`;
         ctx.fillStyle = topMuted;
         ctx.font = `600 25px ${fontMain}`;
-        ctx.fillText(`${thaiDateStr}  •  ${themeCfg.badge}`, 68, 156, W - 310);
+        const subtitleTxt = (!data.showStats && !data.showMoney)
+          ? thaiDateStr
+          : `${thaiDateStr}  •  ${themeCfg.badge}`;
+        ctx.fillText(subtitleTxt, 68, 156, W - 310);
 
         // Optional Mascot Avatar Badge (Top Right)
         if (vpsMascot && data.mascots) {
@@ -25120,199 +25164,293 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
 
-        // Inspirational Quote Block
-        ctx.fillStyle = topInk;
-        ctx.font = `800 44px ${fontMain}`;
-        drawWrappedQuote(ctx, `“${themeCfg.quote}”`, 68, 250, W - 136, 62);
+        // === STATE 4: Stats OFF / Money OFF (Pure Quote Card — Balanced across all 3 themes) ===
+        if (!data.showStats && !data.showMoney) {
+          drawStitchedCard(ctx, 64, 310, W - 128, 720, 46, cardBg, cardBorder, false);
 
-        // Main Hero Card
-        drawStitchedCard(ctx, 64, 386, W - 128, 356, 40, cardBg, cardBorder, false);
+          // Decorative Cozy Quote Accent
+          ctx.fillStyle = isBuilder ? '#d5a855' : '#489b75';
+          ctx.font = `900 120px ${fontMain}`;
+          ctx.textAlign = 'center';
+          ctx.fillText('“', W / 2, 468);
 
-        if (isBuilder) {
-          // Theme 1: วัยรุ่นสร้างตัว (Goal / Savings Progress)
-          const hasPct = data.progressPct !== null;
-          const heroLabel = data.progressMode === 'saving'
-            ? 'ความคืบหน้าเป้าออมเดือนนี้'
-            : (data.progressMode === 'goal' ? 'ความสม่ำเสมอตามเป้าวิ่งเดือนนี้' : 'วินัยการจดบันทึกสร้างอนาคต');
-          const heroVal = hasPct ? `${data.progressPct}%` : `${data.recordedDays} วัน`;
+          // Large Centered Quote
+          ctx.fillStyle = '#175438';
+          ctx.font = `800 54px ${fontMain}`;
+          const lines = drawWrappedQuoteCentered(ctx, themeCfg.quote, W / 2, 560, W - 240, 82);
+
+          // Accent divider bar
+          const divY = 560 + lines * 82 + 46;
+          roundRectPath(ctx, W / 2 - 72, divY, 144, 8, 4);
+          ctx.fillStyle = isBuilder ? '#e6c174' : '#489b75';
+          ctx.fill();
+
+          // Calm closing message (zero ledger numbers, zero baht)
+          const calmClosing = isBuilder
+            ? 'ค่อยๆ ก้าวไปข้างหน้าในจังหวะของตัวเอง'
+            : (isKm ? 'ขอให้ทุกเส้นทางปลอดภัยและราบรื่น' : 'ดูแลตัวเองและพักผ่อนให้เต็มใจเสมอ');
+          ctx.fillStyle = muted;
+          ctx.font = `600 28px ${fontMain}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(calmClosing, W / 2, divY + 72, W - 220);
+          ctx.textAlign = 'left';
+        }
+        // === STATE 3: Stats OFF / Money ON (Quote + Voluntary Money ONLY — zero distance/days/%) ===
+        else if (!data.showStats && data.showMoney) {
+          ctx.fillStyle = topInk;
+          ctx.font = `800 46px ${fontMain}`;
+          drawWrappedQuote(ctx, `“${themeCfg.quote}”`, 68, 258, W - 136, 66);
+
+          drawStitchedCard(ctx, 64, 420, W - 128, 480, 44, cardBg, cardBorder, false);
+
+          let moneyLabel = `กำไรสุทธิสะสมเดือน ${data.monthThai}`;
+          let moneyVal = fmtBahtPlain(data.monthNetProfit);
+          let moneySub = 'แสดงเฉพาะยอดเงินตามที่ผู้ใช้เลือกเปิดเอง';
+          if (isBuilder) {
+            if (data.savingTargetBaht > 0 || data.savedBaht > 0) {
+              moneyLabel = `เงินออมที่บันทึกเดือน ${data.monthThai}`;
+              moneyVal = fmtBahtPlain(data.savedBaht);
+              moneySub = data.savingTargetBaht > 0
+                ? `เป้าหมายเงินออมเดือนนี้ ${fmtBahtPlain(data.savingTargetBaht)}`
+                : 'เงินออมที่แยกเก็บไว้ในสมุดชีวิต';
+            }
+          } else if (isWorklife) {
+            moneyLabel = data.hasMonthDriving
+              ? `กำไรเฉลี่ยต่อวันที่บันทึก (${data.monthThai})`
+              : `กำไรสุทธิสะสมเดือน ${data.monthThai}`;
+            moneyVal = data.hasMonthDriving ? fmtBahtPlain(data.avgProfitPerDay) : fmtBahtPlain(data.monthNetProfit);
+            moneySub = 'ทำงานอย่างพอดี ดูแลตัวเองให้สบายใจ';
+          }
 
           ctx.fillStyle = muted;
-          ctx.font = `700 27px ${fontMain}`;
-          ctx.fillText(heroLabel, 112, 452);
+          ctx.font = `700 28px ${fontMain}`;
+          ctx.fillText(moneyLabel, 112, 504, W - 224);
 
           ctx.fillStyle = '#175438';
           ctx.font = `900 112px ${fontMain}`;
-          ctx.fillText(heroVal, 108, 580, W - 216);
+          ctx.fillText(moneyVal, 108, 650, W - 216);
 
-          // Progress track
-          const barX = 112, barY = 626, barW = W - 224, barH = 30;
-          roundRectPath(ctx, barX, barY, barW, barH, 15);
-          ctx.fillStyle = '#e7ded0';
-          ctx.fill();
-          const fillRatio = hasPct
-            ? Math.max(0.05, Math.min(1, data.progressPct / 100))
-            : Math.max(0.08, Math.min(1, data.recordedDays / 30));
-          roundRectPath(ctx, barX, barY, Math.round(barW * fillRatio), barH, 15);
-          ctx.fillStyle = '#489b75';
-          ctx.fill();
-
-          ctx.fillStyle = sage;
-          ctx.font = `700 24px ${fontMain}`;
-          const subLine = hideAmounts
-            ? 'ซ่อนยอดเงินบาททั้งหมด • เน้นความสม่ำเสมอ'
-            : (data.savingTargetBaht > 0
-              ? `ออมแล้ว ${fmtBahtPlain(data.savedBaht)} / เป้า ${fmtBahtPlain(data.savingTargetBaht)}`
-              : `กำไรสุทธิสะสมเดือนนี้ ${fmtBahtPlain(data.monthNetProfit)}`);
-          ctx.fillText(subLine, 112, 704, W - 224);
-
-          // 3 KPI Tiles
-          const tileY = 776, tileH = 178, gap = 22, tileW = (W - 128 - gap * 2) / 3;
-          const tiles = [
-            { lbl: 'วันที่บันทึก', val: `${data.recordedDays} วัน` },
-            { lbl: 'รอบวิ่งสะสม', val: `${data.totalShifts} รอบ` },
-            { lbl: 'โหมดส่วนตัว', val: hideAmounts ? 'ซ่อนยอดเงิน' : 'แสดงยอด' }
-          ];
-          tiles.forEach((t, idx) => {
-            const tx = 64 + idx * (tileW + gap);
-            drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, false);
-            ctx.fillStyle = muted;
-            ctx.font = `600 24px ${fontMain}`;
-            ctx.fillText(t.lbl, tx + 26, tileY + 58);
-            ctx.fillStyle = ink;
-            ctx.font = `800 40px ${fontMain}`;
-            ctx.fillText(t.val, tx + 26, tileY + 126, tileW - 52);
-          });
-
-          // Bottom Story Note Card
-          drawStitchedCard(ctx, 64, 984, W - 128, 174, 34, cardBg, cardBorder, false);
-          ctx.fillStyle = '#175438';
-          ctx.font = `800 28px ${fontMain}`;
-          ctx.fillText('ก้าวเล็กๆ ที่บันทึกไว้ทุกวัน มีความหมายเสมอ', 108, 1052, W - 216);
-          ctx.fillStyle = muted;
-          ctx.font = `600 24px ${fontMain}`;
-          ctx.fillText(
-            hideAmounts
-              ? `${data.vehicleLabel} • เก็บข้อมูลจริงบนเครื่อง ไม่เปิดเผยยอดเงิน`
-              : `${data.vehicleLabel} • แสดงยอดเงินตามที่ผู้ใช้เลือกเปิดเอง`,
-            108, 1106, W - 216
-          );
-        } else if (isKm) {
-          // Theme 2: ทุกกิโลเมตรมีความหมาย (Cumulative Distance & Recorded Days)
-          const kmLabel = `${Math.round(data.totalKm).toLocaleString('th-TH')} กม.`;
-          const hrsVal = Number(data.totalHrs) || 0;
-          const hrsLabel = hrsVal > 0
-            ? `${(Number.isInteger(hrsVal) ? String(hrsVal) : hrsVal.toFixed(1).replace(/\.0$/, ''))} ชม.`
-            : `${data.totalShifts} รอบ`;
-
-          ctx.fillStyle = muted;
-          ctx.font = `700 27px ${fontMain}`;
-          ctx.fillText('ระยะทางสะสมที่บันทึกไว้', 112, 452);
-
-          ctx.fillStyle = '#175438';
-          ctx.font = `900 112px ${fontMain}`;
-          ctx.fillText(kmLabel, 108, 584, W - 216);
-
-          roundRectPath(ctx, 112, 634, 650, 56, 28);
+          roundRectPath(ctx, 112, 706, W - 224, 62, 31);
           ctx.fillStyle = sageSoft;
           ctx.fill();
           ctx.fillStyle = sage;
           ctx.font = `700 25px ${fontMain}`;
-          ctx.fillText(
-            hideAmounts
-              ? `บันทึกแล้ว ${data.recordedDays} วัน • ซ่อนยอดเงินทั้งหมด`
-              : `เฉลี่ยต่อกิโลเมตร ${data.totalKm > 0 ? fmtBahtPlain(data.avgProfitPerKm) + '/กม.' : '—'}`,
-            142, 671, 600
-          );
+          ctx.fillText(moneySub, 142, 745, W - 284);
 
-          const tileY = 776, tileH = 178, gap = 22, tileW = (W - 128 - gap * 2) / 3;
-          const tiles = [
-            { lbl: 'จำนวนวันที่บันทึก', val: `${data.recordedDays} วัน` },
-            { lbl: 'เฉลี่ยต่อวัน', val: `${Math.round(data.avgKmPerDay).toLocaleString('th-TH')} กม.` },
-            { lbl: hrsVal > 0 ? 'ชั่วโมงทำงาน' : 'รอบที่บันทึก', val: hrsLabel }
-          ];
-          tiles.forEach((t, idx) => {
-            const tx = 64 + idx * (tileW + gap);
-            drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, false);
+          ctx.fillStyle = muted;
+          ctx.font = `600 24px ${fontMain}`;
+          ctx.fillText(`${data.vehicleLabel} • ซ่อนสถิติระยะทางและจำนวนวัน`, 112, 842, W - 224);
+
+          drawStitchedCard(ctx, 64, 940, W - 128, 174, 34, cardBg, cardBorder, false);
+          ctx.fillStyle = ink;
+          ctx.font = `800 28px ${fontMain}`;
+          ctx.fillText('คำคมพร้อมยอดเงินตามที่เลือกแชร์', 108, 1008, W - 216);
+          ctx.fillStyle = muted;
+          ctx.font = `600 24px ${fontMain}`;
+          ctx.fillText('ปรับเปิด–ปิดสถิติหรือยอดเงินได้อิสระก่อนบันทึกภาพ', 108, 1062, W - 216);
+        }
+        // === STATES 1 & 2: Stats ON (Money OFF = Default Standard | Money ON = Full) ===
+        else {
+          ctx.fillStyle = topInk;
+          ctx.font = `800 44px ${fontMain}`;
+          drawWrappedQuote(ctx, `“${themeCfg.quote}”`, 68, 250, W - 136, 62);
+
+          drawStitchedCard(ctx, 64, 386, W - 128, 356, 40, cardBg, cardBorder, false);
+
+          if (isBuilder) {
+            // Theme 1: วัยรุ่นสร้างตัว (Honest Goal / Savings Progress — zero fake %)
+            const hasPct = data.progressPct !== null;
+            const hasData = data.recordedDays > 0 || hasPct;
+            const heroLabel = data.progressMode === 'saving'
+              ? 'ความคืบหน้าเป้าออมเดือนนี้'
+              : (data.progressMode === 'goal' ? 'ความสม่ำเสมอตามเป้าวิ่งเดือนนี้' : 'วันที่บันทึกการขับรถ');
+            const heroVal = hasPct ? `${data.progressPct}%` : (hasData ? `${data.recordedDays} วัน` : 'เริ่มต้นก้าวแรก');
+
+            ctx.fillStyle = muted;
+            ctx.font = `700 27px ${fontMain}`;
+            ctx.fillText(heroLabel, 112, 452);
+
+            ctx.fillStyle = '#175438';
+            ctx.font = `900 ${hasData ? 112 : 76}px ${fontMain}`;
+            ctx.fillText(heroVal, 108, 578, W - 216);
+
+            // Show progress bar ONLY when a real target % exists (never fake %)
+            if (hasPct) {
+              const barX = 112, barY = 624, barW = W - 224, barH = 28;
+              roundRectPath(ctx, barX, barY, barW, barH, 14);
+              ctx.fillStyle = '#e7ded0';
+              ctx.fill();
+              const fillRatio = Math.max(0.04, Math.min(1, data.progressPct / 100));
+              roundRectPath(ctx, barX, barY, Math.round(barW * fillRatio), barH, 14);
+              ctx.fillStyle = '#489b75';
+              ctx.fill();
+            }
+
+            ctx.fillStyle = sage;
+            ctx.font = `700 24px ${fontMain}`;
+            const subLine = !data.showMoney
+              ? (hasData ? 'ซ่อนยอดเงินบาททั้งหมด • เน้นความสม่ำเสมอ' : 'ยังไม่มีรายการในสมุด • พร้อมเริ่มจดวันนี้')
+              : (data.savingTargetBaht > 0
+                ? `ออมแล้ว ${fmtBahtPlain(data.savedBaht)} / เป้า ${fmtBahtPlain(data.savingTargetBaht)}`
+                : `กำไรสุทธิสะสมเดือนนี้ ${fmtBahtPlain(data.monthNetProfit)}`);
+            ctx.fillText(subLine, 112, hasPct ? 702 : 668, W - 224);
+
+            const tileY = 776, tileH = 178, gap = 22, tileW = (W - 128 - gap * 2) / 3;
+            const tiles = [
+              { lbl: 'วันที่บันทึกการขับรถ', val: `${data.recordedDays} วัน` },
+              { lbl: 'รอบวิ่งที่บันทึก', val: `${data.totalShifts} รอบ` },
+              { lbl: 'โหมดส่วนตัว', val: data.showMoney ? 'แสดงยอดเงิน' : 'ซ่อนยอดเงิน' }
+            ];
+            tiles.forEach((t, idx) => {
+              const tx = 64 + idx * (tileW + gap);
+              drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, false);
+              ctx.fillStyle = muted;
+              ctx.font = `600 22px ${fontMain}`;
+              ctx.fillText(t.lbl, tx + 24, tileY + 58, tileW - 48);
+              ctx.fillStyle = ink;
+              ctx.font = `800 38px ${fontMain}`;
+              ctx.fillText(t.val, tx + 24, tileY + 126, tileW - 48);
+            });
+
+            drawStitchedCard(ctx, 64, 984, W - 128, 174, 34, cardBg, cardBorder, false);
+            ctx.fillStyle = '#175438';
+            ctx.font = `800 28px ${fontMain}`;
+            ctx.fillText('ก้าวเล็กๆ ที่บันทึกไว้ทุกวัน มีความหมายเสมอ', 108, 1052, W - 216);
             ctx.fillStyle = muted;
             ctx.font = `600 24px ${fontMain}`;
-            ctx.fillText(t.lbl, tx + 26, tileY + 58);
-            ctx.fillStyle = ink;
-            ctx.font = `800 40px ${fontMain}`;
-            ctx.fillText(t.val, tx + 26, tileY + 126, tileW - 52);
-          });
+            ctx.fillText(
+              data.showMoney
+                ? `${data.vehicleLabel} • แสดงยอดเงินตามที่ผู้ใช้เลือกเปิดเอง`
+                : `${data.vehicleLabel} • ข้อมูลบันทึกจริง ไม่เปิดเผยยอดเงิน`,
+              108, 1106, W - 216
+            );
+          } else if (isKm) {
+            // Theme 2: ทุกกิโลเมตรมีความหมาย (Cumulative Distance & Recorded Days)
+            const hasKm = data.totalKm > 0;
+            const kmLabel = hasKm ? `${Math.round(data.totalKm).toLocaleString('th-TH')} กม.` : '0 กม.';
+            const hrsVal = Number(data.totalHrs) || 0;
+            const hrsLabel = hrsVal > 0
+              ? `${(Number.isInteger(hrsVal) ? String(hrsVal) : hrsVal.toFixed(1).replace(/\.0$/, ''))} ชม.`
+              : `${data.totalShifts} รอบ`;
 
-          drawStitchedCard(ctx, 64, 984, W - 128, 174, 34, cardBg, cardBorder, false);
-          ctx.fillStyle = ink;
-          ctx.font = `800 28px ${fontMain}`;
-          ctx.fillText('ทุกเส้นทางที่ผ่าน คือประสบการณ์และเรื่องราวของเรา', 108, 1052, W - 216);
-          ctx.fillStyle = muted;
-          ctx.font = `600 24px ${fontMain}`;
-          ctx.fillText(
-            hideAmounts
-              ? `${data.vehicleLabel} • แชร์ความภูมิใจโดยไม่เปิดเผยตัวเลขเงิน`
-              : `${data.vehicleLabel} • กำไรสะสมเดือนนี้ ${fmtBahtPlain(data.monthNetProfit)}`,
-            108, 1106, W - 216
-          );
-        } else {
-          // Theme 3: ทำงานเพื่อใช้ชีวิต (Work / Rest Balance, Non-Competitive)
-          ctx.fillStyle = muted;
-          ctx.font = `700 27px ${fontMain}`;
-          ctx.fillText(`จังหวะชีวิตประจำเดือน ${data.monthThai}`, 112, 452);
+            ctx.fillStyle = muted;
+            ctx.font = `700 27px ${fontMain}`;
+            ctx.fillText('ระยะทางสะสมที่บันทึกไว้', 112, 452);
 
-          ctx.fillStyle = '#175438';
-          ctx.font = `900 76px ${fontMain}`;
-          ctx.fillText(`วิ่ง ${data.monthDrivingDays} วัน  ·  พัก ${data.monthRestDays} วัน`, 112, 564, W - 224);
+            ctx.fillStyle = '#175438';
+            ctx.font = `900 112px ${fontMain}`;
+            ctx.fillText(kmLabel, 108, 584, W - 216);
 
-          // Split balance bar (Sage = Driving Days, Honey = Rest Days)
-          const totalCycle = Math.max(1, data.monthDrivingDays + data.monthRestDays);
-          const driveRatio = data.monthDrivingDays / totalCycle;
-          const barX = 112, barY = 616, barW = W - 224, barH = 34;
-          roundRectPath(ctx, barX, barY, barW, barH, 17);
-          ctx.fillStyle = '#e6c174';
-          ctx.fill();
-          if (data.monthDrivingDays > 0) {
-            roundRectPath(ctx, barX, barY, Math.max(24, Math.round(barW * driveRatio)), barH, 17);
-            ctx.fillStyle = '#489b75';
+            roundRectPath(ctx, 112, 634, 680, 56, 28);
+            ctx.fillStyle = sageSoft;
             ctx.fill();
+            ctx.fillStyle = sage;
+            ctx.font = `700 24px ${fontMain}`;
+            ctx.fillText(
+              data.showMoney
+                ? `เฉลี่ยต่อกิโลเมตร ${data.hasRecordedKm ? fmtBahtPlain(data.avgProfitPerKm) + '/กม.' : '—'}`
+                : `วันที่บันทึกการขับรถ ${data.recordedDays} วัน • ซ่อนยอดเงินทั้งหมด`,
+              140, 671, 630
+            );
+
+            const tileY = 776, tileH = 178, gap = 22, tileW = (W - 128 - gap * 2) / 3;
+            const tiles = [
+              { lbl: 'วันที่บันทึกการขับรถ', val: `${data.recordedDays} วัน` },
+              { lbl: 'เฉลี่ยต่อวันที่บันทึก', val: hasKm ? `${Math.round(data.avgKmPerDay).toLocaleString('th-TH')} กม.` : '—' },
+              { lbl: hrsVal > 0 ? 'ชั่วโมงที่บันทึก' : 'รอบวิ่งที่บันทึก', val: hrsLabel }
+            ];
+            tiles.forEach((t, idx) => {
+              const tx = 64 + idx * (tileW + gap);
+              drawStitchedCard(ctx, tx, tileY, tileW, tileH, 30, cardBg, cardBorder, false);
+              ctx.fillStyle = muted;
+              ctx.font = `600 22px ${fontMain}`;
+              ctx.fillText(t.lbl, tx + 24, tileY + 58, tileW - 48);
+              ctx.fillStyle = ink;
+              ctx.font = `800 38px ${fontMain}`;
+              ctx.fillText(t.val, tx + 24, tileY + 126, tileW - 48);
+            });
+
+            drawStitchedCard(ctx, 64, 984, W - 128, 174, 34, cardBg, cardBorder, false);
+            ctx.fillStyle = ink;
+            ctx.font = `800 28px ${fontMain}`;
+            ctx.fillText('ทุกเส้นทางที่ผ่าน คือประสบการณ์และเรื่องราวของเรา', 108, 1052, W - 216);
+            ctx.fillStyle = muted;
+            ctx.font = `600 24px ${fontMain}`;
+            ctx.fillText(
+              data.showMoney
+                ? `${data.vehicleLabel} • กำไรสะสมเดือนนี้ ${fmtBahtPlain(data.monthNetProfit)}`
+                : `${data.vehicleLabel} • แชร์ความภูมิใจโดยไม่เปิดเผยตัวเลขเงิน`,
+              108, 1106, W - 216
+            );
+          } else {
+            // Theme 3: ทำงานเพื่อใช้ชีวิต (Honest Recorded Driving Days — NEVER infer unlogged days as rest days!)
+            const hasConfirmedRest = data.confirmedRestDays > 0;
+            ctx.fillStyle = muted;
+            ctx.font = `700 27px ${fontMain}`;
+            ctx.fillText(`จังหวะชีวิตประจำเดือน ${data.monthThai}`, 112, 452);
+
+            ctx.fillStyle = '#175438';
+            ctx.font = `900 ${hasConfirmedRest ? 66 : 74}px ${fontMain}`;
+            const worklifeHero = hasConfirmedRest
+              ? `ขับรถ ${data.monthDrivingDays} วัน · พักที่จด ${data.confirmedRestDays} วัน`
+              : (data.monthDrivingDays > 0
+                ? `วันที่บันทึกการขับรถ ${data.monthDrivingDays} วัน`
+                : 'เริ่มต้นดูแลจังหวะชีวิต');
+            ctx.fillText(worklifeHero, 112, 566, W - 224);
+
+            // Only show split Driving/Rest balance bar when user explicitly recorded rest days
+            if (hasConfirmedRest) {
+              const totalConfirmed = Math.max(1, data.monthDrivingDays + data.confirmedRestDays);
+              const driveRatio = data.monthDrivingDays / totalConfirmed;
+              const barX = 112, barY = 616, barW = W - 224, barH = 32;
+              roundRectPath(ctx, barX, barY, barW, barH, 16);
+              ctx.fillStyle = '#e6c174';
+              ctx.fill();
+              if (data.monthDrivingDays > 0) {
+                roundRectPath(ctx, barX, barY, Math.max(24, Math.round(barW * driveRatio)), barH, 16);
+                ctx.fillStyle = '#489b75';
+                ctx.fill();
+              }
+            }
+
+            ctx.fillStyle = muted;
+            ctx.font = `700 24px ${fontMain}`;
+            ctx.fillText(
+              data.showMoney
+                ? `เฉลี่ยต่อวันที่บันทึก ${data.hasMonthDriving ? fmtBahtPlain(data.avgProfitPerDay) : '—'} • ดูแลตัวเองเสมอ`
+                : 'ไม่เน้นแข่งยอดรายได้ • พักผ่อนให้เต็มใจในวันที่ต้องการ',
+              112, hasConfirmedRest ? 700 : 662, W - 224
+            );
+
+            // 2 Honest KPI Tiles (Never show unconfirmed/guessed rest days)
+            const tileY = 776, tileH = 178, gap = 24, tileW = (W - 128 - gap) / 2;
+            drawStitchedCard(ctx, 64, tileY, tileW, tileH, 32, sageSoft, '#c7e3d4', false);
+            ctx.fillStyle = '#175438';
+            ctx.font = `700 25px ${fontMain}`;
+            ctx.fillText('วันที่บันทึกการขับรถ', 96, tileY + 58, tileW - 64);
+            ctx.font = `900 54px ${fontMain}`;
+            ctx.fillText(`${data.monthDrivingDays} วัน`, 96, tileY + 134);
+
+            drawStitchedCard(ctx, 64 + tileW + gap, tileY, tileW, tileH, 32, honeySoft, '#edd7a8', false);
+            ctx.fillStyle = '#7a5210';
+            ctx.font = `700 25px ${fontMain}`;
+            ctx.fillText(hasConfirmedRest ? 'วันพักที่บันทึกไว้' : 'รอบวิ่งที่บันทึกเดือนนี้', 96 + tileW + gap, tileY + 58, tileW - 64);
+            ctx.font = `900 54px ${fontMain}`;
+            ctx.fillText(hasConfirmedRest ? `${data.confirmedRestDays} วัน` : `${data.monthShifts} รอบ`, 96 + tileW + gap, tileY + 134);
+
+            drawStitchedCard(ctx, 64, 984, W - 128, 174, 34, cardBg, cardBorder, false);
+            ctx.fillStyle = ink;
+            ctx.font = `800 28px ${fontMain}`;
+            ctx.fillText('สุขภาพและเวลาของเรามีค่าไม่แพ้ตัวเลขใดๆ', 108, 1052, W - 216);
+            ctx.fillStyle = muted;
+            ctx.font = `600 24px ${fontMain}`;
+            ctx.fillText(
+              data.showMoney
+                ? `แสดงข้อมูลจริงของเดือน ${data.monthThai} • แสดงยอดตามที่เลือก`
+                : `แสดงเฉพาะวันที่บันทึกจริง • โหมดซ่อนยอดเงิน`,
+              108, 1106, W - 216
+            );
           }
-
-          ctx.fillStyle = muted;
-          ctx.font = `700 24px ${fontMain}`;
-          ctx.fillText(
-            hideAmounts
-              ? 'ไม่เน้นแข่งยอดรายได้ • พักผ่อนให้เต็มใจในวันที่ต้องการ'
-              : `เฉลี่ยต่อวันวิ่ง ${data.monthDrivingDays > 0 ? fmtBahtPlain(data.avgProfitPerDay) : '—'} • ดูแลตัวเองเสมอ`,
-            112, 700, W - 224
-          );
-
-          // 2 Balance KPI Tiles
-          const tileY = 776, tileH = 178, gap = 24, tileW = (W - 128 - gap) / 2;
-          drawStitchedCard(ctx, 64, tileY, tileW, tileH, 32, sageSoft, '#c7e3d4', false);
-          ctx.fillStyle = '#175438';
-          ctx.font = `700 26px ${fontMain}`;
-          ctx.fillText('วันวิ่งงานเดือนนี้', 96, tileY + 58);
-          ctx.font = `900 56px ${fontMain}`;
-          ctx.fillText(`${data.monthDrivingDays} วัน`, 96, tileY + 134);
-
-          drawStitchedCard(ctx, 64 + tileW + gap, tileY, tileW, tileH, 32, honeySoft, '#edd7a8', false);
-          ctx.fillStyle = '#7a5210';
-          ctx.font = `700 26px ${fontMain}`;
-          ctx.fillText('วันพักผ่อนเดือนนี้', 96 + tileW + gap, tileY + 58);
-          ctx.font = `900 56px ${fontMain}`;
-          ctx.fillText(`${data.monthRestDays} วัน`, 96 + tileW + gap, tileY + 134);
-
-          drawStitchedCard(ctx, 64, 984, W - 128, 174, 34, cardBg, cardBorder, false);
-          ctx.fillStyle = ink;
-          ctx.font = `800 28px ${fontMain}`;
-          ctx.fillText('สุขภาพและเวลาของเรามีค่าไม่แพ้ตัวเลขใดๆ', 108, 1052, W - 216);
-          ctx.fillStyle = muted;
-          ctx.font = `600 24px ${fontMain}`;
-          ctx.fillText(
-            hideAmounts
-              ? `ผ่านไปแล้ว ${data.daysElapsed} วันในเดือนนี้ • โหมดซ่อนยอดเงิน`
-              : `ผ่านไปแล้ว ${data.daysElapsed} วันในเดือนนี้ • แสดงยอดตามที่เลือก`,
-            108, 1106, W - 216
-          );
         }
 
         // Polite Minimal Brand Watermark ONLY (zero Plus upsell / zero ad text)
@@ -25735,6 +25873,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
         const bMascot = document.getElementById('vps-tog-mascot');
         const bPriv = document.getElementById('vps-tog-privacy');
+        const bStoryStats = document.getElementById('vps-tog-story-stats');
         const bStoryMoney = document.getElementById('vps-tog-story-money');
         if (bMascot) {
           setCozyLabel(bMascot, vpsMascot ? '🚗 มีมาสคอต' : '✨ มินิมอล (ไม่มีรูป)');
@@ -25745,6 +25884,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
           bPriv.setAttribute('aria-checked', String(vpsPrivacy && !bPriv.hidden));
           bPriv.querySelector('span').textContent = vpsPrivacy ? 'เปิด' : 'ปิด';
           bPriv.classList.toggle('active', vpsPrivacy && vpsMode === 'shift');
+        }
+        if (bStoryStats) {
+          bStoryStats.hidden = bStoryStats.disabled = !isStoryMode;
+          bStoryStats.setAttribute('aria-checked', String(vpsStoryShowStats && isStoryMode));
+          bStoryStats.querySelector('span').textContent = vpsStoryShowStats ? 'เปิด' : 'ปิด';
+          bStoryStats.classList.toggle('active', vpsStoryShowStats && isStoryMode);
         }
         if (bStoryMoney) {
           bStoryMoney.hidden = bStoryMoney.disabled = !isStoryMode;
@@ -25772,7 +25917,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
         if (subEl) {
           subEl.textContent = isStoryMode
-            ? 'ฟรี 3 ธีม · ค่าเริ่มต้นซ่อนยอดเงินบาททั้งหมด เลือกเปิดเองได้'
+            ? 'ฟรี 3 ธีม · เลือกเปิด–ปิดสถิติและยอดเงินแยกอิสระได้'
             : 'ปรับโทนสี มาสคอต และสัดส่วนโพสต์/สตอรี่ได้ทันที';
         }
       }
@@ -25782,12 +25927,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
           window.dispatchEvent(new Event('vroomi:empty-card'));
           return;
         }
-        if (mode === 'story' && !window.__VROOMI_GET_POSTER_DATA__('story', true)) {
+        if (mode === 'story' && !window.__VROOMI_GET_POSTER_DATA__('story', { showStats: true, showMoney: false })) {
           window.dispatchEvent(new Event('vroomi:empty-card'));
           return;
         }
         vpsMode = mode;
-        if (mode === 'story') vpsStoryShowMoney = false; // Always default hide-money on open
+        // Always reset Money = OFF every time the card studio opens to prevent accidental sharing
+        vpsStoryShowMoney = false;
+        if (mode === 'story') vpsStoryShowStats = true;
         vpsTheme = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
         syncPosterButtons();
         renderEditorialPoster();
@@ -25826,6 +25973,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         function closePosterStudio() {
           backdrop?.classList.remove('open');
           ++cardRenderEpoch;
+          vpsStoryShowMoney = false;
           resetPosterOutput();
         }
         backdrop?.addEventListener('click', (e) => {
@@ -25845,6 +25993,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.getElementById('vps-mode-story')?.addEventListener('click', () => {
           if (vpsMode === 'story') return;
           vpsMode = 'story';
+          vpsStoryShowStats = true;
           vpsStoryShowMoney = false; // Privacy-first default every time entering Story mode
           syncPosterButtons();
           renderEditorialPoster();
@@ -25868,6 +26017,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
         });
         document.getElementById('vps-tog-privacy')?.addEventListener('click', () => {
           vpsPrivacy = !vpsPrivacy; syncPosterButtons(); renderEditorialPoster();
+        });
+        document.getElementById('vps-tog-story-stats')?.addEventListener('click', () => {
+          vpsStoryShowStats = !vpsStoryShowStats; syncPosterButtons(); renderEditorialPoster();
         });
         document.getElementById('vps-tog-story-money')?.addEventListener('click', () => {
           vpsStoryShowMoney = !vpsStoryShowMoney; syncPosterButtons(); renderEditorialPoster();

@@ -1829,7 +1829,7 @@ function mount(dr) {
     timer = setTimeout(clrT, 4000);
   }
 
-  function buildExportCard(m, isPlus, today) {
+  function buildExportCard(m, isPlus, today, days) {
     const card = bx('l-card l-export');
     const hd = bx(RC, el('h2', 'ส่งออกข้อมูลสมุดชีวิต'), pl('CSV / PDF', 'l-p-o'));
 
@@ -1897,7 +1897,7 @@ function mount(dr) {
         renderLifePrintSheet(sheet, m, month, today, {
           includeTransactions: Boolean(txChk.checked),
           includeNotes: Boolean(noteChk.checked)
-        });
+        }, days);
         if (!dr.active()) { clearLifePrint(); return; }
         document.body.classList.add('vroomi-life-print');
         showNotice('ในหน้าต่างพิมพ์ เลือกขนาด A4 แล้วบันทึกเป็น PDF');
@@ -1947,7 +1947,7 @@ function mount(dr) {
       ...(guide ? [guide] : []),
       ...buildHero(m, amount), profitChart(snap.days, today), buildIncomeCard(m), buildBudgetCard(m, today, bars), actions,
       buildPlusCard(m, Boolean(snap.plus), learned, today),
-      buildExportCard(m, Boolean(snap.plus), today),
+      buildExportCard(m, Boolean(snap.plus), today, snap.days),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     ], keepScroll, true);
     updateVisuals(amount, m.cash, bars, batchFrom);
