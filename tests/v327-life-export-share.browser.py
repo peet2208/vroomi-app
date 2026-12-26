@@ -401,12 +401,14 @@ def main():
                 summary_pdf = page.pdf(prefer_css_page_size=True, display_header_footer=False)
                 summary_pages = count_pdf_pages(summary_pdf)
                 record(
-                    f"Life PDF [{label}] summary stays 1-2 A4 pages with Weekly+Proportion SVGs & no private notes",
+                    f"Life PDF [{label}] summary stays 1 A4 page (no blank page 2) with Weekly+Proportion SVGs & no private notes",
                     summary_pdf.startswith(b"%PDF-")
-                    and (1 <= summary_pages <= 2)
+                    and (summary_pages == 1)
                     and has_weekly
                     and has_prop
                     and has_status_badge
+                    and ("ที่มาของรายรับ" in sheet_txt)
+                    and ("ที่มาของเงินเหลือใช้" in sheet_txt)
                     and ("SECRET_PERSONAL_NOTE" not in sheet_txt)
                     and ("PRIVATE_APPENDIX_NOTE_" not in sheet_txt),
                     f"pages={summary_pages}, bytes={len(summary_pdf)}",
@@ -448,12 +450,21 @@ def main():
                         and ("SECRET_PERSONAL_NOTE" not in tx_txt),
                         f"pages={app_pages}, styles={table_styles}",
                     )
+                elif label == "0 items":
+                    record(
+                        "Life PDF [0 items] empty appendix does NOT create blank page 2 (adaptive pagination)",
+                        app_pdf.startswith(b"%PDF-")
+                        and (app_pages == 1)
+                        and ("6. ตารางรายการรับ–จ่ายทั้งหมดในเดือน" in tx_txt)
+                        and ("ไม่มีรายการรับ–จ่ายในเดือนนี้" in tx_txt),
+                        f"pages={app_pages}",
+                    )
                 else:
                     record(
                         f"Life PDF [{label}] appendix renders cleanly with notes hidden",
                         app_pdf.startswith(b"%PDF-")
                         and ("SECRET_PERSONAL_NOTE" not in tx_txt)
-                        and ("5. ตารางรายการรับ–จ่ายทั้งหมดในเดือน" in tx_txt),
+                        and ("6. ตารางรายการรับ–จ่ายทั้งหมดในเดือน" in tx_txt),
                         f"pages={app_pages}",
                     )
                 page.evaluate("window.dispatchEvent(new Event('afterprint'))")
@@ -472,6 +483,164 @@ def main():
 
                 record(f"Life PDF [{label}] zero runtime errors", len(errors) == 0, str(errors))
                 ctx.close()
+
+            # =====================================================================
+            # GROUP 2B: MOBILE UAT SURGICAL FIX (Reconciliation ฿12,122.70 vs -฿3,677.30,
+            #           Weekly partial/future/coral/rounding, Wording P2, Verified & Historical)
+            # =====================================================================
+            ctx = browser.new_context(viewport={"width": 360, "height": 780})
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            setup_mocks(page)
+            uat_logs = [
+                {"id": 9101, "isoDate": "2026-12-03", "date": "3 ธ.ค. 69", "platform": "Grab", "payout": 3520.50, "tip": 0, "km": 150, "hours": 8, "energyCost": 350, "extra": 0, "wearCost": 50, "net": 3120.50, "cashFlow": 3170.50, "note": "", "fuelId": "g95"},
+                {"id": 9102, "isoDate": "2026-12-10", "date": "10 ธ.ค. 69", "platform": "Bolt", "payout": 4402.20, "tip": 0, "km": 180, "hours": 9, "energyCost": 350, "extra": 0, "wearCost": 50, "net": 4002.20, "cashFlow": 4052.20, "note": "", "fuelId": "g95"},
+                {"id": 9103, "isoDate": "2026-12-18", "date": "18 ธ.ค. 69", "platform": "Grab", "payout": 3600.00, "tip": 0, "km": 140, "hours": 7, "energyCost": 350, "extra": 0, "wearCost": 50, "net": 3200.00, "cashFlow": 3250.00, "note": "", "fuelId": "g95"},
+                {"id": 9104, "isoDate": "2026-12-24", "date": "24 ธ.ค. 69", "platform": "Grab", "payout": 2100.00, "tip": 0, "km": 100, "hours": 6, "energyCost": 250, "extra": 0, "wearCost": 50, "net": 1800.00, "cashFlow": 1850.00, "note": "", "fuelId": "g95"},
+            ]
+            uat_cfg = {
+                "fuelId": "g95", "price": 35, "eff": 14, "manualPrice": True,
+                "lifeGoal": {"home": 7000, "utilities": 3800, "saving": 5000},
+            }
+            uat_life = {
+                "version": 1,
+                "scope": "legacy",
+                "revision": "44444444-4444-4444-8444-444444444444",
+                "bills": [
+                    {
+                        "id": "55555555-5555-4555-8555-555555555551",
+                        "created": 1764547200000,
+                        "updated": 1764547200000,
+                        "versions": [
+                            {"name": "ค่าเช่าบ้าน", "amount": 700000, "day": 28, "start": "2026-12", "active": True, "category": "ที่พัก"}
+                        ],
+                    }
+                ],
+                "entries": [],
+            }
+            seed_page(page, uat_logs, uat_cfg, uat_life)
+            page.goto(base_url + "/?plus=preview", wait_until="networkidle")
+            page.evaluate("() => { window.print = () => {}; }")
+            page.click("#tab-btn-life")
+            page.wait_for_selector("#life-btn-print-pdf")
+            page.click("#life-btn-print-pdf")
+
+            uat_txt = page.locator("#life-print-sheet").inner_text()
+            svg_info = page.evaluate(
+                """() => {
+                    const svg = document.querySelector('#life-print-sheet svg.lp-svg-weekly');
+                    return {
+                        text: svg ? svg.textContent : '',
+                        futureCount: svg ? svg.querySelectorAll('[data-week-status="future"]').length : 0,
+                        partialCount: svg ? svg.querySelectorAll('[data-week-status="partial"]').length : 0,
+                        reconRows: [...document.querySelectorAll('#life-print-sheet .lp-recon-table tbody tr')].map(r => r.dataset.reconId)
+                    };
+                }"""
+            )
+            uat_pdf = page.pdf(prefer_css_page_size=True, display_header_footer=False)
+            uat_pages = count_pdf_pages(uat_pdf)
+            record(
+                "Life PDF [Mobile UAT ฿12,122.70 vs -฿3,677.30] Reconciliation Box explains ฿15,800 from real model in 1 A4 page",
+                (uat_pages == 1)
+                and ("฿12,122.70" in uat_txt)
+                and ("-฿3,677.30" in uat_txt)
+                and ("-฿7,000" in uat_txt)
+                and ("-฿3,800" in uat_txt)
+                and ("-฿5,000" in uat_txt)
+                and ("pendingBills" in svg_info["reconRows"])
+                and ("budgetBills" in svg_info["reconRows"])
+                and ("savingGoal" in svg_info["reconRows"]),
+                f"pages={uat_pages}, reconRows={svg_info['reconRows']}",
+            )
+            record(
+                "Life PDF [Mobile UAT] Weekly SVG separates partial week & future period ('ยังไม่ถึงช่วงเวลา') with rounding note",
+                svg_info["futureCount"] == 1
+                and svg_info["partialCount"] == 1
+                and ("ยังไม่ถึงช่วงเวลา" in svg_info["text"])
+                and ("ยังไม่ถึงกำหนด" not in uat_txt)
+                and ("ยังไม่ครบช่วง" in svg_info["text"])
+                and ("ปัดเป็นบาทเต็ม" in uat_txt)
+                and ("฿12,122.70" in svg_info["text"]),
+                f"future={svg_info['futureCount']}, partial={svg_info['partialCount']}",
+            )
+            record(
+                "Life PDF [Mobile UAT] Driver-friendly financial wording (P2) replaces all old phrases",
+                ("ที่มาของรายรับ" in uat_txt)
+                and ("ที่มาของเงินเหลือใช้" in uat_txt)
+                and ("กำไรหลังหักต้นทุนจากการขับรถ" in uat_txt)
+                and ("ค่าใช้จ่ายในชีวิตประจำวัน" in uat_txt)
+                and ("เงินคงเหลือจากรายการที่บันทึก" in uat_txt)
+                and ("เงินออมที่แยกเก็บในเดือน" in uat_txt)
+                and ("สะพานเชื่อม 2 สมุด" not in uat_txt)
+                and ("ไม่พิมพ์ตารางกะวิ่งซ้ำ" not in uat_txt)
+                and ("ค่ากินอยู่ประจำวัน" not in uat_txt)
+                and ("เงินออมที่แยกเก็บแล้ว" not in uat_txt),
+                "All P2 driver-friendly wording verified",
+            )
+            page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+            record("Life PDF [Mobile UAT] zero runtime errors", len(errors) == 0, str(errors))
+            ctx.close()
+
+            # GROUP 2C: Negative Profit Week (Coral) + Verified Cash Status (no "โดยประมาณ")
+            ctx = browser.new_context(viewport={"width": 360, "height": 780})
+            page = ctx.new_page()
+            setup_mocks(page)
+            neg_logs = [
+                {"id": 9201, "isoDate": "2026-12-05", "date": "5 ธ.ค. 69", "platform": "Grab", "payout": 300, "tip": 0, "km": 80, "hours": 4, "energyCost": 500, "extra": 150, "wearCost": 50, "net": -400, "cashFlow": -350, "note": "", "fuelId": "g95"},
+                {"id": 9202, "isoDate": "2026-12-12", "date": "12 ธ.ค. 69", "platform": "Grab", "payout": 2800, "tip": 0, "km": 110, "hours": 7, "energyCost": 300, "extra": 0, "wearCost": 50, "net": 2450, "cashFlow": 2500, "note": "", "fuelId": "g95"},
+            ]
+            verified_life = {
+                "version": 1,
+                "scope": "legacy",
+                "revision": "66666666-6666-4666-8666-666666666666",
+                "bills": [],
+                "entries": [
+                    {
+                        "id": "77777777-7777-4777-8777-777777777771",
+                        "created": 1766707200000,
+                        "updated": 1766707200000,
+                        "kind": "adjust",
+                        "name": "ปรับยอดเงินสด",
+                        "amount": -5000,
+                        "actual": 200000,
+                        "date": "2026-12-26",
+                        "note": "",
+                        "category": "",
+                        "bill": "",
+                        "month": "",
+                        "planned": 0,
+                    }
+                ],
+            }
+            seed_page(page, neg_logs, {"fuelId": "g95", "price": 35, "eff": 14, "manualPrice": True}, verified_life)
+            page.goto(base_url + "/?plus=preview", wait_until="networkidle")
+            page.evaluate("() => { window.print = () => {}; }")
+            page.click("#tab-btn-life")
+            page.wait_for_selector("#life-btn-print-pdf")
+            page.click("#life-btn-print-pdf")
+            ver_info = page.evaluate(
+                """() => {
+                    const sheet = document.querySelector('#life-print-sheet');
+                    const negBar = sheet.querySelector('svg.lp-svg-weekly rect[data-negative="1"]');
+                    return {
+                        text: sheet.innerText,
+                        negFill: negBar ? negBar.getAttribute('fill') : null,
+                        badge: sheet.querySelector('.lp-status-badge')?.textContent || '',
+                        netLbl: sheet.querySelector('.lp-net-lbl')?.textContent || ''
+                    };
+                }"""
+            )
+            record(
+                "Life PDF [Verified + Negative Week] uses Coral (#d96455) for negative bar & verified label without 'โดยประมาณ'",
+                ver_info["negFill"] == "#d96455"
+                and ("ยอดจริง" in ver_info["badge"])
+                and ("โดยประมาณ" not in ver_info["badge"])
+                and (ver_info["netLbl"] == "เงินสดคงเหลือที่ใช้ได้จริง")
+                and ("โดยประมาณ" not in ver_info["netLbl"]),
+                f"negFill={ver_info['negFill']}, netLbl={ver_info['netLbl']}",
+            )
+            ctx.close()
 
             # =====================================================================
             # GROUP 3: SHARE CARD HONEST DAYS (NO GUESSED REST DAYS) + EMPTY STATE

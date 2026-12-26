@@ -140,7 +140,50 @@ test('V3.2.7 Weekly Cashflow covers all days across Feb (28), Leap Feb (29), 30-
   }
 });
 
-test('V3.2.7 Life summary handles empty data, negative profit, refunds, and preserves verified vs estimated status', () => {
+test('V3.2.7 Mobile UAT Reconciliation fixture (฿12,122.70 inflow vs -฿3,677.30 spendable) reconciles 100% from real Life model reserves', () => {
+  // Exact Mobile UAT scenario: driver profit ฿12,122.70 logged through Dec 26, zero Life expenses/savings yet,
+  // unpaid bills + Life Goal budget reserves = ฿15,800 (e.g. unpaid rent ฿7,000 + unfunded utilities ฿3,800 + saving goal ฿5,000)
+  let data = { version: 1, scope, revision: null, entries: [], bills: [] };
+  data = saveBill(data, { name: 'ค่าเช่าบ้าน', category: 'ที่พัก', amount: satang('7000'), day: 28, start: '2026-12', active: true });
+  const days = {
+    '2026-12-03': { isoDate: '2026-12-03', netProfit: 3120.50 },
+    '2026-12-10': { isoDate: '2026-12-10', netProfit: 4002.20 },
+    '2026-12-18': { isoDate: '2026-12-18', netProfit: 3200.00 },
+    '2026-12-24': { isoDate: '2026-12-24', netProfit: 1800.00 }
+  };
+  const lifeGoal = { home: 7000, utilities: 3800, saving: 5000 };
+  const stmt = statement(data, { days, lifeGoal, today: '2026-12-26', month: '2026-12' });
+  const metrics = computeLifeSummaryMetrics(stmt, '2026-12', '2026-12-26', days);
+
+  // Exact satang check: 12,122.70 inflow - 15,800.00 reserves = -3,677.30
+  assert.equal(metrics.totalInflow, 1212270);
+  assert.equal(metrics.reconciliation.recordedMonthNet, 1212270);
+  assert.equal(metrics.reconciliation.pendingBillsReserve, 700000);
+  assert.equal(metrics.reconciliation.budgetBillsReserve, 380000);
+  assert.equal(metrics.reconciliation.savingGoalReserve, 500000);
+  assert.equal(metrics.reconciliation.totalReserves, 1580000);
+  assert.equal(metrics.netRemaining, -367730);
+  assert.equal(metrics.reconciliation.reconciled, true);
+  assert.equal(metrics.weekly.reconciled, true);
+  assert.equal(metrics.weekly.totalInflow, 1212270);
+
+  // Weekly status classification on Dec 26 (month 2026-12, 31 days):
+  // 1-7, 8-14, 15-21 => past; 22-28 => partial (through day 26); 29-31 => future
+  assert.deepEqual(
+    metrics.weekly.weeks.map(w => w.status),
+    ['past', 'past', 'past', 'partial', 'future']
+  );
+  assert.equal(metrics.weekly.weeks[3].recordedThroughDay, 26);
+  assert.equal(metrics.weekly.weeks[4].recordedThroughDay, 0);
+
+  // Driver-friendly proportion chart labels (P2)
+  assert.deepEqual(
+    metrics.chartParts.map(p => p.label),
+    ['บิลประจำที่จ่ายแล้ว', 'ค่าใช้จ่ายในชีวิตประจำวัน', 'เงินออมที่แยกเก็บในเดือน', 'เงินคงเหลือจากรายการที่บันทึก']
+  );
+});
+
+test('V3.2.7 Life summary handles empty data, negative profit, refunds, and preserves verified vs estimated vs historical status', () => {
   // 1. Empty month
   const emptyData = { version: 1, scope, revision: null, entries: [], bills: [] };
   const emptyStmt = statement(emptyData, { days: {}, today: '2026-12-26', month: '2026-12' });
@@ -150,22 +193,33 @@ test('V3.2.7 Life summary handles empty data, negative profit, refunds, and pres
   assert.equal(emptyMetrics.dailyExpenseTotal, 0);
   assert.equal(emptyMetrics.savingsTotal, 0);
   assert.equal(emptyMetrics.weekly.reconciled, true);
+  assert.equal(emptyMetrics.reconciliation.reconciled, true);
   assert.equal(emptyMetrics.cashStatus, 'estimated');
+  assert.equal(emptyMetrics.netRemainingLabel, 'เงินเหลือใช้โดยประมาณ');
 
-  // 2. Reconciled (verified) cash balance
+  // 2. Reconciled (verified) cash balance — MUST NOT say "โดยประมาณ"
   const days = { '2026-12-10': { isoDate: '2026-12-10', netProfit: 5000 } };
   let verifiedData = post(structuredClone(emptyData), { kind: 'expense', name: 'อาหาร', category: 'ค่ากินอยู่', date: '2026-12-10', amount: satang('1000') });
   verifiedData = reconcile(verifiedData, days, satang('3800'), '2026-12-26');
   const verifiedStmt = statement(verifiedData, { days, today: '2026-12-26', month: '2026-12' });
   const verifiedMetrics = computeLifeSummaryMetrics(verifiedStmt, '2026-12', '2026-12-26', days);
   assert.equal(verifiedMetrics.cashStatus, 'verified');
+  assert.equal(verifiedMetrics.netRemainingLabel, 'เงินสดคงเหลือที่ใช้ได้จริง');
+  assert.doesNotMatch(verifiedMetrics.netRemainingLabel, /โดยประมาณ/);
+  assert.doesNotMatch(verifiedMetrics.cashStatusBadge, /โดยประมาณ/);
   assert.match(verifiedMetrics.cashStatusBadge, /ยอดจริง/);
   assert.equal(verifiedMetrics.weekly.reconciled, true);
+  assert.equal(verifiedMetrics.reconciliation.reconciled, true);
+  assert.equal(verifiedMetrics.reconciliation.adjustments, -20000);
 
-  // 3. Historical month
+  // 3. Historical month — MUST NOT say "โดยประมาณ", and all weeks are past
   const pastStmt = statement(emptyData, { days: {}, today: '2026-12-26', month: '2026-11' });
   const pastMetrics = computeLifeSummaryMetrics(pastStmt, '2026-11', '2026-12-26', {});
   assert.equal(pastMetrics.cashStatus, 'historical');
+  assert.doesNotMatch(pastMetrics.netRemainingLabel, /โดยประมาณ/);
+  assert.doesNotMatch(pastMetrics.cashStatusBadge, /โดยประมาณ/);
+  assert.equal(pastMetrics.reconciliation.reconciled, true);
+  assert.ok(pastMetrics.weekly.weeks.every(w => w.status === 'past'));
 
   assert.match(LIFE_PDF_DISCLAIMER, /ไม่ใช่ Statement ธนาคาร เอกสารรับรองรายได้ หรือหลักฐานการยื่นภาษีอย่างเป็นทางการ/);
 });
@@ -181,6 +235,6 @@ test('V3.2.7 Version consistency across index.html, guide.html (#video-top-badge
   assert.match(guideHtml, /<div class="vtb-title">รู้จัก Vroomi V3\.2\.7<\/div>/);
   assert.doesNotMatch(guideHtml, /V3\.2\.6/);
   assert.match(swJs, /const RELEASE = 'v3\.2\.7'/);
-  assert.match(swJs, /const BUILD_REV = 'v3\.2\.7-r2'/);
+  assert.match(swJs, /const BUILD_REV = 'v3\.2\.7-r3'/);
   assert.match(swJs, /LAZY_LIFE_PATHS[\s\S]*staticCache\.delete\(path\)/);
 });

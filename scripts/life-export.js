@@ -59,9 +59,16 @@ export function csvField(value) {
   return '"' + safe.replace(/"/g, '""') + '"';
 }
 
+function formatSignedFlow(satangVal) {
+  const n = Number(satangVal) || 0;
+  if (n === 0) return formatBaht(0);
+  return (n > 0 ? '+' : '-') + formatBaht(Math.abs(n));
+}
+
 /**
  * Partition EVERY calendar day of the month (28/29/30/31, never truncating days 29-31)
- * into weekly buckets reconciling 100% to statement() monthly totals in exact integer satang.
+ * into weekly buckets reconciling 100% to statement() monthly totals in exact integer satang,
+ * while explicitly distinguishing past, partial (in-progress), and future date ranges.
  */
 export function computeWeeklyCashflow(m, month, today, days = null) {
   const lastDay = Number(dueDate(month, 31).slice(-2));
@@ -73,14 +80,34 @@ export function computeWeeklyCashflow(m, month, today, days = null) {
   ];
   if (lastDay >= 29) ranges.push([29, lastDay]);
 
-  const weeks = ranges.map(([startDay, endDay], idx) => ({
-    index: idx + 1,
-    startDay,
-    endDay,
-    label: startDay === endDay ? `วันที่ ${startDay}` : `วันที่ ${startDay}–${endDay}`,
-    inflow: 0,
-    outflow: 0
-  }));
+  const isCurrentMonth = month === today.slice(0, 7);
+  const todayDay = Number(today.slice(8, 10));
+
+  const weeks = ranges.map(([startDay, endDay], idx) => {
+    const startIso = dueDate(month, startDay);
+    const endIso = dueDate(month, endDay);
+    let status = 'past';
+    let recordedThroughDay = endDay;
+    if (startIso > today) {
+      status = 'future';
+      recordedThroughDay = 0;
+    } else if (isCurrentMonth && startIso <= today && today < endIso) {
+      status = 'partial';
+      recordedThroughDay = todayDay;
+    }
+    return {
+      index: idx + 1,
+      startDay,
+      endDay,
+      startIso,
+      endIso,
+      status,
+      recordedThroughDay,
+      label: startDay === endDay ? `วันที่ ${startDay}` : `วันที่ ${startDay}–${endDay}`,
+      inflow: 0,
+      outflow: 0
+    };
+  });
 
   const bucketOfDay = (dayNum) => {
     const idx = Math.min(weeks.length - 1, Math.max(0, Math.floor((dayNum - 1) / 7)));
@@ -102,7 +129,7 @@ export function computeWeeklyCashflow(m, month, today, days = null) {
   // Fallback if caller did not pass days map (or reconciled residual = 0 when days matches)
   const profitResidual = m.profit - driverSum;
   if (profitResidual !== 0) {
-    const endDate = month === today.slice(0, 7) ? today : dueDate(month, 31);
+    const endDate = isCurrentMonth ? today : dueDate(month, 31);
     bucketOfDay(Number(endDate.slice(8, 10))).inflow += profitResidual;
   }
 
@@ -134,6 +161,148 @@ export function computeWeeklyCashflow(m, month, today, days = null) {
   };
 }
 
+/**
+ * Build exact satang reconciliation from recorded monthly items to headline spendable cash
+ * strictly using fields already computed by statement() in public/vroomi-life.js.
+ */
+export function computeLifeReconciliation(m, month, totalInflow) {
+  const expensesTotal = m.expenses;
+  const savingsTotal = m.savings;
+  const recordedMonthNet = totalInflow - expensesTotal - savingsTotal;
+  const adjustments = m.adjustments || 0;
+
+  let carryOverDelta = 0;
+  let pendingBillsReserve = 0;
+  let arrearsBillsReserve = 0;
+  let budgetBillsReserve = 0;
+  let savingGoalReserve = 0;
+  let totalReserves = 0;
+  let finalNet = m.balance;
+  let finalLabel = 'ยอดสุทธิประจำเดือน';
+
+  if (m.cash) {
+    carryOverDelta = m.cash.available - m.balance;
+    pendingBillsReserve = m.pending || 0;
+    arrearsBillsReserve = m.arrears || 0;
+    budgetBillsReserve = m.cash.bills - (m.outstanding || 0);
+    savingGoalReserve = m.cash.saving || 0;
+    totalReserves = m.cash.reserves || 0;
+    finalNet = m.cash.raw;
+    finalLabel = m.cash.label;
+  }
+
+  const openingEntry = m.actual.find(r => r.kind === 'opening');
+  const isPureMonthOpening = Boolean(
+    m.cash && openingEntry && openingEntry.date === month + '-01' && carryOverDelta === openingEntry.amount
+  );
+
+  const rows = [
+    { id: 'inflow', label: 'รายรับทั้งหมดในเดือน', amount: totalInflow, formatted: formatBaht(totalInflow), kind: 'base' },
+    {
+      id: 'expenses',
+      label: expensesTotal < 0 ? 'บวก เงินคืนสุทธิในเดือน' : 'หัก รายจ่ายที่บันทึกจริง',
+      amount: -expensesTotal,
+      formatted: formatSignedFlow(-expensesTotal),
+      kind: 'delta'
+    },
+    {
+      id: 'savings',
+      label: savingsTotal < 0 ? 'บวก เงินออมที่ถอนสุทธิในเดือน' : 'หัก เงินออมที่แยกเก็บในเดือน',
+      amount: -savingsTotal,
+      formatted: formatSignedFlow(-savingsTotal),
+      kind: 'delta'
+    },
+    {
+      id: 'recordedNet',
+      label: 'เงินคงเหลือจากรายการที่บันทึก',
+      amount: recordedMonthNet,
+      formatted: formatBaht(recordedMonthNet),
+      kind: 'subtotal'
+    }
+  ];
+
+  if (adjustments !== 0) {
+    rows.push({
+      id: 'adjustments',
+      label: 'ปรับยอดเงินสดให้ตรงเงินจริงในเดือน',
+      amount: adjustments,
+      formatted: formatSignedFlow(adjustments),
+      kind: 'delta'
+    });
+  }
+  if (carryOverDelta !== 0) {
+    rows.push({
+      id: 'carryOver',
+      label: isPureMonthOpening ? 'บวก เงินตั้งต้นวันเริ่มใช้สมุดชีวิต' : 'ยอดเงินสดสะสมยกมา / เงินตั้งต้น',
+      amount: carryOverDelta,
+      formatted: formatSignedFlow(carryOverDelta),
+      kind: 'delta'
+    });
+  }
+  if (pendingBillsReserve > 0) {
+    rows.push({
+      id: 'pendingBills',
+      label: 'หัก บิลประจำเดือนนี้ที่รอจ่าย (กันไว้ตามแผน)',
+      amount: -pendingBillsReserve,
+      formatted: formatSignedFlow(-pendingBillsReserve),
+      kind: 'reserve'
+    });
+  }
+  if (arrearsBillsReserve > 0) {
+    rows.push({
+      id: 'arrearsBills',
+      label: 'หัก บิลค้างจ่ายเดือนก่อน (กันไว้ตามแผน)',
+      amount: -arrearsBillsReserve,
+      formatted: formatSignedFlow(-arrearsBillsReserve),
+      kind: 'reserve'
+    });
+  }
+  if (budgetBillsReserve > 0) {
+    rows.push({
+      id: 'budgetBills',
+      label: 'หัก งบที่พัก/น้ำไฟเน็ตตามแผนที่ยังต้องกันไว้',
+      amount: -budgetBillsReserve,
+      formatted: formatSignedFlow(-budgetBillsReserve),
+      kind: 'reserve'
+    });
+  }
+  if (savingGoalReserve > 0) {
+    rows.push({
+      id: 'savingGoal',
+      label: 'หัก เป้าเงินออมเดือนนี้ที่ยังต้องกันเพิ่ม',
+      amount: -savingGoalReserve,
+      formatted: formatSignedFlow(-savingGoalReserve),
+      kind: 'reserve'
+    });
+  }
+
+  rows.push({
+    id: 'finalNet',
+    label: finalLabel,
+    amount: finalNet,
+    formatted: formatBaht(finalNet),
+    kind: 'total'
+  });
+
+  const computed = recordedMonthNet + adjustments + carryOverDelta
+    - pendingBillsReserve - arrearsBillsReserve - budgetBillsReserve - savingGoalReserve;
+
+  return {
+    recordedMonthNet,
+    adjustments,
+    carryOverDelta,
+    pendingBillsReserve,
+    arrearsBillsReserve,
+    budgetBillsReserve,
+    savingGoalReserve,
+    totalReserves,
+    finalNet,
+    finalLabel,
+    reconciled: computed === finalNet,
+    rows
+  };
+}
+
 export function computeLifeSummaryMetrics(m, month, today, days = null) {
   const startDate = month + '-01';
   const endDate = month === today.slice(0, 7) ? today : dueDate(month, 31);
@@ -147,7 +316,7 @@ export function computeLifeSummaryMetrics(m, month, today, days = null) {
   const dailyExpenseTotal = m.expenses - paidBillsTotal;
   const savingsTotal = m.savings;
   const netRemaining = m.cash ? m.cash.raw : m.balance;
-  const netRemainingLabel = m.cash ? m.cash.label : 'ยอดเงินเหลือใช้สุทธิประจำเดือน';
+  const netRemainingLabel = m.cash ? m.cash.label : 'ยอดสุทธิประจำเดือน';
   const cashStatus = m.cash ? (m.cash.verified ? 'verified' : 'estimated') : 'historical';
   const cashStatusBadge = cashStatus === 'verified'
     ? '✓ ยอดจริง (ปรับยอดตรงเงินจริงแล้ว)'
@@ -156,6 +325,7 @@ export function computeLifeSummaryMetrics(m, month, today, days = null) {
       : 'สรุปยอดประจำเดือน';
 
   const weekly = computeWeeklyCashflow(m, month, today, days);
+  const reconciliation = computeLifeReconciliation(m, month, totalInflow);
 
   const allBills = [
     ...m.carry.map(b => ({ ...b, isCarry: true })),
@@ -170,13 +340,13 @@ export function computeLifeSummaryMetrics(m, month, today, days = null) {
 
   const chartParts = [
     { id: 'bills', label: 'บิลประจำที่จ่ายแล้ว', amount: Math.max(0, paidBillsTotal), color: '#175438' },
-    { id: 'daily', label: 'ค่ากินอยู่ประจำวัน', amount: Math.max(0, dailyExpenseTotal), color: '#489b75' },
-    { id: 'savings', label: 'เงินออมที่แยกเก็บแล้ว', amount: Math.max(0, savingsTotal), color: '#d5a855' }
+    { id: 'daily', label: 'ค่าใช้จ่ายในชีวิตประจำวัน', amount: Math.max(0, dailyExpenseTotal), color: '#489b75' },
+    { id: 'savings', label: 'เงินออมที่แยกเก็บในเดือน', amount: Math.max(0, savingsTotal), color: '#d5a855' }
   ];
   const allocated = chartParts.reduce((s, p) => s + p.amount, 0);
   const retainedCash = Math.max(0, totalInflow - allocated);
   if (retainedCash > 0) {
-    chartParts.push({ id: 'remain', label: 'คงเหลือในเดือน', amount: retainedCash, color: '#9cc8b1' });
+    chartParts.push({ id: 'remain', label: 'เงินคงเหลือจากรายการที่บันทึก', amount: retainedCash, color: '#9cc8b1' });
   }
   const chartBase = Math.max(totalInflow, allocated, 1);
 
@@ -202,6 +372,7 @@ export function computeLifeSummaryMetrics(m, month, today, days = null) {
     cashStatus,
     cashStatusBadge,
     weekly,
+    reconciliation,
     allBills,
     paidBillItems,
     unpaidBillItems,
@@ -357,9 +528,9 @@ function mkSvg(doc, tag, attrs = {}, txt) {
 function buildWeeklyCashflowSvg(doc, metrics) {
   const { weeks, totalInflow, totalOutflow } = metrics.weekly;
   const W = 640;
-  const H = 188;
-  const padL = 22;
-  const padR = 22;
+  const H = 196;
+  const padL = 20;
+  const padR = 20;
   const plotW = W - padL - padR;
 
   const svg = mkSvg(doc, 'svg', {
@@ -372,39 +543,45 @@ function buildWeeklyCashflowSvg(doc, metrics) {
 
   // Legend row at top
   svg.append(
-    mkSvg(doc, 'rect', { x: padL, y: 10, width: 10, height: 10, rx: 3, fill: '#175438' }),
-    mkSvg(doc, 'text', { x: padL + 15, y: 19, fill: '#1d2722', 'font-size': 11, 'font-weight': 700 }, 'รายรับเข้าชีวิต'),
-    mkSvg(doc, 'rect', { x: padL + 115, y: 10, width: 10, height: 10, rx: 3, fill: '#d96455' }),
-    mkSvg(doc, 'text', { x: padL + 130, y: 19, fill: '#1d2722', 'font-size': 11, 'font-weight': 700 }, 'รายจ่ายจริง (บิลที่จ่าย + กินอยู่)'),
+    mkSvg(doc, 'rect', { x: padL, y: 9, width: 9, height: 9, rx: 2.5, fill: '#175438' }),
+    mkSvg(doc, 'text', { x: padL + 13, y: 17, fill: '#1d2722', 'font-size': 10.2, 'font-weight': 700 }, 'รายรับเข้าชีวิต'),
+    mkSvg(doc, 'rect', { x: padL + 104, y: 9, width: 9, height: 9, rx: 2.5, fill: '#d96455' }),
+    mkSvg(doc, 'text', { x: padL + 117, y: 17, fill: '#1d2722', 'font-size': 10.2, 'font-weight': 700 }, 'รายจ่ายจริง / ยอดติดลบ'),
+    mkSvg(doc, 'rect', {
+      x: padL + 245, y: 9, width: 11, height: 9, rx: 2.5,
+      fill: '#f4f7f5', stroke: '#9ab0a4', 'stroke-width': 1, 'stroke-dasharray': '3 2'
+    }),
+    mkSvg(doc, 'text', { x: padL + 260, y: 17, fill: '#5a6b62', 'font-size': 10, 'font-weight': 600 }, 'ยังไม่ถึงช่วงเวลา'),
     mkSvg(doc, 'text', {
-      x: W - padR, y: 19, 'text-anchor': 'end', fill: '#5a6b62', 'font-size': 10.5, 'font-weight': 600
+      x: W - padR, y: 17, 'text-anchor': 'end', fill: '#5a6b62', 'font-size': 10, 'font-weight': 600
     }, `ครอบคลุมวันที่ 1–${metrics.weekly.lastDay}`)
   );
 
-  const vals = weeks.flatMap(w => [w.inflow, w.outflow]);
+  const activeWeeks = weeks.filter(w => w.status !== 'future');
+  const vals = activeWeeks.flatMap(w => [w.inflow, w.outflow]);
   const maxPos = Math.max(0, ...vals);
   const minNeg = Math.min(0, ...vals);
   const hasAny = vals.some(v => v !== 0);
-  const topY = 38;
-  const bottomY = 148;
+  const topY = 36;
+  const bottomY = minNeg < 0 ? 132 : 140;
   const plotH = bottomY - topY;
   const span = Math.max(1, maxPos - minNeg);
   const zeroY = minNeg < 0 ? topY + (maxPos / span) * plotH : bottomY;
 
-  // Baseline
+  // Baseline across plot
   svg.append(mkSvg(doc, 'line', {
     x1: padL, y1: zeroY.toFixed(1), x2: W - padR, y2: zeroY.toFixed(1),
-    stroke: '#b7c8bf', 'stroke-width': 1.2
+    stroke: '#b7c8bf', 'stroke-width': 1.1
   }));
 
   if (!hasAny) {
     svg.append(mkSvg(doc, 'text', {
-      x: W / 2, y: (topY + bottomY) / 2, 'text-anchor': 'middle', fill: '#75685c', 'font-size': 12
-    }, 'ยังไม่มีกระแสเงินสดรับ–จ่ายในเดือนนี้'));
+      x: W / 2, y: (topY + bottomY) / 2, 'text-anchor': 'middle', fill: '#75685c', 'font-size': 11.5
+    }, 'ยังไม่มีรายการรับ–จ่ายที่บันทึกในเดือนนี้'));
   }
 
   const groupW = plotW / weeks.length;
-  const barW = Math.min(28, Math.max(16, Math.floor((groupW - 22) / 2)));
+  const barW = Math.min(26, Math.max(15, Math.floor((groupW - 24) / 2)));
   const gap = 6;
 
   weeks.forEach((w, i) => {
@@ -412,52 +589,96 @@ function buildWeeklyCashflowSvg(doc, metrics) {
     const xIn = cx - gap / 2 - barW;
     const xOut = cx + gap / 2;
 
-    const drawBar = (x, val, color) => {
+    if (w.status === 'future') {
+      const boxW = Math.min(groupW - 10, 102);
+      const boxX = cx - boxW / 2;
+      const boxY = topY + 14;
+      const boxH = Math.max(46, bottomY - boxY - 6);
+      svg.append(
+        mkSvg(doc, 'rect', {
+          x: boxX.toFixed(1), y: boxY.toFixed(1), width: boxW.toFixed(1), height: boxH.toFixed(1),
+          rx: 6, fill: '#f6f9f7', stroke: '#aebeb5', 'stroke-width': 1.1, 'stroke-dasharray': '4 3',
+          'data-week-status': 'future'
+        }),
+        mkSvg(doc, 'text', {
+          x: cx.toFixed(1), y: (boxY + boxH / 2 + 3).toFixed(1),
+          'text-anchor': 'middle', fill: '#64756c', 'font-size': 9.2, 'font-weight': 600
+        }, 'ยังไม่ถึงช่วงเวลา'),
+        mkSvg(doc, 'text', {
+          x: cx.toFixed(1), y: 158, 'text-anchor': 'middle', fill: '#64756c', 'font-size': 10, 'font-weight': 600
+        }, w.label)
+      );
+      return;
+    }
+
+    if (w.status === 'partial') {
+      const hiW = Math.min(groupW - 8, 108);
+      svg.append(mkSvg(doc, 'rect', {
+        x: (cx - hiW / 2).toFixed(1), y: (topY - 6).toFixed(1),
+        width: hiW.toFixed(1), height: (bottomY - topY + 10).toFixed(1),
+        rx: 6, fill: '#f2f8f4', stroke: '#b9d6c6', 'stroke-width': 0.9, 'stroke-dasharray': '3 2',
+        'data-week-status': 'partial'
+      }));
+    }
+
+    const drawBar = (x, val, kind) => {
       if (val === 0) {
         svg.append(mkSvg(doc, 'rect', {
-          x: x.toFixed(1), y: (zeroY - 2).toFixed(1), width: barW, height: 2, rx: 1, fill: '#d6dfd9'
+          x: x.toFixed(1), y: (zeroY - 1.8).toFixed(1), width: barW, height: 1.8, rx: 1, fill: '#d6dfd9'
         }));
         return;
       }
+      // Negative values always use Coral (#d96455); positive inflow uses Cozy Emerald (#175438)
+      const color = val < 0 ? '#d96455' : (kind === 'inflow' ? '#175438' : '#d96455');
       const h = Math.max(4, (Math.abs(val) / span) * (plotH - 18));
       const y = val >= 0 ? zeroY - h : zeroY;
       svg.append(mkSvg(doc, 'rect', {
-        x: x.toFixed(1), y: y.toFixed(1), width: barW, height: h.toFixed(1), rx: 4, fill: color
+        x: x.toFixed(1), y: y.toFixed(1), width: barW, height: h.toFixed(1), rx: 3.5, fill: color,
+        ...(val < 0 ? { 'data-negative': '1' } : {})
       }));
-      const lblY = val >= 0 ? Math.max(topY - 2, y - 4) : Math.min(bottomY + 11, y + h + 10);
+      const lblY = val >= 0 ? Math.max(topY - 1, y - 3.5) : Math.min(bottomY + 12, y + h + 10);
       const compact = formatBaht(Math.round(val / 100) * 100);
       svg.append(mkSvg(doc, 'text', {
         x: (x + barW / 2).toFixed(1), y: lblY.toFixed(1),
-        'text-anchor': 'middle', fill: color, 'font-size': 9.2, 'font-weight': 700
+        'text-anchor': 'middle', fill: color, 'font-size': 8.8, 'font-weight': 700
       }, compact));
     };
 
-    drawBar(xIn, w.inflow, '#175438');
-    drawBar(xOut, w.outflow, '#d96455');
+    drawBar(xIn, w.inflow, 'inflow');
+    drawBar(xOut, w.outflow, 'outflow');
 
     svg.append(mkSvg(doc, 'text', {
-      x: cx.toFixed(1), y: 170, 'text-anchor': 'middle', fill: '#2e261f', 'font-size': 10.5, 'font-weight': 600
+      x: cx.toFixed(1), y: 158, 'text-anchor': 'middle',
+      fill: w.status === 'partial' ? '#175438' : '#2e261f',
+      'font-size': 10, 'font-weight': w.status === 'partial' ? 700 : 600
     }, w.label));
+
+    if (w.status === 'partial') {
+      svg.append(mkSvg(doc, 'text', {
+        x: cx.toFixed(1), y: 170, 'text-anchor': 'middle',
+        fill: '#2d6a4f', 'font-size': 8.1, 'font-weight': 600
+      }, `ถึงวันที่ ${w.recordedThroughDay} · ยังไม่ครบช่วง`));
+    }
   });
 
-  // Footer reconciliation summary inside SVG
+  // Footer exact-satang reconciliation summary inside SVG
   svg.append(mkSvg(doc, 'text', {
-    x: W / 2, y: 184, 'text-anchor': 'middle', fill: '#4f5e56', 'font-size': 9.8, 'font-weight': 600
-  }, `รวมทุกสัปดาห์: รายรับ ${formatBaht(totalInflow)} · รายจ่าย ${formatBaht(totalOutflow)}`));
+    x: W / 2, y: 189, 'text-anchor': 'middle', fill: '#35493f', 'font-size': 9.4, 'font-weight': 700
+  }, `รวมทุกสัปดาห์ (ตามจริงระดับสตางค์): รายรับ ${formatBaht(totalInflow)} · รายจ่าย ${formatBaht(totalOutflow)}`));
 
   return svg;
 }
 
 function buildStaticProportionSvg(doc, metrics) {
   const W = 640;
-  const barX = 16;
-  const barY = 12;
-  const barW = W - 32;
-  const barH = 22;
+  const barX = 14;
+  const barY = 9;
+  const barW = W - 28;
+  const barH = 17;
   const parts = metrics.chartParts;
   const total = parts.reduce((s, p) => s + p.amount, 0);
-  const rowH = 21;
-  const H = barY + barH + 16 + parts.length * rowH + 6;
+  const rowH = 17;
+  const H = barY + barH + 12 + parts.length * rowH + 4;
 
   const svg = mkSvg(doc, 'svg', {
     viewBox: `0 0 ${W} ${H}`,
@@ -469,7 +690,7 @@ function buildStaticProportionSvg(doc, metrics) {
 
   // Track background
   svg.append(mkSvg(doc, 'rect', {
-    x: barX, y: barY, width: barW, height: barH, rx: 7, fill: '#ece4d8'
+    x: barX, y: barY, width: barW, height: barH, rx: 6, fill: '#ece4d8'
   }));
 
   if (total > 0) {
@@ -484,7 +705,7 @@ function buildStaticProportionSvg(doc, metrics) {
         y: barY,
         width: clippedW.toFixed(1),
         height: barH,
-        rx: 4,
+        rx: 3.5,
         fill: part.color
       }));
       curX += clippedW;
@@ -492,22 +713,22 @@ function buildStaticProportionSvg(doc, metrics) {
   } else {
     svg.append(mkSvg(doc, 'text', {
       x: W / 2,
-      y: barY + 15,
+      y: barY + 12,
       'text-anchor': 'middle',
       fill: '#75685c',
-      'font-size': 11.5
+      'font-size': 10.5
     }, 'ยังไม่มีรายการรายจ่ายหรือเงินออมในเดือนนี้'));
   }
 
   parts.forEach((part, idx) => {
-    const y = barY + barH + 24 + idx * rowH;
+    const y = barY + barH + 20 + idx * rowH;
     const pct = total > 0 ? Math.round((part.amount / total) * 100) : 0;
-    svg.append(mkSvg(doc, 'circle', { cx: barX + 6, cy: y - 4, r: 5, fill: part.color }));
+    svg.append(mkSvg(doc, 'circle', { cx: barX + 5, cy: y - 3.5, r: 4.2, fill: part.color }));
     svg.append(mkSvg(doc, 'text', {
-      x: barX + 18, y, fill: '#2e261f', 'font-size': 11.8, 'font-weight': 600
+      x: barX + 15, y, fill: '#2e261f', 'font-size': 10.8, 'font-weight': 600
     }, part.label));
     svg.append(mkSvg(doc, 'text', {
-      x: W - barX, y, 'text-anchor': 'end', fill: '#175438', 'font-size': 11.8, 'font-weight': 700
+      x: W - barX, y, 'text-anchor': 'end', fill: '#175438', 'font-size': 10.8, 'font-weight': 700
     }, `${formatBaht(part.amount)} (${pct}%)`));
   });
 
@@ -526,7 +747,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
 
   container.replaceChildren();
 
-  // 1. Header Banner (Cozy Emerald) with explicit verified/estimated badge from Life model
+  // 1. Header Banner (Cozy Emerald) with explicit verified/estimated/historical status from Life model
   const header = mk(doc, 'header', 'lp-header');
   const hLeft = mk(doc, 'div', 'lp-hleft');
   hLeft.append(
@@ -549,8 +770,8 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
   const kpis = [
     ['รายรับเข้าชีวิตทั้งหมด', formatBaht(metrics.totalInflow), 'กำไรขับรถ + รายได้เสริม/เงินเดือน'],
     ['บิลประจำที่จ่ายแล้ว', formatBaht(metrics.paidBillsTotal), `${metrics.paidBillItems.length} รายการ (จ่ายออกจริง)`],
-    ['ค่ากินอยู่ประจำวัน', formatBaht(metrics.dailyExpenseTotal), 'รายจ่ายทั่วไปหักเงินคืนแล้ว'],
-    ['เงินออมที่แยกเก็บแล้ว', formatBaht(metrics.savingsTotal), 'แสดงแยกจากค่าใช้จ่าย ไม่หักซ้ำ']
+    ['ค่าใช้จ่ายในชีวิตประจำวัน', formatBaht(metrics.dailyExpenseTotal), 'รายจ่ายทั่วไปหักเงินคืนแล้ว'],
+    ['เงินออมที่แยกเก็บในเดือน', formatBaht(metrics.savingsTotal), 'แสดงแยกจากค่าใช้จ่าย ไม่หักซ้ำ']
   ];
   for (const [label, value, sub] of kpis) {
     const box = mk(doc, 'div', 'lp-kpi');
@@ -563,41 +784,86 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
   }
   container.append(kpiGrid);
 
-  // 3. Bridge between Driver Ledger & Life Ledger (strictly 1 inflow line for Driver net profit)
-  const bridgeSec = mk(doc, 'section', 'lp-sec');
-  bridgeSec.append(mk(doc, 'h2', 'lp-h2', '1. รายรับเข้าชีวิต (สะพานเชื่อม 2 สมุด)'));
-  const bridgeTable = mk(doc, 'table', 'lp-table');
+  // 3. Side-by-side compact executive block: 1. ที่มาของรายรับ + 2. ที่มาของเงินเหลือใช้ (Reconciliation Box)
+  const summaryPair = mk(doc, 'div', 'lp-two-col lp-keep');
+
+  // 3A. ที่มาของรายรับ (1 inflow line for Driver net profit)
+  const bridgeSec = mk(doc, 'section', 'lp-sec lp-sec-tight');
+  bridgeSec.append(mk(doc, 'h2', 'lp-h2', '1. ที่มาของรายรับ'));
+  const bridgeTable = mk(doc, 'table', 'lp-table lp-compact-table');
   const bHead = mk(doc, 'thead');
   const bHr = mk(doc, 'tr');
-  for (const col of ['แหล่งเงินเข้า', 'รายละเอียด', 'ยอดเงิน (บาท)']) bHr.append(mk(doc, 'th', '', col));
+  bHr.append(mk(doc, 'th', '', 'แหล่งเงินเข้า'), mk(doc, 'th', 'lp-num', 'ยอดเงิน (บาท)'));
   bHead.append(bHr);
   const bBody = mk(doc, 'tbody');
   const bridgeRows = [
-    ['กำไรสุทธิจากการขับรถ', 'ยอดสรุปสุทธิจากสมุดขับรถ (1 บรรทัดเงินเข้า ไม่พิมพ์ตารางกะวิ่งซ้ำ)', formatBaht(metrics.driverProfit)],
-    ...(metrics.salaryTotal > 0 ? [['เงินเดือนที่ได้รับ', 'ยอดที่ยืนยันรับแล้วในเดือนนี้', formatBaht(metrics.salaryTotal)]] : []),
-    ...(metrics.extraIncomeTotal > 0 ? [['รายได้เสริม / อื่นๆ', 'ฟรีแลนซ์และรายรับเสริมอื่นๆ', formatBaht(metrics.extraIncomeTotal)]] : []),
-    ['รวมรายรับเข้าชีวิตทั้งหมด', 'ฐานเงินเข้าสำหรับวางแผนชีวิตประจำเดือน', formatBaht(metrics.totalInflow)]
+    {
+      title: 'กำไรสุทธิจากการขับรถ',
+      desc: 'กำไรหลังหักต้นทุนจากการขับรถ',
+      amount: metrics.driverProfit
+    },
+    ...(metrics.salaryTotal > 0 ? [{ title: 'เงินเดือนที่ได้รับ', desc: 'ยอดที่ยืนยันรับแล้วในเดือนนี้', amount: metrics.salaryTotal }] : []),
+    ...(metrics.extraIncomeTotal > 0 ? [{ title: 'รายได้เสริม / อื่นๆ', desc: 'ฟรีแลนซ์และรายรับเสริมอื่นๆ', amount: metrics.extraIncomeTotal }] : []),
+    { title: 'รวมรายรับเข้าชีวิตทั้งหมด', desc: '', amount: metrics.totalInflow, isTotal: true }
   ];
-  bridgeRows.forEach((row, idx) => {
-    const tr = mk(doc, 'tr', idx === bridgeRows.length - 1 ? 'lp-total-row' : '');
-    row.forEach((cell, cIdx) => tr.append(mk(doc, 'td', cIdx === 2 ? 'lp-num' : '', cell)));
+  for (const row of bridgeRows) {
+    const tr = mk(doc, 'tr', row.isTotal ? 'lp-total-row' : '');
+    const tdLbl = mk(doc, 'td', '');
+    tdLbl.append(mk(doc, 'div', 'lp-cell-main', row.title));
+    if (row.desc) tdLbl.append(mk(doc, 'div', 'lp-cell-sub', row.desc));
+    const numCls = 'lp-num' + (row.amount < 0 ? ' lp-neg-num' : '');
+    tr.append(tdLbl, mk(doc, 'td', numCls, formatBaht(row.amount)));
     bBody.append(tr);
-  });
+  }
   bridgeTable.append(bHead, bBody);
   bridgeSec.append(bridgeTable);
-  container.append(bridgeSec);
+
+  // 3B. ที่มาของเงินเหลือใช้ (Model-driven Reconciliation Box — zero hardcoded adjustments)
+  const reconSec = mk(doc, 'section', 'lp-sec lp-sec-tight lp-recon-box');
+  reconSec.append(mk(doc, 'h2', 'lp-h2', '2. ที่มาของเงินเหลือใช้'));
+  const reconTable = mk(doc, 'table', 'lp-table lp-compact-table lp-recon-table');
+  const rHead = mk(doc, 'thead');
+  const rHr = mk(doc, 'tr');
+  rHr.append(mk(doc, 'th', '', 'องค์ประกอบตามสมุดชีวิต'), mk(doc, 'th', 'lp-num', 'ยอดเงิน (บาท)'));
+  rHead.append(rHr);
+  const rBody = mk(doc, 'tbody');
+  for (const row of metrics.reconciliation.rows) {
+    const trCls = row.kind === 'total'
+      ? 'lp-total-row'
+      : row.kind === 'subtotal'
+        ? 'lp-sub-row'
+        : row.kind === 'reserve'
+          ? 'lp-res-row'
+          : '';
+    const tr = mk(doc, 'tr', trCls);
+    tr.dataset.reconId = row.id;
+    const numCls = 'lp-num' + (row.amount < 0 ? ' lp-neg-num' : '');
+    tr.append(mk(doc, 'td', '', row.label), mk(doc, 'td', numCls, row.formatted));
+    rBody.append(tr);
+  }
+  reconTable.append(rHead, rBody);
+  reconSec.append(reconTable);
+
+  summaryPair.append(bridgeSec, reconSec);
+  container.append(summaryPair);
 
   // 4. Weekly Cashflow Bar Chart (Static SVG) + Expense & Savings Proportion Chart (Static SVG)
   const weeklySec = mk(doc, 'section', 'lp-sec lp-keep');
   weeklySec.append(
-    mk(doc, 'h2', 'lp-h2', '2. กระแสเงินสดรายสัปดาห์และสัดส่วนการใช้เงิน'),
+    mk(doc, 'h2', 'lp-h2', '3. กระแสเงินสดรายสัปดาห์และสัดส่วนการใช้เงิน'),
     buildWeeklyCashflowSvg(doc, metrics),
+    mk(
+      doc,
+      'p',
+      'lp-note lp-chart-note',
+      'หมายเหตุ: ตัวเลขบนแท่งกราฟปัดเป็นบาทเต็มเพื่อให้อ่านง่าย ยอดรวมคำนวณตามจริงระดับสตางค์ · ช่วงที่ผ่านมาแสดงเฉพาะรายการที่บันทึกไว้'
+    ),
     buildStaticProportionSvg(doc, metrics)
   );
   container.append(weeklySec);
 
   const billsSec = mk(doc, 'section', 'lp-sec');
-  billsSec.append(mk(doc, 'h2', 'lp-h2', '3. สรุปบิลประจำเดือน'));
+  billsSec.append(mk(doc, 'h2', 'lp-h2', '4. สรุปบิลประจำเดือน'));
   if (metrics.allBills.length) {
     const billTable = mk(doc, 'table', 'lp-table');
     const th = mk(doc, 'thead');
@@ -633,7 +899,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
   container.append(billsSec);
 
   const catSec = mk(doc, 'section', 'lp-sec');
-  catSec.append(mk(doc, 'h2', 'lp-h2', '4. สรุปรายจ่ายแยกตามหมวด'));
+  catSec.append(mk(doc, 'h2', 'lp-h2', '5. สรุปรายจ่ายแยกตามหมวด'));
   if (metrics.categoryRows.length) {
     const catTable = mk(doc, 'table', 'lp-table');
     const cth = mk(doc, 'thead');
@@ -647,7 +913,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
       const pct = metrics.expensesTotal > 0 ? Math.round((row.amount / denom) * 100) + '%' : '—';
       tr.append(
         mk(doc, 'td', '', row.category),
-        mk(doc, 'td', 'lp-num', formatBaht(row.amount)),
+        mk(doc, 'td', 'lp-num' + (row.amount < 0 ? ' lp-neg-num' : ''), formatBaht(row.amount)),
         mk(doc, 'td', 'lp-num', pct)
       );
       ctb.append(tr);
@@ -655,7 +921,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
     const totTr = mk(doc, 'tr', 'lp-total-row');
     totTr.append(
       mk(doc, 'td', '', 'รวมรายจ่ายและบิลที่จ่ายแล้ว'),
-      mk(doc, 'td', 'lp-num', formatBaht(metrics.expensesTotal)),
+      mk(doc, 'td', 'lp-num' + (metrics.expensesTotal < 0 ? ' lp-neg-num' : ''), formatBaht(metrics.expensesTotal)),
       mk(doc, 'td', 'lp-num', metrics.expensesTotal > 0 ? '100%' : '—')
     );
     ctb.append(totTr);
@@ -666,15 +932,15 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
   }
   container.append(catSec);
 
-  // 5. Optional Sections (both default OFF for privacy)
+  // 5. Optional Sections (both default OFF for privacy; adaptive pagination — never force blank page 2 when empty!)
   const ledgerRows = m.actual
     .filter(r => r.kind !== 'opening' && r.kind !== 'adjust')
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created);
 
   if (includeTransactions) {
-    const txSec = mk(doc, 'section', 'lp-sec lp-tx-appendix');
-    txSec.append(mk(doc, 'h2', 'lp-h2', '5. ตารางรายการรับ–จ่ายทั้งหมดในเดือน'));
+    const txSec = mk(doc, 'section', 'lp-sec lp-tx-appendix' + (ledgerRows.length ? ' lp-page-break' : ''));
+    txSec.append(mk(doc, 'h2', 'lp-h2', '6. ตารางรายการรับ–จ่ายทั้งหมดในเดือน'));
     if (ledgerRows.length) {
       const txTable = mk(doc, 'table', 'lp-table lp-tx-table');
       const txh = mk(doc, 'thead');
@@ -695,7 +961,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
           mk(doc, 'td', '', types[r.kind] || r.kind),
           mk(doc, 'td', 'lp-wrap', r.name),
           mk(doc, 'td', '', r.kind === 'deposit' || r.kind === 'withdraw' ? 'เงินออม' : (r.category || '—')),
-          mk(doc, 'td', 'lp-num', signedAmt)
+          mk(doc, 'td', 'lp-num' + (isOut ? ' lp-neg-num' : ''), signedAmt)
         );
         if (includeNotes) {
           tr.append(mk(doc, 'td', 'lp-user-note lp-wrap', splitLifeNote(r.note || '').text || '—'));
@@ -713,7 +979,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
       .map(r => ({ ...r, cleanNote: splitLifeNote(r.note || '').text.trim() }))
       .filter(r => r.cleanNote.length > 0);
     const noteSec = mk(doc, 'section', 'lp-sec lp-notes-appendix');
-    noteSec.append(mk(doc, 'h2', 'lp-h2', '5. หมายเหตุส่วนตัวในเดือนนี้'));
+    noteSec.append(mk(doc, 'h2', 'lp-h2', '6. หมายเหตุส่วนตัวในเดือนนี้'));
     if (notedRows.length) {
       const ul = mk(doc, 'ul', 'lp-notes-list');
       for (const r of notedRows) {

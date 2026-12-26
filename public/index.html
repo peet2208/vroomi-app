@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.7">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QRNIVhtwvfi1GsBt4wDLWdh7sOPnF/m5A+apjzF1AUo=' 'sha256-RmicRZ1PUjLYjelZ8ZFGXD6F+VDbDJOD7wS7uFCzZC4=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-i9hZaVTZ8NBUbOftjj2dBlr7jV4Pz6/PnyTg7mTzZhM=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-87kerBGRFsn4lVl5Pae/NNRR4KQjn9lLYqvtpkiWR+c=' 'sha256-RmicRZ1PUjLYjelZ8ZFGXD6F+VDbDJOD7wS7uFCzZC4=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cOfGUndgARvKdnvNAOTWQFvteuVKQz0Yp0ofPMD+wvs=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -23977,7 +23977,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const module = E('script'), s = E('link');
           s.rel = 'stylesheet'; s.href = '/vroomi-life-app.css';
           module.type = 'module'; module.src = '/vroomi-life-app.js';
-          module.integrity = 'sha256-i9hZaVTZ8NBUbOftjj2dBlr7jV4Pz6/PnyTg7mTzZhM=';
+          module.integrity = 'sha256-cOfGUndgARvKdnvNAOTWQFvteuVKQz0Yp0ofPMD+wvs=';
           module.onerror = () => { clearLoading(); if (typeof showToast === 'function') showToast('โหลดหน้าชีวิตไม่สำเร็จ กรุณาลองอีกครั้ง', true); };
           module.onload = () => {
             clearLoading(); if (!workspaceActive()) return; ld = 1;
