@@ -464,4 +464,67 @@ body.dark-mode .l-qg-body::-webkit-scrollbar-thumb{background:#476557;border-rad
 }
 @media (max-width:349px){.l-seg button{font-size:.73rem}.l-qg-cols{gap:.35rem}.l-qg-col{padding:.48rem .45rem}}
 @media (prefers-reduced-motion:reduce){.life *{transition:none!important;animation:none!important}}
-@media print{#vroomi-life{display:none!important}}
+/* V3.2.7 Life Export Card (Free CSV + Plus PDF A4) */
+.l-export{display:grid;gap:12px}
+.l-exp-sec{display:grid;gap:8px}
+.l-exp-div{height:1px;background:var(--border-warm);margin:2px 0}
+.l-exp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.l-exp-opts{display:grid;gap:4px;background:var(--lf);border:1px solid var(--border-warm);border-radius:16px;padding:6px 10px}
+.l-exp-chk{display:flex;align-items:center;gap:4px;min-height:44px;font-size:.82rem;font-weight:600;color:var(--ink-main);cursor:pointer;line-height:1.35}
+.l-exp-chk input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:44px;height:44px;min-width:44px;min-height:44px;flex:none;margin:0 0 0 -10px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;border-radius:12px}
+.l-exp-chk input[type="checkbox"]::before{content:"";width:20px;height:20px;border-radius:6px;border:2px solid var(--border-strong);background:var(--bg-elev);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--primary-text);transition:background-color .15s ease,border-color .15s ease}
+.l-exp-chk input[type="checkbox"]:checked::before{content:"✓";background:var(--lg);border-color:var(--lg)}
+.l-exp-csv{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
+.l-exp-pdf{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
+.l-exp-note{font-size:.73rem;color:var(--ls);line-height:1.45;margin:0}
+#life-print-sheet{display:none}
+@media print{
+  @page vroomiLifeReport{size:A4 portrait;margin:10mm 11mm}
+  body:not(.vroomi-life-print) #vroomi-life{display:none!important}
+  body.vroomi-life-print{display:block!important;background:#fff!important;color:#1d2722!important;overflow:visible!important;width:auto!important;min-height:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.vroomi-life-print > :not(#life-print-sheet){display:none!important}
+  body.vroomi-life-print #life-print-sheet{page:vroomiLifeReport;display:block!important;font:9.8pt/1.38 "IBM Plex Sans Thai",Tahoma,sans-serif;color:#1d2722;background:#fff;overflow-wrap:anywhere}
+  #life-print-sheet .lp-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10pt;padding:8.5pt 11pt;border-radius:9pt;background:#175438;color:#fafbf9;margin-bottom:6.5pt}
+  #life-print-sheet .lp-brand{font-size:13.8pt;font-weight:800;letter-spacing:-.01em}
+  #life-print-sheet .lp-period{font-size:9pt;margin-top:1.5pt;color:#e4f2ea}
+  #life-print-sheet .lp-meta{font-size:7.6pt;margin-top:1.5pt;color:#cde4d7}
+  #life-print-sheet .lp-hright{text-align:right;flex:none}
+  #life-print-sheet .lp-net-lbl{font-size:8pt;color:#e4f2ea}
+  #life-print-sheet .lp-net-val{font-size:15.5pt;font-weight:800;color:#f3d180;font-variant-numeric:tabular-nums;line-height:1.15}
+  #life-print-sheet .lp-net-val.is-neg{color:#ffd0c7}
+  #life-print-sheet .lp-status-badge{display:inline-block;margin-top:2.5pt;padding:1.2pt 6pt;border-radius:99pt;font-size:7.2pt;font-weight:700;background:rgba(255,255,255,.16);color:#fafbf9;border:.6pt solid rgba(255,255,255,.28)}
+  #life-print-sheet .lp-status-badge.is-verified{background:#2d7c58;color:#fff;border-color:#7bd5a8}
+  #life-print-sheet .lp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:5.5pt;margin-bottom:7pt;break-inside:avoid}
+  #life-print-sheet .lp-kpi{border:.9pt solid #d4e5db;background:#f4faf6;border-radius:7pt;padding:5pt 6.5pt}
+  #life-print-sheet .lp-kpi-lbl{font-size:7.7pt;font-weight:700;color:#275841}
+  #life-print-sheet .lp-kpi-val{font-size:11.2pt;font-weight:800;color:#175438;margin-top:1.5pt;font-variant-numeric:tabular-nums}
+  #life-print-sheet .lp-kpi-sub{font-size:6.9pt;color:#5a6b62;margin-top:1pt}
+  #life-print-sheet .lp-two-col{display:grid;grid-template-columns:0.88fr 1.12fr;gap:7pt;align-items:start;margin-bottom:6.5pt}
+  #life-print-sheet .lp-sec{margin-bottom:6.5pt}
+  #life-print-sheet .lp-sec-tight{margin-bottom:0}
+  #life-print-sheet .lp-keep{break-inside:avoid;page-break-inside:avoid}
+  #life-print-sheet .lp-h2{font-size:10pt;font-weight:800;color:#175438;margin:0 0 3.5pt;padding-bottom:1.8pt;border-bottom:1pt solid #cfe2d7;break-after:avoid}
+  #life-print-sheet .lp-svg-weekly,#life-print-sheet .lp-svg-chart{display:block;width:100%;max-width:100%;height:auto;border:.9pt solid #e3ece7;border-radius:7pt;background:#fbfdfb;padding:2.5pt;box-sizing:border-box}
+  #life-print-sheet .lp-chart-note{margin:2.5pt 0 4.5pt;font-size:7.4pt;color:#52645a}
+  #life-print-sheet .lp-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.3pt}
+  #life-print-sheet .lp-compact-table{font-size:8pt}
+  #life-print-sheet .lp-table th,#life-print-sheet .lp-table td{border:.65pt solid #cfd9d3;padding:3pt 5pt;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
+  #life-print-sheet .lp-compact-table th,#life-print-sheet .lp-compact-table td{padding:2.5pt 4.5pt}
+  #life-print-sheet .lp-compact-table th:last-child,#life-print-sheet .lp-compact-table td:last-child{width:34%}
+  #life-print-sheet .lp-table th{background:#eaf5ef;color:#175438;font-weight:700}
+  #life-print-sheet .lp-table tr{break-inside:avoid;page-break-inside:avoid}
+  #life-print-sheet .lp-table thead{display:table-header-group}
+  #life-print-sheet .lp-table .lp-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #life-print-sheet .lp-table .lp-wrap{overflow-wrap:anywhere;word-break:break-word}
+  #life-print-sheet .lp-table .lp-sub-row td{background:#f7fbf8;font-weight:700;color:#275841}
+  #life-print-sheet .lp-table .lp-res-row td{background:#fdf9f4;color:#4a3f34}
+  #life-print-sheet .lp-table .lp-total-row td{background:#eaf5ef;font-weight:800;color:#175438}
+  #life-print-sheet .lp-table td.lp-neg-num{color:#c74b3c;font-weight:700}
+  #life-print-sheet .lp-cell-main{font-weight:600}
+  #life-print-sheet .lp-cell-sub{font-size:7.1pt;color:#5a6b62;margin-top:.8pt}
+  #life-print-sheet .lp-page-break{break-before:page;page-break-before:always}
+  #life-print-sheet .lp-note{font-size:7.8pt;color:#4f5e56;margin:3pt 0 0}
+  #life-print-sheet .lp-notes-list{margin:3.5pt 0 0;padding-left:14pt;font-size:8.3pt}
+  #life-print-sheet .lp-footer{margin-top:6pt;padding-top:4.5pt;border-top:.9pt solid #cfd9d3;font-size:7.6pt;color:#4f5e56;break-inside:avoid}
+  #life-print-sheet .lp-footer p{margin:0}
+}

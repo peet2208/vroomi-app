@@ -1,8 +1,9 @@
-const RELEASE = 'v3.2.6';
+const RELEASE = 'v3.2.7';
+const BUILD_REV = 'v3.2.7-r3';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;
-const PREVIOUS_RELEASE = 'v3.2.5';
+const PREVIOUS_RELEASE = 'v3.2.6';
 const LEGACY_CACHE = 'vroomi-static-v2.4.0';
 const PREVIOUS_SHELL_CACHE = 'vroomi-shell-' + PREVIOUS_RELEASE;
 const PREVIOUS_STATIC_CACHE = 'vroomi-assets-' + PREVIOUS_RELEASE;
@@ -79,6 +80,8 @@ self.addEventListener('install', (event) => {
     if (!module.ok || !module.headers.get('Content-Type')?.includes('javascript')) throw new Error('Invalid module');
     const staticCache = await caches.open(STATIC_CACHE);
     await staticCache.put(MODULE_PATH, module);
+    // Invalidate any stale SRI-pinned lazy Life bundle from an earlier build of the same release.
+    await Promise.allSettled(Array.from(LAZY_LIFE_PATHS, (path) => staticCache.delete(path)));
     const cache = await caches.open(SHELL_CACHE);
     await cache.put('/', response);
     await Promise.allSettled(Array.from(STATIC_PATHS, async (path) => {
