@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.8">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-MUN0OurgN51OCtGHP9LLtDhMZBxDH6kvStzyunLgGGI=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-9HHGj+9LByXgpFUmevIv1OXAJY9woyUcdt095ejeD3M=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -2718,6 +2718,27 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.24);
       color: #f3ede3;
     }
+    .vroomi-odo-sync-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.25;
+      background: #276348;
+      color: #ffffff;
+      border: 1px solid #1f503a;
+      cursor: pointer;
+    }
+    body.dark-mode .vroomi-odo-sync-btn,
+    body.dark-mode.eye-shield-on .vroomi-odo-sync-btn {
+      background: #1b362a;
+      color: #d7f5e5;
+      border-color: #52ad82;
+    }
     .vroomi-p1-modal-sheet {
       background: var(--card-bg);
       color: var(--ink-main);
@@ -5345,14 +5366,19 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           </div>
 
           <p id="fl-insufficient" class="text-sm" role="status"></p>
-          <!-- 1-Tap Calibration Banner (Syncs Real Efficiency -> Vehicle Settings & ODO -> Car Care) -->
+          <!-- 1-Tap Calibration Banner (Syncs Real Efficiency -> Vehicle Settings & Safe ODO Sync) -->
           <div id="fl-sync-banner" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#bde3ce] space-y-2">
             <div id="fl-sync-txt" class="text-[11.5px] font-bold text-[#276348] leading-snug"></div>
-            <div class="flex items-center justify-between gap-2">
-              <span id="fl-sync-odo" class="text-[11px] text-[#3a6b54] tabular truncate"></span>
-              <button id="btn-fl-sync-eff" type="button" class="btn-sage px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 whitespace-nowrap cursor-pointer">
-                อัปเดตตั้งค่ารถ
-              </button>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="fl-sync-odo" class="text-[11px] text-[#3a6b54] tabular leading-snug min-w-0"></span>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button id="btn-fl-sync-odo" type="button" class="hidden vroomi-odo-sync-btn tabular whitespace-nowrap">
+                  ใช้เป็นเลขไมล์รถ
+                </button>
+                <button id="btn-fl-sync-eff" type="button" class="btn-sage px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 whitespace-nowrap cursor-pointer">
+                  อัปเดตตั้งค่ารถ
+                </button>
+              </div>
             </div>
           </div>
 
@@ -9472,6 +9498,98 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         if (typeof renderCarCare === 'function') renderCarCare();
       }
 
+      function prepareBatchConfigSync(prevCfg, nextCfg, writes) {
+        if (!nextCfg || nextCfg === prevCfg) return { ok: true, tracker: null };
+        mergePocketState(nextCfg, readJSON(CFG_KEY, {}));
+        writes.push([CFG_KEY, nextCfg]);
+        if (!scope.startsWith('account:')) return { ok: true, tracker: null };
+        const owner = decodeURIComponent(scope.split(':')[1]);
+        if (syncSettings.owner && syncSettings.owner !== owner) return { ok: false, tracker: null };
+        const tracker = { owner, edits: { ...syncSettings.edits } };
+        trackSettingChanges('config', prevCfg, nextCfg, tracker);
+        writes.push([SYNC_SETTINGS, tracker]);
+        return { ok: true, tracker };
+      }
+
+      function buildCalibratedOdoConfig(baseCfg, nextOdo, isoDate = todayISO(), nowTs = Date.now()) {
+        const cleanOdo = roundOdoKm(nextOdo);
+        const vehicle = carCare.sc_vehicle || 'first';
+        const careProfile = carCare['sc_profile_' + vehicle];
+        const { calDate: odoCalDate, calAt: odoCalAt } = getLastOdoCalibration(baseCfg);
+        const { calDate: careCalDate, calAt: careCalAt } = getCareCalibration(vehicle, careProfile, baseCfg);
+        const actualCalDate = odoCalDate && odoCalDate > isoDate ? odoCalDate : isoDate;
+        const actualCalAt = Math.max(odoCalAt, nowTs);
+        const nextCareCalDate = careCalDate && careCalDate > actualCalDate ? careCalDate : actualCalDate;
+        const nextCareCalAt = Math.max(careCalAt, actualCalAt);
+        return {
+          ...baseCfg,
+          lastOdo: cleanOdo,
+          lastOdoCalibratedDate: actualCalDate,
+          lastOdoCalibratedAt: actualCalAt,
+          careReading: {
+            vehicle,
+            basis: careProfile?.updated,
+            end: cleanOdo,
+            km: cleanOdo,
+            actual: true,
+            time: actualCalAt,
+            calDate: nextCareCalDate,
+            calAt: nextCareCalAt
+          }
+        };
+      }
+
+      function hasActiveShiftOrPendingKm() {
+        const timerActive = (t) => Boolean(t && (t.status !== 'idle' || t.shiftId || t.endedAt));
+        const savedTimer = readJSON(SHIFT_TIMER_KEY, null);
+        if (timerActive(typeof shiftTimerState !== 'undefined' ? shiftTimerState : null) || timerActive(savedTimer)) return true;
+        if (editingId) return true;
+        if ((parseFloat(el.inpKm?.value) || 0) > 0) return true;
+        if ((parseFloat(el.inpBillKm?.value) || 0) > 0) return true;
+        if ((parseFloat(typeof inpOdoEnd !== 'undefined' && inpOdoEnd ? inpOdoEnd.value : 0) || 0) > 0) return true;
+        const curLastOdo = Number(config.lastOdo) || 0;
+        if (typeof inpOdoStart !== 'undefined' && inpOdoStart && inpOdoStart.value && curLastOdo > 0
+            && Number(inpOdoStart.value) !== curLastOdo) {
+          return true;
+        }
+        return false;
+      }
+
+      function syncOdoUIFromCloud(prevOdo) {
+        const nextOdo = Number(config.lastOdo) || 0;
+        const prevNum = Number(prevOdo) || 0;
+        if (!editingId && typeof inpOdoStart !== 'undefined' && inpOdoStart && document.activeElement !== inpOdoStart) {
+          const curStart = String(inpOdoStart.value || '').trim();
+          if (!curStart || (prevNum > 0 && Number(curStart) === prevNum)) {
+            inpOdoStart.value = nextOdo > 0 ? String(nextOdo) : '';
+          }
+        }
+        if (typeof syncOdoEndPlaceholder === 'function') syncOdoEndPlaceholder();
+        if (!editingId && typeof inpOdoEnd !== 'undefined' && inpOdoEnd && document.activeElement !== inpOdoEnd) {
+          const curEndStr = String(inpOdoEnd.value || '').trim();
+          if (curEndStr) {
+            const st = parseFloat(typeof inpOdoStart !== 'undefined' && inpOdoStart ? inpOdoStart.value : 0) || nextOdo || 0;
+            const en = parseFloat(curEndStr) || 0;
+            if (!(en > 0 && st > 0 && en > st)) {
+              inpOdoEnd.value = '';
+              if (typeof odoDiffLbl !== 'undefined' && odoDiffLbl) odoDiffLbl.textContent = '= 0 กม.';
+              if (typeof lastOdoAutoKm !== 'undefined' && lastOdoAutoKm !== null) {
+                if (el.inpKm && Number(el.inpKm.value) === lastOdoAutoKm) el.inpKm.value = '';
+                lastOdoAutoKm = null;
+              }
+            }
+          }
+        }
+        const inpCfgOdo = document.getElementById('cfg-last-odo');
+        if (inpCfgOdo && document.activeElement !== inpCfgOdo) {
+          const curCfgVal = String(inpCfgOdo.value || '').trim();
+          const modalClosed = el.modalVehicle ? el.modalVehicle.classList.contains('hidden') : true;
+          if (modalClosed || !curCfgVal || (prevNum > 0 && Number(curCfgVal) === Math.round(prevNum))) {
+            inpCfgOdo.value = nextOdo > 0 ? String(Math.round(nextOdo)) : '';
+          }
+        }
+      }
+
       function planShiftOdoSync({ prevRec, record, closing, enOdo }) {
         const prevLastOdo = Number(config.lastOdo) || 0;
         const manualKm = roundOdoKm(record.km);
@@ -9836,11 +9954,10 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           }
           const delOdo = planDeleteOdoSync(target);
           const delExtra = [];
-          if (delOdo.nextConfig !== config) {
-            mergePocketState(delOdo.nextConfig, readJSON(CFG_KEY, {}));
-            delExtra.push([CFG_KEY, delOdo.nextConfig]);
-          }
+          const delCfgSync = prepareBatchConfigSync(config, delOdo.nextConfig, delExtra);
+          if (!delCfgSync.ok) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
           if (!commitLogChange(nextLogs, nextTrips, nextMeta, nextFixed, nextTax, delExtra)) return;
+          if (delCfgSync.tracker) syncSettings = delCfgSync.tracker;
           if (delOdo.nextConfig !== config) {
             config = delOdo.nextConfig;
             syncOdoUIElements(false);
@@ -9868,6 +9985,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
               ? { ...dailyTax, [dayIso]: removedTax } : dailyTax;
             let restoredConfig = config;
             const undoExtra = [];
+            let undoCfgSync = { ok: true, tracker: null };
             if (delOdo.subOdo > 0 || delOdo.subCare > 0) {
               const curOdoCal = getLastOdoCalibration(config);
               const curVehicle = carCare.sc_vehicle || 'first';
@@ -9911,11 +10029,12 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
               if (cfgChanged) {
                 restoredConfig = { ...config, lastOdo: nextLastOdo };
                 if (nextCareReading !== undefined) restoredConfig.careReading = nextCareReading;
-                mergePocketState(restoredConfig, readJSON(CFG_KEY, {}));
-                undoExtra.push([CFG_KEY, restoredConfig]);
+                undoCfgSync = prepareBatchConfigSync(config, restoredConfig, undoExtra);
+                if (!undoCfgSync.ok) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
               }
             }
             if (!commitLogChange(restoredLogs, restoredTrips, restoredMeta, restoredFixed, restoredTax, undoExtra)) return false;
+            if (undoCfgSync.tracker) syncSettings = undoCfgSync.tracker;
             if (restoredConfig !== config) {
               config = restoredConfig;
               syncOdoUIElements(false);
@@ -16203,9 +16322,10 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         if (nextFixed !== dailyFixed) writes.push([DAILY_FIXED_KEY, nextFixed]);
         if (nextTax !== dailyTax) writes.push([DAILY_TAX_KEY, nextTax]);
         if (nextTrips !== liveTrips) writes.push([LIVE_TRIPS_KEY, nextTrips]);
-        if (odoPlan.nextConfig !== config) {
-          mergePocketState(odoPlan.nextConfig, readJSON(CFG_KEY, {}));
-          writes.push([CFG_KEY, odoPlan.nextConfig]);
+        const odoCfgSync = prepareBatchConfigSync(config, odoPlan.nextConfig, writes);
+        if (!odoCfgSync.ok) {
+          showToast('บัญชีเปลี่ยน กรุณาเปิดใหม่', true);
+          return;
         }
         writes.push([LOG_KEY, nextLogs]);
         if (closing) {
@@ -16222,6 +16342,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         dailyTax = nextTax;
         liveTrips = nextTrips;
         logs = nextLogs;
+        if (odoCfgSync.tracker) syncSettings = odoCfgSync.tracker;
         const odoConfigChanged = odoPlan.nextConfig !== config;
         if (odoConfigChanged) {
           config = odoPlan.nextConfig;
@@ -17593,7 +17714,9 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
 
         const avgKml = totalTrackedLiters > 0 ? totalTrackedKm / totalTrackedLiters : 0;
         const avgBkm = totalTrackedKm > 0 ? totalTrackedBaht / totalTrackedKm : 0;
-        const latestOdo = Number(scoped.at(-1)?.odo) || Number(config.lastOdo) || 0;
+        const latestFamilyEntry = familyLogs.slice().sort(compareFuelDates).at(-1);
+        const latestFuelOdo = Number(scoped.at(-1)?.odo) || (dualActive ? Number(latestFamilyEntry?.odo) || 0 : 0);
+        const latestOdo = latestFuelOdo || Number(config.lastOdo) || 0;
         const brandStats = Object.values(brandTotals)
           .filter((b) => b.liters > 0 && b.km > 0)
           .map((b) => ({ ...b, avgKml: b.km / b.liters, avgBkm: b.baht / b.km }))
@@ -17606,6 +17729,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           avgKml,
           avgBkm,
           latestOdo,
+          latestFuelOdo,
           lastFullOdo,
           pendingLiters,
           pendingBaht,
@@ -17695,38 +17819,60 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         document.getElementById('fl-date-row').style.display = info.isEV ? 'none' : '';
         document.getElementById('fl-idle-tip').hidden = info.isEV || info.meta.unit !== 'ลิตร';
         refreshFuelDate();
-        // 1-Tap Calibration Sync Banner
+        // 1-Tap Calibration Sync Banner (Truthful Odometer Status — ODO-03)
         const syncBanner = document.getElementById('fl-sync-banner');
         const syncTxt = document.getElementById('fl-sync-txt');
         const syncOdo = document.getElementById('fl-sync-odo');
         const btnSyncEff = document.getElementById('btn-fl-sync-eff');
+        const btnSyncOdo = document.getElementById('btn-fl-sync-odo');
         if (syncBanner) {
-          if (btnSyncEff) btnSyncEff.classList.toggle('hidden', info.dual);
-          if (info.dual) {
-            syncTxt.textContent = 'จดค่าเติมแยกได้ เลขไมล์รวมของรถยังใช้วัดอัตราสิ้นเปลืองแยกไม่ได้';
-            syncOdo.textContent = '';
-            syncBanner.classList.remove('hidden');
-          } else if (stats.avgKml > 0) {
-            const curCfgEff = info.usePetrol ? Number(config.secondaryEff) : Number(config.eff);
-            const roundedAvg = Number(stats.avgKml.toFixed(1));
-            const isSynced = Math.abs(curCfgEff - roundedAvg) < 0.05;
-            const kindLabel = info.usePetrol ? `น้ำมันเสริม (${info.meta.name})` : info.meta.name;
-            if (syncTxt) {
+          const fuelOdo = Number(stats.latestFuelOdo) || 0;
+          const carOdo = Number(config.lastOdo) || 0;
+          const odoMatchesCar = fuelOdo > 0 && carOdo > 0 && Math.round(fuelOdo) === Math.round(carOdo);
+          const canApplyFuelOdo = fuelOdo > 0 && fuelOdo > carOdo && !hasActiveShiftOrPendingKm();
+          const showEff = !info.dual && stats.avgKml > 0;
+          if (btnSyncEff) btnSyncEff.classList.toggle('hidden', !showEff);
+          if (syncTxt) {
+            if (info.dual) {
+              syncTxt.textContent = 'จดค่าเติมแยกได้ เลขไมล์รวมของรถยังใช้วัดอัตราสิ้นเปลืองแยกไม่ได้';
+              syncTxt.classList.remove('hidden');
+            } else if (showEff) {
+              const curCfgEff = info.usePetrol ? Number(config.secondaryEff) : Number(config.eff);
+              const roundedAvg = Number(stats.avgKml.toFixed(1));
+              const isSynced = Math.abs(curCfgEff - roundedAvg) < 0.05;
+              const kindLabel = info.usePetrol ? `น้ำมันเสริม (${info.meta.name})` : info.meta.name;
               syncTxt.textContent = isSynced
                 ? `✓ ตั้งค่ารถตรงกับอัตราจริงแล้ว (${roundedAvg.toFixed(1)} กม./${info.unitShort})`
                 : `✨ ค่าเฉลี่ยจริง${info.dual ? ' ' + kindLabel : ''}: ${roundedAvg.toFixed(1)} กม./${info.unitShort} (ตั้งค่าเดิม ${curCfgEff.toFixed(1)})`;
+              syncTxt.classList.remove('hidden');
+              if (btnSyncEff) {
+                btnSyncEff.textContent = isSynced ? 'ตรงกันแล้ว ✓' : 'อัปเดตตั้งค่ารถ';
+                btnSyncEff.classList.toggle('opacity-70', isSynced);
+              }
+            } else {
+              syncTxt.textContent = '';
+              syncTxt.classList.add('hidden');
             }
-            if (syncOdo) {
-              syncOdo.textContent = stats.latestOdo > 0 ? `ไมล์ล่าสุด ${fmt(stats.latestOdo)} กม. • ซิงก์แล้ว` : '';
-            }
-            if (btnSyncEff) {
-              btnSyncEff.textContent = isSynced ? 'ตรงกันแล้ว ✓' : 'อัปเดตตั้งค่ารถ';
-              btnSyncEff.classList.toggle('opacity-70', isSynced);
-            }
-            syncBanner.classList.remove('hidden');
-          } else {
-            syncBanner.classList.add('hidden');
           }
+          if (syncOdo) {
+            if (fuelOdo > 0) {
+              syncOdo.textContent = odoMatchesCar
+                ? `ไมล์ล่าสุดในสมุดเติม ${fmt(fuelOdo)} กม. • ✓ ตรงกับเลขไมล์รถ`
+                : `ไมล์ล่าสุดในสมุดเติม ${fmt(fuelOdo)} กม.`;
+            } else {
+              syncOdo.textContent = '';
+            }
+          }
+          if (btnSyncOdo) {
+            btnSyncOdo.classList.toggle('hidden', !canApplyFuelOdo);
+            if (canApplyFuelOdo) {
+              btnSyncOdo.textContent = `ใช้ ${fmt(fuelOdo)} เป็นเลขไมล์รถ`;
+              btnSyncOdo.dataset.fuelOdo = String(fuelOdo);
+            } else {
+              delete btnSyncOdo.dataset.fuelOdo;
+            }
+          }
+          syncBanner.classList.toggle('hidden', !(info.dual || showEff || fuelOdo > 0));
         }
 
         // Toggle Form Controls
@@ -17983,6 +18129,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       const btnFlKindGas = document.getElementById('fl-kind-gas');
       const btnFlKindPetrol = document.getElementById('fl-kind-petrol');
       const btnFlSyncEff = document.getElementById('btn-fl-sync-eff');
+      const btnFlSyncOdo = document.getElementById('btn-fl-sync-odo');
 
       if (btnFlToggle) {
         btnFlToggle.addEventListener('click', () => {
@@ -18044,7 +18191,31 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         });
       }
 
-      function commitFuel(next, meta = appMeta) {
+      if (btnFlSyncOdo) {
+        btnFlSyncOdo.addEventListener('click', () => {
+          const info = getFlActiveFuelInfo();
+          const stats = analyzeFuelLogs(info.usePetrol ? 'petrol' : 'main');
+          const targetOdo = roundOdoKm(stats.latestFuelOdo);
+          const curOdo = Number(config.lastOdo) || 0;
+          if (!(targetOdo > 0 && targetOdo > curOdo)) return;
+          if (hasActiveShiftOrPendingKm()) {
+            showToast('กรุณาปิดกะหรือเคลียร์ระยะทางที่ค้างก่อนอัปเดตเลขไมล์รถ', true);
+            renderFuelLogbook();
+            return;
+          }
+          const nextCfg = buildCalibratedOdoConfig(config, targetOdo, todayISO(), Date.now());
+          if (!writeJSON(CFG_KEY, nextCfg, false)) {
+            showToast('บันทึกเลขไมล์รถไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง', true);
+            return;
+          }
+          config = nextCfg;
+          syncOdoUIElements(false);
+          renderFuelLogbook();
+          showToast(`อัปเดตเลขไมล์รถเป็น ${Math.round(targetOdo).toLocaleString()} กม. แล้ว!`);
+        });
+      }
+
+      function commitFuel(next, meta = appMeta, nextCfg = null) {
         const prior = readJSON(META_KEY, {});
         if (!workspaceActive() || !sameValue(readJSON(FUEL_LOG_KEY, []), fuelLogs)
             || ['deletedIds','restoredIds'].some(k => !sameValue(prior[k] || {}, appMeta[k] || {}))) {
@@ -18052,9 +18223,18 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         }
         const writes = [[FUEL_LOG_KEY, next]];
         if (meta !== appMeta) writes.unshift([META_KEY, { ...prior, deletedIds:meta.deletedIds, restoredIds:meta.restoredIds }]);
+        const cfgSync = (nextCfg && nextCfg !== config)
+          ? prepareBatchConfigSync(config, nextCfg, writes)
+          : { ok: true, tracker: null };
+        if (!cfgSync.ok) return logChangeError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่');
         if (!writeWorkspaceBatch(writes)) return logChangeError('บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่ในเครื่อง');
         fuelLogs = next;
         appMeta = meta;
+        if (cfgSync.tracker) syncSettings = cfgSync.tracker;
+        if (nextCfg && nextCfg !== config) {
+          config = nextCfg;
+          syncOdoUIElements(false);
+        }
         scheduleCloudSync();
         renderFuelLogbook();
         return true;
@@ -18109,6 +18289,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         }
         const source = fuelLogs;
         const proposed = old ? source.map(r => r.id === old.id ? entry : r) : [entry, ...source];
+        const hasOdoConflict = !info.isEV && fuelOdoConflict(proposed, entry);
         const save = () => withLogLock(() => {
           if (!flFormOpen || old !== flEditing || source !== fuelLogs
             || (old && !sameValue(old, source.find(r => r.id === old.id)))
@@ -18116,12 +18297,21 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             return logChangeError('รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
           }
           entry.updatedAt = Math.max(Date.now(), (Number(old?.updatedAt) || 0) + 1);
-          if (!commitFuel(proposed)) return;
+          const curCarOdo = Number(config.lastOdo) || 0;
+          const canSafeAutoLink = !old
+            && !hasOdoConflict
+            && entry.isoDate === todayISO()
+            && entry.odo > curCarOdo
+            && !hasActiveShiftOrPendingKm();
+          const nextCfg = canSafeAutoLink
+            ? buildCalibratedOdoConfig(config, entry.odo, entry.isoDate, entry.updatedAt)
+            : null;
+          if (!commitFuel(proposed, appMeta, nextCfg)) return;
           btnFlCancel.click();
           renderCarCare();
           showToast(old ? 'บันทึกการแก้ไขแล้ว' : info.isEV ? 'บันทึกลงสมุดชาร์จไฟแล้ว' : 'บันทึกลงสมุดน้ำมันแล้ว (ไม่หักซ้ำกำไรวันนี้ ✓)');
         });
-        if (!info.isEV && fuelOdoConflict(proposed, entry)) {
+        if (hasOdoConflict) {
           openConfirm('ตรวจสอบเลขไมล์', 'เลขไมล์รายการนี้ไม่สอดคล้องกับประวัติเดิม กรุณาตรวจสอบอีกครั้ง หากคุณเปลี่ยนรถ สามารถยืนยันเพื่อบันทึกได้',
             'ยืนยันบันทึก', '#276348', save);
         } else save();
@@ -18402,6 +18592,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (cloudSettings !== settings.config && Array.isArray(remote.logs)) {
             preserveMonthlyTargets(cloudSettings, settings.config, remote.logs);
           }
+          const prevOdo = Number(config.lastOdo) || 0;
           config = settings.config;
           carCare = settings.carCare;
           sosData = settings.sosData;
@@ -18413,6 +18604,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             [FUEL_LOG_KEY, fuelLogs], [CARE_KEY, carCare], [SOS_KEY, sosData], [DARK_KEY, isDarkMode]]) {
             _origWriteJSON(key, value);
           }
+          syncOdoUIFromCloud(prevOdo);
           renderVehiclePill();
           updateTodayCalc();
           renderHistory();
