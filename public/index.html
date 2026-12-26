@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.6">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-bkONYpUDmvGjIbpAZtZm20nezTOK74Yp1b/qj74kyH0=' 'sha256-4Vulzj+OwV9cxUV4CGcogJd0nd+ZsgE7clXtsVX8o6c=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-r/cU+tQR8ifWfpvJ1jKnk8z3wmZWo1rNSSftbg7GOmo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-X+lX2hV5HE2+zYvZOSg7mt3KsJLIecctQXNDjAZIJ1E=' 'sha256-4Vulzj+OwV9cxUV4CGcogJd0nd+ZsgE7clXtsVX8o6c=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-r/cU+tQR8ifWfpvJ1jKnk8z3wmZWo1rNSSftbg7GOmo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -3622,6 +3622,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
     .v326-demo-banner.hidden,
     .v326-opt-strip.hidden,
     .v326-hero-details.hidden { display: none !important; }
+    #inp-hours { width: 88px; padding-left: 0.55rem; padding-right: 2.65rem; }
+    #inp-mins { width: 76px; padding-left: 0.55rem; padding-right: 2.1rem; }
     .v326-demo-banner {
       display: flex;
       flex-direction: column;
@@ -23733,6 +23735,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             const willOpen = wrap.hidden;
             wrap.hidden = !willOpen;
             btnTrialCompare.setAttribute('aria-expanded', String(willOpen));
+            if (willOpen && typeof wrap.scrollIntoView === 'function') {
+              requestAnimationFrame(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            }
           };
         }
         sheet.oncancel = e => { e.preventDefault(); if (!primary.disabled) dismiss(); };
