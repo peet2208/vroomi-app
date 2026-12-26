@@ -12,6 +12,7 @@ import {
   subCategoryNote, splitLifeNote, ledgerCategory
 } from './life-voice-parser.js';
 import { calendarWeek, lifeInsight, topPurchases } from './life-insight.js';
+import { buildLifeCsv, renderLifePrintSheet } from './life-export.js';
 
 const thb = n => {
   const frac = Math.abs(n) % 100 === 0 ? 0 : 2;
@@ -271,7 +272,12 @@ function mount(dr) {
       draft = null;
     } catch (e) { warn(e); syncFab(); }
   }
+  function clearLifePrint() {
+    document.body.classList.remove('vroomi-life-print');
+    document.getElementById('life-print-sheet')?.replaceChildren();
+  }
   function release() {
+    clearLifePrint();
     if (fonts) fonts.disabled = true;
     stopMotion(); previous = null;
     closeQG?.(0);
@@ -284,6 +290,7 @@ function mount(dr) {
   }
   dr.onLeave(() => open && setOpen(0));
   addEventListener('vroomi-life-open', () => setOpen(1));
+  addEventListener('afterprint', clearLifePrint);
   addEventListener('pagehide', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) abortQLMic?.(); });
   addEventListener('storage', e => { if (!dr.active() || e.key === store?.key || e.key === null) release(); });
@@ -1815,6 +1822,103 @@ function mount(dr) {
     clsBtn.focus();
   }
 
+  function showNotice(msg) {
+    clrT();
+    toast.className = 'l-toast';
+    toast.replaceChildren(el('span', msg));
+    timer = setTimeout(clrT, 4000);
+  }
+
+  function buildExportCard(m, isPlus, today) {
+    const card = bx('l-card l-export');
+    const hd = bx(RC, el('h2', 'ส่งออกข้อมูลสมุดชีวิต'), pl('CSV / PDF', 'l-p-o'));
+
+    // 1.1 Free Tier (Forever): CSV Export (100% local, UTF-8 BOM + Formula Injection Guard)
+    const csvSec = bx('l-exp-sec');
+    const csvHead = bx('l-exp-row', el('strong', 'ไฟล์ตารางสำหรับ Excel / Google Sheets', 'text-sm'), pl('ฟรีตลอดไป', 'l-p-ok'));
+    const csvBtn = bt('ดาวน์โหลด CSV (เปิดใน Excel ได้)', () => {
+      if (!dr.active()) return;
+      try {
+        const { csv, filename, rowCount } = buildLifeCsv(m, month, today);
+        if (!rowCount) {
+          showNotice('ยังไม่มีข้อมูลในเดือนนี้ให้ส่งออก');
+          return;
+        }
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        const a = el('a');
+        a.href = url;
+        a.download = filename;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showNotice('ดาวน์โหลด CSV เดือน' + thaiM(month) + ' แล้ว');
+      } catch (e) {
+        warn(e);
+      }
+    }, 'l-sec l-exp-csv', { id: 'life-btn-export-csv' });
+    csvSec.append(csvHead, csvBtn, el('p', 'ทำงานบนเครื่อง 100% ไม่ส่งข้อมูลขึ้นเซิร์ฟเวอร์ รองรับภาษาไทยใน Excel', 'l-exp-note'));
+
+    // 1.2 Plus Tier: A4 PDF Print "สรุปชีวิตการเงิน"
+    const pdfSec = bx('l-exp-sec');
+    const pb = el('span', null, 'l-pb');
+    pb.append(sparkleIco(), el('span', isPlus ? 'Vroomi Plus' : 'Plus'));
+    const pdfHead = bx('l-exp-row', el('strong', 'สรุปชีวิตการเงิน (PDF A4)', 'text-sm'), pb);
+
+    const txChk = el('input', null, '', { type: 'checkbox', id: 'life-pdf-opt-tx' });
+    txChk.checked = false;
+    const txLbl = el('label', null, 'l-exp-chk', { for: 'life-pdf-opt-tx' });
+    txLbl.append(txChk, el('span', 'แนบตารางรายการรับ–จ่ายทั้งหมดต่อท้าย'));
+
+    const noteChk = el('input', null, '', { type: 'checkbox', id: 'life-pdf-opt-notes' });
+    noteChk.checked = false;
+    const noteLbl = el('label', null, 'l-exp-chk', { for: 'life-pdf-opt-notes' });
+    noteLbl.append(noteChk, el('span', 'รวมหมายเหตุส่วนตัวในรายงาน'));
+
+    const optsBox = bx('l-exp-opts', txLbl, noteLbl);
+
+    const pdfBtn = bt('พิมพ์สรุปชีวิตการเงิน (PDF)', () => {
+      if (!dr.active()) return;
+      let plusAllowed = isPlus;
+      try { plusAllowed = Boolean(dr.read().plus); } catch { /* fallback to snapshot */ }
+      if (!plusAllowed) {
+        dr.openPlus();
+        return;
+      }
+      clearLifePrint();
+      try {
+        if (typeof window.print !== 'function') throw Error('เบราว์เซอร์นี้ยังไม่รองรับหน้าต่างพิมพ์');
+        let sheet = document.getElementById('life-print-sheet');
+        if (!sheet) {
+          sheet = document.createElement('section');
+          sheet.id = 'life-print-sheet';
+          document.body.append(sheet);
+        }
+        renderLifePrintSheet(sheet, m, month, today, {
+          includeTransactions: Boolean(txChk.checked),
+          includeNotes: Boolean(noteChk.checked)
+        });
+        if (!dr.active()) { clearLifePrint(); return; }
+        document.body.classList.add('vroomi-life-print');
+        showNotice('ในหน้าต่างพิมพ์ เลือกขนาด A4 แล้วบันทึกเป็น PDF');
+        window.print();
+      } catch (e) {
+        clearLifePrint();
+        warn(e);
+      }
+    }, isPlus ? 'l-pri l-exp-pdf' : 'l-gold l-exp-pdf', { id: 'life-btn-print-pdf' });
+
+    pdfSec.append(
+      pdfHead,
+      optsBox,
+      pdfBtn,
+      el('p', 'เลือกปิดทั้งสองช่องไว้เป็นค่าเริ่มต้นเพื่อความเป็นส่วนตัว · เอกสารสำหรับวางแผนส่วนบุคคลเท่านั้น', 'l-exp-note')
+    );
+
+    card.append(hd, csvSec, el('div', null, 'l-exp-div'), pdfSec);
+    return card;
+  }
+
   function render(keepScroll = 0, batchFrom) {
     const today = bangkok(), snap = dr.read(), m = statement(state, { ...snap, today, month });
     const step = d => { const t = new Date(month + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + d); month = t.toISOString().slice(0, 7); render(); };
@@ -1843,6 +1947,7 @@ function mount(dr) {
       ...(guide ? [guide] : []),
       ...buildHero(m, amount), profitChart(snap.days, today), buildIncomeCard(m), buildBudgetCard(m, today, bars), actions,
       buildPlusCard(m, Boolean(snap.plus), learned, today),
+      buildExportCard(m, Boolean(snap.plus), today),
       bt('สำรอง / กู้คืน / ลบข้อมูล', openFiles, 'l-gho w-full text-sm')
     ], keepScroll, true);
     updateVisuals(amount, m.cash, bars, batchFrom);
