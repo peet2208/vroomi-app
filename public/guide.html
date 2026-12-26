@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>คู่มือการใช้งาน Vroomi V3.2.5 — สมุดจดยอดคนขับ</title>
+  <title>คู่มือการใช้งาน Vroomi V3.2.6 — สมุดจดยอดคนขับ</title>
   <meta name="theme-color" content="#489b75" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="canonical" href="https://vroomi.app/guide" />
-  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V3.2.5 สมุดจดยอดคู่ใจคนขับรถและไรเดอร์ รู้กำไรสุทธิจริงใน 10 วิ แกนหลักและเครื่องมือพื้นฐานใช้ฟรีตลอดไป" />
+  <meta name="description" content="คู่มือและวิดีโอแนะนำ Vroomi V3.2.6 สมุดจดยอดคู่ใจคนขับรถและไรเดอร์ รู้กำไรสุทธิจริงใน 10 วิ แกนหลักและเครื่องมือพื้นฐานใช้ฟรีตลอดไป" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://vroomi.app/guide" />
-  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V3.2.5 — สมุดจดยอดคนขับ" />
+  <meta property="og:title" content="คู่มือการใช้งาน Vroomi V3.2.6 — สมุดจดยอดคนขับ" />
   <meta property="og:description" content="ดูคลิปแนะนำพร้อมวิธีใช้ครบทุกฟีเจอร์ จดยอด 10 วิ เลขไมล์ ODO แบ่งเงินหลังเลิกงาน สรุปกำไรรายวัน เครื่องมือคนขับ ราคาน้ำมันสด ดูแลรถ และซิงก์ Google ฟรี" />
   <meta property="og:image" content="https://vroomi.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -47,6 +47,65 @@
     .tabular { font-variant-numeric: tabular-nums; }
     #guide-video { object-fit: contain; }
     #btn-video-sound { min-height: 2.75rem; }
+    #video-top-badge {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 25.5%;
+      box-sizing: border-box;
+      padding: 0.7rem 0.75rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      text-align: center;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 2;
+      background:
+        radial-gradient(circle at 86% 24%, rgba(212, 232, 220, 0.52) 0%, rgba(246, 242, 234, 0) 56%),
+        linear-gradient(180deg, #f6f2ea 0%, #f6f2ea 85%, rgba(246, 242, 234, 0.92) 94%, rgba(246, 242, 234, 0) 100%);
+    }
+    #video-top-badge.hidden { display: none !important; }
+    .vtb-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.22rem 0.65rem;
+      border-radius: 9999px;
+      background: #2e261f;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(46, 38, 31, 0.14);
+    }
+    .vtb-title {
+      font-family: 'Quicksand', 'IBM Plex Sans Thai', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      color: #2e261f;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .vtb-sub-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.7rem;
+      border-radius: 9999px;
+      background: #e3f2ea;
+      border: 1px solid #cce6d8;
+      color: #1f5a3f;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
     .video-frame:has(video[controls]) + .mascot-tile { display: none; }
 
     /* Warm editorial dot-grid */
@@ -271,7 +330,7 @@
             <div class="flex items-center gap-1.5">
               <span class="brand-font font-bold text-base tracking-tight ink-main">Vroomi</span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full sage-box bg-[#eaf5ef] text-[#276348] sage-ink text-[11px] mono-font font-bold">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V3.2.5
+                <span class="w-1.5 h-1.5 rounded-full bg-[#489b75] live-dot"></span>V3.2.6
               </span>
             </div>
             <div class="text-[11px] text-[#75685c] ink-soft truncate">คู่มือ &amp; วิดีโอแนะนำ</div>
@@ -309,21 +368,21 @@
                     id="guide-video"
                     src="/vroomi-guide.mp4?v=102"
                     poster="/guide-poster.jpg?v=83"
-                    aria-label="แนะนำ Vroomi V3.2.5 สมุดจดยอดคนขับ แกนหลักใช้ฟรีตลอดไป มีเสียงพากย์และซับไทย"
+                    aria-label="แนะนำ Vroomi V3.2.6 สมุดจดยอดคนขับ แกนหลักใช้ฟรีตลอดไป มีเสียงพากย์และซับไทย"
                     playsinline
                     muted
                     loop
                     preload="none"
                     class="w-full h-full block bg-[#2b241d]"
                   ></video>
-                  <!-- Version-synced top poster header (fits cleanly in top 24.5% above mascot card until playback starts) -->
-                  <div id="video-top-badge" style="height: 24.5%;" class="absolute top-0 inset-x-0 px-3 pt-2.5 pb-2 bg-[#f5efe5] text-center pointer-events-none flex flex-col items-center justify-center gap-1 overflow-hidden">
-                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2a2118] text-[#faf7f2] text-[10px] font-bold leading-none whitespace-nowrap">
-                      <span class="w-1.5 h-1.5 rounded-full bg-[#52ad82] live-dot shrink-0"></span>
+                  <!-- Version-synced top poster header (full-width overlay covering old V2.5 header until playback starts) -->
+                  <div id="video-top-badge">
+                    <div class="vtb-meta-pill">
+                      <span class="live-dot" style="width:6px;height:6px;border-radius:9999px;background:#52ad82;flex-shrink:0;"></span>
                       <span>คลิปแนะนำ • 1:42 นาที</span>
                     </div>
-                    <div class="brand-font text-[17px] font-extrabold text-[#2e261f] leading-tight whitespace-nowrap">รู้จัก Vroomi V3.2.5</div>
-                    <div class="px-2.5 py-0.5 rounded-full bg-[#e4f3ea] text-[#225c42] text-[10px] font-bold leading-tight whitespace-nowrap">แกนหลักใช้ฟรีตลอดไป · ไม่มีโฆษณา</div>
+                    <div class="vtb-title">รู้จัก Vroomi V3.2.6</div>
+                    <div class="vtb-sub-pill">แกนหลักใช้ฟรีตลอดไป · ไม่มีโฆษณา</div>
                   </div>
 
                   <!-- Floating Mute/Unmute + Play CTA Pill -->
@@ -348,7 +407,7 @@
             <div id="hero-parallax" class="md:col-span-7 text-center md:text-left space-y-4 will-change-transform">
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill-neutral bg-white/95 border border-[#e5dbcc] text-[11px] mono-font text-[#6b5d4c] ink-soft shadow-xs">
                 <span>// DRIVER PROFIT LOGBOOK</span>
-                <span class="text-[#489b75] font-bold">· V3.2.5 · ใช้ง่าย สบายตา</span>
+                <span class="text-[#489b75] font-bold">· V3.2.6 · ใช้ง่าย สบายตา</span>
               </div>
 
               <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] ink-main">
@@ -719,7 +778,7 @@
         <div class="dyn-card editorial-card rounded-3xl p-5 space-y-4">
           <div class="border-l-2 border-[#489b75] pl-4 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V3.2.5</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#489b75] text-white mono-font text-xs font-bold">V3.2.6</span>
               <span class="text-xs font-bold text-[#489b75]">สมุดชีวิต จดไว ปรับหน้าตาสบายตา และเลขไมล์ย้อนหลัง</span>
             </div>
             <ul class="text-xs ink-soft space-y-1 pl-4 list-disc pt-1">
@@ -888,7 +947,7 @@
           <span aria-hidden="true">•</span>
           <a href="https://vroomi.app/privacy" class="ink-soft hover:underline no-underline">นโยบายความเป็นส่วนตัว</a>
         </div>
-        <div class="mono-font text-[11px]">Vroomi V3.2.5 · สมุดจดยอดคนขับ</div>
+        <div class="mono-font text-[11px]">Vroomi V3.2.6 · สมุดจดยอดคนขับ</div>
       </footer>
     </div>
 
@@ -896,7 +955,7 @@
     <div id="floating-cta" class="floating-cta fixed bottom-3 left-0 right-0 z-40 px-4 pointer-events-none">
       <div class="max-w-xl mx-auto pointer-events-auto rounded-full bg-[#2a2118]/95 backdrop-blur-md text-[#faf7f2] pl-4 pr-2 py-2 shadow-xl border border-white/10 flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V3.2.5</span> · แกนหลักฟรีตลอดไป</div>
+          <div class="text-xs font-bold truncate">Vroomi <span class="text-[#8ce0b7] mono-font">V3.2.6</span> · แกนหลักฟรีตลอดไป</div>
           <div class="text-[11px] text-[#cfc5b9] truncate">ไม่ต้องสมัครสมาชิก • จดยอดได้ทันที</div>
         </div>
         <a href="https://vroomi.app/" class="shrink-0 px-4 py-2 rounded-full bg-[#489b75] hover:bg-[#3d8966] text-white text-xs font-bold no-underline shadow-sm">

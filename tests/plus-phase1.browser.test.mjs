@@ -1124,8 +1124,11 @@ test('Release B invitation, scoped dismissal, guest login, mobile art and contro
   assert.equal(await page.isVisible('#trial-menu'), false);
   assert.equal(await page.isVisible('#trial-sheet'), false);
   await page.click('#btn-open-voice-log');
-  await page.waitForSelector('#trial-art');
-  await page.locator('#trial-art').evaluate(el => el.decode());
+  await page.waitForSelector('#trial-sheet[open]');
+  assert.equal(await page.locator('#trial-art').count(), 0);
+  assert.equal(await page.isVisible('#trial-free-promise'), true);
+  assert.equal(await page.isVisible('#trial-benefits'), true);
+  assert.equal(await page.isVisible('#btn-trial-compare'), true);
   assert.equal(await page.isVisible('#trial-close-x'), true);
   for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 680 });

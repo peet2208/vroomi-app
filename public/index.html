@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.2.5">
+  <meta name="vroomi-release" content="v3.2.6">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-MdOLMxORTqupyeGQto6aaYtxg/fVnyT+tOt3sPg8CZo=' 'sha256-tySR4gBzsZXgpcho8WHIHZRVKRx9fsZf10v64gLnmMg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-r/cU+tQR8ifWfpvJ1jKnk8z3wmZWo1rNSSftbg7GOmo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-X+lX2hV5HE2+zYvZOSg7mt3KsJLIecctQXNDjAZIJ1E=' 'sha256-4Vulzj+OwV9cxUV4CGcogJd0nd+ZsgE7clXtsVX8o6c=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-r/cU+tQR8ifWfpvJ1jKnk8z3wmZWo1rNSSftbg7GOmo=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -1450,6 +1450,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       cursor: pointer;
     }
     .shift-actions button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
       padding: 8px 14px;
       font-size: 0.875rem;
       color: #44392e;
@@ -2939,36 +2943,73 @@ body:not(.dark-mode) #vroomi-preview-bar {
       margin: auto;
       width: min(94vw, 420px);
       max-width: 94vw;
-      max-height: 92dvh;
+      max-height: 90dvh;
       background: var(--bg-cream);
       color: var(--ink-main);
       padding: 0;
       border: 1px solid var(--border-warm);
       border-radius: 24px;
-      overflow: auto;
+      overflow: hidden;
       overscroll-behavior: contain;
-      text-align: center;
+      text-align: left;
       box-shadow: 0 20px 50px rgba(30, 24, 18, 0.22);
     }
+    #trial-sheet[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    .trial-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px 10px 16px;
+      border-bottom: 1px solid var(--border-warm);
+      background: var(--bg-cream);
+      flex-shrink: 0;
+    }
+    .trial-head-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .trial-head-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #195440;
+      color: #f6e1a8;
+      border: 1px solid #c7a761;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .trial-head-sub {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     #trial-close-x {
-      position: sticky;
-      top: 10px;
-      float: right;
-      margin: 10px 10px -54px 0;
-      z-index: 3;
       width: 44px;
       height: 44px;
       border-radius: 999px;
       border: 1px solid var(--border-warm);
-      background: color-mix(in srgb, var(--card-bg) 92%, transparent);
+      background: var(--card-bg);
       color: var(--ink-main);
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(20, 18, 16, 0.14);
     }
-    #trial-close-x:hover { background: var(--card-bg); }
+    #trial-close-x:hover { background: var(--bg-soft); }
     #trial-close-x:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
     #tools-plus-card {
       background: var(--card-bg);
@@ -3000,42 +3041,212 @@ body:not(.dark-mode) #vroomi-preview-bar {
     }
     #btn-tools-open-plus:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
     #trial-sheet::backdrop { background: rgba(24, 27, 23, 0.56); }
-    #trial-art { width: 100%; height: auto; display: block; }
-    #trial-body { padding: 16px; font-size: 0.94rem; line-height: 1.55; }
-    #trial-body h2 { font-size: 1.14rem; font-weight: 700; margin: 0 0 8px; color: var(--ink-main); }
-    #trial-body p:not(:empty) { margin: 0 0 12px; white-space: pre-line; color: var(--ink-main); }
-    #trial-price {
+    #trial-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 14px 16px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #trial-body > * {
+      flex-shrink: 0;
+    }
+    .trial-free-promise {
       background: var(--sage-soft);
-      border: 1px solid #b9dec8;
-      border-radius: 16px;
-      padding: 10px 12px;
-      font-size: 0.88rem;
+      border: 1px solid #b5dcc5;
+      border-radius: 18px;
+      padding: 12px 14px;
       color: #145338;
     }
-    body.dark-mode #trial-price {
+    body.dark-mode .trial-free-promise {
       background: #153026;
       border-color: #2f6b53;
-      color: #e6f4ec;
+      color: #d8f7e6;
     }
-    #trial-thanks { font-size: 0.84rem; color: var(--ink-main); }
-    #trial-status { font-size: 0.84rem; font-weight: 700; color: #7c2d12; }
+    .trial-free-promise-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1.35;
+      margin: 0 0 2px;
+    }
+    .trial-free-promise-sub {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      margin: 0;
+      opacity: 0.94;
+    }
+    #trial-body h2 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin: 0;
+      color: var(--ink-main);
+      line-height: 1.35;
+    }
+    #trial-body h2:empty { display: none; }
+    #trial-detail {
+      margin: 0;
+      white-space: pre-line;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: var(--ink-main);
+    }
+    #trial-detail:empty { display: none; }
+    .trial-benefits {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .trial-benefit-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-warm);
+    }
+    .trial-benefit-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      background: var(--sage-soft);
+      color: #145338;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    body.dark-mode .trial-benefit-ico {
+      background: #153026;
+      color: #c8f5dc;
+    }
+    .trial-benefit-text { min-width: 0; flex: 1; }
+    .trial-benefit-text strong {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-main);
+      line-height: 1.3;
+    }
+    .trial-benefit-text span {
+      display: block;
+      font-size: 0.76rem;
+      color: #4b5a51;
+      line-height: 1.4;
+      margin-top: 2px;
+    }
+    body.dark-mode .trial-benefit-text span { color: #c4bbb0; }
+    #trial-price {
+      margin: 0;
+      background: var(--honey-soft);
+      border: 1px solid #ebd29d;
+      border-radius: 16px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #5a3b08;
+      text-align: center;
+      line-height: 1.45;
+    }
+    body.dark-mode #trial-price {
+      background: #2e2618;
+      border-color: #6b5324;
+      color: #fde6aa;
+    }
+    #trial-thanks {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #4b5a51;
+      text-align: center;
+    }
+    body.dark-mode #trial-thanks { color: #c4bbb0; }
+    .trial-compare-box {
+      border: 1px solid var(--border-warm);
+      border-radius: 16px;
+      background: var(--card-bg);
+      overflow: hidden;
+    }
+    #btn-trial-compare {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: transparent;
+      border: 0;
+      color: var(--ink-main);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+    #btn-trial-compare:focus-visible { outline: 3px solid var(--sage); outline-offset: -3px; }
+    #btn-trial-compare[aria-expanded="true"] .trial-cmp-chev { transform: rotate(180deg); }
+    .trial-compare-wrap {
+      padding: 0 12px 12px;
+      border-top: 1px solid var(--border-warm);
+    }
+    .trial-compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      margin-top: 8px;
+    }
+    .trial-compare-table th,
+    .trial-compare-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border-warm);
+      color: var(--ink-main);
+      vertical-align: middle;
+    }
+    .trial-compare-table tr:last-child td { border-bottom: 0; }
+    .trial-compare-table th { font-weight: 700; text-align: left; }
+    .trial-compare-table th:not(:first-child),
+    .trial-compare-table td:not(:first-child) { text-align: center; white-space: nowrap; }
+    .trial-cmp-yes { color: #145338; font-weight: 800; }
+    body.dark-mode .trial-cmp-yes { color: #8ce0b7; }
+    .trial-cmp-no { color: var(--ink-soft); }
+    .trial-sheet-footer {
+      flex-shrink: 0;
+      padding: 10px 16px max(14px, env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--border-warm);
+      background: var(--bg-cream);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #trial-status {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #7c2d12;
+      text-align: center;
+    }
+    #trial-status:empty { display: none; }
     body.dark-mode #trial-status { color: #fcd34d; }
-    #trial-body button {
+    .trial-sheet-footer button {
       width: 100%;
       min-height: 46px;
       border-radius: 16px;
       padding: 10px 14px;
       font-weight: 700;
+      font-size: 0.875rem;
       cursor: pointer;
     }
     #trial-primary { background: #195440; color: #ffffff; border: 1px solid #144333; }
     #trial-primary:hover { background: #144333; }
+    #trial-primary:disabled { opacity: 0.65; cursor: progress; }
     #trial-primary:focus-visible, #trial-close:focus-visible, .trial-line-btn:focus-visible {
       outline: 3px solid var(--ink-main);
       outline-offset: 2px;
     }
     #trial-close {
-      margin-top: 8px;
       background: var(--card-bg);
       color: var(--ink-main);
       border: 1px solid var(--border-warm);
@@ -3044,10 +3255,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin: 0 0 12px;
+      margin: 0;
       text-align: left;
     }
-    #trial-contact:empty { display: none; margin: 0; }
+    #trial-contact:empty { display: none; }
     .trial-steps {
       background: var(--card-bg);
       border: 1px solid var(--border-warm);
@@ -3158,6 +3369,323 @@ body:not(.dark-mode) #vroomi-preview-bar {
       #trial-menu:active { transform: scale(0.96); }
     }
     #trial-sheet [hidden], #trial-menu[hidden] { display: none !important; }
+
+    /* ===== V3.2.6 Phase 2: Core UX Refinement (P0 Compact Hero + Above-the-Fold + P1 Icons + Smart Empty State) ===== */
+    .v-mono-ico {
+      width: 1em;
+      height: 1em;
+      display: inline-block;
+      vertical-align: -0.15em;
+      flex-shrink: 0;
+    }
+    .v326-hero-card {
+      padding: 0.625rem 0.75rem !important;
+      min-height: 96px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: left !important;
+    }
+    .v326-hero-top {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      min-width: 0;
+    }
+    .v326-hero-card #btn-mascot-tap {
+      margin: 0 !important;
+      flex-shrink: 0;
+    }
+    .v326-hero-card #mascot-wrap {
+      width: 52px !important;
+      height: 52px !important;
+      border-radius: 16px !important;
+    }
+    .v326-hero-card #mascot-energy-badge {
+      bottom: -3px;
+      right: -5px;
+      padding: 1px 5px;
+      font-size: 0.5625rem;
+    }
+    .v326-hero-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+    .v326-hero-val-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.375rem;
+      min-width: 0;
+    }
+    .v326-hero-card #hero-net-title {
+      font-size: 0.72rem;
+      line-height: 1.25;
+      min-width: 0;
+      font-weight: 600;
+    }
+    .v326-hero-card #hero-net {
+      font-size: clamp(1.25rem, 5.5vw, 1.7rem) !important;
+      line-height: 1.15 !important;
+      margin-top: 0 !important;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    #btn-hero-expand {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.25rem 0.6rem;
+      min-height: 34px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-warm);
+      color: var(--ink-main);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    #btn-hero-expand:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+    #btn-hero-expand[aria-expanded="true"] .v326-hero-chev { transform: rotate(180deg); }
+    .v326-hero-card #goal-section {
+      margin-top: 0.375rem !important;
+      padding: 0 !important;
+    }
+    .v326-hero-card #goal-section .battery-track {
+      height: 6px !important;
+    }
+    .v326-hero-details {
+      margin-top: 0.625rem;
+      padding-top: 0.625rem;
+      border-top: 1px solid var(--border-warm);
+      text-align: center;
+    }
+    .v326-plat-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .v326-plat-strip .plat-chip {
+      min-height: 34px;
+      padding: 0.2rem 0.625rem;
+      font-size: 0.75rem;
+    }
+    #view-today input.soft-input,
+    #view-today select.soft-input {
+      font-size: 1rem;
+    }
+    #view-today #inp-payout,
+    #view-today #inp-km,
+    #view-today #inp-bill {
+      font-size: 1.125rem;
+    }
+    .v326-opt-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+    }
+    .v326-opt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--sage-soft);
+      border: 1px solid #bde3ce;
+      color: #145338;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.dark-mode .v326-opt-pill {
+      background: #153026;
+      border-color: #2f6b53;
+      color: #c8f5dc;
+    }
+    .v326-secondary-divider {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-top: 0.375rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    .v326-secondary-divider::before,
+    .v326-secondary-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border-warm);
+    }
+    .v326-collapse-btn {
+      width: 100%;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.75rem;
+      border-radius: 1rem;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-warm);
+      color: var(--ink-main);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .v326-collapse-btn:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+    .v326-collapse-btn[aria-expanded="true"] .v326-chev { transform: rotate(180deg); }
+    .v326-sum-badge {
+      padding: 0.125rem 0.5rem;
+      border-radius: 999px;
+      background: var(--sage-soft);
+      color: #145338;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    body.dark-mode .v326-sum-badge {
+      background: #153026;
+      color: #c8f5dc;
+    }
+    #pwa-banner {
+      margin-top: 0.875rem;
+      margin-bottom: 0;
+    }
+    #pwa-banner #btn-pwa-install,
+    #pwa-banner #btn-pwa-dismiss {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    /* Smart Empty State & Opt-in Demo Preview */
+    .v326-empty-card {
+      padding: 1.25rem 0.75rem 0.5rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.625rem;
+    }
+    .v326-empty-card img {
+      width: 88px;
+      height: 88px;
+      object-fit: contain;
+    }
+    .v326-empty-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--ink-main);
+      line-height: 1.35;
+      margin: 0;
+    }
+    .v326-empty-sub {
+      font-size: 0.82rem;
+      color: #4b5a51;
+      line-height: 1.5;
+      max-width: 28ch;
+      margin: 0;
+    }
+    body.dark-mode .v326-empty-sub { color: #c4bbb0; }
+    .v326-empty-actions {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+    .v326-empty-actions button {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 1rem;
+      font-size: 0.875rem;
+      font-weight: 700;
+      padding: 0.625rem 1rem;
+      cursor: pointer;
+    }
+    .v326-btn-outline {
+      background: var(--bg-soft);
+      border: 1.5px solid var(--border-warm);
+      color: var(--ink-main);
+    }
+    .v326-btn-outline:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+    .v326-demo-banner.hidden,
+    .v326-opt-strip.hidden,
+    .v326-hero-details.hidden { display: none !important; }
+    #inp-hours { width: 88px; padding-left: 0.55rem; padding-right: 2.65rem; }
+    #inp-mins { width: 76px; padding-left: 0.55rem; padding-right: 2.1rem; }
+    .v326-demo-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      padding: 0.65rem 0.8rem;
+      margin-bottom: 0.75rem;
+      border-radius: 1rem;
+      background: var(--honey-soft);
+      border: 1.5px solid #e6b85c;
+      color: #5a3b08;
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
+    .v326-demo-banner-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    body.dark-mode .v326-demo-banner {
+      background: #2e2618;
+      border-color: #8a6b2e;
+      color: #fde6aa;
+    }
+    .v326-demo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: #5a3b08;
+      color: #fffaf0;
+      font-size: 0.72rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    body.dark-mode .v326-demo-badge {
+      background: #f2b44d;
+      color: #1e1810;
+    }
+    #btn-summary-demo-exit {
+      min-height: 44px;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.75rem;
+      background: var(--card-bg);
+      border: 1px solid currentColor;
+      color: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .v326-sync-spin {
+      animation: v326Spin 1s linear infinite;
+    }
+    @keyframes v326Spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .v326-sync-spin { animation: none; }
+      #btn-hero-expand .v326-hero-chev,
+      .v326-collapse-btn .v326-chev,
+      #btn-trial-compare .trial-cmp-chev { transition: none; }
+    }
   </style>
 </head>
 
@@ -3176,8 +3704,37 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <symbol id="v-book" viewBox="0 0 24 24"><path d="M12 6.5c-2.2-1.6-5.2-1.8-8-.8v12c2.8-1 5.8-.8 8 .8V6.5z" fill="var(--v-cream)" stroke="var(--v-stroke)" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.5c2.2-1.6 5.2-1.8 8-.8v12c-2.8-1-5.8-.8-8 .8V6.5z" fill="var(--v-sage)" stroke="var(--v-stroke)" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="v-chat" viewBox="0 0 24 24"><path d="M5.5 18.2L3.5 21V6.8A2.8 2.8 0 0 1 6.3 4h11.4a2.8 2.8 0 0 1 2.8 2.8v8.4a2.8 2.8 0 0 1-2.8 2.8H7.8l-2.3.2z" fill="var(--v-sky)" stroke="var(--v-stroke)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="11" r="1.3" fill="var(--v-stroke)"/><circle cx="12.5" cy="11" r="1.3" fill="var(--v-stroke)"/><circle cx="16" cy="11" r="1.3" fill="var(--v-stroke)"/></symbol>
     <symbol id="v-lock" viewBox="0 0 24 24"><path d="M8.5 11V8a3.5 3.5 0 1 1 7 0v3" stroke="var(--v-ext)" stroke-width="1.9" stroke-linecap="round"/><rect x="5" y="10.5" width="14" height="10" rx="3" fill="var(--v-gold)" stroke="var(--v-stroke)" stroke-width="1.8"/><circle cx="12" cy="15.5" r="1.5" fill="var(--v-stroke)"/></symbol>
+    <!-- V3.2.6 Monochrome Functional SVG Icons (currentColor) -->
+    <symbol id="vm-edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6a2.83 2.83 0 0 0-4-4L4 15v5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 16 4v2m2 0-1 13.5A2 2 0 0 1 15 21H9a2 2 0 0 1-2-1.5L6 6m4 5v6m4-6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="vm-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-chev-l" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-chev-r" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07L13 19.07" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4.5L16 13H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-flame" viewBox="0 0 24 24"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 1 1-10 0c0-2 .8-3.8 2-5.3.2 1.6 1 2.6 2 3.1.2-2.6.6-5.2 1-7.3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-drop" viewBox="0 0 24 24"><path d="M12 3.5c-3.5 4.6-6 7.7-6 11a6 6 0 0 0 12 0c0-3.3-2.5-6.4-6-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-bank" viewBox="0 0 24 24"><path d="M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18M12 3 3 8h18L12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17a1.8 1.8 0 0 0 2.6 2.6l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.6-2.6 2.3-2.3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.6 3 7.8 7 9 4-1.2 7-4.4 7-9V6l-7-3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3zm9 0v4h4M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 12.5h5M6 6V5a1.5 1.5 0 0 1 1.5-1.5h9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="vm-rest" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.4 6.4 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 19.5a1 1 0 0 0 .87 1.5h16.66a1 1 0 0 0 .87-1.5L12 3zm0 6v5m0 3.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-play" viewBox="0 0 24 24"><path d="M6 4l15 8-15 8V4Z" fill="currentColor"/></symbol>
+    <symbol id="vm-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></symbol>
+    <symbol id="vm-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="vm-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-cloud-off" viewBox="0 0 24 24"><path d="M3 3l18 18M9.5 6.2A5.8 5.8 0 0 1 18.1 10a4.2 4.2 0 0 1 1.4 7.7M6.5 18.5h9M6.5 18.5a4 4 0 0 1-.8-7.92" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-chart" viewBox="0 0 24 24"><path d="M4 19h16M7 16v-5m5 5V7m5 9v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="vm-pdf" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6V3zm8 0v5h5M9 13h6M9 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
-  <div class="w-full max-w-md min-h-[100dvh] flex flex-col px-4 pt-4 pb-8">
+  <div class="w-full max-w-md min-h-[100dvh] flex flex-col px-4 pt-2.5 pb-8">
 
     <!-- In-App Browser Warning (LINE / Facebook / IG) -->
     <div id="inapp-warning" class="hidden mb-3 px-3.5 py-2.5 rounded-2xl bg-[#fdf4e3] border border-[#f2d69b] flex items-start justify-between gap-2 text-[11px] text-[#8a5a10] leading-snug">
@@ -3210,20 +3767,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </div>
     </aside>
 
-    <!-- PWA Add-to-Home-Screen Subtle Banner -->
-    <div id="pwa-banner" class="hidden mb-3 px-3.5 py-2.5 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] flex items-center justify-between gap-2 text-[11px] text-[#276348]">
-      <div class="min-w-0">
-        <strong class="font-bold">เพิ่ม Vroomi ไว้หน้าจอมือถือ</strong>
-        <span id="pwa-hint-text" class="block text-[10.5px] opacity-85 truncate">เปิดใช้งานได้ไวเหมือนแอปจริง</span>
-      </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btn-pwa-install" type="button" class="px-2.5 py-1 rounded-xl bg-[#489b75] text-white font-bold text-[11px] cursor-pointer">ติดตั้ง</button>
-        <button id="btn-pwa-dismiss" type="button" aria-label="ซ่อนแถบติดตั้ง" class="sc-dismiss px-1 text-[#276348] font-bold cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      </div>
-    </div>
-
     <!-- ==================== HEADER ==================== -->
-    <header class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 mb-2.5">
+    <header class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 mb-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <div id="header-veh-icon" class="w-10 h-10 rounded-2xl bg-[#eaf5ef] border border-[#cde6d7] flex items-center justify-center shrink-0">
           <svg class="w-6 h-6 text-[#489b75]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3257,7 +3802,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     </header>
 
     <!-- ==================== VEHICLE & PRICE PILL ==================== -->
-    <div id="global-utility-bar" class="w-full mb-2.5 flex items-center gap-1.5">
+    <div id="global-utility-bar" class="w-full mb-2 flex items-center gap-1.5">
     <button id="btn-open-vehicle" type="button"
       class="flex-1 min-w-0 px-2.5 py-2 rounded-2xl bg-white border border-[#ece4d8] hover:border-[#d5c8b5] flex items-center justify-between gap-1.5 transition cursor-pointer text-left">
       <div class="flex items-center gap-1.5 min-w-0">
@@ -3289,7 +3834,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
     </div>
 
     <!-- ==================== VIEW 1: TODAY ENTRY ==================== -->
-    <main id="view-today" class="flex-1 flex flex-col gap-2.5">
+    <main id="view-today" class="flex-1 flex flex-col gap-2">
 
       <div id="smart-row">
         <button id="btn-today-fuel" type="button" aria-controls="sub-panel-fuellog"><img id="btn-today-fuel-ico" src="/icons/icon-fuel.webp" alt="" aria-hidden="true" class="vroomi-ico-fuel"><span id="btn-today-fuel-lbl">เติมน้ำมัน</span></button>
@@ -3343,34 +3888,29 @@ body:not(.dark-mode) #vroomi-preview-bar {
         </div>
       </div>
 
-      <!-- Cozy Mascot + Live Net Profit + Cash-in-Hand Split + Toggleable Daily Goal -->
-      <div id="hero-mascot-card" class="cozy-card p-3.5 sm:p-4 text-center relative overflow-hidden">
-        <button id="btn-mascot-tap" type="button" aria-label="แตะน้อง Vroomi เพื่อรับกำลังใจ"
-          class="mx-auto relative block w-fit mb-1 cursor-pointer bg-transparent border-0 p-0 focus:outline-none">
-          <div id="mascot-wrap" class="w-20 h-20 rounded-[22px] overflow-hidden bg-[#f9f4e7] border-2 border-[#efe7d6] flex items-center justify-center bounce-gentle shadow-xs"></div>
-          <span id="mascot-energy-badge" class="mascot-energy-badge mascot-badge-fuel" aria-hidden="true"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-fuel"/></svg> น้ำมัน</span>
-        </button>
+      <!-- V3.2.6 P0: Horizontal Compact Mascot Hero (96-110px collapsed, zero auto-expand on typing) -->
+      <div id="hero-mascot-card" class="cozy-card v326-hero-card relative overflow-hidden">
+        <div class="v326-hero-top">
+          <button id="btn-mascot-tap" type="button" aria-label="แตะน้อง Vroomi เพื่อรับกำลังใจ"
+            class="relative block w-fit cursor-pointer bg-transparent border-0 p-0 focus:outline-none">
+            <div id="mascot-wrap" class="w-13 h-13 rounded-[16px] overflow-hidden bg-[#f9f4e7] border-2 border-[#efe7d6] flex items-center justify-center bounce-gentle shadow-xs"></div>
+            <span id="mascot-energy-badge" class="mascot-energy-badge mascot-badge-fuel" aria-hidden="true"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-fuel"/></svg> น้ำมัน</span>
+          </button>
 
-        <div id="hero-mood-msg" class="speech-bubble inline-block px-3.5 py-1 rounded-2xl text-xs font-semibold bg-[#fdf4e3] border-[#f2d69b] text-[#9a6714] mb-1">
-          กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย
+          <div class="v326-hero-main">
+            <div id="hero-net-title" class="text-xs text-[#75685c]">กำไรสุทธิรอบนี้</div>
+            <div class="v326-hero-val-row">
+              <div id="hero-net" class="font-bold tracking-tight text-[#2e261f] tabular">฿0</div>
+              <button id="btn-hero-expand" type="button" aria-expanded="false" aria-controls="hero-details-panel" aria-label="ดูรายละเอียดกำไรและต้นทุนเพิ่มเติม">
+                <span>รายละเอียด</span>
+                <svg class="v-mono-ico v326-hero-chev transition-transform" aria-hidden="true"><use href="#vm-chev"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <!-- V2.5 Streak & Monthly New High Delight Pills (Hidden when empty) -->
-        <div id="hero-delight-badges" class="hidden flex flex-wrap items-center justify-center gap-1.5 mb-1.5"></div>
-
-        <aside id="rest-nudge" class="wellness" role="status" hidden>
-          <strong id="rest-reason"></strong>
-          <p>ถ้าเหนื่อยหรือง่วง ให้จอดพักในที่ปลอดภัยทันที ไม่ต้องรอให้ครบ 8 ชั่วโมง</p>
-          <button type="button" id="rest-close">ปิดคำเตือนพัก</button>
-        </aside>
-        <div id="hero-net-title" class="text-xs text-[#75685c]">กำไรสุทธิรอบนี้</div>
-        <div id="hero-net" class="text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5">฿0</div>
-
-        <!-- Explicit Cash vs Depreciation Line (shown when wear is ON or rental already applied) -->
-        <div id="hero-cash-line" class="hidden mt-1 text-[11px] text-[#75685c] tabular"></div>
-
-        <!-- Daily Goal Bar (Toggleable + V2.5 1-Tap Per-Day Target Override) -->
-        <div id="goal-section" class="mt-2 px-1 space-y-1">
+        <!-- Slim Daily Goal Bar (Toggleable + V2.5 1-Tap Per-Day Target Override) -->
+        <div id="goal-section" class="space-y-1">
           <div class="flex items-center justify-between text-[11px]">
             <button id="btn-inline-goal-edit" type="button" class="inline-flex items-center gap-1 text-[#75685c] cursor-pointer bg-transparent border-0 p-0">
               <span id="goal-kind-lbl">เป้ากำไรวันนี้</span>
@@ -3379,19 +3919,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </button>
             <span id="goal-pct-lbl" class="font-bold text-[#489b75] tabular">0%</span>
           </div>
-          <div class="battery-track h-3 w-full rounded-full bg-[#f0e9de] overflow-hidden">
+          <div class="battery-track h-1.5 w-full rounded-full bg-[#f0e9de] overflow-hidden">
             <div id="goal-bar" class="battery-fill h-full rounded-full bg-[#489b75]" style="width: 0%"></div>
           </div>
 
           <!-- V2.5 Inline Custom Daily Target Drawer (Closed by Default — Zero Clutter) -->
-          <div id="inline-goal-drawer" class="hidden text-left p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
+          <div id="inline-goal-drawer" class="hidden text-left p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2 mt-1.5">
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <span id="inline-goal-title" class="font-bold text-[#2e261f]">ตั้งเป้าเฉพาะวันนี้</span>
               <button id="btn-close-inline-goal" type="button" aria-label="ปิด" class="sc-dismiss text-[#75685c] font-bold cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <div class="flex items-center gap-1.5 min-w-0">
               <input id="inp-inline-goal" type="number" inputmode="numeric" step="100" min="100" placeholder="เช่น 1500"
-                class="soft-input no-spin flex-1 min-w-0 w-0 rounded-xl px-3 py-1.5 text-xs font-bold tabular" />
+                class="soft-input no-spin flex-1 min-w-0 w-0 rounded-xl px-3 py-1.5 text-base font-bold tabular" />
               <button id="btn-save-inline-goal" type="button" class="btn-sage px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 whitespace-nowrap cursor-pointer">ใช้เป้านี้</button>
               <button id="btn-reset-inline-goal" type="button" class="px-2.5 py-1.5 rounded-xl bg-white border border-[#e7ded0] text-[11px] font-semibold text-[#75685c] shrink-0 whitespace-nowrap cursor-pointer">ค่าเดิม</button>
             </div>
@@ -3404,32 +3944,51 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </div>
         </div>
 
-        <!-- 3 Soft Mini Pills -->
-        <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2.5 border-t border-[#f0e9de]">
-          <div class="rounded-2xl bg-[#faf7f2] py-1.5 px-1.5 min-w-0">
-            <div id="lbl-energy-cost" class="text-[10px] text-[#75685c] truncate">ค่าน้ำมันรอบนี้</div>
-            <div id="val-energy-cost" class="text-sm font-bold text-[#d97706] tabular mt-0.5 truncate">฿0</div>
-          </div>
-          <div class="rounded-2xl bg-[#faf7f2] py-1.5 px-1.5 min-w-0">
-            <div id="lbl-kpi-mid" class="text-[10px] text-[#75685c] truncate">เหลือ / กม.</div>
-            <div id="val-per-km" class="text-sm font-bold text-[#489b75] tabular mt-0.5 truncate">—</div>
-          </div>
-          <div class="rounded-2xl bg-[#faf7f2] py-1.5 px-1.5 min-w-0">
-            <div id="lbl-fixed-cost" class="text-[10px] text-[#75685c] truncate">ต้นทุน / กม.</div>
-            <div id="val-cost-km" class="text-sm font-bold text-[#75685c] tabular mt-0.5 truncate">฿2.73</div>
-          </div>
-        </div>
+        <aside id="rest-nudge" class="wellness mt-2" role="status" hidden>
+          <strong id="rest-reason"></strong>
+          <p>ถ้าเหนื่อยหรือง่วง ให้จอดพักในที่ปลอดภัยทันที ไม่ต้องรอให้ครบ 8 ชั่วโมง</p>
+          <button type="button" id="rest-close">ปิดคำเตือนพัก</button>
+        </aside>
 
-        <!-- V2.5 Compact 1-Line Dual-Fuel Energy Split Breakdown -->
-        <div id="hero-dual-split" class="hidden mt-2 px-3 py-1.5 rounded-xl bg-[#fdf4e3] border border-[#f2d69b] flex items-center justify-between gap-2 text-[11px] text-[#9a6714] tabular">
-          <span id="hero-dual-split-left" class="font-semibold truncate">LPG ฿0 • น้ำมันเสริม ฿0</span>
-          <span id="hero-dual-split-right" class="font-extrabold shrink-0">90/10</span>
+        <!-- Tap-to-expand Hero Details (Never auto-expands on typing — Zero Layout Shift) -->
+        <div id="hero-details-panel" class="hidden v326-hero-details space-y-2">
+          <div id="hero-mood-msg" class="speech-bubble inline-block px-3.5 py-1 rounded-2xl text-xs font-semibold bg-[#fdf4e3] border-[#f2d69b] text-[#9a6714]">
+            กรอกยอดที่ได้กับระยะทาง เดี๋ยวช่วยคิดให้เลย
+          </div>
+
+          <!-- V2.5 Streak & Monthly New High Delight Pills (Hidden when empty) -->
+          <div id="hero-delight-badges" class="hidden flex flex-wrap items-center justify-center gap-1.5"></div>
+
+          <!-- Explicit Cash vs Depreciation Line (shown when wear is ON or rental already applied) -->
+          <div id="hero-cash-line" class="hidden text-[11px] text-[#75685c] tabular"></div>
+
+          <!-- 3 Soft Mini Pills -->
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <div class="rounded-2xl bg-[#faf7f2] py-1.5 px-1.5 min-w-0">
+              <div id="lbl-energy-cost" class="text-[10px] text-[#75685c] truncate">ค่าน้ำมันรอบนี้</div>
+              <div id="val-energy-cost" class="text-sm font-bold text-[#d97706] tabular mt-0.5 truncate">฿0</div>
+            </div>
+            <div class="rounded-2xl bg-[#faf7f2] py-1.5 px-1.5 min-w-0">
+              <div id="lbl-kpi-mid" class="text-[10px] text-[#75685c] truncate">เหลือ / กม.</div>
+              <div id="val-per-km" class="text-sm font-bold text-[#489b75] tabular mt-0.5 truncate">—</div>
+            </div>
+            <div class="rounded-2xl bg-[#faf7f2] py-1.5 px-1.5 min-w-0">
+              <div id="lbl-fixed-cost" class="text-[10px] text-[#75685c] truncate">ต้นทุน / กม.</div>
+              <div id="val-cost-km" class="text-sm font-bold text-[#75685c] tabular mt-0.5 truncate">฿2.73</div>
+            </div>
+          </div>
+
+          <!-- V2.5 Compact 1-Line Dual-Fuel Energy Split Breakdown -->
+          <div id="hero-dual-split" class="hidden px-3 py-1.5 rounded-xl bg-[#fdf4e3] border border-[#f2d69b] flex items-center justify-between gap-2 text-[11px] text-[#9a6714] tabular">
+            <span id="hero-dual-split-left" class="font-semibold truncate">LPG ฿0 • น้ำมันเสริม ฿0</span>
+            <span id="hero-dual-split-right" class="font-extrabold shrink-0">90/10</span>
+          </div>
         </div>
       </div>
 
-      <!-- Daily Input Card (10-Second Fast Entry + V2.5 Mid-Day Live Trips & Quick Expense) -->
-      <div class="cozy-card p-3.5 sm:p-4 space-y-2.5">
-        <!-- Entry Kind Switcher: Close Shift vs Mid-Day Logger (Single-line safe at 360px) -->
+      <!-- Daily Input Card (V3.2.6 Above-the-Fold 10-Second Fast Entry + Progressive Disclosure) -->
+      <div class="cozy-card p-3 sm:p-4 space-y-2">
+        <!-- Entry Kind Switcher: Close Shift vs Mid-Day Logger (Always visible status) -->
         <div id="entry-kind-bar" class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-xs font-bold">
           <button id="entry-kind-shift" type="button" class="mode-pill active py-2 rounded-lg cursor-pointer whitespace-nowrap">
             <svg class="v-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-car"/></svg> ปิดกะวิ่ง
@@ -3440,20 +3999,39 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </button>
         </div>
 
-        <div id="first-log-banner" class="first-log" hidden>
-          <button id="first-log-yesterday" type="button">ยังไม่ได้เริ่มกะวันนี้? <span>ลองจดยอดเมื่อวาน</span>ดูก่อนก็ได้นะ</button>
-          <button id="first-log-dismiss" type="button" class="sc-dismiss" aria-label="ปิดคำแนะนำจดยอดเมื่อวาน"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <!-- Always-Visible Status Row: Recording Date + Quick Start Timer -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <label for="inp-date" id="lbl-inp-date" class="text-[#75685c] font-medium whitespace-nowrap">วันที่ของรอบวิ่ง</label>
+            <input id="inp-date" type="date"
+              class="soft-input rounded-xl px-2.5 py-1 text-xs font-semibold tabular cursor-pointer" />
+          </div>
+          <span id="timer-idle-row" class="inline-flex shrink-0">
+            <button id="btn-timer-start" type="button" title="จับเวลาขับ (ปิดแอปไม่หลุด)"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#eaf5ef] border border-[#bde3ce] text-[11px] font-bold text-[#276348] whitespace-nowrap shrink-0 cursor-pointer">
+              <svg class="v-mono-ico" aria-hidden="true" style="width:10px;height:10px;"><use href="#vm-play"/></svg>
+              <span>เริ่มจับเวลา</span>
+            </button>
+          </span>
         </div>
 
-        <!-- Shared Date Row -->
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <label for="inp-date" id="lbl-inp-date" class="text-[#75685c] font-medium">วันที่ของรอบวิ่ง</label>
-          <input id="inp-date" type="date"
-            class="soft-input rounded-xl px-2.5 py-1 text-xs font-semibold tabular cursor-pointer" />
+        <!-- Always-Visible Active Shift Driving Timer Bar (Expands whenever running/paused) -->
+        <div id="shift-timer-bar" class="hidden px-2.5 py-1.5 rounded-xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2 text-[11px]">
+          <div id="timer-active-row" class="hidden w-full flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="timer-dot" class="w-2 h-2 rounded-full bg-[#489b75] shrink-0"></span>
+              <span id="timer-status-lbl" class="text-[11px] font-semibold text-[#5a4e43] whitespace-nowrap">วิ่ง</span>
+              <span id="timer-clock" class="font-extrabold text-[#2e261f] tabular whitespace-nowrap">00:00:00</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btn-timer-pause" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold whitespace-nowrap cursor-pointer"><svg class="v-mono-ico" aria-hidden="true" style="width:10px;height:10px;"><use href="#vm-pause"/></svg><span>พัก</span></button>
+              <button id="btn-timer-stop" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#489b75] text-white font-bold whitespace-nowrap cursor-pointer"><svg class="v-mono-ico" aria-hidden="true" style="width:10px;height:10px;"><use href="#vm-stop"/></svg><span>จบกะ</span></button>
+            </div>
+          </div>
         </div>
 
-        <!-- PANEL A: CLOSE SHIFT (All-in-One) -->
-        <div id="shift-entry-panel" class="space-y-2.5">
+        <!-- PANEL A: CLOSE SHIFT (Primary Above-the-Fold Flow + Progressive Disclosure) -->
+        <div id="shift-entry-panel" class="space-y-2">
           <!-- V2.5 Auto-Linked Open Live Trips Banner -->
           <div id="shift-linked-trips-banner" class="hidden p-2.5 rounded-2xl bg-[#eaf5ef] border border-[#bde3ce] flex items-center justify-between gap-2 text-[11px]">
             <span id="shift-linked-trips-txt" class="font-bold text-[#276348] truncate">มีรอบระหว่างวันรอปิดกะ</span>
@@ -3463,13 +4041,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
 
-          <div id="first-log-guide" class="first-log" hidden>
-            <p id="first-log-hint">เริ่มง่ายๆ กรอกแค่ รายรับ + ระยะทาง (กม.) แล้วกดบันทึกได้เลย</p>
-            <output id="first-log-result" aria-live="polite"></output>
-            <button id="first-log-example" type="button">ลองดูตัวอย่าง 1 กะ</button>
-          </div>
-
-          <!-- Fuel Mode Switcher (Auto Distance vs Refuel Bill) -->
+          <!-- Always-Visible Fuel Mode Switcher (Auto Distance vs Refuel Bill) -->
           <div class="bg-[#f3ede3] p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-semibold">
             <button id="mode-btn-auto" type="button" class="mode-pill active py-1.5 rounded-lg cursor-pointer">
               ตามระยะทาง (ใช้จริง)
@@ -3479,54 +4051,258 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </button>
           </div>
 
-          <details id="fuel-mode-warning">
-            <summary>
-              <span class="min-w-0"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bulb"/></svg> เลือกวิธีที่ถนัดไว้ใช้ประจำ จะได้ไม่เผลอนับค่าน้ำมันซ้ำครับ</span>
-              <span class="vroomi-fuel-hint-toggle" aria-hidden="true">
-                <span class="vroomi-fuel-hint-toggle-closed">อ่านเพิ่ม ▾</span>
-                <span class="vroomi-fuel-hint-toggle-open">ซ่อน ▴</span>
-              </span>
-            </summary>
-            <p class="vroomi-fuel-hint-body">ใช้แบบตามระยะทางหรือกรอกบิลเติมแบบใดแบบหนึ่งต่อเนื่อง จะได้ไม่เผลอนับค่าน้ำมันซ้ำกันครับ</p>
-          </details>
+          <!-- Always-Visible Vehicle-Aware Platform Chips (Single crisp horizontal strip) -->
+          <div id="platform-chips-wrap" class="v326-plat-strip"></div>
 
-          <!-- Dynamic Vehicle-Aware Platform Chips -->
-          <div id="platform-chips-wrap" class="flex flex-wrap items-center gap-1.5"></div>
-
-          <!-- Main 2 Fields -->
-          <div id="shift-amounts" class="grid grid-cols-2 gap-3">
+          <!-- Main 2 Primary Fields (Direct child of #shift-entry-panel for .showing-example compatibility) -->
+          <div id="shift-amounts" class="grid grid-cols-2 gap-2.5">
             <div class="min-w-0">
-              <div class="h-6 flex items-center mb-1.5">
+              <div class="h-5 flex items-center mb-1">
                 <label for="inp-payout" class="text-xs font-semibold text-[#5a4e43] whitespace-nowrap truncate">
                   ยอดเงินสุทธิที่ได้ (บาท) <span class="text-[#eb7a6b]">*</span>
                 </label>
               </div>
               <input id="inp-payout" type="number" inputmode="decimal" min="0" placeholder="เช่น 1450"
-                class="soft-input w-full min-w-0 rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-lg font-bold tabular" />
             </div>
 
             <div id="field-km-wrap" class="min-w-0">
-              <div class="h-6 flex items-center justify-between gap-1 mb-1.5">
+              <div class="h-5 flex items-center justify-between gap-1 mb-1">
                 <label for="inp-km" class="text-xs font-semibold text-[#5a4e43] whitespace-nowrap">ระยะทางวันนี้ <span class="text-[#eb7a6b]">*</span></label>
                 <button id="btn-toggle-odo" type="button" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#eaf5ef] border border-[#bde3ce] text-[10px] font-bold text-[#276348] shrink-0 whitespace-nowrap cursor-pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0Z"/></svg><span>ไมล์</span></button>
               </div>
               <input id="inp-km" type="number" inputmode="decimal" min="0" placeholder="เช่น 140 กม."
-                class="soft-input w-full min-w-0 rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-lg font-bold tabular" />
             </div>
 
             <div id="field-bill-wrap" class="hidden min-w-0">
-              <div class="h-6 flex items-center mb-1.5">
+              <div class="h-5 flex items-center mb-1">
                 <label id="lbl-inp-bill" for="inp-bill" class="text-xs font-semibold text-[#5a4e43] whitespace-nowrap truncate">
                   บิลเติมวันนี้ (บาท)
                 </label>
               </div>
               <input id="inp-bill" type="number" inputmode="decimal" min="0" placeholder="0 (วันไม่เติม)"
-                class="soft-input w-full min-w-0 rounded-2xl px-3.5 py-2.5 text-lg font-bold tabular" />
+                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-lg font-bold tabular" />
             </div>
           </div>
 
-          <!-- Free Utility: Cash / Off-App Quick Add -->
-          <div class="space-y-2">
+          <!-- Instant Guard: 1-Tap Move when driver accidentally enters odometer reading (>= 1,000) into Today's KM -->
+          <div id="km-odo-hint-banner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#fdf4e3] border border-[#f2d38a] text-[11px]">
+            <span class="font-semibold text-[#9a6714] leading-snug">กรอกเลขไมล์หน้าปัดใช่ไหม?</span>
+            <button id="btn-move-km-to-odo" type="button" class="px-2.5 py-1 rounded-xl bg-[#489b75] text-white font-bold text-[11px] shrink-0 whitespace-nowrap cursor-pointer">
+              ย้ายไปคิดจากเลขไมล์
+            </button>
+          </div>
+
+          <!-- V2.5 Dual-Fuel Mode: 1-Tap Emergency Override Chips (Auto KM Mode Only) -->
+          <div id="dual-override-wrap" class="hidden space-y-1.5">
+            <div class="text-[11px] font-medium text-[#75685c]">เชื้อเพลิงรอบนี้ (แตะสลับได้ทันทีถ้าแก๊สหมด):</div>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+              <button type="button" data-dual-ov="blend" class="dual-ov-chip plat-chip active py-1.5 px-1 rounded-xl text-center cursor-pointer whitespace-nowrap truncate">แก๊ส+น้ำมัน</button>
+              <button type="button" data-dual-ov="gas" class="dual-ov-chip plat-chip py-1.5 px-1 rounded-xl text-center cursor-pointer whitespace-nowrap">แก๊สล้วน</button>
+              <button type="button" data-dual-ov="petrol" class="dual-ov-chip plat-chip py-1.5 px-1 rounded-xl text-center cursor-pointer whitespace-nowrap">น้ำมันล้วน</button>
+            </div>
+          </div>
+
+          <!-- V2.5 Dual-Fuel Mode: Side-by-Side Dual Bill Inputs (Bill Mode Only) -->
+          <div id="field-dual-bill-wrap" class="hidden grid grid-cols-2 gap-2.5">
+            <div class="min-w-0">
+              <label id="lbl-bill-gas" for="inp-bill-gas" class="block text-xs font-semibold text-[#5a4e43] mb-1">บิลแก๊ส (บาท)</label>
+              <input id="inp-bill-gas" type="number" inputmode="decimal" min="0" placeholder="0"
+                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-base font-bold tabular" />
+            </div>
+            <div class="min-w-0">
+              <label id="lbl-bill-petrol" for="inp-bill-petrol" class="block text-xs font-semibold text-[#5a4e43] mb-1">บิลน้ำมัน (บาท)</label>
+              <input id="inp-bill-petrol" type="number" inputmode="decimal" min="0" placeholder="0"
+                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-base font-bold tabular" />
+            </div>
+          </div>
+
+          <!-- Collapsible Odometer (ODO) Helper (Remembers open/closed preference) -->
+          <div id="odo-drawer" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-[#276348]">คำนวณจากเลขไมล์หน้าปัด (จำค่าไว้ให้พรุ่งนี้)</span>
+              <span id="odo-diff-lbl" class="font-extrabold text-[#276348] tabular">= 0 กม.</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="min-w-0">
+                <label for="inp-odo-start" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์เดิม</label>
+                <input id="inp-odo-start" type="number" inputmode="decimal" min="0" placeholder="เลขไมล์ก่อนวิ่ง"
+                  class="soft-input w-full min-w-0 rounded-xl px-2.5 py-1.5 text-base font-bold tabular" />
+              </div>
+              <div class="min-w-0">
+                <label for="inp-odo-end" class="block text-[10px] text-[#3a6b54] mb-0.5">เลขไมล์ล่าสุด</label>
+                <input id="inp-odo-end" type="number" inputmode="decimal" min="0" placeholder="เลขไมล์จบรอบ"
+                  class="soft-input w-full min-w-0 rounded-xl px-2.5 py-1.5 text-base font-bold tabular" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Bill Mode: Quick "Not Refueled Today = 0" Pill -->
+          <div id="bill-zero-row" class="hidden flex items-center justify-between gap-2">
+            <button id="btn-bill-zero" type="button" class="px-3 py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer">
+              วันนี้ไม่ได้เติม (ใช้น้ำมันเดิม = ฿0)
+            </button>
+            <span class="text-[10px] text-[#75685c]">ยอดจริงดูรวมรายสัปดาห์</span>
+          </div>
+
+          <!-- Bill Mode: Optional Distance + Auto-Calculated Real Efficiency -->
+          <div id="field-bill-km-wrap" class="hidden space-y-1.5 pt-0.5">
+            <div class="flex items-center justify-between gap-3">
+              <label for="inp-bill-km" class="text-xs font-medium text-[#75685c] leading-snug">
+                ระยะทางรอบนี้ (กม. — ไม่บังคับ)
+              </label>
+              <input id="inp-bill-km" type="number" inputmode="decimal" step="1" min="0" placeholder="เช่น 140"
+                class="soft-input w-32 rounded-xl px-3 py-1.5 text-base font-bold tabular text-right" />
+            </div>
+            <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
+          </div>
+
+          <!-- Compact 1-Line Auto-Linked Mid-Day Quick Expenses Banner -->
+          <div id="today-quick-link-banner" class="hidden px-3 py-2 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="today-quick-link-title" class="font-bold text-[#c95b4c] truncate"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-receipt"/></svg> รายจ่ายวันนี้</span>
+              <span id="today-quick-link-sum" class="font-extrabold text-[#c95b4c] tabular shrink-0">-฿0</span>
+            </div>
+            <span id="today-quick-link-pills" class="hidden"></span>
+            <button id="btn-jump-quick-exp" type="button" class="px-2 py-0.5 rounded-lg bg-white border border-[#f5c7c0] font-bold text-[#c95b4c] text-[10.5px] shrink-0 whitespace-nowrap cursor-pointer">+ เพิ่ม</button>
+          </div>
+
+          <!-- Live Summary Chips for Collapsed Optional Details (shown only when optional fields contain data) -->
+          <div id="optional-filled-strip" class="hidden v326-opt-strip" aria-label="สรุปรายละเอียดเพิ่มเติมที่กรอกไว้"></div>
+
+          <!-- PRIMARY ACTIONS (Above the Fold on 360x780 Standard Close-Shift Flow) -->
+          <div class="flex items-center gap-2 pt-0.5">
+            <button id="btn-save-today" type="button"
+              class="btn-sage flex-1 min-h-[48px] py-3 rounded-2xl font-bold text-sm cursor-pointer">
+              บันทึกกะวันนี้
+            </button>
+            <button id="btn-share-card" type="button" title="การ์ดสรุปยอดกะ"
+              class="min-h-[48px] px-3 py-3 rounded-2xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] transition cursor-pointer shrink-0 inline-flex items-center gap-1">
+              <img class="v-card-icon" src="/icons/icon-share-card.webp" width="24" height="24" alt=""> <span id="share-card-lbl">การ์ดสรุป</span>
+            </button>
+          </div>
+
+          <!-- Progressive Disclosure: Optional Details & Helpers -->
+          <div class="v326-secondary-divider">รายละเอียดเพิ่มเติม &amp; ตัวช่วย (ไม่บังคับ)</div>
+
+          <!-- Collapsible Work Duration & Per-Shift Efficiency Override -->
+          <div class="space-y-1.5">
+            <button id="btn-toggle-duration" type="button" aria-expanded="false" aria-controls="duration-drawer" class="v326-collapse-btn">
+              <span class="flex items-center gap-1.5 min-w-0">
+                <svg class="v-mono-ico text-[#489b75]" aria-hidden="true" style="width:16px;height:16px;"><use href="#vm-clock"/></svg>
+                <span>เวลาวิ่ง &amp; อัตราสิ้นเปลือง</span>
+                <span class="text-[10.5px] font-normal text-[#8c7e70]">(ไม่บังคับ)</span>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span id="duration-sum-badge" class="hidden v326-sum-badge tabular"></span>
+                <svg class="v-mono-ico v326-chev text-[#8c7e70] transition-transform" aria-hidden="true" style="width:14px;height:14px;"><use href="#vm-chev"/></svg>
+              </span>
+            </button>
+
+            <div id="duration-drawer" class="hidden p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <label for="inp-hours" class="text-xs font-medium text-[#75685c] whitespace-nowrap">เวลาวิ่ง</label>
+                  <div>
+                    <button id="btn-toggle-eff-override" type="button" class="text-[11px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
+                      ปรับ กม./ลิตร เฉพาะรอบนี้
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="relative flex items-center">
+                    <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
+                      class="soft-input no-spin w-[78px] rounded-xl pl-2 pr-8 py-1.5 text-base font-bold tabular text-right" />
+                    <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
+                  </div>
+                  <div class="relative flex items-center">
+                    <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
+                      class="soft-input no-spin w-[74px] rounded-xl pl-2 pr-7 py-1.5 text-base font-bold tabular text-right" />
+                    <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
+                  </div>
+                </div>
+              </div>
+              <div id="hours-error-note" class="hidden text-[11px] font-semibold text-[#c95b4c] text-right"></div>
+
+              <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
+              <div id="field-eff-override-wrap" class="hidden flex items-center justify-between gap-3 pt-1 border-t border-[#efe8dc]">
+                <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
+                  อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
+                </label>
+                <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
+                  class="soft-input w-32 rounded-xl px-3 py-1.5 text-base font-bold tabular text-right" />
+              </div>
+            </div>
+          </div>
+
+          <!-- V2.5 Zero-Clutter Tip / Incentive Drawer (Optional) -->
+          <div>
+            <button id="btn-toggle-tip" type="button" aria-expanded="false" aria-controls="tip-drawer"
+              class="w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] text-xs font-semibold text-[#5a4e43] hover:bg-[#f3ede3] transition cursor-pointer vroomi-tip-toggle">
+              <span class="flex items-center gap-1.5">
+                <span><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="26" height="26" alt=""></span>
+                <span>ทิป / อินเซนทีฟ</span>
+                <span class="text-[10.5px] font-normal text-[#8c7e70]">(ไม่บังคับ)</span>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span id="tip-sum-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold tabular vroomi-tip-badge">+฿0</span>
+                <span id="tip-chev" class="text-[10px] text-[#8c7e70]">▾</span>
+              </span>
+            </button>
+
+            <div id="tip-drawer" class="hidden mt-2 p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5 vroomi-tip-drawer">
+              <div class="flex items-center gap-1.5">
+                <input id="inp-tip" type="number" inputmode="decimal" min="0" placeholder="กรอกยอดทิป เช่น 15, 35"
+                  class="soft-input flex-1 min-w-0 rounded-xl px-3 py-2 text-base font-bold tabular" />
+                <button id="btn-tip-add-custom" type="button" class="vroomi-tip-add-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer">+ หยอด</button>
+                <button id="btn-tip-clear" type="button" class="px-2 py-2 rounded-xl text-[11px] font-semibold text-[#8c7e70] hover:text-[#b8493b] whitespace-nowrap cursor-pointer">ล้าง</button>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-tip-add="10" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+10</button>
+                <button type="button" data-tip-add="20" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+20</button>
+                <button type="button" data-tip-add="50" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+50</button>
+                <button type="button" data-tip-add="100" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+100</button>
+              </div>
+              <div id="tip-jar-wrap" class="hidden space-y-1.5 pt-1 border-t border-[#efe8dc] vroomi-tip-jar-sep">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-[#75685c]">กระปุกทิปวันนี้ (แตะที่รายการเพื่อลบ)</span>
+                  <span id="tip-jar-total" class="font-extrabold text-[#357a5b] tabular">รวม +฿0</span>
+                </div>
+                <div id="tip-jar-chips" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="text-[10.5px] text-[#75685c]">หยอดเก็บทีละงานได้ ปิดแอปไม่หาย • พอบันทึกกะจะรวมเข้ากำไรสุทธิ์ให้อัตโนมัติ</div>
+            </div>
+          </div>
+
+          <!-- Multi-Item Extra Expenses & Note Section -->
+          <div>
+            <button id="btn-toggle-extra" type="button" aria-expanded="false" aria-controls="extra-wrap" class="v326-collapse-btn">
+              <span class="flex items-center gap-1.5 min-w-0">
+                <span id="extra-arrow" class="inline-block font-bold">+</span>
+                <span>ค่าใช้จ่ายอื่น / โน้ต</span>
+                <span class="text-[10.5px] font-normal text-[#8c7e70]">(ไม่บังคับ)</span>
+              </span>
+              <span id="extra-sum-badge" class="hidden px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold tabular text-[11px] shrink-0">-฿0</span>
+            </button>
+
+            <div id="extra-wrap" class="hidden mt-2 space-y-2.5">
+              <div id="quick-cat-wrap" class="flex flex-wrap gap-1.5"></div>
+
+              <div id="expense-rows" class="space-y-2"></div>
+
+              <button id="btn-add-expense-row" type="button"
+                class="w-full min-h-[44px] py-2 rounded-xl border border-dashed border-[#d9cebe] text-xs font-semibold text-[#75685c] hover:bg-[#faf7f2] cursor-pointer">
+                + เพิ่มบรรทัดค่าใช้จ่าย
+              </button>
+
+              <input id="inp-note" type="text" placeholder="โน้ตสั้นๆ ของกะนี้ เช่น กะดึกวันศุกร์"
+                class="soft-input w-full rounded-xl px-3 py-2 text-base" />
+            </div>
+          </div>
+
+          <!-- Free Utility: Cash / Off-App Quick Add & Contextual Plus Assist -->
+          <div class="space-y-2 pt-1">
             <div class="vroomi-p1-actions-stack">
               <button id="btn-cash-quick-toggle" type="button" class="vroomi-cash-toggle" aria-expanded="false" aria-controls="cash-quick-drawer">
                 <img src="/icons/icon-cash.webp" alt="" aria-hidden="true" class="vroomi-ico-cash">
@@ -3575,201 +4351,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
             </div>
           </div>
 
-          <!-- Instant Guard: 1-Tap Move when driver accidentally enters odometer reading (>= 1,000) into Today's KM -->
-          <div id="km-odo-hint-banner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#fdf4e3] border border-[#f2d38a] text-[11px]">
-            <span class="font-semibold text-[#9a6714] leading-snug">กรอกเลขไมล์หน้าปัดใช่ไหม?</span>
-            <button id="btn-move-km-to-odo" type="button" class="px-2.5 py-1 rounded-xl bg-[#489b75] text-white font-bold text-[11px] shrink-0 whitespace-nowrap cursor-pointer">
-              ย้ายไปคิดจากเลขไมล์
-            </button>
-          </div>
-
-          <!-- V2.5 Dual-Fuel Mode: 1-Tap Emergency Override Chips (Auto KM Mode Only) -->
-          <div id="dual-override-wrap" class="hidden space-y-1.5">
-            <div class="text-[11px] font-medium text-[#75685c]">เชื้อเพลิงรอบนี้ (แตะสลับได้ทันทีถ้าแก๊สหมด):</div>
-            <div class="grid grid-cols-3 gap-1.5 text-[11px]">
-              <button type="button" data-dual-ov="blend" class="dual-ov-chip plat-chip active py-1.5 px-1 rounded-xl text-center cursor-pointer whitespace-nowrap truncate">แก๊ส+น้ำมัน</button>
-              <button type="button" data-dual-ov="gas" class="dual-ov-chip plat-chip py-1.5 px-1 rounded-xl text-center cursor-pointer whitespace-nowrap">แก๊สล้วน</button>
-              <button type="button" data-dual-ov="petrol" class="dual-ov-chip plat-chip py-1.5 px-1 rounded-xl text-center cursor-pointer whitespace-nowrap">น้ำมันล้วน</button>
-            </div>
-          </div>
-
-          <!-- V2.5 Dual-Fuel Mode: Side-by-Side Dual Bill Inputs (Bill Mode Only) -->
-          <div id="field-dual-bill-wrap" class="hidden grid grid-cols-2 gap-2.5">
-            <div class="min-w-0">
-              <label id="lbl-bill-gas" for="inp-bill-gas" class="block text-xs font-semibold text-[#5a4e43] mb-1">บิลแก๊ส (บาท)</label>
-              <input id="inp-bill-gas" type="number" inputmode="decimal" min="0" placeholder="0"
-                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-base font-bold tabular" />
-            </div>
-            <div class="min-w-0">
-              <label id="lbl-bill-petrol" for="inp-bill-petrol" class="block text-xs font-semibold text-[#5a4e43] mb-1">บิลน้ำมัน (บาท)</label>
-              <input id="inp-bill-petrol" type="number" inputmode="decimal" min="0" placeholder="0"
-                class="soft-input w-full min-w-0 rounded-2xl px-3 py-2 text-base font-bold tabular" />
-            </div>
-          </div>
-
-          <!-- Collapsible Odometer (ODO) Helper (Remembers open/closed preference) -->
-          <div id="odo-drawer" class="hidden p-3 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] space-y-2">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="font-bold text-[#276348]">คำนวณจากเลขไมล์หน้าปัด (จำค่าไว้ให้พรุ่งนี้)</span>
-              <span id="odo-diff-lbl" class="font-extrabold text-[#276348] tabular">= 0 กม.</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div class="min-w-0">
-                <label for="inp-odo-start" class="block text-[10px] text-[#3a6b54] mb-0.5">ไมล์เดิม</label>
-                <input id="inp-odo-start" type="number" inputmode="decimal" min="0" placeholder="เลขไมล์ก่อนวิ่ง"
-                  class="soft-input w-full min-w-0 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
-              </div>
-              <div class="min-w-0">
-                <label for="inp-odo-end" class="block text-[10px] text-[#3a6b54] mb-0.5">เลขไมล์ล่าสุด</label>
-                <input id="inp-odo-end" type="number" inputmode="decimal" min="0" placeholder="เลขไมล์จบรอบ"
-                  class="soft-input w-full min-w-0 rounded-xl px-2.5 py-1.5 text-xs font-bold tabular" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Bill Mode: Quick "Not Refueled Today = 0" Pill -->
-          <div id="bill-zero-row" class="hidden flex items-center justify-between gap-2">
-            <button id="btn-bill-zero" type="button" class="px-3 py-1.5 rounded-xl bg-[#faf7f2] border border-[#e7ded0] text-[11px] font-semibold text-[#5a4e43] hover:bg-[#f1ebe0] cursor-pointer">
-              วันนี้ไม่ได้เติม (ใช้น้ำมันเดิม = ฿0)
-            </button>
-            <span class="text-[10px] text-[#75685c]">ยอดจริงดูรวมรายสัปดาห์</span>
-          </div>
-
-          <!-- Bill Mode: Optional Distance + Auto-Calculated Real Efficiency -->
-          <div id="field-bill-km-wrap" class="hidden space-y-1.5 pt-0.5">
-            <div class="flex items-center justify-between gap-3">
-              <label for="inp-bill-km" class="text-xs font-medium text-[#75685c] leading-snug">
-                ระยะทางรอบนี้ (กม. — ไม่บังคับ)
-              </label>
-              <input id="inp-bill-km" type="number" inputmode="decimal" step="1" min="0" placeholder="เช่น 140"
-                class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
-            </div>
-            <div id="bill-real-eff-badge" class="hidden text-[11px] font-semibold text-[#489b75] bg-[#eaf5ef] rounded-xl px-3 py-1.5 text-center"></div>
-          </div>
-
-          <!-- Optional Work Duration (Paired Hours + Minutes + Inline Compact Timer Pill) -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <label for="inp-hours" class="text-xs font-medium text-[#75685c] whitespace-nowrap">
-                    เวลาวิ่ง
-                  </label>
-                  <span id="timer-idle-row" class="inline-flex">
-                    <button id="btn-timer-start" type="button" title="จับเวลาขับ (ปิดแอปไม่หลุด)"
-                      class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#eaf5ef] border border-[#bde3ce] text-[10px] font-bold text-[#276348] whitespace-nowrap shrink-0 cursor-pointer">
-                      <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8V4Z"/></svg>
-                      <span>เริ่มจับเวลา</span>
-                    </button>
-                  </span>
-                </div>
-                <button id="btn-toggle-eff-override" type="button" class="text-[10px] font-semibold text-[#489b75] underline cursor-pointer mt-0.5">
-                  ปรับ กม./ลิตร เฉพาะรอบนี้
-                </button>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <div class="relative flex items-center">
-                  <input id="inp-hours" type="number" inputmode="decimal" step="1" min="0" max="24" placeholder="0" aria-label="ชั่วโมงที่วิ่ง"
-                    class="soft-input no-spin w-[70px] rounded-xl pl-2 pr-7 py-1.5 text-sm font-bold tabular text-right" />
-                  <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">ชม.</span>
-                </div>
-                <div class="relative flex items-center">
-                  <input id="inp-mins" type="number" inputmode="numeric" step="5" min="0" max="59" placeholder="0" aria-label="นาทีที่วิ่ง"
-                    class="soft-input no-spin w-[66px] rounded-xl pl-2 pr-6 py-1.5 text-sm font-bold tabular text-right" />
-                  <span class="pointer-events-none absolute right-2 text-[10.5px] font-semibold text-[#8c7e70]">น.</span>
-                </div>
-              </div>
-            </div>
-            <!-- Active Shift Driving Timer Bar (Expands only while running/paused) -->
-            <div id="shift-timer-bar" class="hidden px-2.5 py-1.5 rounded-xl bg-[#faf7f2] border border-[#efe8dc] flex items-center justify-between gap-2 text-[11px]">
-              <div id="timer-active-row" class="hidden w-full flex items-center justify-between gap-1.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span id="timer-dot" class="w-2 h-2 rounded-full bg-[#489b75] shrink-0"></span>
-                  <span id="timer-status-lbl" class="text-[10.5px] font-semibold text-[#5a4e43] whitespace-nowrap">วิ่ง</span>
-                  <span id="timer-clock" class="font-extrabold text-[#2e261f] tabular whitespace-nowrap">00:00:00</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button id="btn-timer-pause" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#e7ded0] text-[#5a4e43] font-bold whitespace-nowrap cursor-pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><span>พัก</span></button>
-                  <button id="btn-timer-stop" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#489b75] text-white font-bold whitespace-nowrap cursor-pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span>จบกะ</span></button>
-                </div>
-              </div>
-            </div>
-            <div id="hours-error-note" class="hidden text-[10.5px] font-semibold text-[#c95b4c] text-right mt-1"></div>
-          </div>
-
-          <!-- Auto Mode: Collapsible Optional Per-Shift Efficiency Override -->
-          <div id="field-eff-override-wrap" class="hidden flex items-center justify-between gap-3 pt-0.5">
-            <label id="lbl-eff-override" for="inp-eff-override" class="text-xs font-medium text-[#75685c] leading-snug">
-              อัตราสิ้นเปลืองรอบนี้ (กม./ลิตร)
-            </label>
-            <input id="inp-eff-override" type="number" inputmode="decimal" step="0.1" min="0.5" placeholder="เว้นว่าง = 14"
-              class="soft-input w-32 rounded-xl px-3 py-1.5 text-sm font-bold tabular text-right" />
-          </div>
-
-          <!-- Multi-Item Extra Expenses Section -->
-                    <!-- V2.5 Zero-Clutter Tip / Incentive Drawer (Optional) -->
-          <div class="pt-1">
-            <button id="btn-toggle-tip" type="button"
-              class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] text-xs font-semibold text-[#5a4e43] hover:bg-[#f3ede3] transition cursor-pointer vroomi-tip-toggle">
-              <span class="flex items-center gap-1.5">
-                <span><img class="v-card-icon" src="/icons/icon-tip-jar.webp" width="30" height="30" alt=""></span>
-                <span>ทิป / อินเซนทีฟ</span>
-                <span class="text-[10.5px] font-normal text-[#8c7e70]">(ไม่บังคับ)</span>
-              </span>
-              <span class="flex items-center gap-1.5">
-                <span id="tip-sum-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold tabular vroomi-tip-badge">+฿0</span>
-                <span id="tip-chev" class="text-[10px] text-[#8c7e70]">▾</span>
-              </span>
-            </button>
-
-            <div id="tip-drawer" class="hidden mt-2 p-3 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5 vroomi-tip-drawer">
-              <div class="flex items-center gap-1.5">
-                <input id="inp-tip" type="number" inputmode="decimal" min="0" placeholder="กรอกยอดทิป เช่น 15, 35"
-                  class="soft-input flex-1 min-w-0 rounded-xl px-3 py-2 text-sm font-bold tabular" />
-                <button id="btn-tip-add-custom" type="button" class="vroomi-tip-add-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer">+ หยอด</button>
-                <button id="btn-tip-clear" type="button" class="px-2 py-2 rounded-xl text-[11px] font-semibold text-[#8c7e70] hover:text-[#b8493b] whitespace-nowrap cursor-pointer">ล้าง</button>
-              </div>
-              <div class="grid grid-cols-4 gap-1.5">
-                <button type="button" data-tip-add="10" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+10</button>
-                <button type="button" data-tip-add="20" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+20</button>
-                <button type="button" data-tip-add="50" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+50</button>
-                <button type="button" data-tip-add="100" class="vroomi-tip-chip py-1.5 rounded-xl text-xs font-bold cursor-pointer">+100</button>
-              </div>
-              <div id="tip-jar-wrap" class="hidden space-y-1.5 pt-1 border-t border-[#efe8dc] vroomi-tip-jar-sep">
-                <div class="flex items-center justify-between text-[11px]">
-                  <span class="text-[#75685c]">กระปุกทิปวันนี้ (แตะ ✕ เพื่อลบรายการ)</span>
-                  <span id="tip-jar-total" class="font-extrabold text-[#357a5b] tabular">รวม +฿0</span>
-                </div>
-                <div id="tip-jar-chips" class="flex flex-wrap gap-1.5"></div>
-              </div>
-              <div class="text-[10.5px] text-[#75685c]">หยอดเก็บทีละงานได้ ปิดแอปไม่หาย • พอบันทึกกะจะรวมเข้ากำไรสุทธิ์ให้อัตโนมัติ</div>
-            </div>
-          </div>
-
-<div class="pt-1 border-t border-[#f3ede3]">
-            <button id="btn-toggle-extra" type="button" class="w-full flex items-center justify-between text-xs font-semibold text-[#75685c] hover:text-[#2e261f] py-1 cursor-pointer">
-              <span class="flex items-center gap-1.5">
-                <span id="extra-arrow" class="inline-block font-bold">+</span>
-                <span>เพิ่มค่าใช้จ่ายอื่น (หลายรายการได้) / โน้ต</span>
-              </span>
-              <span id="extra-sum-badge" class="hidden px-2 py-0.5 rounded-full bg-[#fdf0ee] text-[#c95b4c] font-bold tabular text-[11px]">-฿0</span>
-            </button>
-
-            <div id="extra-wrap" class="hidden mt-2.5 space-y-2.5">
-              <div id="quick-cat-wrap" class="flex flex-wrap gap-1.5"></div>
-
-              <div id="expense-rows" class="space-y-2"></div>
-
-              <button id="btn-add-expense-row" type="button"
-                class="w-full py-1.5 rounded-xl border border-dashed border-[#d9cebe] text-[11px] font-semibold text-[#75685c] hover:bg-[#faf7f2] cursor-pointer">
-                + เพิ่มบรรทัดค่าใช้จ่าย
-              </button>
-
-              <input id="inp-note" type="text" placeholder="โน้ตสั้นๆ ของกะนี้ เช่น กะดึกวันศุกร์"
-                class="soft-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm" />
-            </div>
-          </div>
-
           <details id="plus-finance-panel" class="hidden rounded-2xl border border-[#e7ded0] p-3">
             <summary class="cursor-pointer text-xs font-bold text-[#75685c]">จดเพิ่มสำหรับยื่นภาษี (ไม่กรอกก็ได้)</summary>
             <p class="text-xs mt-2 text-[#75685c]">ดูจากใบสรุปยอดในแอปที่วิ่ง ช่องไหนไม่รู้ก็เว้นไว้ กำไรยังคิดจากยอดสุทธิด้านบน</p>
@@ -3788,27 +4369,28 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <p class="text-xs mt-2 text-[#75685c]">ถ้ายอดไม่ตรง ลองดูโบนัสหรือยอดปรับในใบสรุปของแอป ข้อมูลนี้มาจากที่คุณจด ใช้เป็นเอกสารรับรองหรือยอดภาษีที่ต้องจ่ายไม่ได้</p>
           </details>
 
-          <!-- Compact 1-Line Auto-Linked Mid-Day Quick Expenses Banner -->
-          <div id="today-quick-link-banner" class="hidden px-3 py-2 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] flex items-center justify-between gap-2 text-[11px]">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span id="today-quick-link-title" class="font-bold text-[#c95b4c] truncate"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-receipt"/></svg> รายจ่ายวันนี้</span>
-              <span id="today-quick-link-sum" class="font-extrabold text-[#c95b4c] tabular shrink-0">-฿0</span>
-            </div>
-            <span id="today-quick-link-pills" class="hidden"></span>
-            <button id="btn-jump-quick-exp" type="button" class="px-2 py-0.5 rounded-lg bg-white border border-[#f5c7c0] font-bold text-[#c95b4c] text-[10.5px] shrink-0 whitespace-nowrap cursor-pointer">+ เพิ่ม</button>
-          </div>
+          <details id="fuel-mode-warning">
+            <summary>
+              <span class="min-w-0"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-bulb"/></svg> เลือกวิธีที่ถนัดไว้ใช้ประจำ จะได้ไม่เผลอนับค่าน้ำมันซ้ำครับ</span>
+              <span class="vroomi-fuel-hint-toggle" aria-hidden="true">
+                <span class="vroomi-fuel-hint-toggle-closed">อ่านเพิ่ม ▾</span>
+                <span class="vroomi-fuel-hint-toggle-open">ซ่อน ▴</span>
+              </span>
+            </summary>
+            <p class="vroomi-fuel-hint-body">ใช้แบบตามระยะทางหรือกรอกบิลเติมแบบใดแบบหนึ่งต่อเนื่อง จะได้ไม่เผลอนับค่าน้ำมันซ้ำกันครับ</p>
+          </details>
 
-          <!-- Primary Actions -->
-          <div class="flex items-center gap-2 pt-1">
-            <button id="btn-save-today" type="button"
-              class="btn-sage flex-1 py-3.5 rounded-2xl font-bold text-sm cursor-pointer">
-              บันทึกกะวันนี้
-            </button>
-            <button id="btn-share-card" type="button" title="การ์ดสรุปยอดกะ"
-              class="px-3.5 py-3.5 rounded-2xl bg-[#faf7f2] hover:bg-[#f1ebe0] border border-[#e7ded0] text-xs font-semibold text-[#5a4e43] transition cursor-pointer shrink-0">
-              <img class="v-card-icon" src="/icons/icon-share-card.webp" width="28" height="28" alt=""> <span id="share-card-lbl">การ์ดสรุป</span>
-            </button>
+          <!-- Direct child of #shift-entry-panel for .showing-example compatibility -->
+          <div id="first-log-guide" class="first-log" hidden>
+            <p id="first-log-hint">เริ่มง่ายๆ กรอกแค่ รายรับ + ระยะทาง (กม.) แล้วกดบันทึกได้เลย</p>
+            <output id="first-log-result" aria-live="polite"></output>
+            <button id="first-log-example" type="button">ลองดูตัวอย่าง 1 กะ</button>
           </div>
+        </div>
+
+        <div id="first-log-banner" class="first-log" hidden>
+          <button id="first-log-yesterday" type="button">ยังไม่ได้เริ่มกะวันนี้? <span>ลองจดยอดเมื่อวาน</span>ดูก่อนก็ได้นะ</button>
+          <button id="first-log-dismiss" type="button" class="sc-dismiss" aria-label="ปิดคำแนะนำจดยอดเมื่อวาน"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
 
         <!-- PANEL B: V2.5 MID-DAY LOGGER (+ LIVE TRIP COUNTER & - QUICK EXPENSE) -->
@@ -3947,6 +4529,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
           </button>
         </div>
 
+        <!-- V3.2.6 State D: Persistent Opt-in Demo Preview Banner (read-only, strictly isolated) -->
+        <div id="summary-demo-banner" class="hidden v326-demo-banner" role="status" aria-live="polite">
+          <div class="v326-demo-banner-top">
+            <span class="v326-demo-badge">โหมดตัวอย่าง</span>
+            <button id="btn-summary-demo-exit" type="button">ออกจากโหมดตัวอย่าง</button>
+          </div>
+          <div class="font-semibold">กำลังแสดงข้อมูลจำลอง (อ่านอย่างเดียว · ไม่บันทึกลงข้อมูลจริง)</div>
+        </div>
+
+        <!-- V3.2.6 State A (First-time) & State C (Loading / Sync Error) -->
+        <div id="summary-state-panel" class="hidden"></div>
+
+        <div id="summary-metrics-body">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div id="sum-period-lbl" class="text-xs text-[#75685c]">กำไรสุทธิจริง (เดือนนี้)</div>
@@ -4002,11 +4597,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div id="sum-kpi3-lbl" class="text-[10px] text-[#75685c]">กำไร / ชม.</div>
             <div id="sum-kpi3-val" class="text-sm font-bold text-[#489b75] tabular mt-0.5">—</div>
           </div>
-        </div>
-
-        <div id="plus-history-actions" class="hidden plus-history-actions" aria-label="เครื่องมือสรุปยอด">
-          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="28" height="28" alt=""> ดูความคุ้ม &amp; ภาษี</button>
-          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-pdf-doc.webp" width="28" height="28" alt=""> พิมพ์สรุปรายได้ (PDF)</button>
         </div>
       <!-- V2.5 Two-Layer Monthly Fixed Cost & Break-Even Reality Card -->
         <div id="monthly-installment-card" class="hidden mt-4 inst-flip-scene">
@@ -4118,6 +4708,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
           <div class="text-[11px] font-bold text-[#489b75]">Vroomi Insight (จากข้อมูลจริงของคุณ)</div>
           <ul id="insight-list" class="text-[11px] text-[#5a4e43] space-y-1 list-disc list-inside leading-relaxed"></ul>
         </div>
+        </div><!-- /summary-metrics-body -->
+
+        <div id="plus-history-actions" class="hidden plus-history-actions" aria-label="เครื่องมือสรุปยอด">
+          <button id="plus-coach-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-analytics.webp" width="28" height="28" alt=""> ดูความคุ้ม &amp; ภาษี</button>
+          <button id="plus-print-open" class="plus-action" type="button" aria-haspopup="dialog"><img class="v-card-icon" src="/icons/icon-pdf-doc.webp" width="28" height="28" alt=""> พิมพ์สรุปรายได้ (PDF)</button>
+        </div>
 
         <!-- Calendar / Chart / Time Switcher (Dedicated Full-Width Row -> Zero Truncation!) -->
         <div class="mt-4 pt-4 border-t border-[#f0e9de]">
@@ -4135,9 +4731,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 วันสำคัญ: เปิด
               </button>
               <button id="btn-cal-prev" type="button" aria-label="เดือนก่อนหน้า"
-                class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] hover:border-[#489b75] flex items-center justify-center cursor-pointer">‹</button>
+                class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[#5a4e43] hover:border-[#489b75] flex items-center justify-center cursor-pointer"><svg class="v-mono-ico" aria-hidden="true" style="width:15px;height:15px;"><use href="#vm-chev-l"/></svg></button>
               <button id="btn-cal-next" type="button" aria-label="เดือนถัดไป"
-                class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-xs font-bold text-[#5a4e43] hover:border-[#489b75] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer">›</button>
+                class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[#5a4e43] hover:border-[#489b75] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer"><svg class="v-mono-ico" aria-hidden="true" style="width:15px;height:15px;"><use href="#vm-chev-r"/></svg></button>
             </div>
           </div>
 
@@ -4939,6 +5535,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
       </div><!-- original vehicle tools -->
     </section>
 
+    <!-- V3.2.6 P0: Relocated PWA Add-to-Home-Screen Subtle Banner (Zero top CLS / never pushes form off-screen) -->
+    <div id="pwa-banner" class="hidden px-3.5 py-2.5 rounded-2xl bg-[#eaf5ef] border border-[#c6e5d5] flex items-center justify-between gap-2 text-[11px] text-[#276348]">
+      <div class="min-w-0">
+        <strong class="font-bold">เพิ่ม Vroomi ไว้หน้าจอมือถือ</strong>
+        <span id="pwa-hint-text" class="block text-[10.5px] opacity-85 truncate">เปิดใช้งานได้ไวเหมือนแอปจริง</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-pwa-install" type="button" class="px-3 py-1.5 rounded-xl bg-[#489b75] text-white font-bold text-xs cursor-pointer whitespace-nowrap">ติดตั้ง</button>
+        <button id="btn-pwa-dismiss" type="button" aria-label="ซ่อนแถบติดตั้ง" class="sc-dismiss inline-flex items-center justify-center text-[#276348] font-bold cursor-pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+
     <!-- Subtle App Footer: Guide, Feedback, Privacy & Version -->
     <footer class="mt-5 pt-3 border-t border-[#efe8dc] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-[#8c7e70]">
       <a href="https://vroomi.app/guide" class="inline-flex items-center gap-1 font-semibold text-[#489b75] hover:underline"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-book"/></svg> คู่มือ &amp; วิดีโอแนะนำ</a>
@@ -4954,7 +5562,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
       <span aria-hidden="true">·</span>
       <a href="https://vroomi.app/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span id="vroomi-footer-version" class="tabular">V3.2.5</span>
+      <span id="vroomi-footer-version" class="tabular">V3.2.6</span>
     </footer>
   </div>
 
@@ -5765,14 +6373,114 @@ body:not(.dark-mode) #vroomi-preview-bar {
     <button id="trust-update-now" type="button" class="mt-2 font-bold underline">อัปเดตและเปิดใหม่</button>
   </div>
   <dialog id="trial-sheet" aria-label="Vroomi Plus">
-    <button id="trial-close-x" type="button" aria-label="ปิดหน้าต่าง Vroomi Plus"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <img id="trial-art" width="1257" height="1536" alt="ทดลอง Plus ฟรี 7 วัน ไม่ผูกบัตร ไม่ตัดเงินอัตโนมัติ จดยอด คำนวณกำไร เครื่องมือ EV และซิงก์ฟรีเหมือนเดิม Plus เพิ่ม AI อ่านภาพ Grab และ Bolt พูดหรือพิมพ์ภาษาไทย วิเคราะห์กำไร และ PDF หลังทดลองเลือกสมัคร 249 บาทต่อปี หรือใช้แบบฟรีต่อ">
+    <div class="trial-sheet-head">
+      <div class="trial-head-brand">
+        <span class="trial-head-pill"><svg class="v-sparkle" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 0.5L9.8 6.2L15.5 8L9.8 9.8L8 15.5L6.2 9.8L0.5 8L6.2 6.2Z"/></svg> Vroomi Plus</span>
+        <span id="trial-head-sub" class="trial-head-sub">ตัวช่วยเสริม · ไม่บังคับ</span>
+      </div>
+      <button id="trial-close-x" type="button" aria-label="ปิดหน้าต่าง Vroomi Plus"><svg class="v-mono-ico" aria-hidden="true" style="width:18px;height:18px;"><use href="#vm-close"/></svg></button>
+    </div>
     <div id="trial-body">
+      <div id="trial-free-promise" class="trial-free-promise">
+        <p class="trial-free-promise-title">ฟีเจอร์หลักฟรีตลอดไป ไม่มีโฆษณา</p>
+        <p class="trial-free-promise-sub">จดยอด คำนวณกำไร-ต้นทุน ดูประวัติ สมุดเติมพลังงาน และซิงก์ Google ใช้ฟรีเหมือนเดิมตลอดไป</p>
+      </div>
       <h2 id="trial-title"></h2>
       <p id="trial-detail"></p>
-      <p id="trial-price">ราคาเปิดตัวสำหรับสมาชิกกลุ่มแรก <strong>249 บาท/ปี</strong> (เฉลี่ย 20.75 บาท/เดือน)</p>
+      <div id="trial-benefits" class="trial-benefits" aria-label="ความสามารถของ Vroomi Plus">
+        <div class="trial-benefit-item">
+          <span class="trial-benefit-ico" aria-hidden="true"><svg class="v-mono-ico" style="width:18px;height:18px;"><use href="#vm-scan"/></svg></span>
+          <div class="trial-benefit-text">
+            <strong>AI สแกนภาพสรุปยอด &amp; บิลพลังงาน</strong>
+            <span>อ่านภาพสรุปยอด Grab/Bolt และบิลน้ำมัน/ชาร์จไฟอัตโนมัติ (ช่วงทดลอง 5 ภาพ/วัน)</span>
+          </div>
+        </div>
+        <div class="trial-benefit-item">
+          <span class="trial-benefit-ico" aria-hidden="true"><svg class="v-mono-ico" style="width:18px;height:18px;"><use href="#vm-mic"/></svg></span>
+          <div class="trial-benefit-text">
+            <strong>พูดจดยอดภาษาไทย</strong>
+            <span>พูดหรือพิมพ์จดยอดกะและรายจ่ายได้ไม่จำกัด (ฟรีใช้พูดจดชีวิตได้ 5 ครั้ง/เดือน)</span>
+          </div>
+        </div>
+        <div class="trial-benefit-item">
+          <span class="trial-benefit-ico" aria-hidden="true"><svg class="v-mono-ico" style="width:18px;height:18px;"><use href="#vm-chart"/></svg></span>
+          <div class="trial-benefit-text">
+            <strong>ดูความคุ้ม &amp; เทียบภาษี</strong>
+            <span>วิเคราะห์กำไรรายแอป/ช่วงเวลา และจำลองเทียบหักเหมา vs ตามบิลที่จดไว้</span>
+          </div>
+        </div>
+        <div class="trial-benefit-item">
+          <span class="trial-benefit-ico" aria-hidden="true"><svg class="v-mono-ico" style="width:18px;height:18px;"><use href="#vm-pdf"/></svg></span>
+          <div class="trial-benefit-text">
+            <strong>พิมพ์สรุปรายได้ (PDF)</strong>
+            <span>ออกใบสรุปรายได้ขนาด A4 ผ่านเบราว์เซอร์บนเครื่อง จากข้อมูลที่คุณบันทึกเอง</span>
+          </div>
+        </div>
+      </div>
+      <p id="trial-price">ราคาเปิดตัว <strong>249 บาท/ปี</strong> (เฉลี่ย 20.75 บาท/เดือน · ไม่ผูกบัตร ไม่ตัดเงินอัตโนมัติ)</p>
       <p id="trial-thanks">ทุกการสนับสนุนช่วยให้เราดูแลค่าเซิร์ฟเวอร์ ค่า AI และพัฒนา Vroomi ต่อไป</p>
+      <div id="trial-compare-box" class="trial-compare-box">
+        <button id="btn-trial-compare" type="button" aria-expanded="false" aria-controls="trial-compare-wrap">
+          <span>ดูเปรียบเทียบ Free / Plus</span>
+          <svg class="v-mono-ico trial-cmp-chev transition-transform" aria-hidden="true" style="width:15px;height:15px;"><use href="#vm-chev"/></svg>
+        </button>
+        <div id="trial-compare-wrap" class="trial-compare-wrap" hidden>
+          <table class="trial-compare-table">
+            <thead>
+              <tr>
+                <th scope="col">ฟีเจอร์</th>
+                <th scope="col">Free</th>
+                <th scope="col">Plus</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>จดยอด คำนวณกำไร ต้นทุน &amp; ค่าเสื่อม</td>
+                <td class="trial-cmp-yes">ฟรีตลอดไป</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+              <tr>
+                <td>ประวัติย้อนหลัง ปฏิทิน กราฟ &amp; ซิงก์ Google</td>
+                <td class="trial-cmp-yes">ฟรีตลอดไป</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+              <tr>
+                <td>ไม่มีโฆษณารบกวน</td>
+                <td class="trial-cmp-yes">✓</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+              <tr>
+                <td>พูดจดยอดชีวิต (แท็บชีวิต)</td>
+                <td>5 ครั้ง/ด.</td>
+                <td class="trial-cmp-yes">ไม่จำกัด</td>
+              </tr>
+              <tr>
+                <td>AI สแกนภาพสรุปยอด &amp; บิลพลังงาน</td>
+                <td class="trial-cmp-no">—</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+              <tr>
+                <td>พูดจดยอดกะขับภาษาไทย</td>
+                <td class="trial-cmp-no">—</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+              <tr>
+                <td>ดูความคุ้ม &amp; เทียบภาษี (จำลอง)</td>
+                <td class="trial-cmp-no">—</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+              <tr>
+                <td>พิมพ์สรุปรายได้ A4 (PDF)</td>
+                <td class="trial-cmp-no">—</td>
+                <td class="trial-cmp-yes">✓</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
       <div id="trial-contact"></div>
+    </div>
+    <div class="trial-sheet-footer">
       <p role="status" id="trial-status"></p>
       <button id="trial-primary" type="button" class="btn-sage"></button>
       <button id="trial-close" type="button"></button>
@@ -5898,6 +6606,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const size = text === key ? '' : ' v-ico-sm';
         node.insertAdjacentHTML('afterbegin', `<svg class="v-ico${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-${name}"/></svg>`);
       }
+    }
+    function vMonoSvg(name, px = 14, extraCls = '') {
+      const safe = /^[a-z-]+$/.test(String(name)) ? name : 'check';
+      const cls = extraCls ? `v-mono-ico ${extraCls}` : 'v-mono-ico';
+      return `<svg class="${cls}" width="${px}" height="${px}" style="width:${px}px;height:${px}px;" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#vm-${safe}"/></svg>`;
+    }
+    function setMonoLabel(node, iconName, text, px = 14) {
+      if (!node) return;
+      node.textContent = text ? ' ' + text : '';
+      node.insertAdjacentHTML('afterbegin', vMonoSvg(iconName, px));
     }
 
     (async () => {
@@ -7602,8 +8320,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           remove.type = 'button';
           remove.dataset.expDel = item.id;
           remove.setAttribute('aria-label', 'ลบรายการ');
-          remove.className = 'w-7 h-7 rounded-xl bg-[#faf7f2] hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] text-xs font-bold shrink-0 cursor-pointer';
-          remove.textContent = '✕';
+          remove.className = 'w-8 h-8 rounded-xl bg-[#faf7f2] hover:bg-[#fdf0ee] text-[#a6998c] hover:text-[#eb7a6b] inline-flex items-center justify-center shrink-0 cursor-pointer';
+          remove.innerHTML = vMonoSvg('close', 13);
           remove.addEventListener('click', () => {
             extraExpenses = extraExpenses.filter((entry) => entry !== item);
             renderExpenseRows();
@@ -7743,7 +8461,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   <div class="flex items-center gap-2 shrink-0">
                     <span class="font-extrabold text-[#2e261f] tabular">+฿${fmt(t.amount)}</span>
                     <button type="button" data-del-trip="${escapeHtml(t.id)}" aria-label="ลบรอบนี้"
-                      class="w-6 h-6 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[#a6998c] hover:text-[#eb7a6b] text-[11px] font-bold cursor-pointer">✕</button>
+                      class="w-7 h-7 rounded-lg bg-[#faf7f2] border border-[#e7ded0] text-[#a6998c] hover:text-[#eb7a6b] inline-flex items-center justify-center cursor-pointer">${vMonoSvg('close', 12)}</button>
                   </div>
                 </div>
               `;
@@ -7764,7 +8482,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const mergeBtn = document.getElementById('btn-merge-trips-to-shift');
         if (mergeBtn) {
           mergeBtn.classList.toggle('hidden', openTrips.length === 0);
-          mergeBtn.textContent = `🏁 เลิกวิ่งแล้ว → ดึงยอด ฿${fmt(sum)} (${openTrips.length} รอบ) ไปปิดกะ`;
+          setMonoLabel(mergeBtn, 'flag', `เลิกวิ่งแล้ว → ดึงยอด ฿${fmt(sum)} (${openTrips.length} รอบ) ไปปิดกะ`, 14);
         }
 
         // Sync linked trips banner inside Close Shift panel
@@ -7776,7 +8494,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           const showLink = (openTrips.length > 0 || pendingTripIds.length > 0) && !editingId;
           linkBanner.classList.toggle('hidden', !showLink);
           if (showLink && linkTxt) {
-            linkTxt.textContent = `🔗 ${openTrips.length} รอบวันนี้ (฿${fmt(sum)})`;
+            setMonoLabel(linkTxt, 'link', `${openTrips.length} รอบวันนี้ (฿${fmt(sum)})`, 13);
           }
         }
       }
@@ -7931,7 +8649,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   <div class="flex items-center gap-2 shrink-0">
                     <span class="text-xs font-bold text-[#c95b4c] tabular">-฿${fmt(item.amount)}</span>
                     <button type="button" data-del-quick="${escapeHtml(rec.id)}" aria-label="ลบรายจ่าย"
-                      class="w-6 h-6 rounded-lg bg-white border border-[#e7ded0] text-[#a6998c] hover:text-[#eb7a6b] text-[11px] font-bold cursor-pointer">✕</button>
+                      class="w-7 h-7 rounded-lg bg-white border border-[#e7ded0] text-[#a6998c] hover:text-[#eb7a6b] inline-flex items-center justify-center cursor-pointer">${vMonoSvg('close', 12)}</button>
                   </div>
                 </div>
               `;
@@ -8790,7 +9508,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           blendChip.textContent = 'แก๊ส+น้ำมัน';
         }
         const lblBillGas = document.getElementById('lbl-bill-gas');
-        if (lblBillGas) lblBillGas.textContent = `🔥 บิล ${config.fuelId === 'ngv' ? 'NGV' : 'LPG'} (บาท)`;
+        if (lblBillGas) setMonoLabel(lblBillGas, 'flame', `บิล ${config.fuelId === 'ngv' ? 'NGV' : 'LPG'} (บาท)`, 13);
         if (typeof syncToolsBarForEV === 'function') syncToolsBarForEV();
       }
 
@@ -9045,6 +9763,99 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return `${m} น.`;
       }
 
+      function setDurationDrawerOpen(open) {
+        const drawer = document.getElementById('duration-drawer');
+        const btn = document.getElementById('btn-toggle-duration');
+        const isOpen = Boolean(open);
+        if (drawer) drawer.classList.toggle('hidden', !isOpen);
+        if (btn) btn.setAttribute('aria-expanded', String(isOpen));
+      }
+
+      function updateOptionalSummaries(hoursVal, tipVal, extraVal) {
+        const hrs = hoursVal !== undefined ? hoursVal : readShiftHours();
+        const effVal = (entryMode === 'auto' && el.inpEffOverride) ? String(el.inpEffOverride.value || '').trim() : '';
+        const durBadge = document.getElementById('duration-sum-badge');
+        const durParts = [];
+        if (hrs > 0) durParts.push(formatHoursThai(hrs));
+        if (effVal) durParts.push(`${effVal} กม./ล.`);
+        if (durBadge) {
+          if (durParts.length) {
+            durBadge.textContent = durParts.join(' · ');
+            durBadge.classList.remove('hidden');
+          } else {
+            durBadge.classList.add('hidden');
+          }
+        }
+
+        const tipEl = document.getElementById('inp-tip');
+        const jarItems = (typeof getTipJarItems === 'function') ? getTipJarItems() : [];
+        const tip = tipVal !== undefined ? tipVal : roundMoney(((typeof getTipJarSum === 'function') ? getTipJarSum() : 0) + numVal(tipEl));
+        const tipBadge = document.getElementById('tip-sum-badge');
+        if (tipBadge) {
+          if (tip > 0) {
+            tipBadge.textContent = jarItems.length > 1
+              ? `+฿${Math.round(tip).toLocaleString()} (${jarItems.length} ครั้ง)`
+              : '+฿' + Math.round(tip).toLocaleString();
+            tipBadge.classList.remove('hidden');
+          } else {
+            tipBadge.classList.add('hidden');
+          }
+        }
+
+        const extra = extraVal !== undefined ? extraVal : getTotalExtra();
+        const extraCount = extraExpenses.filter((x) => (parseFloat(x.amount) || 0) > 0).length;
+        const noteText = String(el.inpNote?.value || '').trim();
+        if (el.extraSumBadge) {
+          if (extra > 0) {
+            el.extraSumBadge.textContent = extraCount > 1
+              ? `${extraCount} รายการ · -฿${Math.round(extra).toLocaleString()}`
+              : '-฿' + Math.round(extra).toLocaleString();
+            el.extraSumBadge.classList.remove('hidden');
+          } else if (noteText) {
+            el.extraSumBadge.textContent = 'มีโน้ต';
+            el.extraSumBadge.classList.remove('hidden');
+          } else {
+            el.extraSumBadge.classList.add('hidden');
+          }
+        }
+
+        const strip = document.getElementById('optional-filled-strip');
+        if (strip) {
+          const pills = [];
+          if (durParts.length) pills.push({ target: 'duration', label: `เวลา ${durParts.join(' · ')}` });
+          if (tip > 0) pills.push({ target: 'tip', label: `ทิป +฿${Math.round(tip).toLocaleString()}` });
+          if (extra > 0) pills.push({ target: 'extra', label: extraCount > 1 ? `รายจ่าย ${extraCount} รายการ (-฿${Math.round(extra).toLocaleString()})` : `รายจ่าย -฿${Math.round(extra).toLocaleString()}` });
+          else if (noteText) pills.push({ target: 'extra', label: 'มีโน้ต' });
+          if (pills.length === 0) {
+            strip.classList.add('hidden');
+            strip.replaceChildren();
+          } else {
+            strip.replaceChildren();
+            for (const p of pills) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'v326-opt-pill tabular';
+              btn.textContent = p.label;
+              btn.addEventListener('click', () => {
+                if (p.target === 'duration') {
+                  setDurationDrawerOpen(true);
+                  document.getElementById('duration-drawer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else if (p.target === 'tip') {
+                  const td = document.getElementById('tip-drawer');
+                  if (td?.classList.contains('hidden')) document.getElementById('btn-toggle-tip')?.click();
+                  td?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else if (p.target === 'extra') {
+                  if (el.extraWrap?.classList.contains('hidden')) document.getElementById('btn-toggle-extra')?.click();
+                  el.extraWrap?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+              });
+              strip.append(btn);
+            }
+            strip.classList.remove('hidden');
+          }
+        }
+      }
+
       let lastSavedDay = '';
 
       function updateTodayCalc() {
@@ -9055,15 +9866,6 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const tipEl = document.getElementById('inp-tip');
         const jarSum = (typeof getTipJarSum === 'function') ? getTipJarSum() : 0;
         const tip = roundMoney(jarSum + numVal(tipEl));
-        const tipBadge = document.getElementById('tip-sum-badge');
-        if (tipBadge) {
-          if (tip > 0) {
-            tipBadge.textContent = '+฿' + Math.round(tip).toLocaleString();
-            tipBadge.classList.remove('hidden');
-          } else {
-            tipBadge.classList.add('hidden');
-          }
-        }
         const km = entryMode === 'auto' ? numVal(el.inpKm) : numVal(el.inpBillKm);
         const dualActive = !editingId && isDualFuelActive();
         const inpBillGas = document.getElementById('inp-bill-gas');
@@ -9157,12 +9959,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.billRealEffBadge.classList.add('hidden');
         }
 
-        if (extra > 0) {
-          el.extraSumBadge.textContent = '-฿' + Math.round(extra).toLocaleString();
-          el.extraSumBadge.classList.remove('hidden');
-        } else {
-          el.extraSumBadge.classList.add('hidden');
-        }
+        updateOptionalSummaries(hours, tip, extra);
 
         const hasInput = payout > 0 || tip > 0 || km > 0 || bill > 0 || extra > 0;
         if (lastSavedDay !== isoDate || hasInput) lastSavedDay = '';
@@ -9283,8 +10080,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.heroNetTitle.textContent = `ยอดขับสะสมวันนี้ (กำลังวิ่ง • ${tripCount} รอบ)`;
           el.heroNet.textContent = '฿' + fmt(tripSum);
           el.heroNet.className = tripSum >= goal
-            ? 'text-4xl font-bold tracking-tight text-[#489b75] tabular mt-0.5'
-            : 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
+            ? 'font-bold tracking-tight text-[#489b75] tabular'
+            : 'font-bold tracking-tight text-[#2e261f] tabular';
 
           if (existingDay.quickExpTotal > 0) {
             el.heroCashLine.textContent = `มีรายจ่ายด่วนสะสม -฿${fmt(existingDay.quickExpTotal)} (หักให้อัตโนมัติตอนปิดกะ)`;
@@ -9334,11 +10131,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         // Dual-fuel 1-line energy split strip
         if (dualSplitEl) {
           if (dualMeta && (dualMeta.gasCost > 0 && dualMeta.petrolCost > 0)) {
-            const gPart = `🔥 ${dualMeta.gasShort} ฿${fmt(dualMeta.gasCost)}`;
-            const pPart = dualMeta.mode === 'blend'
-              ? `💧 ${dualMeta.secShort} ฿${fmt(dualMeta.petrolCost)}`
-              : `💧 น้ำมัน ฿${fmt(dualMeta.petrolCost)}`;
-            if (dualSplitLeft) dualSplitLeft.textContent = `${gPart} • ${pPart}`;
+            const pLbl = dualMeta.mode === 'blend' ? escapeHtml(dualMeta.secShort) : 'น้ำมัน';
+            if (dualSplitLeft) {
+              dualSplitLeft.innerHTML = `<span class="inline-flex items-center gap-1">${vMonoSvg('flame', 11)} ${escapeHtml(dualMeta.gasShort)} ฿${fmt(dualMeta.gasCost)}</span> • <span class="inline-flex items-center gap-1">${vMonoSvg('drop', 11)} ${pLbl} ฿${fmt(dualMeta.petrolCost)}</span>`;
+            }
             if (dualSplitRight) dualSplitRight.textContent = dualMeta.mode === 'blend' ? `${100 - dualMeta.petPct}/${dualMeta.petPct}` : 'บิลคู่';
             dualSplitEl.classList.remove('hidden');
           } else {
@@ -9391,7 +10187,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
         if (!hasInput) {
           el.heroNet.textContent = '฿0';
-          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
+          el.heroNet.className = 'font-bold tracking-tight text-[#2e261f] tabular';
           el.mascotWrap.innerHTML = getMascotSVG('idle');
           if (!editingId && existingDay.shiftCount > 0) {
             el.heroNetTitle.textContent = 'กำไรสุทธิที่บันทึกในวันที่เลือก';
@@ -9413,21 +10209,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.heroNet.textContent = wholeBaht(displayNet);
 
         if ((goalOn && fullDayNet >= goal) || (!goalOn && displayNet >= 800)) {
-          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#489b75] tabular mt-0.5';
+          el.heroNet.className = 'font-bold tracking-tight text-[#489b75] tabular';
           el.mascotWrap.innerHTML = getMascotSVG('goal');
           el.heroMoodMsg.textContent = goalOn
             ? 'ถึงเป้าวันนี้แล้ว! ปิดกะกลับบ้านพักผ่อนได้เลย'
             : 'วันนี้เก่งมากเลย พอหายเหนื่อยแล้ว พักผ่อนนะ!';
           el.heroMoodMsg.className = 'speech-bubble inline-block px-3.5 py-1 rounded-2xl text-xs font-semibold bg-[#eaf5ef] border-[#bde3ce] text-[#2e7353] mb-1.5';
         } else if (displayNet > 0) {
-          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#2e261f] tabular mt-0.5';
+          el.heroNet.className = 'font-bold tracking-tight text-[#2e261f] tabular';
           el.mascotWrap.innerHTML = getMascotSVG('good');
           el.heroMoodMsg.textContent = goalOn
             ? `อีก ฿${fmt(Math.max(0, goal - fullDayNet))} จะครบเป้าแล้ว ค่อยๆ วิ่งปลอดภัยนะ`
             : 'ค่อยๆ เก็บสะสมไป ปลอดภัยถึงบ้านก็ดีที่สุดแล้ว';
           el.heroMoodMsg.className = 'speech-bubble inline-block px-3.5 py-1 rounded-2xl text-xs font-semibold bg-[#fdf4e3] border-[#f2d69b] text-[#9a6714] mb-1.5';
         } else {
-          el.heroNet.className = 'text-4xl font-bold tracking-tight text-[#eb7a6b] tabular mt-0.5';
+          el.heroNet.className = 'font-bold tracking-tight text-[#eb7a6b] tabular';
           el.mascotWrap.innerHTML = getMascotSVG('tough');
           el.heroMoodMsg.textContent = 'รอบนี้ต้นทุนแอบสูง ไม่เป็นไรนะ พรุ่งนี้เอาใหม่';
           el.heroMoodMsg.className = 'speech-bubble inline-block px-3.5 py-1 rounded-2xl text-xs font-semibold bg-[#fdf0ee] border-[#f5c7c0] text-[#b8493b] mb-1.5';
@@ -9467,7 +10263,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (wasEditing && tipDraftBeforeEdit?.date === tipJarDate) setTipJarItems(tipDraftBeforeEdit.items, false);
         else loadTipsForDate(tipJarDate);
         if (clrTipEl) clrTipEl.value = wasEditing ? (tipDraftBeforeEdit?.input || '') : '';
-        if (clrTipDrawer) clrTipDrawer.classList.toggle('hidden', !tipDraftBeforeEdit?.open);
+        const keepTipOpen = Boolean(tipDraftBeforeEdit?.open);
+        if (clrTipDrawer) clrTipDrawer.classList.toggle('hidden', !keepTipOpen);
+        document.getElementById('btn-toggle-tip')?.setAttribute('aria-expanded', String(keepTipOpen));
+        const clrTipChev = document.getElementById('tip-chev');
+        if (clrTipChev) clrTipChev.textContent = keepTipOpen ? '▴' : '▾';
         tipDraftBeforeEdit = null;
         el.inpKm.value = '';
         el.inpBill.value = '';
@@ -9480,9 +10280,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
         el.fieldEffOverrideWrap.classList.add('hidden');
         el.inpHours.value = '';
         if (el.inpMins) el.inpMins.value = '';
+        setDurationDrawerOpen(false);
         el.inpNote.value = '';
         resetPlusForm();
         extraExpenses = [];
+        el.extraWrap.classList.add('hidden');
+        if (el.extraArrow) el.extraArrow.textContent = '+';
+        document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', 'false');
         renderExpenseRows();
         const odoBox = document.getElementById('odo-drawer');
         if (odoBox) odoBox.classList.toggle('hidden', !(config.odoDrawerOpen && entryMode === 'auto'));
@@ -9571,7 +10375,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const editTipDrawer = document.getElementById('tip-drawer');
         if (typeof setTipJarItems === 'function') setTipJarItems(Array.isArray(rec.tipItems) && rec.tipItems.length > 0 ? rec.tipItems : (rec.tip > 0 ? [roundMoney(rec.tip)] : []), false);
         if (editTipEl) editTipEl.value = '';
-        if (editTipDrawer) editTipDrawer.classList.toggle('hidden', !(rec.tip > 0));
+        const hasEditTip = Boolean(rec.tip > 0);
+        if (editTipDrawer) editTipDrawer.classList.toggle('hidden', !hasEditTip);
+        document.getElementById('btn-toggle-tip')?.setAttribute('aria-expanded', String(hasEditTip));
+        const editTipChev = document.getElementById('tip-chev');
+        if (editTipChev) editTipChev.textContent = hasEditTip ? '▴' : '▾';
         setShiftHoursInputs(rec.hours);
         if (rec.mode === 'bill') {
           el.inpBill.value = Number(rec.energyCost) || '';
@@ -9581,6 +10389,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.inpEffOverride.value = rec.effOverride || '';
           el.fieldEffOverrideWrap.classList.toggle('hidden', !rec.effOverride);
         }
+        setDurationDrawerOpen(Boolean((Number(rec.hours) || 0) > 0 || (rec.mode !== 'bill' && rec.effOverride)));
         el.inpNote.value = rec.note || '';
         resetPlusForm(rec);
 
@@ -9593,12 +10402,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }));
           el.extraWrap.classList.remove('hidden');
           el.extraArrow.textContent = '−';
+          document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', 'true');
         } else if (rec.extra > 0) {
           extraExpenses = [{ id: 'edit_0_' + Date.now(), label: 'ค่าใช้จ่ายอื่น', amount: rec.extra }];
           el.extraWrap.classList.remove('hidden');
           el.extraArrow.textContent = '−';
+          document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', 'true');
         } else {
           extraExpenses = [];
+          const hasNote = Boolean(rec.note && String(rec.note).trim());
+          el.extraWrap.classList.toggle('hidden', !hasNote);
+          el.extraArrow.textContent = hasNote ? '−' : '+';
+          document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', String(hasNote));
         }
 
         renderExpenseRows();
@@ -9845,6 +10660,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       async function exportMonthlyCardPNG() {
+        if (isSummaryDemoMode()) {
+          showToast('โหมดตัวอย่างไม่สามารถส่งออกการ์ดจริงได้ กรุณาออกจากโหมดตัวอย่างและจดยอดจริงก่อน', true);
+          return;
+        }
         const periodSnapshot = getHistoryPeriod();
         const { mode, monthKey, list, label, weekStart, weekRangeText } = periodSnapshot;
         const cardPeriodLabel = mode === '7d' ? weekRangeText : label;
@@ -10399,12 +11218,87 @@ body:not(.dark-mode) #vroomi-preview-bar {
         return `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}`;
       }
 
-      function getHistoryPeriod() {
-        syncWeeklyRollover(false);
-        return filterPeriod(historyFilter, calendarMonthKey(), selectedWeekStart);
+      let summaryDemoActive = false;
+      function isSummaryDemoMode() {
+        return Boolean(summaryDemoActive && logs.length === 0);
       }
 
-      function filterPeriod(mode, monthKey, weekStart) {
+      function getSummaryDemoLogs() {
+        const today = todayISO();
+        const mk = (offsetDays, id, platform, payout, tip, km, hours, energyCost, extra, wearCost, extraLabel) => {
+          const iso = addCalendarDays(today, offsetDays);
+          const cashFlow = (payout + tip) - energyCost - extra;
+          const net = cashFlow - wearCost;
+          return {
+            id,
+            demo: true,
+            isoDate: iso,
+            shortDate: formatThaiDate(iso, false),
+            date: formatThaiDate(iso, false),
+            platform,
+            vehicleType: config.vehicleType || 'car',
+            fuelId: config.fuelId || 'g95',
+            mode: 'auto',
+            payout,
+            tip,
+            km,
+            hours,
+            energyCost,
+            extra,
+            extraItems: extra > 0 ? [{ label: extraLabel, amount: extra }] : [],
+            wearCost,
+            cashFlow,
+            net,
+            note: 'ตัวอย่างข้อมูลจำลอง (อ่านอย่างเดียว)'
+          };
+        };
+        return [
+          mk(0, 'demo_1', 'Grab', 1520, 60, 128, 7.5, 345, 75, 128, 'กาแฟ/น้ำ'),
+          mk(-1, 'demo_2', 'Bolt', 1340, 40, 112, 6.5, 302, 50, 112, 'อาหาร'),
+          mk(-2, 'demo_3', 'LINE MAN', 1680, 100, 140, 8, 378, 90, 140, 'ทางด่วน'),
+          mk(-4, 'demo_4', 'Grab', 1190, 20, 96, 5.5, 259, 45, 96, 'กาแฟ/น้ำ')
+        ];
+      }
+
+      function aggregateSummaryDays(list, demoMode = false) {
+        if (!demoMode) return aggregateByDay(list);
+        const map = {};
+        for (const r of list) {
+          const d = r.isoDate || todayISO();
+          const payout = (Number(r.payout) || 0) + (Number(r.tip) || 0);
+          const energy = Number(r.energyCost) || 0;
+          const extra = Number(r.extra) || 0;
+          const wear = Number(r.wearCost) || 0;
+          const cashFlow = Number(r.cashFlow) || 0;
+          map[d] = {
+            isoDate: d,
+            shifts: [r],
+            expenses: [],
+            allRecords: [r],
+            shiftCount: 1,
+            expenseCount: 0,
+            payout,
+            km: Number(r.km) || 0,
+            hours: Number(r.hours) || 0,
+            energy,
+            extra,
+            wear,
+            shiftCash: cashFlow,
+            fixed: 0,
+            taxIns: 0,
+            cashFlow,
+            netProfit: cashFlow - wear
+          };
+        }
+        return map;
+      }
+
+      function getHistoryPeriod(sourceLogs = logs) {
+        syncWeeklyRollover(false);
+        return filterPeriod(historyFilter, calendarMonthKey(), selectedWeekStart, sourceLogs);
+      }
+
+      function filterPeriod(mode, monthKey, weekStart, sourceLogs = logs) {
         const today = todayISO();
         const weekBounds = getCalendarWeekBounds(weekStart);
         const isCurrentWeek = weekBounds.start === getCurrentWeekStartISO();
@@ -10413,7 +11307,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (mode === '7d') return isIsoInWeek(iso, weekBounds.start);
           return true;
         };
-        const list = logs.filter((r) => includes(r.isoDate || today));
+        const list = sourceLogs.filter((r) => includes(r.isoDate || today));
         const weekRangeText = formatThaiDateRange(weekBounds.start, weekBounds.end);
         let label = 'ทั้งหมด';
         if (mode === 'month') {
@@ -10550,7 +11444,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           tagParts.push('<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] text-[10px] font-bold">👑 ท็อปเดือนนี้</span>');
         }
         if (isDue) {
-          tagParts.push('<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f1effe] border border-[#dcd7fb] text-[#6d5ce7] text-[10px] font-bold">🏦 วันชำระค่างวดรถ</span>');
+          tagParts.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f1effe] border border-[#dcd7fb] text-[#6d5ce7] text-[10px] font-bold">${vMonoSvg('bank', 11)} วันชำระค่างวดรถ</span>`);
         }
         if (holName) {
           tagParts.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fdf0ee] border border-[#f5c7c0] text-[#b8493b] text-[10px] font-bold">🇹🇭 ${escapeHtml(holName)}</span>`);
@@ -10609,13 +11503,13 @@ body:not(.dark-mode) #vroomi-preview-bar {
               rows.push(`<div class="flex items-center justify-between gap-2 text-[#5a4e43]"><span class="truncate"><svg class="v-ico v-ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="#v-receipt"/></svg> ค่าใช้จ่ายอื่น${extraSub ? ' (' + extraSub + ')' : ''}</span><span class="font-bold text-[#eb7a6b] tabular shrink-0">-฿${fmt(info.extra)}</span></div>`);
             }
             if (info.fixed > 0) {
-              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>🏦 ค่าเช่า/ค่างวด</span><span class="font-bold text-[#6d5ce7] tabular">-฿${fmt(info.fixed)}</span></div>`);
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span class="inline-flex items-center gap-1">${vMonoSvg('bank', 12)} ค่าเช่า/ค่างวด</span><span class="font-bold text-[#6d5ce7] tabular">-฿${fmt(info.fixed)}</span></div>`);
             }
             if (info.wear > 0) {
-              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>🔧 กันค่าเสื่อมรถ</span><span class="font-bold text-[#75685c] tabular">-฿${fmt(info.wear)}</span></div>`);
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span class="inline-flex items-center gap-1">${vMonoSvg('wrench', 12)} กันค่าเสื่อมรถ</span><span class="font-bold text-[#75685c] tabular">-฿${fmt(info.wear)}</span></div>`);
             }
             if (info.taxIns > 0) {
-              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span>🛡️ ภาษี/พ.ร.บ./ประกัน</span><span class="font-bold text-[#3567a3] tabular">-฿${fmt(info.taxIns)}</span></div>`);
+              rows.push(`<div class="flex items-center justify-between text-[#5a4e43]"><span class="inline-flex items-center gap-1">${vMonoSvg('shield', 12)} ภาษี/พ.ร.บ./ประกัน</span><span class="font-bold text-[#3567a3] tabular">-฿${fmt(info.taxIns)}</span></div>`);
             }
             receiptHtml = `
               <div class="pt-2 border-t border-dashed border-[#e7ded0] space-y-1 text-[11px]">
@@ -10624,10 +11518,12 @@ body:not(.dark-mode) #vroomi-preview-bar {
             `;
           }
 
+          const calDemo = isSummaryDemoMode();
           el.calDayDetail.innerHTML = `
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <span class="font-bold text-[#2e261f]">${formatThaiDate(iso)}</span>
+                ${calDemo ? '<span class="px-1.5 py-0.5 rounded-md bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] text-[10px] font-bold">ตัวอย่าง</span>' : ''}
                 ${platBadge}
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -10635,7 +11531,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   ${info.netProfit < 0 ? '-' : '+'}฿${fmt(Math.abs(info.netProfit))}
                 </span>
                 <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
-                  class="w-6 h-6 rounded-full bg-white border border-[#e7ded0] text-[11px] font-bold text-[#75685c] flex items-center justify-center cursor-pointer">✕</button>
+                  class="w-7 h-7 rounded-full bg-white border border-[#e7ded0] text-[#75685c] flex items-center justify-center cursor-pointer">${vMonoSvg('close', 12)}</button>
               </div>
             </div>
             ${tagsRow}
@@ -10646,7 +11542,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
               </button>
             </div>
             ${receiptHtml}
-            ${(info.shifts.length > 1 || info.expenses.length > 0) ? `
+            ${(!calDemo && (info.shifts.length > 1 || info.expenses.length > 0)) ? `
               <div class="cal-item-list">
                 ${info.shifts.length > 1 ? info.shifts.map((r, idx) => {
                   const shiftNum = info.shifts.length - idx;
@@ -10654,8 +11550,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   return `<div class="flex items-center justify-between gap-2 text-[11px]">
                     <span class="font-semibold text-[#2e261f] truncate">กะ ${shiftNum}${plat} (+฿${fmt(r.payout)})</span>
                     <div class="flex items-center gap-2 shrink-0">
-                      <button type="button" data-edit="${escapeHtml(r.id)}" class="hist-item-btn">✏️ แก้ไข</button>
-                      <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del">🗑️ ลบ</button>
+                      <button type="button" data-edit="${escapeHtml(r.id)}" class="hist-item-btn">${vMonoSvg('edit', 13)}<span>แก้ไข</span></button>
+                      <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del">${vMonoSvg('trash', 13)}<span>ลบ</span></button>
                     </div>
                   </div>`;
                 }).join('') : ''}
@@ -10663,28 +11559,40 @@ body:not(.dark-mode) #vroomi-preview-bar {
                   const item = (Array.isArray(r.extraItems) && r.extraItems[0]) ? r.extraItems[0] : { label: 'อื่นๆ', amount: r.extra };
                   return `<div class="flex items-center justify-between gap-2 text-[11px]">
                     <span class="text-[#5a4e43] truncate">${getCategoryEmoji(item.label)} ${escapeHtml(item.label)} (-฿${fmt(item.amount)})</span>
-                    <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del shrink-0">🗑️ ลบ</button>
+                    <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del shrink-0">${vMonoSvg('trash', 13)}<span>ลบ</span></button>
                   </div>`;
                 }).join('')}
               </div>
             ` : ''}
-            <div class="calendar-actions">
-              <button id="btn-cal-add-shift" type="button"
-                class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
-                + เพิ่มกะวันนั้น
-              </button>
-              ${info.shifts.length === 1 ? shiftActions(info.shifts[0], true) : ''}
+            ${calDemo
+              ? '<div class="text-[11px] text-[#75685c] pt-1">โหมดตัวอย่าง (อ่านอย่างเดียว) • ข้อมูลนี้ไม่ได้บันทึกลงสมุดจริง</div>'
+              : `<div class="calendar-actions">
+                  <button id="btn-cal-add-shift" type="button"
+                    class="flex-1 py-1.5 px-3 rounded-xl bg-[#489b75] text-white text-[11px] font-bold cursor-pointer">
+                    + เพิ่มกะวันนั้น
+                  </button>
+                  ${info.shifts.length === 1 ? shiftActions(info.shifts[0], true) : ''}
+                </div>`}
+          `;
+        } else if (isSummaryDemoMode()) {
+          el.calDayDetail.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-[#2e261f]">${formatThaiDate(iso)}</div>
+              <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
+                class="w-7 h-7 rounded-full bg-white border border-[#e7ded0] text-[#75685c] flex items-center justify-center cursor-pointer">${vMonoSvg('close', 12)}</button>
             </div>
+            ${tagsRow}
+            <div class="text-[11px] text-[#75685c]">โหมดตัวอย่าง (อ่านอย่างเดียว) — แตะวันที่มียอดสีเขียวเพื่อดูตัวอย่างบิลย่อย</div>
           `;
         } else if (isRest) {
           el.calDayDetail.innerHTML = `
             <div class="flex items-center justify-between gap-2">
               <div class="font-bold text-[#2e261f]">${formatThaiDate(iso)} • <span class="text-[#3567a3]">วันหยุดพักผ่อน</span></div>
               <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
-                class="w-6 h-6 rounded-full bg-white border border-[#e7ded0] text-[11px] font-bold text-[#75685c] flex items-center justify-center cursor-pointer">✕</button>
+                class="w-7 h-7 rounded-full bg-white border border-[#e7ded0] text-[#75685c] flex items-center justify-center cursor-pointer">${vMonoSvg('close', 12)}</button>
             </div>
             ${tagsRow}
-            <div class="text-[11px] text-[#75685c]">🛌 พักผ่อนชาร์จพลัง ไม่หักค่างวด/ค่าเช่าในวันนี้</div>
+            <div class="text-[11px] text-[#75685c] inline-flex items-center gap-1.5">${vMonoSvg('rest', 13)}<span>พักผ่อนชาร์จพลัง ไม่หักค่างวด/ค่าเช่าในวันนี้</span></div>
             <div class="flex items-center gap-2 pt-1">
               <button id="btn-cal-unmark-rest" type="button"
                 class="flex-1 py-1.5 px-3 rounded-xl bg-white border border-[#e7ded0] text-[#5a4e43] text-[11px] font-bold cursor-pointer">
@@ -10702,7 +11610,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             <div class="flex items-center justify-between gap-2">
               <div class="font-bold text-[#2e261f]">${formatThaiDate(iso)}</div>
               <button id="btn-cal-detail-close" type="button" aria-label="ปิดรายละเอียด"
-                class="w-6 h-6 rounded-full bg-white border border-[#e7ded0] text-[11px] font-bold text-[#75685c] flex items-center justify-center cursor-pointer">✕</button>
+                class="w-7 h-7 rounded-full bg-white border border-[#e7ded0] text-[#75685c] flex items-center justify-center cursor-pointer">${vMonoSvg('close', 12)}</button>
             </div>
             ${tagsRow}
             <div class="text-[11px] text-[#75685c]">ยังไม่มีรายการบันทึกในวันนี้</div>
@@ -10712,8 +11620,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 ${addLabel}
               </button>
               <button id="btn-cal-mark-rest" type="button"
-                class="flex-1 py-1.5 px-3 rounded-xl bg-white border border-[#c9ddf5] text-[#3567a3] text-[11px] font-bold cursor-pointer">
-                🛌 มาร์ควันหยุด
+                class="flex-1 py-1.5 px-3 rounded-xl bg-white border border-[#c9ddf5] text-[#3567a3] text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                ${vMonoSvg('rest', 13)}<span>มาร์ควันหยุด</span>
               </button>
             </div>
           `;
@@ -10873,8 +11781,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const effectiveDueDay = dueEnabled ? Math.min(config.rentalDueDay, daysInMonth) : 0;
         const ymPrefix = calendarMonthKey();
-        const monthLogs = logs.filter((r) => (r.isoDate || today).startsWith(ymPrefix + '-'));
-        const dayMap = aggregateByDay(monthLogs);
+        const calDemo = isSummaryDemoMode();
+        const calSource = calDemo ? getSummaryDemoLogs() : logs;
+        const monthLogs = calSource.filter((r) => (r.isoDate || today).startsWith(ymPrefix + '-'));
+        const dayMap = aggregateSummaryDays(monthLogs, calDemo);
         const monthDays = Object.values(dayMap);
         const monthNet = monthDays.reduce((s, d) => s + d.netProfit, 0);
 
@@ -11405,14 +12315,16 @@ body:not(.dark-mode) #vroomi-preview-bar {
             setCozyLabel(el.instStatusLeft, `📌 วิ่งอีก ~${r.daysToBreakEven} วัน จะจ่ายครบทั้งเดือน${dueNote}`);
             el.instStatusLeft.className = isDueToday ? 'font-bold text-[#eb7a6b] min-w-0 leading-snug' : 'font-semibold text-[#9a6714] min-w-0 leading-snug';
           } else {
-            el.instStatusLeft.textContent = `⚠️ รายได้ยังไม่พอค่าน้ำมัน/รายจ่าย ลองเช็กต้นทุนต่อ กม.${dueNote}`;
+            setMonoLabel(el.instStatusLeft, 'alert', `รายได้ยังไม่พอค่าน้ำมัน/รายจ่าย ลองเช็กต้นทุนต่อ กม.${dueNote}`, 13);
             el.instStatusLeft.className = 'font-bold text-[#eb7a6b] min-w-0 leading-snug';
           }
         }
 
         if (el.btnToggleDueInline) {
           el.btnToggleDueInline.classList.toggle('hidden', !r.hasMonthlyInst);
-          el.btnToggleDueInline.textContent = rawDueDay > 0 ? `ตัดวันที่ ${rawDueDay} ✎` : 'วันตัดงวด';
+          el.btnToggleDueInline.innerHTML = rawDueDay > 0
+            ? `<span class="inline-flex items-center gap-1">ตัดวันที่ ${rawDueDay} ${vMonoSvg('edit', 11)}</span>`
+            : 'วันตัดงวด';
         }
         if (el.dueInlinePicker && !r.hasMonthlyInst) {
           el.dueInlinePicker.classList.add('hidden');
@@ -11581,13 +12493,14 @@ body:not(.dark-mode) #vroomi-preview-bar {
       function shiftActions(record, calendar = false) {
         const id = escapeHtml(record.id);
         return `<div class="shift-actions">
-          <button type="button" ${calendar ? 'id="btn-cal-edit-shift"' : ''} data-edit="${id}">✏️ แก้ไข</button>
-          <button type="button" ${calendar ? 'id="btn-cal-delete-shift"' : ''} data-del="${id}">🗑️ ลบ</button>
+          <button type="button" ${calendar ? 'id="btn-cal-edit-shift"' : ''} data-edit="${id}">${vMonoSvg('edit', 14)}<span>แก้ไข</span></button>
+          <button type="button" ${calendar ? 'id="btn-cal-delete-shift"' : ''} data-del="${id}">${vMonoSvg('trash', 14)}<span>ลบ</span></button>
         </div>`;
       }
 
       // Both views replace their rows on redraw. Listen once on each stable parent.
       function handleLogAction(event) {
+        if (isSummaryDemoMode()) return;
         const btn = event.target.closest('button[data-edit], button[data-del]');
         if (!btn || !event.currentTarget.contains(btn)) return;
         event.stopPropagation();
@@ -12322,7 +13235,85 @@ body:not(.dark-mode) #vroomi-preview-bar {
         renderPocket();
         renderFirstLog();
         renderBackupStatus();
-        const period = getHistoryPeriod();
+        if (logs.length > 0 && summaryDemoActive) summaryDemoActive = false;
+        const isSyncLoading = logs.length === 0 && scope.startsWith('account:') && !syncReady && !syncStatus && navigator.onLine;
+        const isSyncError = logs.length === 0 && scope.startsWith('account:') && !syncReady && (Boolean(syncStatus) || !navigator.onLine);
+        const isDemoMode = isSummaryDemoMode();
+        const isFirstTimeEmpty = logs.length === 0 && !isSyncLoading && !isSyncError && !isDemoMode;
+
+        const demoBannerEl = document.getElementById('summary-demo-banner');
+        const statePanelEl = document.getElementById('summary-state-panel');
+        const metricsBodyEl = document.getElementById('summary-metrics-body');
+        if (demoBannerEl) demoBannerEl.classList.toggle('hidden', !isDemoMode);
+
+        if (statePanelEl) {
+          if (isSyncLoading) {
+            statePanelEl.innerHTML = `
+              <div class="v326-empty-card" data-summary-state="loading" role="status" aria-live="polite">
+                <span class="w-12 h-12 rounded-2xl bg-[#eaf5ef] text-[#276348] inline-flex items-center justify-center" aria-hidden="true">
+                  <svg class="v-mono-ico v326-sync-spin" style="width:24px;height:24px;"><use href="#vm-sync"/></svg>
+                </span>
+                <h2 class="v326-empty-title">กำลังตรวจสอบข้อมูลจากบัญชี Google...</h2>
+                <p class="v326-empty-sub">กรุณารอสักครู่ ระบบกำลังดึงประวัติการวิ่งของคุณให้ครบก่อนแสดงผล</p>
+              </div>
+            `;
+            statePanelEl.classList.remove('hidden');
+          } else if (isSyncError) {
+            statePanelEl.innerHTML = `
+              <div class="v326-empty-card" data-summary-state="sync-error" role="status" aria-live="polite">
+                <span class="w-12 h-12 rounded-2xl bg-[#fdf4e3] text-[#8a5a10] inline-flex items-center justify-center" aria-hidden="true">
+                  <svg class="v-mono-ico" style="width:24px;height:24px;"><use href="#vm-cloud-off"/></svg>
+                </span>
+                <h2 class="v326-empty-title">${navigator.onLine ? 'ยังอ่านข้อมูลจากคลาวด์ไม่ได้' : 'ขณะนี้ออฟไลน์อยู่'}</h2>
+                <p class="v326-empty-sub">${escapeHtml(syncStatus || 'ยังเชื่อมต่อข้อมูลคลาวด์ไม่ได้ในขณะนี้ คุณยังจดยอดเก็บไว้ในเครื่องได้ตามปกติ')}</p>
+                <div class="v326-empty-actions">
+                  <button id="btn-empty-retry-sync" type="button" class="btn-sage">ลองเชื่อมต่ออีกครั้ง</button>
+                  <button id="btn-empty-go-today" type="button" class="v326-btn-outline">ไปจดยอดในเครื่อง</button>
+                </div>
+              </div>
+            `;
+            statePanelEl.classList.remove('hidden');
+          } else if (isFirstTimeEmpty) {
+            statePanelEl.innerHTML = `
+              <div class="v326-empty-card" data-summary-state="first-time">
+                <img src="/illustrations/pocket-jar-empty.webp" alt="" width="88" height="88" loading="lazy">
+                <h2 class="v326-empty-title">พร้อมเริ่มสรุปรายได้กะแรกแล้ว</h2>
+                <p class="v326-empty-sub">พอจดยอดหน้า “จดวันนี้” ระบบจะสรุปกำไรสุทธิ ต้นทุน และปฏิทินรายเดือนให้อัตโนมัติ</p>
+                <div class="v326-empty-actions">
+                  <button id="btn-empty-go-today" type="button" class="btn-sage">เริ่มจดกะแรก</button>
+                  <button id="btn-summary-demo-enter" type="button" class="v326-btn-outline">ดูตัวอย่าง</button>
+                </div>
+              </div>
+            `;
+            statePanelEl.classList.remove('hidden');
+          } else {
+            statePanelEl.classList.add('hidden');
+            statePanelEl.replaceChildren();
+          }
+
+          statePanelEl.querySelector('#btn-empty-go-today')?.addEventListener('click', () => {
+            switchTab('today');
+            setTimeout(() => el.inpPayout?.focus(), 40);
+          });
+          statePanelEl.querySelector('#btn-summary-demo-enter')?.addEventListener('click', () => {
+            if (logs.length > 0) return;
+            summaryDemoActive = true;
+            renderHistory();
+          });
+          statePanelEl.querySelector('#btn-empty-retry-sync')?.addEventListener('click', async () => {
+            syncStatus = '';
+            renderHistory();
+            if (typeof initCloudSync === 'function') await initCloudSync();
+            renderHistory();
+          });
+        }
+
+        if (metricsBodyEl) {
+          metricsBodyEl.classList.toggle('hidden', isSyncLoading || isSyncError || isFirstTimeEmpty);
+        }
+
+        const sourceLogs = isDemoMode ? getSummaryDemoLogs() : logs;
+        const period = getHistoryPeriod(sourceLogs);
         const { includes, list, label } = period;
         if (PLUS_PREVIEW && document.getElementById('plus-coach').open) refreshCoach();
         const { mode, weekRangeText, isCurrentWeek } = period;
@@ -12344,17 +13335,26 @@ body:not(.dark-mode) #vroomi-preview-bar {
           }
         }
         if (!evCard.classList.contains('hidden')) refreshEv();
-        const dayMap = aggregateByDay(list);
+        const dayMap = aggregateSummaryDays(list, isDemoMode);
         const days = Object.values(dayMap);
 
-        el.sumPeriodLbl.textContent = `กำไรสุทธิจริง (${label})`;
+        el.sumPeriodLbl.textContent = isDemoMode ? `กำไรสุทธิจริง (${label}) · ตัวอย่าง` : `กำไรสุทธิจริง (${label})`;
+        if (el.btnShareSummary) {
+          el.btnShareSummary.setAttribute('aria-disabled', String(isDemoMode));
+          el.btnShareSummary.classList.toggle('opacity-50', isDemoMode);
+        }
+        const btnEnergyCardSum = document.getElementById('btn-open-energy-card-summary');
+        if (btnEnergyCardSum) {
+          btnEnergyCardSum.setAttribute('aria-disabled', String(isDemoMode));
+          btnEnergyCardSum.classList.toggle('opacity-50', isDemoMode);
+        }
 
         const shiftRecords = list.filter((r) => !isQuickExpenseRec(r));
         const quickExpRecords = list.filter((r) => isQuickExpenseRec(r));
         const drivingDayCount = days.filter((d) => d.shiftCount > 0).length;
 
         // Count rest days matching active filter (excluding days that have real logs)
-        const restDayCount = Object.keys(config.restDays || {}).filter(
+        const restDayCount = isDemoMode ? 0 : Object.keys(config.restDays || {}).filter(
           (iso) => config.restDays[iso] && !dayMap[iso] && includes(iso)
         ).length;
 
@@ -12418,21 +13418,24 @@ body:not(.dark-mode) #vroomi-preview-bar {
           el.sumKpi3Val.className = 'text-sm font-bold text-[#d97706] tabular mt-0.5';
         }
 
-        el.btnClearAll.classList.toggle('hidden', logs.length === 0);
-        renderMonthlyInstallmentCard();
+        el.btnClearAll.classList.toggle('hidden', logs.length === 0 || isDemoMode);
+        if (!isDemoMode) renderMonthlyInstallmentCard();
+        else document.getElementById('monthly-installment-card')?.classList.add('hidden');
         renderInsights(dayMap);
+        const insightHdr = document.querySelector('#insight-box > div:first-child');
+        if (insightHdr) insightHdr.textContent = isDemoMode ? 'Vroomi Insight (ตัวอย่างจากข้อมูลจำลอง)' : 'Vroomi Insight (จากข้อมูลจริงของคุณ)';
         renderCalendar();
         renderCharts(dayMap, period);
         renderTimeInsights(list, period);
 
         const periodNav = document.getElementById('history-period-nav');
         if (periodNav) {
-          const totalLogs = logs.length;
+          const totalLogs = sourceLogs.length;
           const hiddenOtherCount = Math.max(0, totalLogs - list.length);
           const showNav = totalLogs > 0;
           periodNav.classList.toggle('hidden', !showNav);
           if (showNav) {
-            const totalDaysAll = Object.keys(aggregateByDay(logs)).length;
+            const totalDaysAll = Object.keys(aggregateSummaryDays(sourceLogs, isDemoMode)).length;
             const prevBtn = mode === 'month'
               ? '<button type="button" data-hist-nav="prev-month" aria-label="ดูเดือนก่อนหน้า">‹ เดือนก่อน</button>'
               : mode === '7d'
@@ -12474,15 +13477,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         if (list.length === 0) {
-          if (logs.length > 0) {
+          if (sourceLogs.length > 0) {
             el.historyList.innerHTML = `
-              <div class="p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5 text-center">
+              <div class="p-3.5 rounded-2xl bg-[#faf7f2] border border-[#efe8dc] space-y-2.5 text-center" data-summary-state="empty-period">
                 <div class="font-semibold text-[#2e261f]">ช่วง “${escapeHtml(label)}” ยังไม่มีรายการบันทึก</div>
-                <div class="text-[11px] text-[#5a4e43]">คุณมีประวัติย้อนหลังอีก ${logs.length} รายการในเดือน/ช่วงเวลาอื่น</div>
+                <div class="text-[11px] text-[#5a4e43]">${isDemoMode ? 'ข้อมูลตัวอย่างอยู่ในช่วงสัปดาห์/เดือนปัจจุบัน' : `คุณมีประวัติย้อนหลังอีก ${logs.length} รายการในเดือน/ช่วงเวลาอื่น`}</div>
                 <div class="flex flex-wrap items-center justify-center gap-2">
                   ${mode === 'month' ? '<button type="button" data-hist-empty="prev-month" class="hist-item-btn">‹ ดูเดือนก่อนหน้า</button>' : ''}
                   ${mode === '7d' ? '<button type="button" data-hist-empty="prev-week" class="hist-item-btn">‹ ดูสัปดาห์ก่อน</button>' : ''}
-                  <button type="button" data-hist-empty="all" class="hist-item-btn hist-all-btn">ดูประวัติทั้งหมด (${logs.length} รายการ)</button>
+                  <button type="button" data-hist-empty="all" class="hist-item-btn hist-all-btn">ดูประวัติทั้งหมด (${sourceLogs.length} รายการ)</button>
                 </div>
               </div>
             `;
@@ -12499,6 +13502,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 }
               });
             });
+          } else if (isSyncLoading) {
+            el.historyList.textContent = 'กำลังดึงประวัติการวิ่งจากบัญชี Google...';
+          } else if (isSyncError) {
+            el.historyList.textContent = 'ยังเชื่อมต่อข้อมูลคลาวด์ไม่ได้ หากเคยจดไว้ในเครื่องนี้ข้อมูลจะแสดงอัตโนมัติ';
           } else {
             el.historyList.innerHTML = mode === '7d'
               ? (isCurrentWeek
@@ -12531,6 +13538,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
           // Build compact header badges
           const badges = [];
+          if (isDemoMode) {
+            badges.push('<span class="px-1.5 py-0.5 rounded-md bg-[#fdf4e3] border border-[#f2d69b] text-[#9a6714] text-[10px] font-bold shrink-0">ตัวอย่าง</span>');
+          }
           if (isSingleShift) {
             if (singleRec.vehicleType === 'moto') badges.push('<span class="text-[10px]" title="มอเตอร์ไซค์">🛵</span>');
             if (singleRec.platform) badges.push(`<span class="px-1.5 py-0.5 rounded-md bg-[#eaf5ef] text-[#276348] text-[10px] font-bold shrink-0">${escapeHtml(singleRec.platform)}</span>`);
@@ -12559,7 +13569,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
             pills.push(`<span class="px-2 py-0.5 rounded-lg bg-[#eaf5ef] text-[#276348] font-bold">${hrRate < 0 ? '-฿' : '฿'}${fmt(Math.abs(hrRate))}/ชม.</span>`);
           }
           if (!isOpen) {
-            pills.push('<span class="hist-expand-pill">แตะดูกะ / แก้ไข / ลบ ▾</span>');
+            pills.push(isDemoMode
+              ? '<span class="hist-expand-pill">แตะดูรายละเอียดตัวอย่าง ▾</span>'
+              : '<span class="hist-expand-pill">แตะดูกะ / แก้ไข / ลบ ▾</span>');
           }
 
           // Build itemized receipt rows
@@ -12600,8 +13612,8 @@ body:not(.dark-mode) #vroomi-preview-bar {
                     <span class="ml-1.5 font-bold text-[#2e261f] tabular">+฿${fmt(r.payout)}</span>${(Number(r.tip) || 0) > 0 ? `<span class="ml-1 text-[10.5px] font-bold text-[#489b75] tabular">+ทิป ฿${fmt(r.tip)}</span>` : ''}
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" data-edit="${escapeHtml(r.id)}" class="hist-item-btn">✏️ แก้ไข</button>
-                    <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del" title="ลบกะ">🗑️ ลบ</button>
+                    <button type="button" data-edit="${escapeHtml(r.id)}" class="hist-item-btn">${vMonoSvg('edit', 13)}<span>แก้ไข</span></button>
+                    <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del" title="ลบกะ">${vMonoSvg('trash', 13)}<span>ลบ</span></button>
                   </div>
                 </div>
               `;
@@ -12621,11 +13633,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
               const sShort = firstDual.dualMeta.secShort || 'น้ำมัน';
               costLines.push(`
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[#5a4e43]">🔥 ค่าแก๊ส ${escapeHtml(gShort)}</span>
+                  <span class="text-[#5a4e43] inline-flex items-center gap-1">${vMonoSvg('flame', 12)} ค่าแก๊ส ${escapeHtml(gShort)}</span>
                   <span class="font-bold text-[#d97706] tabular">-฿${fmt(dualGasSum)}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[#5a4e43]">💧 น้ำมันเสริม ${escapeHtml(sShort)}</span>
+                  <span class="text-[#5a4e43] inline-flex items-center gap-1">${vMonoSvg('drop', 12)} น้ำมันเสริม ${escapeHtml(sShort)}</span>
                   <span class="font-bold text-[#d97706] tabular">-฿${fmt(dualPetSum)}</span>
                 </div>
               `);
@@ -12665,7 +13677,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             } else if ((Number(r.extra) || 0) > 0) {
               costLines.push(`
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[#5a4e43]">📝 ค่าใช้จ่ายอื่น</span>
+                  <span class="text-[#5a4e43] inline-flex items-center gap-1">${vMonoSvg('note', 12)} ค่าใช้จ่ายอื่น</span>
                   <span class="font-bold text-[#c95b4c] tabular shrink-0">-฿${fmt(r.extra)}</span>
                 </div>
               `);
@@ -12682,7 +13694,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 <span class="text-[#5a4e43] truncate">${getCategoryEmoji(item.label)} ${escapeHtml(item.label)}${tTag}</span>
                 <div class="flex items-center gap-2 shrink-0">
                   <span class="font-bold text-[#c95b4c] tabular">-฿${fmt(item.amount)}</span>
-                  <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del" title="ลบรายจ่าย">🗑️ ลบ</button>
+                  <button type="button" data-del="${escapeHtml(r.id)}" class="hist-item-btn hist-item-del" title="ลบรายจ่าย">${vMonoSvg('trash', 13)}<span>ลบ</span></button>
                 </div>
               </div>
             `);
@@ -12691,7 +13703,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (d.wear > 0) {
             costLines.push(`
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[#75685c]">🔧 กันค่าเสื่อมรถ</span>
+                <span class="text-[#75685c] inline-flex items-center gap-1">${vMonoSvg('wrench', 12)} กันค่าเสื่อมรถ</span>
                 <span class="font-semibold text-[#8c7e70] tabular">-฿${fmt(d.wear)}</span>
               </div>
             `);
@@ -12699,7 +13711,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (d.taxIns > 0) {
             costLines.push(`
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[#5a4e43]">🛡️ ภาษี/พ.ร.บ./ประกัน (วันละ 1 ครั้ง)</span>
+                <span class="text-[#5a4e43] inline-flex items-center gap-1">${vMonoSvg('shield', 12)} ภาษี/พ.ร.บ./ประกัน (วันละ 1 ครั้ง)</span>
                 <span class="font-semibold text-[#3567a3] tabular">-฿${fmt(d.taxIns)}</span>
               </div>
             `);
@@ -12708,10 +13720,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
           // Collect notes across shifts on this day
           const notesHtml = d.shifts
             .filter((r) => r.note)
-            .map((r) => `<div class="text-[11px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2.5 py-1.5 border border-[#efe8dc] leading-snug">📝 ${escapeHtml(r.note)}</div>`)
+            .map((r) => `<div class="text-[11px] text-[#5a4e43] bg-[#faf7f2] rounded-lg px-2.5 py-1.5 border border-[#efe8dc] leading-snug flex items-start gap-1.5"><span class="mt-0.5 text-[#8c7e70] shrink-0">${vMonoSvg('note', 12)}</span><span>${escapeHtml(r.note)}</span></div>`)
             .join('');
 
-          const singleActionsHtml = isSingleShift ? shiftActions(singleRec) : '';
+          const singleActionsHtml = (!isDemoMode && isSingleShift) ? shiftActions(singleRec) : '';
 
           const dateHeaderLabel = singleRec ? formatShiftDate(singleRec, d.isoDate) : formatThaiDate(d.isoDate);
 
@@ -12765,11 +13777,11 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 ` : ''}
                 <div class="pt-2 border-t border-dashed border-[#e7ded0] space-y-1 tabular">
                   <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-[#75685c]">💵 เงินสดคงเหลือในมือ</span>
+                    <span class="text-[#75685c] inline-flex items-center gap-1">${vMonoSvg('wallet', 12)} เงินสดคงเหลือในมือ</span>
                     <span class="font-bold text-[#2e261f]">${d.cashFlow < 0 ? '-' : ''}฿${fmt(Math.abs(d.cashFlow))}</span>
                   </div>
                   <div class="flex items-center justify-between text-xs">
-                    <span class="font-bold text-[#2e261f]">✨ กำไรสุทธิจริง</span>
+                    <span class="font-bold text-[#2e261f] inline-flex items-center gap-1"><svg class="v-sparkle text-[#489b75]" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 0.5L9.8 6.2L15.5 8L9.8 9.8L8 15.5L6.2 9.8L0.5 8L6.2 6.2Z"/></svg> กำไรสุทธิจริง</span>
                     <span class="font-extrabold ${netVal >= 0 ? 'text-[#489b75]' : 'text-[#eb7a6b]'}">${netVal < 0 ? '-' : ''}฿${fmt(Math.abs(netVal))}</span>
                   </div>
                 </div>
@@ -12824,6 +13836,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       }
 
       document.getElementById('btn-export-csv').addEventListener('click', () => {
+        if (isSummaryDemoMode()) {
+          showToast('โหมดตัวอย่างไม่รวมในไฟล์ส่งออก กรุณาออกจากโหมดตัวอย่างและจดยอดจริงก่อน', true);
+          return;
+        }
         if (logs.length === 0) {
           showToast('ยังไม่มีข้อมูลให้ส่งออกครับ', true);
           return;
@@ -12853,6 +13869,10 @@ body:not(.dark-mode) #vroomi-preview-bar {
       });
 
       document.getElementById('btn-backup-json').addEventListener('click', () => {
+        if (isSummaryDemoMode()) {
+          showToast('กรุณาออกจากโหมดตัวอย่างก่อนสำรองไฟล์ข้อมูลจริง', true);
+          return;
+        }
         appMeta.lastBackupAt = Date.now();
         writeJSON(META_KEY, appMeta);
         const payload = JSON.stringify({
@@ -13534,6 +14554,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
 
       function switchTab(name) {
         clearShiftExample();
+        if (name !== 'history' && summaryDemoActive) summaryDemoActive = false;
         const tbTools = document.getElementById('tab-btn-tools');
         const vTools = document.getElementById('view-tools');
         el.tabBtnToday.classList.toggle('active', name === 'today');
@@ -13552,6 +14573,18 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (typeof renderCarCare === 'function') renderCarCare();
         }
       }
+
+      document.getElementById('btn-summary-demo-exit')?.addEventListener('click', () => {
+        summaryDemoActive = false;
+        calSelectedISO = null;
+        calDetailExpanded = false;
+        renderHistory();
+      });
+      const refreshSummaryConnectionState = () => {
+        if (workspaceActive() && !el.viewHistory.classList.contains('hidden')) renderHistory();
+      };
+      window.addEventListener('online', refreshSummaryConnectionState);
+      window.addEventListener('offline', refreshSummaryConnectionState);
 
       el.tabBtnToday.addEventListener('click', () => switchTab('today'));
       el.tabBtnHistory.addEventListener('click', () => switchTab('history'));
@@ -14328,9 +15361,25 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (e.target === el.modalSync) el.modalSync.classList.add('hidden');
       });
 
+      document.getElementById('btn-hero-expand')?.addEventListener('click', () => {
+        const panel = document.getElementById('hero-details-panel');
+        const btn = document.getElementById('btn-hero-expand');
+        if (!panel || !btn) return;
+        const willOpen = panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !willOpen);
+        btn.setAttribute('aria-expanded', String(willOpen));
+      });
+
+      document.getElementById('btn-toggle-duration')?.addEventListener('click', () => {
+        const drawer = document.getElementById('duration-drawer');
+        if (!drawer) return;
+        setDurationDrawerOpen(drawer.classList.contains('hidden'));
+      });
+
       document.getElementById('btn-toggle-extra').addEventListener('click', () => {
         const isHidden = el.extraWrap.classList.toggle('hidden');
         el.extraArrow.textContent = isHidden ? '+' : '−';
+        document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', String(!isHidden));
         if (!isHidden && extraExpenses.length === 0) addExpenseRow('', '');
       });
 
@@ -14339,6 +15388,9 @@ body:not(.dark-mode) #vroomi-preview-bar {
       [el.inpPayout, el.inpKm, el.inpBill, el.inpBillKm, el.inpEffOverride, el.inpHours, el.inpMins].forEach((inp) => {
         if (inp) inp.addEventListener('input', updateTodayCalc);
       });
+      if (el.inpNote) {
+        el.inpNote.addEventListener('input', () => updateOptionalSummaries());
+      }
 
       function executeSaveTodayShift() {
         if (exampleDraft) return;
@@ -14631,6 +15683,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
         [el.inpPayout, el.inpKm, el.inpBill].forEach((i) => { if (i) i.classList.remove('input-invalid'); });
         const durCheck = validateShiftDuration();
         if (!durCheck.ok) {
+          setDurationDrawerOpen(true);
           showToast(durCheck.msg, true);
           if (durCheck.focusEl) {
             durCheck.focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -14720,11 +15773,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
             el.btnMascotTap.appendChild(sp);
             setTimeout(() => sp.remove(), 1050);
           });
+          const quote = getMascotTapQuote();
           if (el.heroMoodMsg) {
-            setCozyLabel(el.heroMoodMsg, getMascotTapQuote());
+            setCozyLabel(el.heroMoodMsg, quote);
             el.heroMoodMsg.classList.remove('toast-pop');
             void el.heroMoodMsg.offsetWidth;
             el.heroMoodMsg.classList.add('toast-pop');
+          }
+          if (document.getElementById('hero-details-panel')?.classList.contains('hidden')) {
+            showToast(quote);
           }
         });
       }
@@ -16876,6 +17933,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
             if (descEl) descEl.textContent = 'เจ้าของเว็บยังไม่ได้ผูกฐานข้อมูล D1 และ Google Secret บน Cloudflare (สามารถใช้ปุ่มสำรองไฟล์แทนได้ทันที)';
           }
         }
+        if (workspaceActive() && !el.viewHistory.classList.contains('hidden')) renderHistory();
       }
 
       async function initCloudSync() {
@@ -18157,7 +19215,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (timerClockEl) timerClockEl.textContent = formatTimerHMS(getShiftTimerElapsedMs());
           if (timerDot) timerDot.style.backgroundColor = isRunning ? '#489b75' : '#f2b44d';
           if (timerStatusLbl) timerStatusLbl.textContent = isRunning ? 'กำลังวิ่ง' : 'พักอยู่';
-          if (btnTimerPause) btnTimerPause.textContent = isRunning ? '⏸ พัก' : '▶ ต่อ';
+          if (btnTimerPause) setMonoLabel(btnTimerPause, isRunning ? 'pause' : 'play', isRunning ? 'พัก' : 'ต่อ', 11);
         }
         if (shiftTimerInterval) {
           clearInterval(shiftTimerInterval);
@@ -18376,7 +19434,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           wrap.classList.remove('hidden');
           totEl.textContent = `รวม +฿${getTipJarSum().toLocaleString()} (${tipJarItems.length} ครั้ง)`;
           chipsEl.innerHTML = tipJarItems.map((amt, idx) =>
-            `<button type="button" data-tip-rm="${idx}" class="vroomi-tip-jar-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold tabular cursor-pointer">฿${amt.toLocaleString()} <span class="opacity-60 text-[10px]">✕</span></button>`
+            `<button type="button" data-tip-rm="${idx}" aria-label="ลบทิป ฿${amt.toLocaleString()}" class="vroomi-tip-jar-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold tabular cursor-pointer">฿${amt.toLocaleString()} <span class="opacity-70 inline-flex">${vMonoSvg('close', 11)}</span></button>`
           ).join('');
           chipsEl.querySelectorAll('[data-tip-rm]').forEach((b) => {
             b.addEventListener('click', () => {
@@ -18412,6 +19470,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
           btnToggleTip.addEventListener('click', () => {
             const willOpen = tipDrawer.classList.contains('hidden');
             tipDrawer.classList.toggle('hidden', !willOpen);
+            btnToggleTip.setAttribute('aria-expanded', String(willOpen));
             if (tipChev) tipChev.textContent = willOpen ? '▴' : '▾';
             if (willOpen && inpTip) inpTip.focus();
           });
@@ -19694,7 +20753,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 contact,
                 website: hpEl ? hpEl.value : '',
                 meta: {
-                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.5').toUpperCase(),
+                  version: (document.querySelector('meta[name="vroomi-release"]')?.getAttribute('content') || 'v3.2.6').toUpperCase(),
                   vehicleType: config && config.vehicleType === 'moto' ? 'moto' : 'car',
                   darkMode: Boolean(isDarkMode),
                   screen: `${window.innerWidth}x${window.innerHeight}`,
@@ -20042,12 +21101,21 @@ body:not(.dark-mode) #vroomi-preview-bar {
         document.querySelectorAll('.dual-ov-chip').forEach((btn) =>
           btn.classList.toggle('active', btn.dataset.dualOv === dualShiftOverride));
         if (Array.isArray(draft.tipItems)) setTipJarItems(draft.tipItems, false);
-        if (getTipJarItems().length || document.getElementById('inp-tip')?.value) {
+        const hasDraftTip = Boolean(getTipJarItems().length || document.getElementById('inp-tip')?.value);
+        if (hasDraftTip) {
           document.getElementById('tip-drawer')?.classList.remove('hidden');
+          document.getElementById('btn-toggle-tip')?.setAttribute('aria-expanded', 'true');
+          const dTipChev = document.getElementById('tip-chev');
+          if (dTipChev) dTipChev.textContent = '▴';
         }
-        el.extraWrap.classList.toggle('hidden', !extraExpenses.length);
+        const hasDraftExtra = Boolean(extraExpenses.length);
+        el.extraWrap.classList.toggle('hidden', !hasDraftExtra);
+        if (el.extraArrow) el.extraArrow.textContent = hasDraftExtra ? '−' : '+';
+        document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', String(hasDraftExtra));
+        setDurationDrawerOpen(Boolean(document.getElementById('inp-eff-override')?.value));
         renderExpenseRows();
         renderPlatformChips();
+        updateOptionalSummaries();
       }
 
       function refreshBangkokDay() {
@@ -20205,11 +21273,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
         if (PLUS_PREVIEW) document.getElementById('plus-history-actions').classList.remove('hidden');
         document.getElementById('plus-coach-open').addEventListener('click', () => {
           if (!workspaceActive()) return;
+          if (isSummaryDemoMode()) {
+            showToast('โหมดตัวอย่างดูได้เฉพาะหน้าสรุปยอด กรุณาออกจากโหมดตัวอย่างก่อน', true);
+            return;
+          }
           refreshCoach();
           coachDialog.showModal();
         });
         document.getElementById('plus-print-open').addEventListener('click', () => {
           if (!workspaceActive()) return;
+          if (isSummaryDemoMode()) {
+            showToast('โหมดตัวอย่างไม่สามารถพิมพ์รายงานจริง (PDF) ได้ กรุณาออกจากโหมดตัวอย่างและจดยอดจริงก่อน', true);
+            return;
+          }
           syncPlusReportMonth(plusReportToday());
           renderPlusReportPeriod();
           printDialog.showModal();
@@ -22458,32 +23534,57 @@ body:not(.dark-mode) #vroomi-preview-bar {
           if (!screen) return showToast('ยังตรวจสอบสิทธิ์ไม่ได้ ลองอีกครั้งเมื่อออนไลน์', true);
           view = screen;
           const offer = screen === 'free', ended = screen === 'expired', active = screen === 'active';
-          const support = screen === 'support';
-          const art = byId('trial-art');
-          art.hidden = !offer;
-          if (offer) {
-            art.src = '/assets/vroomi-plus-optin-card.webp';
-            remember('seen');
-          }
+          const support = screen === 'support', loading = screen === 'loading', unavailable = screen === 'unavailable';
+          const plusActive = screen === 'paid' || screen === 'preview';
+          if (offer) remember('seen');
           if (ended) remember('end:' + state.end);
+          const headSub = byId('trial-head-sub');
+          if (headSub) {
+            headSub.textContent = offer ? 'ตัวช่วยเสริม · ไม่บังคับ'
+              : active ? 'กำลังทดลองใช้ฟรี'
+              : ended ? 'ครบกำหนดทดลองแล้ว'
+              : plusActive ? 'เปิดใช้งานแล้ว'
+              : support ? 'ร่วมสนับสนุนผู้พัฒนา'
+              : loading ? 'กำลังตรวจสอบสิทธิ์'
+              : 'เชื่อมต่อไม่สำเร็จ';
+          }
+          const promiseBox = byId('trial-free-promise');
+          if (promiseBox) promiseBox.hidden = support;
+          const benefitsBox = byId('trial-benefits');
+          if (benefitsBox) benefitsBox.hidden = support || loading || unavailable;
+          const compareBox = byId('trial-compare-box');
+          if (compareBox) compareBox.hidden = support || loading || unavailable;
+          const compareBtn = byId('btn-trial-compare');
+          const compareWrap = byId('trial-compare-wrap');
+          if (compareWrap) compareWrap.hidden = true;
+          if (compareBtn) compareBtn.setAttribute('aria-expanded', 'false');
+
           const title = byId('trial-title');
-          title.textContent = offer ? '' : ended ? 'ครบ 7 วันแล้ว ขอบคุณที่ลองใช้ Plus' :
-            active ? (menu.textContent || 'Vroomi Plus').trim() : support ? 'ร่วมสนับสนุนผู้พัฒนา · รับ Plus 1 ปี (249 บาท/ปี)' : 'Vroomi Plus';
+          title.textContent = offer ? 'ทดลอง Vroomi Plus ฟรี 7 วัน'
+            : ended ? 'ครบ 7 วันแล้ว ขอบคุณที่ลองใช้ Plus'
+            : active ? (menu.textContent || 'Vroomi Plus').trim()
+            : support ? 'ร่วมสนับสนุนผู้พัฒนา · รับ Plus 1 ปี (249 บาท/ปี)'
+            : loading ? 'กำลังตรวจสอบสิทธิ์ Vroomi Plus...'
+            : unavailable ? 'ยังตรวจสอบสิทธิ์ไม่ได้ในขณะนี้'
+            : 'Vroomi Plus (เปิดใช้งานแล้ว)';
           const limit = Number.isSafeInteger(state?.limit) ? state.limit : 5;
           byId('trial-detail').textContent = offer
             ? (owner
-              ? 'ไม่ผูกบัตร ไม่ตัดเงินอัตโนมัติ • ครบ 7 วันกลับไปใช้แบบฟรีได้เหมือนเดิม'
+              ? 'ไม่ผูกบัตร ไม่ตัดเงินอัตโนมัติ • ครบ 7 วันกลับไปใช้แบบฟรีได้เหมือนเดิม ข้อมูลเดิมยังอยู่ครบ'
               : 'ล็อกอิน Google เพื่อผูกสิทธิ์ทดลองฟรี 7 วัน (ไม่ผูกบัตร ไม่ตัดเงินอัตโนมัติ)')
             : active ? 'หมดอายุ ' + formatBangkokDateTime(state.end) +
               '\nวันนี้สแกนได้อีก ' + state.remaining + ' ภาพ (โควตา ' + limit + ' ภาพ/วัน)' +
-              (state.total ? '\nสะสมระหว่างทดลองแล้ว ' + state.total + ' ภาพ' : '') :
-            ended ? (state.total ? 'ระหว่างทดลอง คุณส่งภาพให้ AI สแกน ' + state.total + ' ภาพ\nคุณยังจดยอดและดูกำไรแบบฟรีได้เหมือนเดิม' :
-              'คุณยังจดยอดและดูกำไรแบบฟรีได้เหมือนเดิม') :
-            support ? 'ราคาเปิดตัวสำหรับสมาชิกกลุ่มแรก 249 บาท/ปี (เฉลี่ย 20.75 บาท/เดือน)' :
-            screen === 'paid' ? 'ขอบคุณที่ร่วมสนับสนุน Vroomi ครับ\nคุณมีสิทธิ์สมาชิก Plus อยู่แล้ว' +
-              (state?.end ? '\nใช้งานได้ถึง ' + formatBangkokDateTime(state.end) : '') :
-            'บัญชีนี้มีสิทธิ์ Vroomi Plus สำหรับเจ้าของระบบและทีมทดสอบ';
-          byId('trial-price').hidden = byId('trial-thanks').hidden = !ended && !active;
+              (state.total ? '\nสะสมระหว่างทดลองแล้ว ' + state.total + ' ภาพ' : '')
+            : ended ? (state.total ? 'ระหว่างทดลอง คุณส่งภาพให้ AI สแกน ' + state.total + ' ภาพ\nคุณยังจดยอดและดูกำไรแบบฟรีได้เหมือนเดิม ข้อมูลเดิมยังอยู่ครบ' :
+              'คุณยังจดยอดและดูกำไรแบบฟรีได้เหมือนเดิม ข้อมูลเดิมยังอยู่ครบ')
+            : support ? 'ราคาเปิดตัวสำหรับสมาชิกกลุ่มแรก 249 บาท/ปี (เฉลี่ย 20.75 บาท/เดือน)'
+            : loading ? 'กรุณารอสักครู่ ระบบกำลังเช็กสถานะสิทธิ์จากบัญชีของคุณ'
+            : unavailable ? 'ยังเชื่อมต่อเพื่อตรวจสอบสิทธิ์ไม่ได้ในขณะนี้ ตัวหลักยังจดยอดและดูประวัติแบบฟรีได้ตามปกติ'
+            : screen === 'paid' ? 'ขอบคุณที่ร่วมสนับสนุน Vroomi ครับ\nคุณมีสิทธิ์สมาชิก Plus อยู่แล้ว' +
+              (state?.end ? '\nใช้งานได้ถึง ' + formatBangkokDateTime(state.end) : '')
+            : 'บัญชีนี้มีสิทธิ์ Vroomi Plus สำหรับเจ้าของระบบและทีมทดสอบ';
+          byId('trial-price').hidden = !(offer || ended || active);
+          byId('trial-thanks').hidden = !ended && !active;
           const contact = byId('trial-contact');
           contact.replaceChildren();
           if (support) {
@@ -22547,12 +23648,15 @@ body:not(.dark-mode) #vroomi-preview-bar {
             contact.append(link);
           }
           byId('trial-status').textContent = '';
-          primary.hidden = !offer && !ended && !active;
+          primary.hidden = !(offer || ended || active || unavailable);
           primary.textContent = offer
             ? (owner ? 'เริ่มทดลอง Plus ฟรี 7 วัน' : 'เข้าสู่ระบบ Google เพื่อลองฟรี 7 วัน')
+            : unavailable ? 'ลองตรวจสอบสิทธิ์อีกครั้ง'
             : 'ร่วมสนับสนุนผู้พัฒนา · รับ Plus 1 ปี (249 บาท/ปี)';
           close.textContent = offer ? 'ใช้แบบฟรีต่อ (ฟรีตลอดไป)' : ended ? 'กลับไปใช้แบบฟรี ข้อมูลเดิมยังอยู่' : 'ปิด';
           if (!sheet.open) sheet.showModal();
+          const trialBody = byId('trial-body');
+          if (trialBody) trialBody.scrollTop = 0;
           sheet.scrollTop = 0;
         }
         async function refresh(start = false) {
@@ -22592,7 +23696,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
                 const nextDay = left % 86400000 || 86400000;
                 if (nextDay < left) timer = setTimeout(() => refresh(), nextDay);
               }
-              if (start || (sheet.open && view !== 'support' && view !== next.tier)) sheet.close();
+              if (start || (sheet.open && view !== 'support' && view !== 'loading' && view !== 'unavailable' && view !== next.tier)) sheet.close();
               if (start && active) showToast('เริ่มทดลอง Plus ฟรี 7 วันแล้ว');
               if (next.tier === 'expired' && !seen('end:' + next.end)) schedule('expired');
               return true;
@@ -22618,15 +23722,38 @@ body:not(.dark-mode) #vroomi-preview-bar {
           sheet.close();
         }
         async function openTrialSheet() {
+          if (owner && !state) show('loading');
           if (await refresh()) show();
-          else if (current()) showToast('ยังตรวจสอบสิทธิ์ไม่ได้ ลองอีกครั้งเมื่อออนไลน์', true);
+          else if (current()) show('unavailable');
         }
         openPlusTrialSheet = openTrialSheet;
+        const btnTrialCompare = byId('btn-trial-compare');
+        if (btnTrialCompare) {
+          btnTrialCompare.onclick = () => {
+            const wrap = byId('trial-compare-wrap');
+            if (!wrap) return;
+            const willOpen = wrap.hidden;
+            wrap.hidden = !willOpen;
+            btnTrialCompare.setAttribute('aria-expanded', String(willOpen));
+            if (willOpen && typeof wrap.scrollIntoView === 'function') {
+              requestAnimationFrame(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            }
+          };
+        }
         sheet.oncancel = e => { e.preventDefault(); if (!primary.disabled) dismiss(); };
         sheet.addEventListener('click', e => { if (e.target === sheet && !primary.disabled) dismiss(); });
         close.onclick = dismiss;
         if (closeX) closeX.onclick = () => { if (!primary.disabled) dismiss(); };
         primary.onclick = async () => {
+          if (view === 'unavailable') {
+            primary.disabled = true;
+            try {
+              show('loading');
+              if (await refresh()) show();
+              else if (current()) show('unavailable');
+            } finally { primary.disabled = false; }
+            return;
+          }
           if (view !== 'free') return show('support');
           if (!owner) { sheet.close(); byId('btn-google-sync').click(); return; }
           primary.disabled = close.disabled = true;
@@ -22708,7 +23835,7 @@ body:not(.dark-mode) #vroomi-preview-bar {
   <div id="vroomi-undo-bar" role="status" aria-live="polite">
     <div class="flex items-center justify-between gap-3">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="text-base shrink-0">🗑️</span>
+        <svg class="v-mono-ico shrink-0" aria-hidden="true" style="width:16px;height:16px;"><use href="#vm-trash"/></svg>
         <span id="vroomi-undo-msg" class="text-xs font-semibold truncate">ลบรายการแล้ว</span>
       </div>
       <button id="btn-vroomi-undo" type="button"
@@ -24647,7 +25774,19 @@ body:not(.dark-mode) #vroomi-preview-bar {
         }
 
         document.getElementById('btn-open-energy-card')?.addEventListener('click', () => openEnergyCardModal());
-        document.getElementById('btn-open-energy-card-summary')?.addEventListener('click', () => openEnergyCardModal('this_month'));
+        document.getElementById('btn-open-energy-card-summary')?.addEventListener('click', () => {
+          const demoBanner = document.getElementById('summary-demo-banner');
+          if (demoBanner && !demoBanner.classList.contains('hidden')) {
+            const toast = document.getElementById('save-toast');
+            if (toast) {
+              toast.textContent = 'โหมดตัวอย่างไม่สามารถส่งออกการ์ดจริงได้ กรุณาออกจากโหมดตัวอย่างและจดยอดจริงก่อน';
+              toast.className = 'toast-pop px-4 py-3 rounded-2xl bg-[#fdf0ee] border border-[#f5c7c0] text-xs font-semibold text-[#b8493b] text-center';
+              setTimeout(() => toast.classList.add('hidden'), 2600);
+            }
+            return;
+          }
+          openEnergyCardModal('this_month');
+        });
         document.getElementById('vec-close')?.addEventListener('click', closeEnergyCardModal);
         backdrop.addEventListener('click', (e) => {
           if (e.target === backdrop) closeEnergyCardModal();
