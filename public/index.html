@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="vroomi-release" content="v3.2.8">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-9HHGj+9LByXgpFUmevIv1OXAJY9woyUcdt095ejeD3M=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-p7bJqxvrtttFygW8D6CZJxen6VzSzqpFkJKIeooXbiA=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -7219,6 +7219,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       config.taxRegYr = Math.max(0, Number(config.taxRegYr) || 0);
       config.taxInsYr = Math.max(0, Number(config.taxInsYr) || 0);
       config.confirmBeforeSave = Boolean(config.confirmBeforeSave);
+      let lastCommittedConfig = JSON.parse(JSON.stringify(config));
 
       function isRecord(value) {
         return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -8881,8 +8882,13 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (clean && !unique.includes(clean)) unique.push(clean);
         }
         selectedPlatform = unique.join(' + ');
-        config.lastPlatform = selectedPlatform;
-        writeJSON(CFG_KEY, config);
+        const freshCfg = readJSON(CFG_KEY, null);
+        const nextCfg = isRecord(freshCfg)
+          ? { ...config, ...freshCfg, lastPlatform: selectedPlatform }
+          : { ...config, lastPlatform: selectedPlatform };
+        if (writeJSON(CFG_KEY, nextCfg)) {
+          config = nextCfg;
+        }
         renderPlatformChips();
       }
 
@@ -9498,17 +9504,111 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         if (typeof renderCarCare === 'function') renderCarCare();
       }
 
+      function syncObjectInPlace(target, source) {
+        if (!isRecord(target) || !isRecord(source) || target === source) return;
+        for (const key of Object.keys(target)) {
+          if (!Object.hasOwn(source, key)) delete target[key];
+        }
+        for (const [key, val] of Object.entries(source)) {
+          target[key] = jsonCopy(val);
+        }
+      }
+
+      function mergeConfig3Way(baseCfg, storedCfg, nextCfg) {
+        if (!isRecord(storedCfg) || !isRecord(nextCfg)) return nextCfg;
+        const base = isRecord(baseCfg) ? baseCfg : storedCfg;
+        const out = jsonCopy(storedCfg);
+        const allKeys = new Set([
+          ...Object.keys(base),
+          ...Object.keys(storedCfg),
+          ...Object.keys(nextCfg)
+        ]);
+        for (const key of allKeys) {
+          if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+          if (key === 'restDays' || key === 'dailyGoalsByDate') {
+            const sMap = isRecord(storedCfg[key]) ? storedCfg[key] : {};
+            const bMap = isRecord(base[key]) ? base[key] : {};
+            const nMap = isRecord(nextCfg[key]) ? nextCfg[key] : {};
+            const mergedMap = jsonCopy(sMap);
+            const days = new Set([...Object.keys(bMap), ...Object.keys(nMap)]);
+            for (const day of days) {
+              if (!/^\d{4}-\d\d-\d\d$/.test(day)) continue;
+              const bHas = Object.hasOwn(bMap, day);
+              const nHas = Object.hasOwn(nMap, day);
+              if (bHas !== nHas || !sameValue(bMap[day], nMap[day])) {
+                if (nHas && nMap[day] !== undefined) mergedMap[day] = jsonCopy(nMap[day]);
+                else delete mergedMap[day];
+              }
+            }
+            out[key] = mergedMap;
+            continue;
+          }
+          if (key === 'monthlyFixedByMonth') {
+            const sMap = isRecord(storedCfg[key]) ? storedCfg[key] : {};
+            const nMap = isRecord(nextCfg[key]) ? nextCfg[key] : {};
+            if (Object.keys(sMap).length || Object.keys(nMap).length) {
+              out[key] = { ...jsonCopy(nMap), ...jsonCopy(sMap) };
+            }
+            continue;
+          }
+          if (key === 'pocketEntries') continue;
+          if (key === 'restShownDay') {
+            const sDay = typeof storedCfg.restShownDay === 'string' ? storedCfg.restShownDay : '';
+            const nDay = typeof nextCfg.restShownDay === 'string' ? nextCfg.restShownDay : '';
+            if (nDay > sDay) out.restShownDay = nDay;
+            else if (sDay) out.restShownDay = sDay;
+            continue;
+          }
+          const bHas = Object.hasOwn(base, key) && base[key] !== undefined;
+          const sHas = Object.hasOwn(storedCfg, key) && storedCfg[key] !== undefined;
+          const nHas = Object.hasOwn(nextCfg, key) && nextCfg[key] !== undefined;
+          if (!nHas) {
+            if (bHas && sHas) delete out[key];
+            continue;
+          }
+          if (bHas && sameValue(base[key], nextCfg[key])) {
+            if (!sHas) out[key] = jsonCopy(nextCfg[key]);
+          } else {
+            out[key] = jsonCopy(nextCfg[key]);
+          }
+        }
+        mergePocketState(out, nextCfg);
+        mergePocketState(out, storedCfg);
+        return out;
+      }
+
+      function readFreshSyncSettings() {
+        const storedSync = readJSON(SYNC_SETTINGS, null);
+        const expectedOwner = scope.startsWith('account:') ? decodeURIComponent(scope.split(':')[1]) : '';
+        if (storedSync && isRecord(storedSync.edits)
+            && (!expectedOwner || !storedSync.owner || storedSync.owner === expectedOwner)) {
+          const owner = storedSync.owner || syncSettings.owner || expectedOwner;
+          if (!deferredWrites.has(SYNC_SETTINGS)) {
+            syncSettings = { owner, edits: jsonCopy(storedSync.edits) };
+          } else {
+            syncSettings = { owner, edits: { ...jsonCopy(storedSync.edits), ...syncSettings.edits } };
+          }
+        }
+        return syncSettings;
+      }
+
       function prepareBatchConfigSync(prevCfg, nextCfg, writes) {
-        if (!nextCfg || nextCfg === prevCfg) return { ok: true, tracker: null };
-        mergePocketState(nextCfg, readJSON(CFG_KEY, {}));
-        writes.push([CFG_KEY, nextCfg]);
-        if (!scope.startsWith('account:')) return { ok: true, tracker: null };
+        if (!nextCfg || nextCfg === prevCfg) return { ok: true, tracker: null, mergedCfg: nextCfg };
+        const storedCfg = readJSON(CFG_KEY, null);
+        const mergedCfg = isRecord(storedCfg)
+          ? mergeConfig3Way(prevCfg, storedCfg, nextCfg)
+          : nextCfg;
+        mergePocketState(mergedCfg, storedCfg || {});
+        if (mergedCfg !== nextCfg) syncObjectInPlace(nextCfg, mergedCfg);
+        writes.push([CFG_KEY, mergedCfg]);
+        if (!scope.startsWith('account:')) return { ok: true, tracker: null, mergedCfg };
         const owner = decodeURIComponent(scope.split(':')[1]);
-        if (syncSettings.owner && syncSettings.owner !== owner) return { ok: false, tracker: null };
-        const tracker = { owner, edits: { ...syncSettings.edits } };
-        trackSettingChanges('config', prevCfg, nextCfg, tracker);
+        const freshSync = readFreshSyncSettings();
+        if (freshSync.owner && freshSync.owner !== owner) return { ok: false, tracker: null, mergedCfg };
+        const tracker = { owner, edits: jsonCopy(freshSync.edits) };
+        trackSettingChanges('config', isRecord(storedCfg) ? storedCfg : prevCfg, mergedCfg, tracker);
         writes.push([SYNC_SETTINGS, tracker]);
-        return { ok: true, tracker };
+        return { ok: true, tracker, mergedCfg };
       }
 
       function buildCalibratedOdoConfig(baseCfg, nextOdo, isoDate = todayISO(), nowTs = Date.now()) {
@@ -9960,6 +10060,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (delCfgSync.tracker) syncSettings = delCfgSync.tracker;
           if (delOdo.nextConfig !== config) {
             config = delOdo.nextConfig;
+            lastCommittedConfig = jsonCopy(config);
             syncOdoUIElements(false);
           }
 
@@ -10037,6 +10138,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             if (undoCfgSync.tracker) syncSettings = undoCfgSync.tracker;
             if (restoredConfig !== config) {
               config = restoredConfig;
+              lastCommittedConfig = jsonCopy(config);
               syncOdoUIElements(false);
             }
             return true;
@@ -14721,6 +14823,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         if (!workspaceActive()) return;
         const localDays = new Set(logs.filter((r) => !isQuickExpenseRec(r)).map((r) => r.isoDate));
         if (logs.length === 0 && liveTrips.length === 0 && fuelLogs.length === 0) {
+          lastCommittedConfig = jsonCopy(readJSON(CFG_KEY, config));
           config = { ...config, ...backup.config };
           if (!isRecord(config.restDays)) config.restDays = {};
           if (!isRecord(config.dailyGoalsByDate)) config.dailyGoalsByDate = {};
@@ -16037,19 +16140,23 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             wearStatus.textContent = 'ข้อมูลเปลี่ยน กรุณาตรวจสอบประวัติก่อน';
             return;
           }
-          mergePocketState(nextConfig,readJSON(CFG_KEY,{}));
+          const storedCfg = readJSON(CFG_KEY, null);
+          const mergedCfg = isRecord(storedCfg) ? mergeConfig3Way(lastCommittedConfig || config, storedCfg, nextConfig) : nextConfig;
+          mergePocketState(mergedCfg, storedCfg || {});
+          if (mergedCfg !== nextConfig) syncObjectInPlace(nextConfig, mergedCfg);
           const recovery = {id:crypto.randomUUID(), time:Date.now(), rate, rows:plan.rows};
           // The ledger is the final write. Persist the compact inverse first, without cloning the full ledger to storage.
-          const writes = [[WEAR_RECOVERY,recovery],[CFG_KEY,nextConfig]];
+          const writes = [[WEAR_RECOVERY,recovery],[CFG_KEY,mergedCfg]];
           if (nextCare !== carCare) writes.push([CARE_KEY,nextCare]);
           // Keep the settings journal in the same rollback boundary as the offline correction.
           // Preserve identity of pending edits so an older in-flight acknowledgement cannot clear a new edit.
           let tracker;
           if (scope.startsWith('account:')) {
             const owner = decodeURIComponent(scope.split(':')[1]);
-            if (syncSettings.owner && syncSettings.owner !== owner) return showWearReview(false,'บัญชีเปลี่ยน กรุณาเปิดใหม่');
-            tracker = {owner, edits:{...syncSettings.edits}};
-            trackSettingChanges('config',config,nextConfig,tracker);
+            const freshSync = readFreshSyncSettings();
+            if (freshSync.owner && freshSync.owner !== owner) return showWearReview(false,'บัญชีเปลี่ยน กรุณาเปิดใหม่');
+            tracker = {owner, edits:jsonCopy(freshSync.edits)};
+            trackSettingChanges('config',isRecord(storedCfg)?storedCfg:config,mergedCfg,tracker);
             if (nextCare !== carCare) trackSettingChanges('carCare',carCare,nextCare,tracker);
             writes.push([SYNC_SETTINGS,tracker]);
           }
@@ -16060,6 +16167,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           }
           logs = plan.next;
           if (tracker) syncSettings = tracker;
+          lastCommittedConfig = jsonCopy(mergedCfg);
           scheduleWearSync();
           showToast(`แก้ค่าเสื่อมแล้ว ${plan.rows.length} รายการ`);
         } else {
@@ -16346,6 +16454,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         const odoConfigChanged = odoPlan.nextConfig !== config;
         if (odoConfigChanged) {
           config = odoPlan.nextConfig;
+          lastCommittedConfig = jsonCopy(config);
         }
         delete appMeta.deletedIds[String(record.id)];
         scheduleCloudSync();
@@ -18233,6 +18342,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         if (cfgSync.tracker) syncSettings = cfgSync.tracker;
         if (nextCfg && nextCfg !== config) {
           config = nextCfg;
+          lastCommittedConfig = jsonCopy(config);
           syncOdoUIElements(false);
         }
         scheduleCloudSync();
@@ -18542,16 +18652,71 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
 
       function mergeCanonical(data) {
         if (!isRecord(data.payload) || !Number.isSafeInteger(data.updatedAt)) throw new Error('invalid_sync_reply');
-        syncRevision = data.updatedAt;
         const remote = data.payload;
-        canonicalSettings = remote;
         isMergingCloud = true;
         try {
+          const storedMeta = readJSON(META_KEY, null);
+          const storedRev = Number(storedMeta?.cloudSyncRevision) || 0;
+          const storedLogs = readJSON(LOG_KEY, null);
+          const storedTrips = readJSON(LIVE_TRIPS_KEY, null);
+          const storedFuel = readJSON(FUEL_LOG_KEY, null);
+          const storedFixed = readJSON(DAILY_FIXED_KEY, null);
+          const storedTax = readJSON(DAILY_TAX_KEY, null);
+          const storedCfg = readJSON(CFG_KEY, null);
+          const storedCare = readJSON(CARE_KEY, null);
+          const storedSos = readJSON(SOS_KEY, null);
+          const storedDark = readJSON(DARK_KEY, null);
+          readFreshSyncSettings();
+
+          // SYNC-05: Never allow a stale Cloud reply to downgrade a newer revision written by another tab.
+          if (storedRev > data.updatedAt) {
+            const prevOdo = Number(config.lastOdo) || 0;
+            syncRevision = storedRev;
+            if (isRecord(storedMeta)) {
+              appMeta = {
+                ...appMeta,
+                ...storedMeta,
+                deletedIds: pruneDeletedIds({ ...appMeta.deletedIds, ...storedMeta.deletedIds }),
+                restoredIds: { ...appMeta.restoredIds, ...storedMeta.restoredIds },
+                cloudSyncRevision: storedRev
+              };
+            }
+            if (Array.isArray(storedLogs)) logs = mergeClientLedger(logs, storedLogs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
+            if (Array.isArray(storedTrips)) liveTrips = mergeClientLedger(liveTrips, storedTrips, 'trip_');
+            if (Array.isArray(storedFuel)) fuelLogs = mergeClientLedger(fuelLogs, storedFuel, 'fuel_');
+            if (isRecord(storedFixed)) dailyFixed = { ...dailyFixed, ...storedFixed };
+            if (isRecord(storedTax)) dailyTax = { ...dailyTax, ...storedTax };
+            if (isRecord(storedCfg)) config = jsonCopy(storedCfg);
+            if (isRecord(storedCare)) carCare = jsonCopy(storedCare);
+            if (isRecord(storedSos)) sosData = jsonCopy(storedSos);
+            if (typeof storedDark === 'boolean') {
+              isDarkMode = storedDark;
+              applyDarkMode(isDarkMode);
+            }
+            lastCommittedConfig = jsonCopy(config);
+            syncOdoUIFromCloud(prevOdo);
+            renderVehiclePill();
+            updateTodayCalc();
+            renderHistory();
+            renderFuelLogbook();
+            renderCarCare();
+            renderSosInputs();
+            return;
+          }
+
+          syncRevision = Math.max(storedRev, data.updatedAt);
+          canonicalSettings = remote;
           const mergedRestores = { ...appMeta.restoredIds };
+          for (const [id, time] of Object.entries(storedMeta?.restoredIds || {})) {
+            mergedRestores[id] = Math.max(Number(mergedRestores[id]) || 0, Number(time) || 0);
+          }
           for (const [id, time] of Object.entries(remote.restoredIds || {})) {
             mergedRestores[id] = Math.max(Number(mergedRestores[id]) || 0, Number(time) || 0);
           }
           const mergedDeleted = { ...appMeta.deletedIds };
+          for (const [id, time] of Object.entries(storedMeta?.deletedIds || {})) {
+            mergedDeleted[id] = Math.max(Number(mergedDeleted[id]) || 0, Number(time) || 0);
+          }
           for (const [id, time] of Object.entries(remote.deletedIds || {})) {
             mergedDeleted[id] = Math.max(Number(mergedDeleted[id]) || 0, Number(time) || 0);
           }
@@ -18560,20 +18725,35 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           }
           appMeta.deletedIds = pruneDeletedIds(mergedDeleted);
           appMeta.restoredIds = mergedRestores;
-          const localHistory = logs;
-          logs = mergeClientLedger(logs, remote.logs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
-          liveTrips = mergeClientLedger(liveTrips, remote.liveTrips, 'trip_');
-          fuelLogs = mergeClientLedger(fuelLogs, remote.fuelLogs, 'fuel_');
-          dailyFixed = mergeDailyDayMap(dailyFixed, remote.dailyFixed, logs, localHistory, remote.logs, appMeta.deletedIds, pendingSync);
-          dailyTax = mergeDailyDayMap(dailyTax, remote.dailyTax, logs, localHistory, remote.logs, appMeta.deletedIds, pendingSync);
+          appMeta.cloudSyncRevision = syncRevision;
+          if (storedMeta?.lastBackupAt && (!appMeta.lastBackupAt || storedMeta.lastBackupAt > appMeta.lastBackupAt)) {
+            appMeta.lastBackupAt = storedMeta.lastBackupAt;
+          }
 
+          const localHistory = Array.isArray(storedLogs) ? mergeClientLedger(logs, storedLogs, '') : logs;
+          const localTripsFresh = Array.isArray(storedTrips) ? mergeClientLedger(liveTrips, storedTrips, 'trip_') : liveTrips;
+          const localFuelFresh = Array.isArray(storedFuel) ? mergeClientLedger(fuelLogs, storedFuel, 'fuel_') : fuelLogs;
+          const localFixedFresh = isRecord(storedFixed) ? { ...dailyFixed, ...storedFixed } : dailyFixed;
+          const localTaxFresh = isRecord(storedTax) ? { ...dailyTax, ...storedTax } : dailyTax;
+          const hasCrossTabPending = pendingSync || Object.keys(syncSettings.edits || {}).length > 0;
+
+          logs = mergeClientLedger(localHistory, remote.logs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
+          liveTrips = mergeClientLedger(localTripsFresh, remote.liveTrips, 'trip_');
+          fuelLogs = mergeClientLedger(localFuelFresh, remote.fuelLogs, 'fuel_');
+          dailyFixed = mergeDailyDayMap(localFixedFresh, remote.dailyFixed, logs, localHistory, remote.logs, appMeta.deletedIds, hasCrossTabPending);
+          dailyTax = mergeDailyDayMap(localTaxFresh, remote.dailyTax, logs, localHistory, remote.logs, appMeta.deletedIds, hasCrossTabPending);
+
+          const baseCfg = isRecord(storedCfg) ? storedCfg : config;
+          const baseCare = isRecord(storedCare) ? storedCare : carCare;
+          const baseSos = isRecord(storedSos) ? storedSos : sosData;
+          const baseDark = typeof storedDark === 'boolean' ? storedDark : isDarkMode;
           const settings = {
-            config: { ...config, ...remote.config,
-              restDays: { ...config.restDays, ...remote.config?.restDays },
-              dailyGoalsByDate: { ...config.dailyGoalsByDate, ...remote.config?.dailyGoalsByDate } },
-            carCare: { ...carCare, ...remote.carCare },
-            sosData: { ...sosData, ...remote.sosData },
-            darkMode: remote.darkMode ?? isDarkMode
+            config: { ...baseCfg, ...remote.config,
+              restDays: { ...baseCfg.restDays, ...remote.config?.restDays },
+              dailyGoalsByDate: { ...baseCfg.dailyGoalsByDate, ...remote.config?.dailyGoalsByDate } },
+            carCare: { ...baseCare, ...remote.carCare },
+            sosData: { ...baseSos, ...remote.sosData },
+            darkMode: remote.darkMode ?? baseDark
           };
           for (const key of Object.keys(remote.settingsDeletes || {})) {
             const path = JSON.parse(key);
@@ -18582,16 +18762,23 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             }
           }
           mergePocketState(settings.config, config);
+          mergePocketState(settings.config, baseCfg);
           mergePocketState(settings.config, remote.config);
           const cloudSettings = settings.config;
           for (const edit of Object.values(syncSettings.edits)) applyFieldSlot(settings, edit.path, edit.to);
           normalizeInstallment(settings.config);
           // Keep offline snapshots through revision retries. A saved cloud month wins a collision.
-          preserveMonthlyTargets(config, settings.config, localHistory);
+          preserveMonthlyTargets(baseCfg, settings.config, localHistory);
+          if (baseCfg !== config) preserveMonthlyTargets(config, settings.config, localHistory);
           // A retry can reveal older shifts not yet on this device when the installment changed.
           if (cloudSettings !== settings.config && Array.isArray(remote.logs)) {
             preserveMonthlyTargets(cloudSettings, settings.config, remote.logs);
           }
+          const maxShownDay = [config.restShownDay, baseCfg.restShownDay, remote.config?.restShownDay, settings.config.restShownDay]
+            .filter((d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d))
+            .sort().at(-1);
+          if (maxShownDay) settings.config.restShownDay = maxShownDay;
+
           const prevOdo = Number(config.lastOdo) || 0;
           config = settings.config;
           carCare = settings.carCare;
@@ -18599,6 +18786,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           isDarkMode = Boolean(settings.darkMode);
           applyDarkMode(isDarkMode);
           migrateExistingData();
+          lastCommittedConfig = jsonCopy(config);
           for (const [key, value] of [[META_KEY, appMeta], [CFG_KEY, config], [LOG_KEY, logs],
             [DAILY_FIXED_KEY, dailyFixed], [DAILY_TAX_KEY, dailyTax], [LIVE_TRIPS_KEY, liveTrips],
             [FUEL_LOG_KEY, fuelLogs], [CARE_KEY, carCare], [SOS_KEY, sosData], [DARK_KEY, isDarkMode]]) {
@@ -18616,6 +18804,78 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           }
         } finally {
           isMergingCloud = false;
+        }
+      }
+
+      function refreshLocalBeforeSync() {
+        const storedMeta = readJSON(META_KEY, null);
+        if (isRecord(storedMeta)) {
+          const storedRev = Number(storedMeta.cloudSyncRevision) || 0;
+          if (storedRev > (Number(syncRevision) || 0)) syncRevision = storedRev;
+          const mergedRestores = { ...appMeta.restoredIds };
+          for (const [id, time] of Object.entries(storedMeta.restoredIds || {})) {
+            mergedRestores[id] = Math.max(Number(mergedRestores[id]) || 0, Number(time) || 0);
+          }
+          const mergedDeleted = { ...appMeta.deletedIds };
+          for (const [id, time] of Object.entries(storedMeta.deletedIds || {})) {
+            mergedDeleted[id] = Math.max(Number(mergedDeleted[id]) || 0, Number(time) || 0);
+          }
+          for (const [id, time] of Object.entries(mergedRestores)) {
+            if (Number(mergedDeleted[id]) <= time) delete mergedDeleted[id];
+          }
+          appMeta.deletedIds = pruneDeletedIds(mergedDeleted);
+          appMeta.restoredIds = mergedRestores;
+        }
+        const storedLogs = readJSON(LOG_KEY, null);
+        if (Array.isArray(storedLogs)) {
+          logs = mergeClientLedger(logs, storedLogs, '').sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)) || b.id - a.id);
+        }
+        const storedTrips = readJSON(LIVE_TRIPS_KEY, null);
+        if (Array.isArray(storedTrips)) liveTrips = mergeClientLedger(liveTrips, storedTrips, 'trip_');
+        const storedFuel = readJSON(FUEL_LOG_KEY, null);
+        if (Array.isArray(storedFuel)) fuelLogs = mergeClientLedger(fuelLogs, storedFuel, 'fuel_');
+        const storedFixed = readJSON(DAILY_FIXED_KEY, null);
+        if (isRecord(storedFixed)) dailyFixed = { ...dailyFixed, ...storedFixed };
+        const storedTax = readJSON(DAILY_TAX_KEY, null);
+        if (isRecord(storedTax)) dailyTax = { ...dailyTax, ...storedTax };
+        const storedCfg = readJSON(CFG_KEY, null);
+        if (isRecord(storedCfg)) {
+          config = jsonCopy(storedCfg);
+          lastCommittedConfig = jsonCopy(storedCfg);
+        }
+        const storedCare = readJSON(CARE_KEY, null);
+        if (isRecord(storedCare)) carCare = jsonCopy(storedCare);
+        const storedSos = readJSON(SOS_KEY, null);
+        if (isRecord(storedSos)) sosData = jsonCopy(storedSos);
+        const storedDark = readJSON(DARK_KEY, null);
+        if (typeof storedDark === 'boolean') isDarkMode = storedDark;
+        readFreshSyncSettings();
+      }
+
+      function reconcileSyncSettingsAfterPost(sent, data) {
+        const storedSync = readJSON(SYNC_SETTINGS, null);
+        const expectedOwner = scope.startsWith('account:') ? decodeURIComponent(scope.split(':')[1]) : '';
+        const liveEdits = (storedSync && isRecord(storedSync.edits)
+            && (!expectedOwner || !storedSync.owner || storedSync.owner === expectedOwner))
+          ? jsonCopy(storedSync.edits)
+          : jsonCopy(syncSettings.edits);
+        const conflicts = new Set((data.conflicts || []).map(({ path }) => JSON.stringify(path)));
+        for (const edit of sent) {
+          const key = JSON.stringify(edit.path);
+          const current = liveEdits[key];
+          if (!current) continue;
+          const unchanged = sameValue(current.to, edit.to) && sameValue(current.from, edit.from);
+          if (!unchanged) {
+            if (!conflicts.has(key)) current.from = fieldSlot(data.payload, edit.path);
+            continue;
+          }
+          if (conflicts.has(key)) current.conflict = true;
+          else delete liveEdits[key];
+        }
+        syncSettings = { owner: syncSettings.owner || storedSync?.owner || expectedOwner, edits: liveEdits };
+        _origWriteJSON(SYNC_SETTINGS, syncSettings);
+        if (Object.values(syncSettings.edits).some((edit) => !edit.conflict)) {
+          syncRequested = true;
         }
       }
 
@@ -18667,6 +18927,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
 
       async function syncOnce(context) {
         for (let attempt = 0; attempt < 3 && syncContextCurrent(context) && !storageWriteFailed; attempt++) {
+          if (typeof refreshLocalBeforeSync === 'function') refreshLocalBeforeSync();
           const sent = Object.values(syncSettings.edits).filter((edit) => !edit.conflict);
           const response = await fetch('/api/sync', {
             method: 'POST', cache: 'no-store',
@@ -18682,19 +18943,23 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             continue;
           }
           if (!response.ok || !data.ok) throw Error(data.error || 'sync_failed');
-          const conflicts = new Set((data.conflicts || []).map(({ path }) => JSON.stringify(path)));
-          for (const edit of sent) {
-            const key = JSON.stringify(edit.path);
-            const current = syncSettings.edits[key];
-            if (!current) continue;
-            if (current !== edit) {
-              if (!conflicts.has(key)) current.from = fieldSlot(data.payload, edit.path);
-              continue;
+          if (typeof reconcileSyncSettingsAfterPost === 'function') {
+            reconcileSyncSettingsAfterPost(sent, data);
+          } else {
+            const conflicts = new Set((data.conflicts || []).map(({ path }) => JSON.stringify(path)));
+            for (const edit of sent) {
+              const key = JSON.stringify(edit.path);
+              const current = syncSettings.edits[key];
+              if (!current) continue;
+              if (current !== edit) {
+                if (!conflicts.has(key)) current.from = fieldSlot(data.payload, edit.path);
+                continue;
+              }
+              if (conflicts.has(key)) current.conflict = true;
+              else delete syncSettings.edits[key];
             }
-            if (conflicts.has(key)) current.conflict = true;
-            else delete syncSettings.edits[key];
+            _origWriteJSON(SYNC_SETTINGS, syncSettings);
           }
-          _origWriteJSON(SYNC_SETTINGS, syncSettings);
           mergeCanonical(data);
           appMeta.lastBackupAt = Date.now();
           _origWriteJSON(META_KEY, appMeta);
@@ -19077,12 +19342,30 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       writeJSON = function(key, value, retry = true) {
         const field = FIELD_KEYS[key];
         const previous = field ? readJSON(key, undefined) : undefined;
-        if (!_origWriteJSON(key, value, retry)) {
+        let toWrite = value;
+        const prevInMemoryOdo = key === CFG_KEY ? (Number(config?.lastOdo) || 0) : 0;
+        if (!isMergingCloud && key === CFG_KEY && isRecord(previous) && isRecord(value)) {
+          toWrite = mergeConfig3Way(lastCommittedConfig || previous, previous, value);
+        }
+        if (!_origWriteJSON(key, toWrite, retry)) {
           if (retry && field && !isMergingCloud && deferredWrites.has(key)) deferredWrites.get(key).track = true;
           return false;
         }
+        if (key === CFG_KEY && isRecord(toWrite)) {
+          if (isRecord(value) && toWrite !== value) syncObjectInPlace(value, toWrite);
+          if (isRecord(config) && value !== config) {
+            Object.assign(config, jsonCopy(toWrite));
+          }
+          lastCommittedConfig = jsonCopy(isRecord(config) ? config : toWrite);
+          if (!isMergingCloud && (Number(config?.lastOdo) || 0) !== prevInMemoryOdo) {
+            syncOdoUIFromCloud(prevInMemoryOdo);
+          }
+        }
         if (!isMergingCloud) {
-          if (field) trackSettingChanges(field, previous, value);
+          if (field) {
+            readFreshSyncSettings();
+            trackSettingChanges(field, previous, toWrite);
+          }
           if (field || [LOG_KEY, DAILY_FIXED_KEY, DAILY_TAX_KEY, LIVE_TRIPS_KEY, FUEL_LOG_KEY, META_KEY].includes(key)) {
             scheduleCloudSync();
           }
