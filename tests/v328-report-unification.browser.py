@@ -84,6 +84,7 @@ def inspect_pdf_pages(pdf_bytes, tag="doc"):
         page_size = (float(m_size.group(1)), float(m_size.group(2))) if m_size else (0.0, 0.0)
 
         page_texts = []
+        page_bboxes = []
         for pno in range(1, pages + 1):
             txt = subprocess.run(
                 ["pdftotext", "-f", str(pno), "-l", str(pno), "-layout", str(pdf_path), "-"],
@@ -92,6 +93,27 @@ def inspect_pdf_pages(pdf_bytes, tag="doc"):
                 check=True,
             ).stdout
             page_texts.append(txt)
+            bbox_xml = subprocess.run(
+                ["pdftotext", "-f", str(pno), "-l", str(pno), "-bbox", str(pdf_path), "-"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+            words = re.findall(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)</word>', bbox_xml)
+            ys_min = [float(w[1]) for w in words]
+            ys_max = [float(w[3]) for w in words]
+            bottom_stray = [
+                {"xMin": float(w[0]), "yMin": float(w[1]), "text": w[4]}
+                for w in words
+                if float(w[1]) > 780.0
+            ]
+            page_bboxes.append({
+                "page": pno,
+                "word_count": len(words),
+                "min_y": round(min(ys_min), 2) if ys_min else 999.0,
+                "max_y": round(max(ys_max), 2) if ys_max else 0.0,
+                "bottom_stray_words": bottom_stray,
+            })
 
         # Render every page to PNG via pdftoppm and verify non-blank & clean top/bottom edges
         prefix = tmp_path / tag
@@ -112,7 +134,19 @@ def inspect_pdf_pages(pdf_bytes, tag="doc"):
             top_strip = top_im.get_flattened_data() if hasattr(top_im, "get_flattened_data") else top_im.getdata()
             bot_strip = bot_im.get_flattened_data() if hasattr(bot_im, "get_flattened_data") else bot_im.getdata()
             edge_ink = sum(1 for r, g, b in list(top_strip) + list(bot_strip) if r < 230 or g < 230 or b < 230)
-            page_visuals.append({"page": idx, "size": (w, h), "non_white": non_white, "edge_ink": edge_ink})
+            # Also check 50px (~24pt) top & bottom outer margin bands for cross-page ascender bleed (e.g. stray Thai glyph)
+            top_band = img.crop((0, 0, w, 50))
+            bot_band = img.crop((0, h - 50, w, h))
+            tb_px = top_band.get_flattened_data() if hasattr(top_band, "get_flattened_data") else top_band.getdata()
+            bb_px = bot_band.get_flattened_data() if hasattr(bot_band, "get_flattened_data") else bot_band.getdata()
+            margin_bleed_ink = sum(1 for r, g, b in list(tb_px) + list(bb_px) if r < 235 or g < 235 or b < 235)
+            page_visuals.append({
+                "page": idx,
+                "size": (w, h),
+                "non_white": non_white,
+                "edge_ink": edge_ink,
+                "margin_bleed_ink": margin_bleed_ink,
+            })
             if ARTIFACT_DIR:
                 ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
                 img.save(ARTIFACT_DIR / f"{tag}-p{idx}.png")
@@ -121,6 +155,7 @@ def inspect_pdf_pages(pdf_bytes, tag="doc"):
             "pages": pages,
             "page_size": page_size,
             "page_texts": page_texts,
+            "page_bboxes": page_bboxes,
             "page_visuals": page_visuals,
         }
 
@@ -343,8 +378,9 @@ def main():
             dp_pdf = page.pdf(prefer_css_page_size=True, display_header_footer=False)
             dp_render = inspect_pdf_pages(dp_pdf, "v328-driver-main")
 
+            p1_box, p2_box = dp_render["page_bboxes"][0], dp_render["page_bboxes"][1]
             record(
-                "Driver PDF [Main Fixture] renders 2 clean A4 pages with Cozy Emerald Executive Summary (P1) & Tax Details (P2)",
+                "Driver PDF [Main Fixture] renders 2 clean A4 pages with Cozy Emerald Executive Summary (P1), balanced spacing & zero stray glyphs (P2 min_y >= 34pt)",
                 dp_info["h1"] == "Vroomi Driver · สรุปรายได้จากการขับรถ"
                 and dp_info["kpiCount"] == 4
                 and dp_info["hasWeeklySvg"]
@@ -354,8 +390,11 @@ def main():
                 and abs(dp_render["page_size"][0] - 595.28) < 2
                 and abs(dp_render["page_size"][1] - 841.89) < 2
                 and all(v["non_white"] > 5000 for v in dp_render["page_visuals"])
-                and all(v["edge_ink"] == 0 for v in dp_render["page_visuals"]),
-                f"pages={dp_render['pages']}, size={dp_render['page_size']}, visuals={dp_render['page_visuals']}",
+                and all(v["edge_ink"] == 0 for v in dp_render["page_visuals"])
+                and all(v["margin_bleed_ink"] == 0 for v in dp_render["page_visuals"])
+                and len(p1_box["bottom_stray_words"]) == 0
+                and p2_box["min_y"] >= 34.0,
+                f"pages={dp_render['pages']}, P1 max_y={p1_box['max_y']} stray={p1_box['bottom_stray_words']}, P2 min_y={p2_box['min_y']}, margin_bleed={[v['margin_bleed_ink'] for v in dp_render['page_visuals']]}",
             )
 
             p1_txt, p2_txt = dp_render["page_texts"][0], dp_render["page_texts"][1]
@@ -497,10 +536,14 @@ def main():
                 }""")
                 pdf = page.pdf(prefer_css_page_size=True, display_header_footer=False)
                 ren = inspect_pdf_pages(pdf, tag)
+                eb1, eb2 = ren["page_bboxes"][0], ren["page_bboxes"][1]
                 ok = (
                     ren["pages"] == 2
                     and all(v["non_white"] > 2000 for v in ren["page_visuals"])
                     and all(v["edge_ink"] == 0 for v in ren["page_visuals"])
+                    and all(v["margin_bleed_ink"] == 0 for v in ren["page_visuals"])
+                    and len(eb1["bottom_stray_words"]) == 0
+                    and eb2["min_y"] >= 34.0
                     and ("NaN" not in info["txt"])
                     and ("Infinity" not in info["txt"])
                     and len(errs) == 0
@@ -515,7 +558,11 @@ def main():
                     ok = ok and ("ครอบคลุมวันที่ 1–28" in info["svgText"]) and ("฿1,150" in info["svgText"])
                 elif label == "Feb 29 (Leap Year 2024)":
                     ok = ok and ("ครอบคลุมวันที่ 1–29" in info["svgText"]) and ("วันที่ 29" in info["svgText"]) and ("฿1,250" in info["svgText"])
-                record(f"Driver PDF Edge Case [{label}] renders cleanly without NaN/clamping/blank pages", ok, f"pages={ren['pages']}, lossPanel={info['hasLossPanel']}")
+                record(
+                    f"Driver PDF Edge Case [{label}] renders cleanly without NaN/clamping/blank pages/stray glyphs",
+                    ok,
+                    f"pages={ren['pages']}, P2_min_y={eb2['min_y']}, lossPanel={info['hasLossPanel']}",
+                )
                 ctx.close()
 
             # =================================================================
@@ -584,21 +631,38 @@ def main():
                                 };
                             });
                             const instFront = document.querySelector('.inst-flip-front');
-                            const instBg = getComputedStyle(instFront).backgroundImage + ' ' + getComputedStyle(instFront).backgroundColor;
+                            const instStyle = getComputedStyle(instFront);
+                            const insStyle = getComputedStyle(document.getElementById('insight-box'));
+                            const instBgColor = instStyle.backgroundColor;
+                            const instBorderColor = instStyle.borderTopColor;
+                            const insBgColor = insStyle.backgroundColor;
+                            const instBg = instStyle.backgroundImage + ' ' + instBgColor;
                             const instNoPurple = !instBg.includes('241, 239, 254') && !instBg.includes('39, 33, 61') && !instBg.includes('109, 92, 231');
                             const ratioTxt = document.getElementById('inst-ratio-lbl')?.textContent || '';
                             const statusTxt = document.getElementById('inst-status-left')?.textContent || '';
+                            const insightTxt = document.getElementById('insight-box')?.textContent || '';
                             const insNums = document.querySelectorAll('#insight-list .insight-num').length;
                             const insOverflow = document.getElementById('insight-box').scrollWidth > document.getElementById('insight-box').clientWidth + 2;
-                            return { docOverflow, btnChecks, instNoPurple, ratioTxt, statusTxt, insNums, insOverflow };
+                            return { docOverflow, btnChecks, instNoPurple, instBgColor, instBorderColor, insBgColor, ratioTxt, statusTxt, insightTxt, insNums, insOverflow };
                         }""")
+                        expected_inst_bg = {
+                            "light": ("rgb(246, 239, 221)", "rgb(217, 199, 155)"),
+                            "dark": ("rgb(41, 38, 28)", "rgb(117, 100, 60)"),
+                            "shield": ("rgb(38, 35, 27)", "rgb(99, 85, 53)"),
+                        }[theme]
                         ok = (
                             (not m["docOverflow"])
                             and all(b["h"] >= 44 and (not b["overflow"]) and b["iconOk"] and b["maxPhraseLines"] == 1 for b in m["btnChecks"])
                             and m["instNoPurple"]
+                            and (m["instBgColor"] == expected_inst_bg[0])
+                            and (m["instBorderColor"] == expected_inst_bg[1])
+                            and (m["instBgColor"] != m["insBgColor"])
                             and ("ถึงเป้าค่างวดแล้ว" in m["ratioTxt"])
                             and ("จ่ายครบแล้ว" not in m["ratioTxt"])
-                            and ("ไม่ใช่การยืนยันชำระเงิน" in m["statusTxt"])
+                            and ("ยังไม่ยืนยันการชำระจริง" in m["statusTxt"])
+                            and ("รายเดือนเดือน" not in m["statusTxt"])
+                            and ("ประมาณการค่าเสื่อมรถสะสม" in m["insightTxt"])
+                            and ("กันเงินค่าเสื่อมรถไว้แล้วทั้งหมด" not in m["insightTxt"])
                             and m["insNums"] >= 3
                             and (not m["insOverflow"])
                         )
@@ -614,7 +678,7 @@ def main():
                             )
 
             record(
-                "Summary UI 36/36 matrix (320/360/390/430px x sm/md/lg x Light/Dark/Eye Shield): zero mid-word break, >=44px targets, Cozy Emerald installment & scannable Insight",
+                "Summary UI 36/36 matrix (320/360/390/430px x sm/md/lg x Light/Dark/Eye Shield): zero mid-word break, >=44px targets, Muted Honey Gold installment & honest Insight",
                 matrix_pass == 36,
                 f"passed={matrix_pass}/36" + (f", failures={matrix_failures[:2]}" if matrix_failures else ""),
             )

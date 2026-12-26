@@ -235,6 +235,6 @@ test('V3.2.7+ Version consistency across index.html, guide.html (#video-top-badg
   assert.match(guideHtml, /<div class="vtb-title">รู้จัก Vroomi V3\.2\.8<\/div>/);
   assert.doesNotMatch(guideHtml, /V3\.2\.7/);
   assert.match(swJs, /const RELEASE = 'v3\.2\.8'/);
-  assert.match(swJs, /const BUILD_REV = 'v3\.2\.8-r1'/);
+  assert.match(swJs, /const BUILD_REV = 'v3\.2\.8-r2'/);
   assert.match(swJs, /LAZY_LIFE_PATHS[\s\S]*staticCache\.delete\(path\)/);
 });

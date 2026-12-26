@@ -1,5 +1,5 @@
 const RELEASE = 'v3.2.8';
-const BUILD_REV = 'v3.2.8-r1';
+const BUILD_REV = 'v3.2.8-r2';
 const SHELL_MARKER = '<meta name="vroomi-release" content="' + RELEASE + '">';
 const SHELL_CACHE = 'vroomi-shell-' + RELEASE;
 const STATIC_CACHE = 'vroomi-assets-' + RELEASE;

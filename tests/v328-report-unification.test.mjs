@@ -233,6 +233,16 @@ test('V3.2.8 CSS Scope Isolation (Driver PDF vs Life PDF) and Version Consistenc
   assert.match(lifeCss, /#life-print-sheet \.lp-table tbody tr:first-child\{break-before:avoid/);
   assert.doesNotMatch(lifeCss, /#plus-print-sheet/);
 
+  // Driver PDF Page 2 Thai-ascender bleed guard & Muted Honey Gold installment card tokens
+  assert.match(indexHtml, /#plus-print-sheet \.dp-page-break\{break-before:page;page-break-before:always;margin-top:0;padding-top:9pt\}/);
+  assert.match(indexHtml, /background: #F6EFDD !important;/);
+  assert.match(indexHtml, /border-color: #D9C79B !important;/);
+  assert.match(indexHtml, /background: #29261C !important;/);
+  assert.match(indexHtml, /border-color: #75643C !important;/);
+  assert.match(indexHtml, /color: #E4C88B !important;/);
+  assert.match(indexHtml, /ประมาณการค่าเสื่อมรถสะสม /);
+  assert.doesNotMatch(indexHtml, /กันเงินค่าเสื่อมรถไว้แล้วทั้งหมด/);
+
   // Version consistency V3.2.8 across index.html, guide.html (#video-top-badge), sw.js
   assert.match(indexHtml, /<meta name="vroomi-release" content="v3\.2\.8">/);
   assert.match(indexHtml, /id="vroomi-footer-version"[^>]*>V3\.2\.8</);
@@ -240,6 +250,6 @@ test('V3.2.8 CSS Scope Isolation (Driver PDF vs Life PDF) and Version Consistenc
   assert.match(guideHtml, /<div class="vtb-title">รู้จัก Vroomi V3\.2\.8<\/div>/);
   assert.doesNotMatch(guideHtml, /V3\.2\.7/);
   assert.match(swJs, /const RELEASE = 'v3\.2\.8'/);
-  assert.match(swJs, /const BUILD_REV = 'v3\.2\.8-r1'/);
+  assert.match(swJs, /const BUILD_REV = 'v3\.2\.8-r2'/);
   assert.match(swJs, /const PREVIOUS_RELEASE = 'v3\.2\.7'/);
 });
