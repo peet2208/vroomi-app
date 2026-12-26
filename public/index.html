@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="vroomi-release" content="v3.2.8">
+  <meta name="vroomi-release" content="v3.2.9">
   <!-- VROOMI_CLIENT: trust003-v2 -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-p7bJqxvrtttFygW8D6CZJxen6VzSzqpFkJKIeooXbiA=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-SHnQZBLiXPWJKc0mb71UeXgP32omnUM2m8F50LR6TJs=' 'sha256-vvCui2YbdZuMLJzy36/dXV3IpHYT+xlLaGgCwBUzmyg=' 'sha256-Skbvn6+9PjQsVO3U7xleEKpfJz1AVjyy4lpXj7yRZ1Y=' 'sha256-vu+hjo2jFAvkuWk3dIQTNeHyNshgkBOry6tqoApsvAs=' 'sha256-cfXpmdnKNmyC99QWat0cXMBIsDU/n5e7i6LWQf1Xsf4=' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
   <title>Vroomi — สมุดจดยอดคนขับ</title>
   <link rel="canonical" href="https://vroomi.app/">
   <link id="life-fonts" rel="stylesheet" disabled referrerpolicy="no-referrer"
@@ -2718,10 +2718,12 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.24);
       color: #f3ede3;
     }
-    .vroomi-odo-sync-btn {
+    .vroomi-odo-sync-btn:not(.hidden) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+    }
+    .vroomi-odo-sync-btn {
       min-height: 44px;
       padding: 0.5rem 0.75rem;
       border-radius: 0.75rem;
@@ -2738,6 +2740,67 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       background: #1b362a;
       color: #d7f5e5;
       border-color: #52ad82;
+    }
+    .vroomi-bill-cam-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      max-height: 54vh;
+      border-radius: 1.125rem;
+      overflow: hidden;
+      background: #141210;
+      border: 1px solid var(--border-warm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #bill-cam-video,
+    #bill-cam-preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      filter: none !important;
+    }
+    .vroomi-bill-cam-btn-pri:not(.hidden),
+    .vroomi-bill-cam-btn-sec:not(.hidden) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .vroomi-bill-cam-btn-pri {
+      min-height: 44px;
+      padding: 0.625rem 0.875rem;
+      border-radius: 0.875rem;
+      font-size: 0.875rem;
+      font-weight: 700;
+      background: #276348;
+      color: #ffffff;
+      border: 1px solid #1f503a;
+      cursor: pointer;
+    }
+    .vroomi-bill-cam-btn-sec {
+      min-height: 44px;
+      padding: 0.625rem 0.875rem;
+      border-radius: 0.875rem;
+      font-size: 0.875rem;
+      font-weight: 700;
+      background: var(--bg-cream);
+      color: var(--ink-main);
+      border: 1px solid var(--border-warm);
+      cursor: pointer;
+    }
+    body.dark-mode .vroomi-bill-cam-btn-pri,
+    body.dark-mode.eye-shield-on .vroomi-bill-cam-btn-pri {
+      background: #1b362a;
+      color: #d7f5e5;
+      border-color: #52ad82;
+    }
+    body.dark-mode .vroomi-bill-cam-btn-sec,
+    body.dark-mode.eye-shield-on .vroomi-bill-cam-btn-sec {
+      background: #24201c;
+      color: #f3ede3;
+      border-color: #413a33;
     }
     .vroomi-p1-modal-sheet {
       background: var(--card-bg);
@@ -5724,7 +5787,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       <span aria-hidden="true">·</span>
       <a href="https://vroomi.app/privacy" class="hover:underline">นโยบายความเป็นส่วนตัว</a>
       <span aria-hidden="true">•</span>
-      <span id="vroomi-footer-version" class="tabular">V3.2.8</span>
+      <span id="vroomi-footer-version" class="tabular">V3.2.9</span>
     </footer>
   </div>
 
@@ -6792,7 +6855,8 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         'vroomi_meta_v1', 'vroomi_carcare_v1', 'vroomi_sos_v1', 'vroomi_dark_mode_v1',
         'vroomi_daily_tax_v1', 'vroomi_live_trips_v1', 'vroomi_fuel_logs_v1',
         'vroomi_midday_sub_v1', 'vroomi_shift_timer_v1', 'vroomi_tip_draft_v1',
-        'vroomi_wear_recovery_v1', 'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2', 'vroomi_smart_enabled_v1'
+        'vroomi_wear_recovery_v1', 'vroomi_lpg_station_v1', 'vroomi_theme_override_v1', 'vroomi_sync_settings_v2', 'vroomi_shift_form_v2', 'vroomi_smart_enabled_v1',
+        'vroomi_fuel_form_draft_v1', 'vroomi_ai_scan_draft_v1', 'vroomi_shift_edit_draft_v1'
       ]);
       function accountScope(sub,generation=null) {
         if(typeof sub!=='string'||!sub.length)return null;
@@ -6816,6 +6880,20 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         return Boolean(info && info.loggedIn === true && accountScope(info.user && info.user.sub,info.user && info.user.generation) === scope);
       }
       // END TRUST003 STORAGE HELPERS
+      const SESSION_DRAFT_KEYS = [
+        'vroomi_shift_form_v2',
+        'vroomi_fuel_form_draft_v1',
+        'vroomi_ai_scan_draft_v1',
+        'vroomi_shift_edit_draft_v1'
+      ];
+      let stopBillCameraStreamFn = null;
+      function clearAllSessionDrafts(targetScope) {
+        let ok = true;
+        for (const key of SESSION_DRAFT_KEYS) {
+          try { sessionStorage.removeItem(workspaceKey(targetScope, key)); } catch { ok = false; }
+        }
+        return ok;
+      }
       function safeGet(key) {
         try { return localStorage.getItem(key); } catch { return null; }
       }
@@ -6877,6 +6955,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         syncReady = false;
         syncEpoch++;
         if (syncController) syncController.abort();
+        if (typeof stopBillCameraStreamFn === 'function') stopBillCameraStreamFn();
         document.body.style.visibility = 'hidden';
         window.location.reload();
       }
@@ -11101,6 +11180,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         const wasEditing = Boolean(editingId);
         editingId = null;
         editingShiftCtx = null;
+        if (typeof clearShiftEditDraft === 'function') clearShiftEditDraft();
         pendingTripIds = [];
         dualShiftOverride = 'blend';
         document.querySelectorAll('.dual-ov-chip').forEach((b) => b.classList.toggle('active', b.getAttribute('data-dual-ov') === 'blend'));
@@ -18259,6 +18339,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (flPriceEditRow) flPriceEditRow.classList.add('hidden');
           if (inpFlBaht) inpFlBaht.value = '';
           if (inpFlOdo) inpFlOdo.value = '';
+          if (typeof clearFuelFormDraft === 'function') clearFuelFormDraft();
           renderFuelLogbook();
         });
       }
@@ -19143,6 +19224,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (response.status === 401 || response.status === 409) { invalidateWorkspace(); return; }
           if (!response.ok || !(await response.json()).ok) throw Error('logout_unconfirmed');
           if (!workspaceActive() || currentCloudOwner() !== owner) return;
+          clearAllSessionDrafts(scope);
           safeSet(TRUST_ACTIVE, 'guest');
           invalidateWorkspace();
         } catch {
@@ -19214,11 +19296,11 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           try { sessionStorage.removeItem(pendingEditsKey); } catch { cleanupOK=false; }
           if(safeGet(TRUST_ACTIVE)===ownerScope && !safeSet(TRUST_ACTIVE,'guest'))cleanupOK=false;
           workspaceInvalid=true;syncReady=false;cloudUser=null;
-          try { sessionStorage.removeItem(workspaceKey(ownerScope, SHIFT_DRAFT_KEY)); } catch { cleanupOK=false; }
+          if (!clearAllSessionDrafts(ownerScope)) cleanupOK=false;
           try { localStorage.removeItem(firstLogDismissKey); } catch { cleanupOK=false; }
           for(const key of accountDeletionKeys(ownerScope,TRUST_PERSONAL_KEYS)){
             try{localStorage.removeItem(key);localStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
-            try{sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
+            try{sessionStorage.removeItem(key);sessionStorage.removeItem(key+'_corrupt_backup');}catch{cleanupOK=false;}
           }
           deleteStatus.textContent=cleanupOK?'ลบบัญชีบน Cloud เรียบร้อยแล้ว':'ลบบัญชีบน Cloud แล้ว แต่ล้างข้อมูลในเครื่องไม่ครบ กรุณาตรวจสอบพื้นที่จัดเก็บเบราว์เซอร์';
           // Shared legacy/guest sources and their claims stay quarantined; never clear unrelated storage.
@@ -22210,6 +22292,14 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       });
 
       const SHIFT_DRAFT_KEY = 'vroomi_shift_form_v2';
+      const FUEL_DRAFT_KEY = 'vroomi_fuel_form_draft_v1';
+      const AI_SCAN_DRAFT_KEY = 'vroomi_ai_scan_draft_v1';
+      const SHIFT_EDIT_DRAFT_KEY = 'vroomi_shift_edit_draft_v1';
+      const DRAFT_RECOVERY_TTL_MS = 30 * 60 * 1000;
+      const DRAFT_RECOVERED_MSG = 'ข้อมูลที่กรอกไว้ยังอยู่ครับ กรุณาถ่ายรูปอีกครั้งหรือเลือกรูปจากเครื่อง';
+      let draftRecoveredOnBoot = false;
+      let writeAiScanDraftFn = null;
+      let restoreAiScanDraftFn = null;
       const SHIFT_INPUTS = ['inp-payout', 'inp-km', 'inp-bill', 'inp-bill-km', 'inp-bill-gas',
         'inp-bill-petrol', 'inp-note', 'inp-tip', 'inp-eff-override', 'inp-hours', 'inp-mins',
         'inp-odo-start', 'inp-odo-end', 'inp-trip-amt', 'inp-quick-amt', 'inp-quick-custom-lbl',
@@ -22217,6 +22307,122 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       let draftWorkDate = '';
       let userPickedDate = false;
       let refreshingDate = false;
+
+      function isFreshDraftRecord(draft) {
+        if (!isRecord(draft)) return false;
+        if (draft.scope && draft.scope !== scope) return false;
+        if (draft.savedAt !== undefined) {
+          const age = Date.now() - Number(draft.savedAt);
+          if (!Number.isFinite(age) || age < 0 || age > DRAFT_RECOVERY_TTL_MS) return false;
+        }
+        return true;
+      }
+
+      function clearShiftEditDraft() {
+        try { sessionStorage.removeItem(workspaceKey(scope, SHIFT_EDIT_DRAFT_KEY)); } catch {}
+      }
+
+      function readShiftEditDraft() {
+        try {
+          const raw = sessionStorage.getItem(workspaceKey(scope, SHIFT_EDIT_DRAFT_KEY));
+          if (!raw) return null;
+          const draft = JSON.parse(raw);
+          if (!isFreshDraftRecord(draft) || draft.editingId == null || !isBackupDate(draft.date)) {
+            clearShiftEditDraft();
+            return null;
+          }
+          return draft;
+        } catch {
+          clearShiftEditDraft();
+          return null;
+        }
+      }
+
+      function clearFuelFormDraft() {
+        try { sessionStorage.removeItem(workspaceKey(scope, FUEL_DRAFT_KEY)); } catch {}
+      }
+
+      function readFuelFormDraft() {
+        try {
+          const raw = sessionStorage.getItem(workspaceKey(scope, FUEL_DRAFT_KEY));
+          if (!raw) return null;
+          const draft = JSON.parse(raw);
+          if (!isFreshDraftRecord(draft) || !draft.open) {
+            clearFuelFormDraft();
+            return null;
+          }
+          return draft;
+        } catch {
+          clearFuelFormDraft();
+          return null;
+        }
+      }
+
+      function writeFuelFormDraft(forceKeep = false) {
+        if (!workspaceActive()) return false;
+        try {
+          const hasValues = Boolean(
+            flEditing
+            || (inpFlBaht?.value && String(inpFlBaht.value).trim() !== '')
+            || (inpFlOdo?.value && String(inpFlOdo.value).trim() !== '')
+            || flPriceEdited
+            || forceKeep
+          );
+          if (!flFormOpen || !hasValues) {
+            clearFuelFormDraft();
+            return true;
+          }
+          const payload = {
+            version: 1,
+            scope,
+            savedAt: Date.now(),
+            open: true,
+            date: flDate?.value || '',
+            brand: flBrand || '',
+            baht: inpFlBaht?.value || '',
+            price: inpFlPrice?.value || '',
+            priceEdited: Boolean(flPriceEdited),
+            odo: inpFlOdo?.value || '',
+            fullTank: Boolean(flFullTank),
+            dualKind: flDualKind === 'petrol' ? 'petrol' : 'main',
+            editingId: flEditing ? flEditing.id : null,
+            editingUpdatedAt: flEditing ? (Number(flEditing.updatedAt) || Number(flEditing.id) || 0) : null
+          };
+          const serialized = JSON.stringify(payload);
+          sessionStorage.setItem(workspaceKey(scope, FUEL_DRAFT_KEY), serialized);
+          return sessionStorage.getItem(workspaceKey(scope, FUEL_DRAFT_KEY)) === serialized;
+        } catch { return false; }
+      }
+
+      function restoreFuelFormDraft() {
+        const draft = readFuelFormDraft();
+        if (!draft) return false;
+        if (draft.editingId != null) {
+          const target = fuelLogs.find((r) => String(r.id) === String(draft.editingId));
+          const targetVer = target ? (Number(target.updatedAt) || Number(target.id) || 0) : null;
+          if (!target || targetVer !== Number(draft.editingUpdatedAt)) {
+            clearFuelFormDraft();
+            return false;
+          }
+          flEditing = { ...target };
+        } else {
+          flEditing = null;
+        }
+        flFormOpen = true;
+        flBrand = typeof draft.brand === 'string' ? draft.brand : flBrand;
+        flDualKind = draft.dualKind === 'petrol' ? 'petrol' : 'main';
+        flFullTank = draft.fullTank !== false;
+        flPriceEdited = Boolean(draft.priceEdited);
+        if (flDate && isBackupDate(draft.date)) flDate.value = draft.date;
+        if (inpFlBaht && typeof draft.baht === 'string') inpFlBaht.value = draft.baht;
+        if (inpFlOdo && typeof draft.odo === 'string') inpFlOdo.value = draft.odo;
+        if (inpFlPrice && typeof draft.price === 'string' && draft.price !== '') inpFlPrice.value = draft.price;
+        if (flPriceEditRow) flPriceEditRow.classList.toggle('hidden', !flPriceEdited);
+        navigateToVehicleSubTool('fuellog');
+        renderFuelLogbook();
+        draftRecoveredOnBoot = true;
+        return true;
+      }
 
       function shiftHasInput() {
         return shiftTimerState.status !== 'idle' || hasShiftValues();
@@ -22312,6 +22518,10 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         try {
           if (shiftTimerState.shiftId && shiftTimerState.draft) return jsonCopy(shiftTimerState.draft);
           const draft = JSON.parse(sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)));
+          if (!isFreshDraftRecord(draft)) {
+            sessionStorage.removeItem(workspaceKey(scope, SHIFT_DRAFT_KEY));
+            return null;
+          }
           if (draft?.smartId && draft.smartId !== shiftTimerState.shiftId) return null;
           return isRecord(draft) && isBackupDate(draft.date) ? draft : null;
         } catch { return null; }
@@ -22330,7 +22540,28 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       }
 
       function writeShiftDraft() {
-        if (editingId || !workspaceActive()) return false;
+        if (!workspaceActive()) return false;
+        if (editingId) {
+          try {
+            const original = logs.find((r) => r.id === editingId);
+            if (!original) {
+              clearShiftEditDraft();
+              return false;
+            }
+            const editPayload = {
+              ...captureShiftDraft(),
+              version: 1,
+              scope,
+              savedAt: Date.now(),
+              editingId: original.id,
+              editingVersion: Number(original.updatedAt) || Number(original.id) || 0,
+              tipDraftBeforeEdit: tipDraftBeforeEdit ? jsonCopy(tipDraftBeforeEdit) : null
+            };
+            const serialized = JSON.stringify(editPayload);
+            sessionStorage.setItem(workspaceKey(scope, SHIFT_EDIT_DRAFT_KEY), serialized);
+            return sessionStorage.getItem(workspaceKey(scope, SHIFT_EDIT_DRAFT_KEY)) === serialized;
+          } catch { return false; }
+        }
         if (exampleDraft) return true; // The real draft was saved before entering preview.
         try {
           if (!shiftHasInput() && (!inpOdoStart?.value || inpOdoStart.value === String(config.lastOdo))) {
@@ -22347,7 +22578,8 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             }
             data.smartId=shiftTimerState.shiftId;
           }
-          const draft = JSON.stringify(data);
+          const sessionPayload = { ...data, scope, savedAt: Date.now() };
+          const draft = JSON.stringify(sessionPayload);
           sessionStorage.setItem(workspaceKey(scope, SHIFT_DRAFT_KEY), draft);
           return sessionStorage.getItem(workspaceKey(scope, SHIFT_DRAFT_KEY)) === draft;
         } catch { return false; }
@@ -22370,39 +22602,81 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         el.inpDate.value = draft?.date || preferWorkDate();
         draftWorkDate = todayISO();
         loadTipsForDate(el.inpDate.value);
-        if (!draft) return;
-        if (typeof draft.tripSelectedPlat === 'string') tripSelectedPlat = draft.tripSelectedPlat;
-        if (typeof draft.quickSelectedCat === 'string') quickSelectedCat = draft.quickSelectedCat;
-        setEntryMode(draft.entryMode === 'bill' ? 'bill' : 'auto');
-        setEntryKind(draft.entryKind === 'quick' ? 'quick' : 'shift');
-        if (draft.entryKind === 'quick') setMiddaySubMode(draft.middaySubMode === 'exp' ? 'exp' : 'trip');
-        for (const id of SHIFT_INPUTS) {
-          const input = document.getElementById(id);
-          if (input && typeof draft.values?.[id] === 'string') input.value = draft.values[id];
+        if (draft) {
+          if (typeof draft.tripSelectedPlat === 'string') tripSelectedPlat = draft.tripSelectedPlat;
+          if (typeof draft.quickSelectedCat === 'string') quickSelectedCat = draft.quickSelectedCat;
+          setEntryMode(draft.entryMode === 'bill' ? 'bill' : 'auto');
+          setEntryKind(draft.entryKind === 'quick' ? 'quick' : 'shift');
+          if (draft.entryKind === 'quick') setMiddaySubMode(draft.middaySubMode === 'exp' ? 'exp' : 'trip');
+          for (const id of SHIFT_INPUTS) {
+            const input = document.getElementById(id);
+            if (input && typeof draft.values?.[id] === 'string') input.value = draft.values[id];
+          }
+          if (draft.odoOpen) setOdoDrawerOpen(true, false);
+          selectedPlatform = String(draft.selectedPlatform || '');
+          if (Array.isArray(draft.extraExpenses)) extraExpenses = draft.extraExpenses;
+          pendingTripIds = Array.isArray(draft.pendingTripIds) ? draft.pendingTripIds : [];
+          dualShiftOverride = ['gas', 'petrol'].includes(draft.dualShiftOverride) ? draft.dualShiftOverride : 'blend';
+          document.querySelectorAll('.dual-ov-chip').forEach((btn) =>
+            btn.classList.toggle('active', btn.dataset.dualOv === dualShiftOverride));
+          if (Array.isArray(draft.tipItems)) setTipJarItems(draft.tipItems, false);
+          const hasDraftTip = Boolean(getTipJarItems().length || document.getElementById('inp-tip')?.value);
+          if (hasDraftTip) {
+            document.getElementById('tip-drawer')?.classList.remove('hidden');
+            document.getElementById('btn-toggle-tip')?.setAttribute('aria-expanded', 'true');
+            const dTipChev = document.getElementById('tip-chev');
+            if (dTipChev) dTipChev.textContent = '▴';
+          }
+          const hasDraftExtra = Boolean(extraExpenses.length);
+          el.extraWrap.classList.toggle('hidden', !hasDraftExtra);
+          if (el.extraArrow) el.extraArrow.textContent = hasDraftExtra ? '−' : '+';
+          document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', String(hasDraftExtra));
+          setDurationDrawerOpen(Boolean(document.getElementById('inp-eff-override')?.value));
+          renderExpenseRows();
+          renderPlatformChips();
+          updateOptionalSummaries();
         }
-        if (draft.odoOpen) setOdoDrawerOpen(true, false);
-        selectedPlatform = String(draft.selectedPlatform || '');
-        if (Array.isArray(draft.extraExpenses)) extraExpenses = draft.extraExpenses;
-        pendingTripIds = Array.isArray(draft.pendingTripIds) ? draft.pendingTripIds : [];
-        dualShiftOverride = ['gas', 'petrol'].includes(draft.dualShiftOverride) ? draft.dualShiftOverride : 'blend';
-        document.querySelectorAll('.dual-ov-chip').forEach((btn) =>
-          btn.classList.toggle('active', btn.dataset.dualOv === dualShiftOverride));
-        if (Array.isArray(draft.tipItems)) setTipJarItems(draft.tipItems, false);
-        const hasDraftTip = Boolean(getTipJarItems().length || document.getElementById('inp-tip')?.value);
-        if (hasDraftTip) {
-          document.getElementById('tip-drawer')?.classList.remove('hidden');
-          document.getElementById('btn-toggle-tip')?.setAttribute('aria-expanded', 'true');
-          const dTipChev = document.getElementById('tip-chev');
-          if (dTipChev) dTipChev.textContent = '▴';
+        const editDraft = readShiftEditDraft();
+        if (editDraft) {
+          const original = logs.find((r) => String(r.id) === String(editDraft.editingId));
+          const origVer = original ? (Number(original.updatedAt) || Number(original.id) || 0) : null;
+          if (!original || origVer !== Number(editDraft.editingVersion)) {
+            clearShiftEditDraft();
+            return;
+          }
+          startEditRecord(original);
+          if (isRecord(editDraft.tipDraftBeforeEdit)) tipDraftBeforeEdit = jsonCopy(editDraft.tipDraftBeforeEdit);
+          el.inpDate.value = editDraft.date;
+          setEntryMode(editDraft.entryMode === 'bill' ? 'bill' : 'auto');
+          for (const id of SHIFT_INPUTS) {
+            const input = document.getElementById(id);
+            if (input && typeof editDraft.values?.[id] === 'string') input.value = editDraft.values[id];
+          }
+          if (editDraft.odoOpen) setOdoDrawerOpen(true, false);
+          selectedPlatform = String(editDraft.selectedPlatform || '');
+          if (Array.isArray(editDraft.extraExpenses)) extraExpenses = editDraft.extraExpenses;
+          dualShiftOverride = ['gas', 'petrol'].includes(editDraft.dualShiftOverride) ? editDraft.dualShiftOverride : 'blend';
+          document.querySelectorAll('.dual-ov-chip').forEach((btn) =>
+            btn.classList.toggle('active', btn.dataset.dualOv === dualShiftOverride));
+          if (Array.isArray(editDraft.tipItems)) setTipJarItems(editDraft.tipItems, false);
+          const hasEditDraftTip = Boolean(getTipJarItems().length || document.getElementById('inp-tip')?.value);
+          if (hasEditDraftTip) {
+            document.getElementById('tip-drawer')?.classList.remove('hidden');
+            document.getElementById('btn-toggle-tip')?.setAttribute('aria-expanded', 'true');
+            const dTipChev = document.getElementById('tip-chev');
+            if (dTipChev) dTipChev.textContent = '▴';
+          }
+          const hasEditDraftExtra = Boolean(extraExpenses.length);
+          el.extraWrap.classList.toggle('hidden', !hasEditDraftExtra);
+          if (el.extraArrow) el.extraArrow.textContent = hasEditDraftExtra ? '−' : '+';
+          document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', String(hasEditDraftExtra));
+          setDurationDrawerOpen(Boolean(document.getElementById('inp-eff-override')?.value || el.inpHours?.value || el.inpMins?.value));
+          renderExpenseRows();
+          renderPlatformChips();
+          updateOptionalSummaries();
+          window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
+          draftRecoveredOnBoot = true;
         }
-        const hasDraftExtra = Boolean(extraExpenses.length);
-        el.extraWrap.classList.toggle('hidden', !hasDraftExtra);
-        if (el.extraArrow) el.extraArrow.textContent = hasDraftExtra ? '−' : '+';
-        document.getElementById('btn-toggle-extra')?.setAttribute('aria-expanded', String(hasDraftExtra));
-        setDurationDrawerOpen(Boolean(document.getElementById('inp-eff-override')?.value));
-        renderExpenseRows();
-        renderPlatformChips();
-        updateOptionalSummaries();
       }
 
       function refreshBangkokDay() {
@@ -22770,11 +23044,18 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           window.__VROOMI_SYNC_DATE_TRIGGERS__?.();
         } else { shiftTimerState=next; renderShiftTimerUI(); }
       });
+      const flushAllFormDrafts = () => {
+        writeShiftDraft();
+        writeFuelFormDraft();
+        if (typeof writeAiScanDraftFn === 'function') writeAiScanDraftFn();
+      };
       ['input', 'change', 'click'].forEach((event) => document.getElementById('view-today')
         ?.addEventListener(event, () => queueMicrotask(writeShiftDraft)));
-      window.addEventListener('pagehide', writeShiftDraft);
+      ['input', 'change', 'click'].forEach((event) => document.getElementById('fl-form-wrap')
+        ?.addEventListener(event, () => queueMicrotask(() => writeFuelFormDraft())));
+      window.addEventListener('pagehide', flushAllFormDrafts);
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) writeShiftDraft();
+        if (document.hidden) flushAllFormDrafts();
         else refreshBangkokDay();
       });
       setInterval(refreshBangkokDay, 30_000);
@@ -22792,12 +23073,20 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
         if (launchParams.has('action')) openFuelEntry();
         else navigateToVehicleSubTool('fuellog');
       }
+      restoreFuelFormDraft();
       checkInAppBrowser();
       fetchLiveOilPrices();
       initCloudSync();
       let openAiScanModalFn = null;
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPlusPhase1);
-      else initPlusPhase1();
+      const runPlusBoot = () => {
+        initPlusPhase1();
+        if (draftRecoveredOnBoot) {
+          draftRecoveredOnBoot = false;
+          showToast(DRAFT_RECOVERED_MSG);
+        }
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runPlusBoot);
+      else runPlusBoot();
 
       // ==========================================
       // VROOMI PLUS PHASE 1: CASH QUICK ADD + MULTI-IMAGE AI SCAN + THAI VOICE
@@ -23217,7 +23506,92 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           return 'eligible';
         }
 
+        const SCAN_MAX_IMAGES = 4;
+        const SCAN_MAX_IMAGE_BYTES = 1_200_000;
+        const SCAN_MAX_TOTAL_BYTES = 4_500_000;
+        const SCAN_MAX_DIM = 1600;
+        const SCAN_JPEG_QUALITY = 0.88;
         const scanState = { mode: 'income', busy: false, applying: false, sessionId: 0, items: [] };
+
+        const AI_SCAN_DRAFT_ALLOWED_FIELDS = [
+          'ok', 'error', 'message', 'documentType', 'documentTypeLabel', 'confidence', 'confidenceLabel',
+          'eligibility', 'canSelect', 'includeByDefault', 'selected', 'platform', 'amountSatang', 'amountLabel',
+          'grossAmountSatang', 'platformFeeSatang', 'withholdingTaxSatang', 'deductionsSatang',
+          'tipSatang', 'tipIncluded', 'campaignSatang', 'campaignIncluded', 'splitTips',
+          'periodStart', 'periodEnd', 'periodType', 'duplicateStatus', 'duplicateNote', 'imageHash',
+          'blockedReason', 'energyFamily', 'stationName', 'stationBrand', 'receiptDate',
+          'totalSatang', 'quantity', 'unit', 'unitPrice', 'fuelSubtype', 'parkingFeeSatang', 'idleFeeSatang'
+        ];
+
+        function sanitizeScanItemForDraft(item) {
+          if (!isRecord(item)) return null;
+          const clean = {};
+          for (const key of AI_SCAN_DRAFT_ALLOWED_FIELDS) {
+            if (Object.hasOwn(item, key) && item[key] !== undefined) {
+              const val = item[key];
+              if (typeof val === 'string' && (/^data:image\//i.test(val) || val.length > 500)) continue;
+              clean[key] = val;
+            }
+          }
+          if (Array.isArray(item.warnings)) {
+            clean.warnings = item.warnings.slice(0, 12).map((w) => {
+              if (typeof w === 'string') return w.slice(0, 240);
+              if (isRecord(w)) {
+                return {
+                  ...(typeof w.code === 'string' ? { code: w.code.slice(0, 48) } : {}),
+                  ...(typeof w.text === 'string' ? { text: w.text.slice(0, 240) } : {})
+                };
+              }
+              return null;
+            }).filter(Boolean);
+          }
+          return clean;
+        }
+
+        function clearAiScanDraft() {
+          try { sessionStorage.removeItem(workspaceKey(scope, AI_SCAN_DRAFT_KEY)); } catch {}
+        }
+
+        function writeAiScanDraft() {
+          if (!workspaceActive()) return false;
+          try {
+            const modalOpen = Boolean(scanModal && !scanModal.classList.contains('hidden'));
+            if (!modalOpen) {
+              clearAiScanDraft();
+              return true;
+            }
+            const safeItems = scanState.items.map(sanitizeScanItemForDraft).filter(Boolean);
+            const payload = {
+              version: 1,
+              scope,
+              savedAt: Date.now(),
+              mode: scanState.mode === 'energy' ? 'energy' : 'income',
+              open: true,
+              maskPii: maskPiiCheckbox ? Boolean(maskPiiCheckbox.checked) : true,
+              items: safeItems
+            };
+            const serialized = JSON.stringify(payload);
+            sessionStorage.setItem(workspaceKey(scope, AI_SCAN_DRAFT_KEY), serialized);
+            return sessionStorage.getItem(workspaceKey(scope, AI_SCAN_DRAFT_KEY)) === serialized;
+          } catch { return false; }
+        }
+        writeAiScanDraftFn = writeAiScanDraft;
+
+        function readAiScanDraft() {
+          try {
+            const raw = sessionStorage.getItem(workspaceKey(scope, AI_SCAN_DRAFT_KEY));
+            if (!raw) return null;
+            const draft = JSON.parse(raw);
+            if (!isFreshDraftRecord(draft) || !draft.open) {
+              clearAiScanDraft();
+              return null;
+            }
+            return draft;
+          } catch {
+            clearAiScanDraft();
+            return null;
+          }
+        }
 
         function setScanStatus(msg, kind = 'info') {
           if (!scanStatus) return;
@@ -23237,19 +23611,22 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (btnScanMore) btnScanMore.disabled = disabled;
         }
 
+        let closeBillCameraModalFn = null;
         function closeAiScanModal() {
+          if (typeof closeBillCameraModalFn === 'function') closeBillCameraModalFn();
           scanState.sessionId += 1;
           scanState.busy = false;
           scanState.applying = false;
           setScanInputsDisabled(false);
           scanModal?.classList.add('hidden');
+          clearAiScanDraft();
         }
 
-        function openAiScanModal(mode = 'income') {
+        function openAiScanModal(mode = 'income', opts = {}) {
           if (!PLUS_PREVIEW || !scanModal) return;
           scanState.sessionId += 1;
           scanState.mode = mode === 'energy' ? 'energy' : 'income';
-          scanState.items = [];
+          scanState.items = Array.isArray(opts.restoredItems) ? opts.restoredItems : [];
           scanState.busy = false;
           scanState.applying = false;
           setScanInputsDisabled(false);
@@ -23273,8 +23650,61 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
               : 'ยืนยันบวกเข้าฟอร์ม';
           }
           scanModal.classList.remove('hidden');
+          if (scanState.mode === 'energy') writeFuelFormDraft(true);
+          writeAiScanDraft();
         }
         openAiScanModalFn = openAiScanModal;
+
+        function base64DecodedBytes(b64) {
+          const s = String(b64 || '');
+          if (!s) return 0;
+          const pad = s.endsWith('==') ? 2 : (s.endsWith('=') ? 1 : 0);
+          return Math.max(0, Math.floor((s.length * 3) / 4) - pad);
+        }
+
+        function encodeCanvasToScanImage(sourceEl, srcW, srcH, maskPii, originalName = 'image.jpg') {
+          let w = Number(srcW) || 0;
+          let h = Number(srcH) || 0;
+          if (!(w > 0 && h > 0)) {
+            return { ok: false, error: 'canvas_failed', message: 'เตรียมภาพไม่สำเร็จ กรุณาลองใหม่หรือกรอกเอง' };
+          }
+          if (w > SCAN_MAX_DIM || h > SCAN_MAX_DIM) {
+            const scale = SCAN_MAX_DIM / Math.max(w, h);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            return { ok: false, error: 'canvas_failed', message: 'เตรียมภาพไม่สำเร็จ กรุณาลองใหม่หรือกรอกเอง' };
+          }
+          // Re-encoding via Canvas automatically strips EXIF metadata and never captures DOM overlays like Eye Shield.
+          ctx.drawImage(sourceEl, 0, 0, w, h);
+          if (maskPii) {
+            // Gently mask top 6% status bar and bottom 5% navigation bar to reduce PII leakage
+            ctx.fillStyle = '#2e261f';
+            ctx.fillRect(0, 0, w, Math.round(h * 0.06));
+            ctx.fillRect(0, Math.round(h * 0.95), w, Math.round(h * 0.05));
+          }
+          let dataUrl = '';
+          let base64 = '';
+          let byteLength = 0;
+          for (const q of [SCAN_JPEG_QUALITY, 0.78, 0.68]) {
+            dataUrl = canvas.toDataURL('image/jpeg', q);
+            base64 = dataUrl.split(',')[1] || '';
+            byteLength = base64DecodedBytes(base64);
+            if (byteLength > 0 && byteLength <= SCAN_MAX_IMAGE_BYTES) break;
+          }
+          if (!base64 || byteLength <= 0) {
+            return { ok: false, error: 'canvas_failed', message: 'เตรียมภาพไม่สำเร็จ กรุณาลองใหม่หรือกรอกเอง' };
+          }
+          if (byteLength > SCAN_MAX_IMAGE_BYTES) {
+            return { ok: false, error: 'image_too_large', message: 'ภาพมีขนาดใหญ่เกิน 1.2MB กรุณาลองถ่ายใหม่หรือเลือกภาพที่เล็กลง' };
+          }
+          return { ok: true, mimeType: 'image/jpeg', dataBase64: base64, byteLength, originalName };
+        }
 
         async function prepareImageForScan(file, maskPii) {
           const nameLower = String(file.name || '').toLowerCase();
@@ -23300,29 +23730,13 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
                 i.onerror = () => reject(new Error('decode_failed'));
                 i.src = url;
               });
-              const maxDim = 1600;
-              let w = img.naturalWidth || img.width;
-              let h = img.naturalHeight || img.height;
-              if (w > maxDim || h > maxDim) {
-                const scale = maxDim / Math.max(w, h);
-                w = Math.max(1, Math.round(w * scale));
-                h = Math.max(1, Math.round(h * scale));
-              }
-              const canvas = document.createElement('canvas');
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext('2d');
-              // Re-encoding via Canvas automatically strips EXIF metadata
-              ctx.drawImage(img, 0, 0, w, h);
-              if (maskPii) {
-                // Gently mask top 6% status bar and bottom 5% navigation bar to reduce PII leakage
-                ctx.fillStyle = '#2e261f';
-                ctx.fillRect(0, 0, w, Math.round(h * 0.06));
-                ctx.fillRect(0, Math.round(h * 0.95), w, Math.round(h * 0.05));
-              }
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
-              const base64 = dataUrl.split(',')[1] || '';
-              return { ok: true, mimeType: 'image/jpeg', dataBase64: base64, originalName: file.name || 'image.jpg' };
+              return encodeCanvasToScanImage(
+                img,
+                img.naturalWidth || img.width,
+                img.naturalHeight || img.height,
+                maskPii,
+                file.name || 'image.jpg'
+              );
             } finally {
               URL.revokeObjectURL(url);
             }
@@ -23375,6 +23789,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             : totals.tips ? `รับ ฿${fmtMoneyTh(totals.payout)} + ทิป ฿${fmtMoneyTh(totals.tips)}`
             : `+฿${fmtMoneyTh(totals.payout)}`;
           if (btnScanApply) btnScanApply.disabled = scanState.busy || !totals || !totals.items.length;
+          writeAiScanDraft();
         }
 
         function getSelectedEnergyItem() {
@@ -23403,6 +23818,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           if (scanState.items.length === 0) {
             scanSummaryEl?.classList.add('hidden');
             if (btnScanApply) btnScanApply.disabled = true;
+            writeAiScanDraft();
             return;
           }
 
@@ -23499,6 +23915,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
             }
             if (scanSummaryEl) scanSummaryEl.classList.add('hidden');
             if (btnScanApply) btnScanApply.disabled = scanState.busy || !getSelectedEnergyItem();
+            writeAiScanDraft();
             return;
           }
 
@@ -23666,30 +24083,19 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           refreshScanTotal();
         }
 
-        async function runAiScanFiles(fileList, source = 'gallery') {
+        async function submitPreparedScanImages(prepared, localErrors = [], source = 'gallery') {
           if (scanState.busy) return;
-          const rawFiles = Array.from(fileList || []);
-          // Cancel file picker -> preserve existing scan results
-          if (!rawFiles.length) return;
-          const maxFiles = source === 'camera' ? 1 : 4;
-          if (rawFiles.length > maxFiles) {
-            setScanStatus('เลือกได้สูงสุด 4 รูปต่อรอบ กรุณาเลือกใหม่ (สามารถกด "+ สแกนเพิ่ม" รอบถัดไปได้)', 'warn');
-            if (scanFilesInput) scanFilesInput.value = '';
-            if (scanCameraInput) scanCameraInput.value = '';
-            return;
-          }
-          const files = rawFiles.slice(0, maxFiles);
           if (!navigator.onLine) {
             setScanStatus('ขณะนี้ออฟไลน์ ไม่สามารถสแกน AI ได้ กรุณากรอกยอดเองตามปกติ (ข้อมูลฟอร์มเดิมยังอยู่)', 'error');
-            if (scanFilesInput) scanFilesInput.value = '';
-            if (scanCameraInput) scanCameraInput.value = '';
             return;
           }
           const owner = currentCloudOwner();
           if (!owner) {
             setScanStatus('กรุณาเข้าสู่ระบบ Google (สิทธิ์ Vroomi Plus Preview) ก่อนใช้งานสแกน AI', 'error');
-            if (scanFilesInput) scanFilesInput.value = '';
-            if (scanCameraInput) scanCameraInput.value = '';
+            return;
+          }
+          if (prepared.length > SCAN_MAX_IMAGES) {
+            setScanStatus('เลือกได้สูงสุด 4 รูปต่อรอบ กรุณาเลือกใหม่ (สามารถกด "+ สแกนเพิ่ม" รอบถัดไปได้)', 'warn');
             return;
           }
 
@@ -23698,19 +24104,9 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           scanState.busy = true;
           setScanInputsDisabled(true);
           if (btnScanApply) btnScanApply.disabled = true;
-          setScanStatus(`กำลังเตรียมและสแกน ${files.length} รูป...`, 'info');
+          setScanStatus(`กำลังสแกน ${prepared.length} รูป...`, 'info');
 
           try {
-            const maskPii = Boolean(maskPiiCheckbox?.checked);
-            const prepared = [];
-            const localErrors = [];
-            for (const f of files) {
-              const p = await prepareImageForScan(f, maskPii);
-              if (mySessionId !== scanState.sessionId) return;
-              if (p.ok) prepared.push(p);
-              else localErrors.push({ ok: false, error: p.error, message: p.message, selected: false });
-            }
-
             if (prepared.length === 0) {
               if (mySessionId !== scanState.sessionId) return;
               scanState.items.push(...localErrors);
@@ -23718,8 +24114,23 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
               setScanStatus('ไม่มีไฟล์ที่รองรับ กรุณาใช้ JPG, PNG หรือ WebP', 'error');
               return;
             }
-
+            const oversizedItem = prepared.find((p) => (p.byteLength || base64DecodedBytes(p.dataBase64)) > SCAN_MAX_IMAGE_BYTES);
+            if (oversizedItem) {
+              setScanStatus('ภาพมีขนาดใหญ่เกิน 1.2MB กรุณาลองถ่ายใหม่หรือเลือกภาพที่เล็กลง', 'error');
+              return;
+            }
             const targetIsoDate = typeof getSelectedDateIso === 'function' ? getSelectedDateIso() : null;
+            const requestBody = JSON.stringify({
+              mode: myMode,
+              targetIsoDate,
+              images: prepared.map((p) => ({ mimeType: p.mimeType, dataBase64: p.dataBase64 }))
+            });
+            const bodyBytes = new TextEncoder().encode(requestBody).byteLength;
+            if (bodyBytes > SCAN_MAX_TOTAL_BYTES) {
+              setScanStatus('ขนาดภาพรวมเกิน 4.5MB กรุณาลดจำนวนรูปต่อรอบแล้วกด "+ สแกนเพิ่ม"', 'warn');
+              return;
+            }
+
             const res = await fetch('/api/ai-scan', {
               method: 'POST',
               credentials: 'same-origin',
@@ -23729,11 +24140,7 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
                 'X-Vroomi-AI': 'scan-v1',
                 ...cloudOwnerHeaders(owner)
               },
-              body: JSON.stringify({
-                mode: myMode,
-                targetIsoDate,
-                images: prepared.map((p) => ({ mimeType: p.mimeType, dataBase64: p.dataBase64 }))
-              })
+              body: requestBody
             });
 
             if (mySessionId !== scanState.sessionId) return;
@@ -23828,15 +24235,269 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           }
         }
 
+        async function runAiScanFiles(fileList, source = 'gallery') {
+          if (scanState.busy) return;
+          const rawFiles = Array.from(fileList || []);
+          // Cancel file picker -> preserve existing scan results
+          if (!rawFiles.length) return;
+          const maxFiles = source === 'camera' ? 1 : SCAN_MAX_IMAGES;
+          if (rawFiles.length > maxFiles) {
+            setScanStatus('เลือกได้สูงสุด 4 รูปต่อรอบ กรุณาเลือกใหม่ (สามารถกด "+ สแกนเพิ่ม" รอบถัดไปได้)', 'warn');
+            if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
+            return;
+          }
+          const files = rawFiles.slice(0, maxFiles);
+          if (!navigator.onLine) {
+            setScanStatus('ขณะนี้ออฟไลน์ ไม่สามารถสแกน AI ได้ กรุณากรอกยอดเองตามปกติ (ข้อมูลฟอร์มเดิมยังอยู่)', 'error');
+            if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
+            return;
+          }
+          const owner = currentCloudOwner();
+          if (!owner) {
+            setScanStatus('กรุณาเข้าสู่ระบบ Google (สิทธิ์ Vroomi Plus Preview) ก่อนใช้งานสแกน AI', 'error');
+            if (scanFilesInput) scanFilesInput.value = '';
+            if (scanCameraInput) scanCameraInput.value = '';
+            return;
+          }
+
+          const mySessionId = scanState.sessionId;
+          setScanStatus(`กำลังเตรียมและสแกน ${files.length} รูป...`, 'info');
+          const maskPii = Boolean(maskPiiCheckbox?.checked);
+          const prepared = [];
+          const localErrors = [];
+          for (const f of files) {
+            const p = await prepareImageForScan(f, maskPii);
+            if (mySessionId !== scanState.sessionId) return;
+            if (p.ok) prepared.push(p);
+            else localErrors.push({ ok: false, error: p.error, message: p.message, selected: false });
+          }
+          await submitPreparedScanImages(prepared, localErrors, source);
+        }
+
+        // CAM-01: In-App Rear Bill Camera Controller (getUserMedia + Canvas JPEG 1600px/0.88 + Fallback)
+        const billCamModal = document.getElementById('modal-ai-bill-camera');
+        const billCamLiveWrap = document.getElementById('bill-cam-live-wrap');
+        const billCamPreviewWrap = document.getElementById('bill-cam-preview-wrap');
+        const billCamFallbackWrap = document.getElementById('bill-cam-fallback-wrap');
+        const billCamFallbackMsg = document.getElementById('bill-cam-fallback-msg');
+        const billCamVideo = document.getElementById('bill-cam-video');
+        const billCamPreviewImg = document.getElementById('bill-cam-preview-img');
+        const btnBillCamClose = document.getElementById('btn-bill-cam-close');
+        const btnBillCamCancel = document.getElementById('btn-bill-cam-cancel');
+        const btnBillCamShutter = document.getElementById('btn-bill-cam-shutter');
+        const btnBillCamRetake = document.getElementById('btn-bill-cam-retake');
+        const btnBillCamUse = document.getElementById('btn-bill-cam-use');
+        const btnBillCamPreviewCancel = document.getElementById('btn-bill-cam-preview-cancel');
+        const btnBillCamNative = document.getElementById('btn-bill-cam-native');
+        const btnBillCamGallery = document.getElementById('btn-bill-cam-gallery');
+        const btnBillCamFallbackCancel = document.getElementById('btn-bill-cam-fallback-cancel');
+
+        let billCameraStream = null;
+        let billCameraOpenToken = 0;
+        let capturedBillImage = null;
+
+        function stopBillCameraStream() {
+          billCameraOpenToken += 1;
+          if (billCameraStream) {
+            try {
+              for (const track of billCameraStream.getTracks()) {
+                track.onended = null;
+                try { track.stop(); } catch {}
+              }
+            } catch {}
+            billCameraStream = null;
+          }
+          if (billCamVideo) {
+            try { billCamVideo.pause(); } catch {}
+            try { billCamVideo.srcObject = null; } catch {}
+            billCamVideo.removeAttribute('src');
+          }
+        }
+        stopBillCameraStreamFn = stopBillCameraStream;
+
+        function setBillCameraStage(stage) {
+          billCamLiveWrap?.classList.toggle('hidden', stage !== 'live');
+          billCamPreviewWrap?.classList.toggle('hidden', stage !== 'preview');
+          billCamFallbackWrap?.classList.toggle('hidden', stage !== 'fallback');
+        }
+
+        function closeBillCameraModal() {
+          stopBillCameraStream();
+          capturedBillImage = null;
+          if (billCamPreviewImg) billCamPreviewImg.removeAttribute('src');
+          billCamModal?.classList.add('hidden');
+        }
+        closeBillCameraModalFn = closeBillCameraModal;
+
+        function showBillCameraFallback(message) {
+          stopBillCameraStream();
+          capturedBillImage = null;
+          if (billCamPreviewImg) billCamPreviewImg.removeAttribute('src');
+          if (billCamFallbackMsg) {
+            billCamFallbackMsg.textContent = message || 'ไม่สามารถเปิดกล้องในแอปได้ สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ';
+          }
+          setBillCameraStage('fallback');
+          billCamModal?.classList.remove('hidden');
+        }
+
+        async function openInAppBillCamera() {
+          if (scanState.busy || !billCamModal) return;
+          flushAllFormDrafts();
+          stopBillCameraStream();
+          capturedBillImage = null;
+          if (billCamPreviewImg) billCamPreviewImg.removeAttribute('src');
+          billCamModal.classList.remove('hidden');
+
+          if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            showBillCameraFallback('เบราว์เซอร์นี้ไม่รองรับกล้องในหน้าแอป สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ');
+            return;
+          }
+
+          setBillCameraStage('live');
+          if (btnBillCamShutter) btnBillCamShutter.disabled = true;
+          const myToken = ++billCameraOpenToken;
+
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false
+            });
+            if (myToken !== billCameraOpenToken || billCamModal.classList.contains('hidden') || document.hidden || workspaceInvalid) {
+              for (const t of stream.getTracks()) { try { t.stop(); } catch {} }
+              return;
+            }
+            billCameraStream = stream;
+            for (const track of stream.getTracks()) {
+              track.onended = () => {
+                if (billCameraStream === stream) {
+                  showBillCameraFallback('กล้องถูกปิดหรือสิทธิ์การใช้งานสิ้นสุด กรุณาเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพครับ');
+                }
+              };
+            }
+            if (billCamVideo) {
+              billCamVideo.srcObject = stream;
+              await billCamVideo.play().catch(() => {});
+            }
+            if (myToken === billCameraOpenToken && btnBillCamShutter) {
+              btnBillCamShutter.disabled = false;
+            }
+          } catch (err) {
+            if (myToken !== billCameraOpenToken) return;
+            const errName = String(err?.name || '');
+            let msg = 'เปิดกล้องในแอปไม่สำเร็จ สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ';
+            if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
+              msg = 'ยังไม่ได้อนุญาตสิทธิ์กล้องในเบราว์เซอร์ สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ';
+            } else if (errName === 'NotReadableError' || errName === 'AbortError') {
+              msg = 'กล้องกำลังถูกใช้งานอยู่หรือไม่พร้อมใช้งาน สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ';
+            } else if (errName === 'NotFoundError' || errName === 'OverconstrainedError') {
+              msg = 'ไม่พบกล้องที่ใช้งานได้บนอุปกรณ์นี้ สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ';
+            }
+            showBillCameraFallback(msg);
+          }
+        }
+
+        btnBillCamClose?.addEventListener('click', closeBillCameraModal);
+        btnBillCamCancel?.addEventListener('click', closeBillCameraModal);
+        btnBillCamPreviewCancel?.addEventListener('click', closeBillCameraModal);
+        btnBillCamFallbackCancel?.addEventListener('click', closeBillCameraModal);
+
+        btnBillCamShutter?.addEventListener('click', () => {
+          if (!billCamVideo || !billCameraStream) return;
+          const vw = billCamVideo.videoWidth || billCamVideo.clientWidth || 1280;
+          const vh = billCamVideo.videoHeight || billCamVideo.clientHeight || 960;
+          const encoded = encodeCanvasToScanImage(
+            billCamVideo,
+            vw,
+            vh,
+            Boolean(maskPiiCheckbox?.checked),
+            'bill-camera.jpg'
+          );
+          // Immediately release camera hardware as soon as the frame is captured.
+          stopBillCameraStream();
+          if (!encoded.ok) {
+            showBillCameraFallback(encoded.message || 'ถ่ายภาพไม่สำเร็จ กรุณาลองใหม่หรือเปิดกล้องระบบเดิมครับ');
+            return;
+          }
+          capturedBillImage = encoded;
+          if (billCamPreviewImg) {
+            billCamPreviewImg.src = `data:${encoded.mimeType};base64,${encoded.dataBase64}`;
+          }
+          setBillCameraStage('preview');
+        });
+
+        btnBillCamRetake?.addEventListener('click', () => {
+          capturedBillImage = null;
+          if (billCamPreviewImg) billCamPreviewImg.removeAttribute('src');
+          openInAppBillCamera();
+        });
+
+        btnBillCamUse?.addEventListener('click', async () => {
+          const picked = capturedBillImage;
+          closeBillCameraModal();
+          if (!picked) return;
+          await submitPreparedScanImages([picked], [], 'camera');
+        });
+
+        btnBillCamNative?.addEventListener('click', () => {
+          flushAllFormDrafts();
+          closeBillCameraModal();
+          scanCameraInput?.click();
+        });
+
+        btnBillCamGallery?.addEventListener('click', () => {
+          flushAllFormDrafts();
+          closeBillCameraModal();
+          scanFilesInput?.click();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && billCameraStream) {
+            stopBillCameraStream();
+            if (billCamModal && !billCamModal.classList.contains('hidden') && !capturedBillImage) {
+              showBillCameraFallback('พักกล้องอัตโนมัติเมื่อสลับหน้าจอ สามารถเปิดกล้องระบบเดิมหรือเลือกรูปจากคลังภาพได้ครับ');
+            }
+          }
+        });
+        window.addEventListener('pagehide', stopBillCameraStream);
+
+        let aiScanDraftRestoredOnce = false;
+        function restoreAiScanDraft() {
+          if (aiScanDraftRestoredOnce || !PLUS_PREVIEW || !scanModal) return false;
+          const draft = readAiScanDraft();
+          if (!draft) return false;
+          aiScanDraftRestoredOnce = true;
+          const safeMode = draft.mode === 'energy' ? 'energy' : 'income';
+          const safeItems = Array.isArray(draft.items)
+            ? draft.items.map(sanitizeScanItemForDraft).filter(Boolean)
+            : [];
+          if (maskPiiCheckbox) maskPiiCheckbox.checked = draft.maskPii !== false;
+          if (safeMode === 'energy' && !flFormOpen) {
+            flFormOpen = true;
+            navigateToVehicleSubTool('fuellog');
+            renderFuelLogbook();
+          }
+          openAiScanModal(safeMode, { restoredItems: safeItems });
+          renderScanResults();
+          // Never auto-resubmit to AI; keep restored results ready for user review or manual re-capture.
+          setScanStatus(DRAFT_RECOVERED_MSG, 'info');
+          draftRecoveredOnBoot = true;
+          return true;
+        }
+        restoreAiScanDraftFn = restoreAiScanDraft;
+
         document.getElementById('btn-open-ai-scan')?.addEventListener('click', () => openAiScanModal('income'));
         document.getElementById('btn-ai-scan-x')?.addEventListener('click', closeAiScanModal);
         document.getElementById('btn-ai-scan-cancel')?.addEventListener('click', closeAiScanModal);
-        btnScanPick?.addEventListener('click', () => scanFilesInput?.click());
-        btnScanCamera?.addEventListener('click', () => scanCameraInput?.click());
-        btnScanGalleryEnergy?.addEventListener('click', () => scanFilesInput?.click());
-        btnScanMore?.addEventListener('click', () => scanFilesInput?.click());
+        maskPiiCheckbox?.addEventListener('change', writeAiScanDraft);
+        btnScanPick?.addEventListener('click', () => { flushAllFormDrafts(); scanFilesInput?.click(); });
+        btnScanCamera?.addEventListener('click', () => openInAppBillCamera());
+        btnScanGalleryEnergy?.addEventListener('click', () => { flushAllFormDrafts(); scanFilesInput?.click(); });
+        btnScanMore?.addEventListener('click', () => { flushAllFormDrafts(); scanFilesInput?.click(); });
         scanCameraInput?.addEventListener('change', (e) => runAiScanFiles(e.target.files, 'camera'));
         scanFilesInput?.addEventListener('change', (e) => runAiScanFiles(e.target.files, 'gallery'));
+        restoreAiScanDraft();
 
         btnScanApply?.addEventListener('click', () => {
           if (scanState.busy || scanState.applying) return;
@@ -24774,7 +25435,13 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
           byId('plus-history-actions')?.classList.toggle('hidden', !enabled && (seen('dismissed') || state?.tier === 'expired'));
           renderFirstScanNudge();
           if (typeof smartRender === 'function') smartRender();
-          if (!enabled) {
+          if (enabled) {
+            if (typeof restoreAiScanDraftFn === 'function' && restoreAiScanDraftFn()) {
+              draftRecoveredOnBoot = false;
+              showToast(DRAFT_RECOVERED_MSG);
+            }
+          } else {
+            if (typeof stopBillCameraStreamFn === 'function') stopBillCameraStreamFn();
             if (smartSheet?.open && sheetMode === 'start') smartSheet.close();
             for (const id of ['plus-coach','plus-print-dialog']) byId(id)?.close();
             for (const id of ['modal-ai-scan','modal-voice-log']) {
@@ -25171,6 +25838,45 @@ body.dark-mode.eye-shield-on .plus-action { background:#1b2c23; color:#e4efe8; b
       <div class="flex items-center gap-2 pt-1">
         <button id="btn-ai-scan-cancel" type="button" class="vroomi-cash-toggle px-4 shrink-0 whitespace-nowrap">ปิด</button>
         <button id="btn-ai-scan-apply" type="button" disabled class="btn-sage vroomi-p1-btn-sm flex-1 whitespace-nowrap">ยืนยันบวกเข้าฟอร์ม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V3.2.9 CAM-01: In-App Bill Camera Modal (getUserMedia rear camera + Canvas JPEG 1600px/0.88 + Fallback) -->
+  <div id="modal-ai-bill-camera" class="fixed inset-0 z-[126] bg-[#2e261f]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 hidden" role="dialog" aria-modal="true" aria-label="ถ่ายรูปบิลในแอป">
+    <div class="vroomi-p1-modal-sheet space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-bold brand-font">ถ่ายรูปบิล</h2>
+        <button id="btn-bill-cam-close" type="button" class="vroomi-bill-cam-btn-sec px-3 py-2" aria-label="ปิดกล้องถ่ายรูปบิล"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="bill-cam-live-wrap" class="space-y-3">
+        <div class="vroomi-bill-cam-stage">
+          <video id="bill-cam-video" autoplay muted playsinline></video>
+        </div>
+        <p id="bill-cam-hint" class="text-xs text-[#75685c] leading-snug text-center">วางบิลให้อยู่ในกรอบที่ชัดเจน แล้วกดถ่ายภาพ</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-bill-cam-cancel" type="button" class="vroomi-bill-cam-btn-sec w-full whitespace-nowrap">ยกเลิก</button>
+          <button id="btn-bill-cam-shutter" type="button" class="vroomi-bill-cam-btn-pri w-full whitespace-nowrap">ถ่ายภาพ</button>
+        </div>
+      </div>
+      <div id="bill-cam-preview-wrap" class="hidden space-y-3">
+        <div class="vroomi-bill-cam-stage">
+          <img id="bill-cam-preview-img" alt="ตัวอย่างภาพบิลที่ถ่าย" />
+        </div>
+        <p class="text-xs text-[#75685c] leading-snug text-center">ตรวจสอบความชัดของยอดเงินและวันที่ก่อนส่งสแกน</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-bill-cam-retake" type="button" class="vroomi-bill-cam-btn-sec w-full whitespace-nowrap">ถ่ายใหม่</button>
+          <button id="btn-bill-cam-use" type="button" class="vroomi-bill-cam-btn-pri w-full whitespace-nowrap">ใช้รูปนี้</button>
+        </div>
+        <button id="btn-bill-cam-preview-cancel" type="button" class="vroomi-bill-cam-btn-sec w-full whitespace-nowrap">ยกเลิก</button>
+      </div>
+      <div id="bill-cam-fallback-wrap" class="hidden space-y-3">
+        <div id="bill-cam-fallback-msg" role="status" class="vroomi-p1-warn text-xs leading-relaxed"></div>
+        <div class="space-y-2">
+          <button id="btn-bill-cam-native" type="button" class="vroomi-bill-cam-btn-pri w-full whitespace-nowrap">เปิดกล้องระบบเดิม</button>
+          <button id="btn-bill-cam-gallery" type="button" class="vroomi-bill-cam-btn-sec w-full whitespace-nowrap">เลือกรูปจากคลังภาพ</button>
+          <button id="btn-bill-cam-fallback-cancel" type="button" class="vroomi-bill-cam-btn-sec w-full whitespace-nowrap">ยกเลิก</button>
+        </div>
       </div>
     </div>
   </div>

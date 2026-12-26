@@ -243,13 +243,13 @@ test('V3.2.8 CSS Scope Isolation (Driver PDF vs Life PDF) and Version Consistenc
   assert.match(indexHtml, /ประมาณการค่าเสื่อมรถสะสม /);
   assert.doesNotMatch(indexHtml, /กันเงินค่าเสื่อมรถไว้แล้วทั้งหมด/);
 
-  // Version consistency V3.2.8 across index.html, guide.html (#video-top-badge), sw.js
-  assert.match(indexHtml, /<meta name="vroomi-release" content="v3\.2\.8">/);
-  assert.match(indexHtml, /id="vroomi-footer-version"[^>]*>V3\.2\.8</);
-  assert.match(guideHtml, /<title>คู่มือการใช้งาน Vroomi V3\.2\.8/);
-  assert.match(guideHtml, /<div class="vtb-title">รู้จัก Vroomi V3\.2\.8<\/div>/);
-  assert.doesNotMatch(guideHtml, /V3\.2\.7/);
-  assert.match(swJs, /const RELEASE = 'v3\.2\.8'/);
-  assert.match(swJs, /const BUILD_REV = 'v3\.2\.8-r2'/);
-  assert.match(swJs, /const PREVIOUS_RELEASE = 'v3\.2\.7'/);
+  // Version consistency V3.2.9 across index.html, guide.html (#video-top-badge), sw.js
+  assert.match(indexHtml, /<meta name="vroomi-release" content="v3\.2\.9">/);
+  assert.match(indexHtml, /id="vroomi-footer-version"[^>]*>V3\.2\.9</);
+  assert.match(guideHtml, /<title>คู่มือการใช้งาน Vroomi V3\.2\.9/);
+  assert.match(guideHtml, /<div class="vtb-title">รู้จัก Vroomi V3\.2\.9<\/div>/);
+  assert.doesNotMatch(guideHtml, /V3\.2\.8/);
+  assert.match(swJs, /const RELEASE = 'v3\.2\.9'/);
+  assert.match(swJs, /const BUILD_REV = 'v3\.2\.9-r1'/);
+  assert.match(swJs, /const PREVIOUS_RELEASE = 'v3\.2\.8'/);
 });

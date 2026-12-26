@@ -701,13 +701,13 @@ def main():
                 f"due_visible={due_visible}, saved_due={saved_due}",
             )
 
-            # Verify /guide V3.2.8 version consistency
+            # Verify /guide V3.2.9 version consistency
             page.goto(base_url + "/guide", wait_until="networkidle")
             g_title = page.title()
             g_badge = page.locator("#video-top-badge .vtb-title").inner_text().strip()
             record(
-                "/guide displays V3.2.8 consistently including #video-top-badge",
-                ("V3.2.8" in g_title) and (g_badge == "รู้จัก Vroomi V3.2.8"),
+                "/guide displays V3.2.9 consistently including #video-top-badge",
+                ("V3.2.9" in g_title) and (g_badge == "รู้จัก Vroomi V3.2.9"),
                 f"title={g_title}, badge={g_badge}",
             )
             record("Summary UI & /guide zero runtime errors", len(errs) == 0, str(errs))

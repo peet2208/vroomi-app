@@ -126,7 +126,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
   await test('confirmed snapshot ignores later Guest writes',()=>{const m=new Map([['vroomi_trust_import_claim_v2:guest',JSON.stringify({owner:'account:A',state:'complete'})],['vroomi_trust_import_snapshot_v2:account:A:guest',JSON.stringify({logs:[rec(100,50)]})],[h.workspaceKey('guest','vroomi_logs_v1'),JSON.stringify([rec(200,99)])]]);return readSource({scope:'account:A',map:m}).readLegacySource('guest').logs[0].payout===50});
   await test('other account cannot read claimed legacy source through importer',()=>{const m=new Map([['vroomi_trust_import_claim_v2:legacy',JSON.stringify({owner:'account:A',state:'complete'})],['vroomi_logs_v1',JSON.stringify([rec(100,50)])]]);try{readSource({scope:'account:B',map:m}).readLegacySource('legacy');return false}catch(e){return e.message==='account_changed'}});
   await test('pending claim is detected for owner only',()=>{const m=new Map([['vroomi_trust_import_claim_v2:legacy',JSON.stringify({owner:'account:A',state:'pending'})]]);return readSource({scope:'account:A',map:m}).pendingLegacyImport()&&!readSource({scope:'account:B',map:m}).pendingLegacyImport()});
-  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes("RELEASE = 'v3.2.8'")&&serviceWorker.includes("PREVIOUS_RELEASE = 'v3.2.7'")&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
+  await test('service worker syntax and cache version',()=>{new Function(serviceWorker);return serviceWorker.includes("RELEASE = 'v3.2.9'")&&serviceWorker.includes("PREVIOUS_RELEASE = 'v3.2.8'")&&serviceWorker.includes('VROOMI_CLIENT: trust003-v2')});
   await test('SW LAZY_LIFE_PATHS uses network-first with cache fallback',async()=>{
     const fnCode=extract(serviceWorker,'async function getPublicResource','const UPGRADE_HEADER');
     const mk=(netFn)=>{
@@ -134,7 +134,7 @@ async function runTrust003Tests(worker, html, serviceWorker) {
       const cache={match:async req=>store.get(req),put:async(req,res)=>{store.set(req,res)}};
       const caches={open:async()=>cache,match:async()=>null};
       const event={waitUntil:p=>{p.catch(()=>{})}};
-      const run=new Function('caches','withTimeout','offline','STATIC_CACHE','PREVIOUS_STATIC_CACHE','LEGACY_CACHE','MODULE_PATH','OIL_PATH','LAZY_LIFE_PATHS',fnCode+';return getPublicResource')(caches,netFn,()=>({status:503}),'vroomi-assets-v3.2.8','vroomi-assets-v3.2.7','vroomi-static-v2.4.0','/ev-charge-calc.js','/api/oil-prices',new Set(['/vroomi-life-app.js','/vroomi-life-app.css']));
+      const run=new Function('caches','withTimeout','offline','STATIC_CACHE','PREVIOUS_STATIC_CACHE','LEGACY_CACHE','MODULE_PATH','OIL_PATH','LAZY_LIFE_PATHS',fnCode+';return getPublicResource')(caches,netFn,()=>({status:503}),'vroomi-assets-v3.2.9','vroomi-assets-v3.2.8','vroomi-static-v2.4.0','/ev-charge-calc.js','/api/oil-prices',new Set(['/vroomi-life-app.js','/vroomi-life-app.css']));
       return {run,store,event};
     };
     const online=mk(async()=>({ok:true,redirected:false,status:200,body:'fresh-js',clone(){return 'fresh-js'}}));

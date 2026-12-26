@@ -93,7 +93,10 @@ def serve(legacy_html, legacy_sw, legacy_ev=None):
             else:
                 status, data, mime = 404, b'unknown fixture route', 'text/plain'
             if state.get('next_release') and path in ('/', '/index.html', '/sw.js'):
-                data = data.replace(b'v3.2.0', b'v3.2.1').replace(b'v3.2.1', b'v3.2.2', 1)
+                if b'v3.2.9' in data:
+                    data = data.replace(b'v3.2.9-r1', b'v3.2.10-r1').replace(b'v3.2.9', b'v3.2.10', 1).replace(b'v3.2.8', b'v3.2.9')
+                else:
+                    data = data.replace(b'v3.2.0', b'v3.2.1').replace(b'v3.2.1', b'v3.2.2', 1)
             self.send_response(status)
             self.send_header('Content-Type', mime)
             self.send_header('Cache-Control', 'no-store')
