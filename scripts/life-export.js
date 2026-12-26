@@ -939,7 +939,7 @@ export function renderLifePrintSheet(container, m, month, today, options = {}, d
     .sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created);
 
   if (includeTransactions) {
-    const txSec = mk(doc, 'section', 'lp-sec lp-tx-appendix' + (ledgerRows.length ? ' lp-page-break' : ''));
+    const txSec = mk(doc, 'section', 'lp-sec lp-tx-appendix');
     txSec.append(mk(doc, 'h2', 'lp-h2', '6. ตารางรายการรับ–จ่ายทั้งหมดในเดือน'));
     if (ledgerRows.length) {
       const txTable = mk(doc, 'table', 'lp-table lp-tx-table');
